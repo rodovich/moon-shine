@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+# Scratch renders from tools/ and tests
+/out/
+/.worktrees/

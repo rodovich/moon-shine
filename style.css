@@ -1,0 +1,25 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b0920;
+  color: #fff3c9;
+  font-family: monospace;
+}
+
+body {
+  display: grid;
+  place-items: center;
+}
+
+/* src/main.js sets the displayed size to a whole-number multiple of 384x216. */
+#game {
+  display: block;
+  image-rendering: pixelated;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}

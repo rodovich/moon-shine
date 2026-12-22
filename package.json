@@ -1,0 +1,8 @@
+{
+  "name": "moonshine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A zero-dependency SNES-style browser adventure game.",
+  "type": "module",
+  "engines": { "node": ">=22" }
+}
