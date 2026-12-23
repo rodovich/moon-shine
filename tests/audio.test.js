@@ -1,0 +1,540 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LOOKAHEAD, compileTrack, createSequencer, dueSteps, noteToHz, noteToMidi, parseNotes, patternStep,
+  rampValue, stepSeconds, stepTime, stepsPerBar, validateTrack,
+} from '../src/audio/music.js';
+import {
+  INSTRUMENTS, SFX, VOICES, WAVETABLES, createSynth, noiseSamples, resolveVoice, sfxDuration,
+} from '../src/audio/synth.js';
+import { createAudioController, musicForState } from '../src/audio/index.js';
+import { MUSIC_TRACKS } from '../src/data/music/index.js';
+
+// --- A fake AudioContext that is as strict as a browser about arguments ---------------------
+
+function createFakeContext({ state = 'running' } = {}) {
+  const sources = [];
+  const finite = (...values) => values.forEach((v) => assert.ok(Number.isFinite(v), `non-finite: ${v}`));
+  const param = (initial = 0) => {
+    let value = initial;
+    const calls = [];
+    const record = (name, check) => (v, time, extra) => {
+      finite(v, time, ...(extra === undefined ? [] : [extra]));
+      assert.ok(time >= 0);
+      check?.(v, extra);
+      calls.push({ name, value: v, time });
+    };
+    return {
+      isParam: true,
+      calls,
+      get value() { return value; },
+      set value(v) { finite(v); value = v; },
+      setValueAtTime: record('set'),
+      linearRampToValueAtTime: record('linear'),
+      exponentialRampToValueAtTime: record('exponential', (v) => assert.ok(v > 0, 'exponential ramp to 0')),
+      setTargetAtTime: record('target', (_, constant) => assert.ok(constant >= 0)),
+      cancelScheduledValues: (time) => finite(time),
+    };
+  };
+  const node = (extra = {}) => ({
+    isNode: true,
+    outputs: [],
+    connected: true,
+    connect(target) {
+      assert.ok(target?.isNode || target?.isParam, 'connect() needs a node');
+      this.outputs.push(target);
+      return target;
+    },
+    disconnect() { this.connected = false; },
+    ...extra,
+  });
+  const source = (extra) => {
+    const made = node({
+      ...extra,
+      start(time = 0) {
+        assert.equal(this.startedAt, undefined, 'started twice');
+        finite(time);
+        this.startedAt = time;
+      },
+      stop(time) {
+        assert.ok(time > this.startedAt, 'stops before it starts');
+        this.stopsAt = time;
+      },
+    });
+    sources.push(made);
+    return made;
+  };
+  const oneOf = (allowed, initial) => ({
+    get type() { return this.kind ?? initial; },
+    set type(v) { assert.ok(allowed.includes(v), `bad type ${v}`); this.kind = v; },
+  });
+  // Spreading would run the accessors, so copy their descriptors.
+  const typed = (target, allowed, initial) => (
+    Object.defineProperties(target, Object.getOwnPropertyDescriptors(oneOf(allowed, initial))));
+
+  return {
+    state,
+    currentTime: 0,
+    sampleRate: 8000,
+    sources,
+    destination: node(),
+    createGain: () => node({ gain: param(1) }),
+    createStereoPanner: () => node({ pan: param() }),
+    createDelay: () => node({ delayTime: param() }),
+    createDynamicsCompressor: () => node({ threshold: param(), ratio: param() }),
+    createBiquadFilter: () => typed(node({ frequency: param(350), Q: param(1) }), ['lowpass', 'highpass', 'bandpass'], 'lowpass'),
+    createOscillator: () => typed(
+      source({ frequency: param(440), detune: param(), setPeriodicWave(w) { assert.ok(w); } }),
+      ['sine', 'triangle', 'square', 'sawtooth'], 'sine'),
+    createBufferSource: () => source({}),
+    createPeriodicWave(real, imag) {
+      assert.equal(real.length, imag.length);
+      return { real, imag };
+    },
+    createBuffer(channels, length) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
+    },
+    async resume() { this.state = 'running'; },
+    async suspend() { this.state = 'suspended'; },
+  };
+}
+
+function leadsTo(node, target, seen = new Set()) {
+  if (node === target) return true;
+  if (seen.has(node)) return false;
+  seen.add(node);
+  return (node.outputs ?? []).some((next) => leadsTo(next, target, seen));
+}
+
+const instrumentNames = Object.keys(INSTRUMENTS);
+const near = (actual, expected, tolerance = 1e-9) => (
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not near ${expected}`));
+
+/** Two one-bar channels, eight steps of 0.125 s, looping over the second half. */
+const tinyTrack = {
+  id: 'music.tiny', bpm: 120, beatsPerBar: 2, stepsPerBeat: 4, loopFrom: 4,
+  channels: [
+    { instrument: 'marimba', volume: 0.5, echo: 0.2, notes: ['C4/4 E4/4'] },
+    { instrument: 'upright_bass', volume: 0.5, pan: 0.3, notes: ['C2/4 G2/4'] },
+  ],
+};
+
+// --- Notes and notation ----------------------------------------------------------------------
+
+test('note names convert to MIDI numbers and Hz', () => {
+  assert.equal(noteToMidi('C4'), 60);
+  assert.equal(noteToMidi('A4'), 69);
+  assert.equal(noteToMidi('Bb3'), noteToMidi('A#3'));
+  assert.equal(noteToHz('A4'), 440);
+  assert.equal(noteToHz('A5'), 880);
+  near(noteToHz('C4'), 261.6256, 1e-3);
+  near(noteToHz('F#5'), 739.9888, 1e-3);
+  for (const bad of ['H4', 'C', 'c4', 'C##4', '', 'A-1']) assert.throws(() => noteToMidi(bad));
+});
+
+test('bars parse into timed events with rests, chords, holds and accents', () => {
+  const { events, length } = parseNotes(['C4/2! ./1 D4+F4/3', '_/4 G4/2?'], 6);
+  assert.equal(length, 12);
+  assert.deepEqual(events.map((e) => [e.step, e.steps, e.notes]), [
+    [0, 2, ['C4']], [3, 7, ['D4', 'F4']], [10, 2, ['G4']],
+  ]);
+  assert.ok(events[0].velocity > events[1].velocity && events[1].velocity > events[2].velocity);
+});
+
+test('bad notation is rejected', () => {
+  assert.throws(() => parseNotes(['C4/5'], 6), /has 5 steps/);
+  assert.throws(() => parseNotes(['X4/6'], 6), /Bad note/);
+  assert.throws(() => parseNotes(['C4'], 6), /bad token/);
+  assert.throws(() => parseNotes(['C4/0 D4/6'], 6), /bad token/);
+  assert.throws(() => parseNotes(['./3 _/3'], 6), /nothing to hold/);
+});
+
+test('the track validator finds each kind of mistake', () => {
+  assert.deepEqual(validateTrack(tinyTrack, instrumentNames), []);
+  const broken = (change) => validateTrack({ ...tinyTrack, ...change }, instrumentNames).join('; ');
+  const channel = (change) => ({ channels: [{ ...tinyTrack.channels[0], ...change }, tinyTrack.channels[1]] });
+  assert.match(broken({ id: 'tiny' }), /bad id/);
+  assert.match(broken({ bpm: 0 }), /bad bpm/);
+  assert.match(broken({ channels: [] }), /no channels/);
+  assert.match(broken({ loopFrom: 8 }), /loopFrom/);
+  assert.match(broken({ loopFrom: -1 }), /loopFrom/);
+  assert.match(broken({ loopFrom: 2 }), /held across loopFrom/);
+  assert.match(broken(channel({ instrument: 'kazoo' })), /unknown instrument/);
+  assert.match(broken(channel({ notes: ['./8'] })), /no notes/);
+  assert.match(broken(channel({ notes: ['C4/8', 'C4/8'] })), /expected/);
+  assert.match(broken(channel({ volume: 2 })), /bad volume/);
+});
+
+// --- Compositions ----------------------------------------------------------------------------
+
+test('every track is valid, keyed by its id, and plain data', () => {
+  assert.deepEqual(Object.keys(MUSIC_TRACKS), ['music.terrace', 'music.title']);
+  for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
+    assert.equal(track.id, id);
+    assert.deepEqual(validateTrack(track, instrumentNames), [], id);
+    assert.deepEqual(JSON.parse(JSON.stringify(track)), track, `${id} is plain data`);
+    assert.equal(track.loopFrom % stepsPerBar(track), 0, `${id} loops on a bar line`);
+  }
+});
+
+test('tracks have a real melody and a loop long enough not to grate', () => {
+  for (const [id, lead] of [['music.terrace', 'marimba'], ['music.title', 'celesta']]) {
+    const track = MUSIC_TRACKS[id];
+    const song = compileTrack(track);
+    assert.ok((song.length - song.loopFrom) * song.stepSeconds > 45, id);
+    const melody = parseNotes(track.channels.find((c) => c.instrument === lead).notes, stepsPerBar(track)).events;
+    assert.ok(melody.length > 50, `${id} has ${melody.length} melody notes`);
+    assert.ok(new Set(melody.flatMap((e) => e.notes)).size >= 8, id);
+    const pitches = melody.map((e) => noteToMidi(e.notes[0]));
+    pitches.slice(1).forEach((p, i) => assert.ok(Math.abs(p - pitches[i]) <= 12, `${id} leaps at note ${i}`));
+  }
+});
+
+test('the terrace is in 6/8 at 92 with the instruments the GDD asks for', () => {
+  const track = MUSIC_TRACKS['music.terrace'];
+  near(stepSeconds(track) * 6, 60 / 92);
+  assert.equal(stepsPerBar(track), 12);
+  const used = track.channels.map((c) => c.instrument);
+  for (const name of ['nylon_guitar', 'marimba', 'upright_bass', 'surf_pad']) assert.ok(used.includes(name), name);
+});
+
+// --- Scheduling arithmetic -------------------------------------------------------------------
+
+test('patternStep plays the intro once and then loops', () => {
+  assert.deepEqual(Array.from({ length: 14 }, (_, i) => patternStep(i, 6, 2)), [0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 2, 3, 4, 5]);
+  assert.equal(patternStep(1_000_001, 4, 0), 1);
+});
+
+test('step times do not drift over many loops', () => {
+  assert.equal(stepTime(3, 0, 0.1), 3);
+  near(stepTime(3, 100_000, 0.1), 10_003, 1e-6);
+});
+
+test('dueSteps covers every step exactly once whatever the pump timing', () => {
+  const seconds = 0.11;
+  const seen = [];
+  let next = 0;
+  let now = 0;
+  for (let i = 0; now < 30; i += 1) {
+    const result = dueSteps({ startTime: 0.05, seconds, next, now });
+    for (const { count, time } of result.due) {
+      assert.ok(time >= now && time < now + LOOKAHEAD);
+      near(time, stepTime(0.05, count, seconds));
+      seen.push(count);
+    }
+    next = result.next;
+    now += [0.025, 0.016, 0.06, 0.031][i % 4];
+  }
+  assert.ok(seen.length > 270);
+  seen.forEach((count, i) => assert.equal(count, i));
+});
+
+test('after a stall, missed steps are dropped and the beat is kept', () => {
+  const { due, next } = dueSteps({ startTime: 0, seconds: 0.1, next: 3, now: 5.02 });
+  assert.deepEqual(due.map((d) => d.count), [51]);
+  near(due[0].time, 5.1);
+  assert.equal(next, 52);
+});
+
+test('rampValue interpolates and clamps', () => {
+  const ramp = { from: 1, to: 0, start: 2, end: 4 };
+  assert.deepEqual([0, 2, 3, 4, 9].map((t) => rampValue(ramp, t)), [1, 1, 0.5, 0, 0]);
+});
+
+test('compileTrack turns steps into seconds and frequencies', () => {
+  const song = compileTrack(tinyTrack);
+  assert.equal(song.length, 8);
+  assert.equal(song.stepSeconds, 0.125);
+  assert.deepEqual([...song.steps.keys()].sort(), [0, 4]);
+  assert.deepEqual(song.steps.get(4).map((e) => [e.channel, e.duration]), [[0, 0.5], [1, 0.5]]);
+  near(song.steps.get(0)[0].freqs[0], noteToHz('C4'));
+});
+
+// --- Sequencer -------------------------------------------------------------------------------
+
+function sequencerRig() {
+  const ctx = createFakeContext();
+  const played = [];
+  const synth = {
+    musicBus: ctx.createGain(),
+    echoBus: ctx.createGain(),
+    playNote: (instrument, note) => {
+      assert.ok(note.time >= ctx.currentTime, 'scheduled in the past');
+      played.push({ instrument, ...note });
+    },
+  };
+  const tracks = { 'music.tiny': tinyTrack, 'music.other': { ...tinyTrack, id: 'music.other' } };
+  const sequencer = createSequencer({ ctx, synth, tracks });
+  const run = (seconds) => {
+    for (const end = ctx.currentTime + seconds; ctx.currentTime < end;) {
+      ctx.currentTime += 0.025;
+      sequencer.pump();
+    }
+  };
+  return { ctx, played, sequencer, run };
+}
+
+test('the sequencer loops from loopFrom and never schedules in the past', (t) => {
+  const { played, sequencer, run } = sequencerRig();
+  t.after(() => sequencer.play(null));
+  sequencer.play('music.tiny');
+  run(2.1);
+  const lead = played.filter((n) => n.instrument === 'marimba');
+  assert.deepEqual(lead.map((n) => Math.round(n.freq)), [262, 330, 330, 330, 330]);
+  lead.slice(1).forEach((n, i) => near(n.time - lead[i].time, 0.5));
+});
+
+test('asking for the current track does nothing; a new one crossfades', () => {
+  const { sequencer, run } = sequencerRig();
+  sequencer.play('music.tiny');
+  sequencer.play('music.tiny');
+  assert.equal(sequencer.deckCount, 1);
+  run(1);
+  sequencer.play('music.other');
+  assert.equal(sequencer.currentId, 'music.other');
+  run(0.5);
+  assert.equal(sequencer.deckCount, 2, 'both sound mid-fade');
+  sequencer.play('music.tiny');
+  assert.equal(sequencer.deckCount, 2, 'the fading track is brought back, not restarted');
+  run(1.2);
+  assert.equal(sequencer.deckCount, 1);
+  sequencer.play('music.missing');
+  assert.equal(sequencer.currentId, null);
+  run(1.2);
+  assert.equal(sequencer.deckCount, 0);
+});
+
+// --- Synth -----------------------------------------------------------------------------------
+
+test('every instrument builds a legal graph, reaches the bus and cleans up', () => {
+  assert.deepEqual(instrumentNames.sort(), [
+    'accordion', 'brass_drone', 'celesta', 'clockwork_tick', 'marimba', 'nylon_guitar', 'surf_pad', 'upright_bass',
+  ]);
+  for (const name of instrumentNames) {
+    const ctx = createFakeContext();
+    const synth = createSynth(ctx);
+    for (const [freq, duration] of [[36, 0.05], [440, 1], [2100, 4]]) {
+      synth.playNote(name, { freq, time: 1, duration }, synth.musicBus);
+    }
+    assert.equal(ctx.sources.length, INSTRUMENTS[name].layers.length * 3);
+    for (const source of ctx.sources) {
+      assert.ok(leadsTo(source, ctx.destination), name);
+      assert.ok(source.stopsAt > source.startedAt);
+      source.onended();
+    }
+    assert.ok(ctx.sources.every((s) => !s.connected), `${name} disconnects`);
+  }
+});
+
+test('the whole SFX catalogue plays through its own bus, never the music bus', () => {
+  const required = [
+    'step_stone', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
+    'pulley_creak', 'pulley_slide', 'padlock_open', 'water_fill', 'water_pour', 'water_spill', 'lever_latch',
+    'wrongness_thrum', 'magnetic_clack', 'shaft_drop', 'shutter_slam', 'chain_snap',
+  ];
+  for (const id of required) assert.ok(SFX[id], id);
+  for (const [id, sfx] of Object.entries(SFX)) {
+    const ctx = createFakeContext();
+    const synth = createSynth(ctx);
+    assert.equal(synth.playSfx(id), true, id);
+    assert.equal(ctx.sources.length, sfx.parts.length, id);
+    assert.ok(sfxDuration(sfx) > 0 && sfxDuration(sfx) < 4, id);
+    for (const source of ctx.sources) {
+      assert.ok(leadsTo(source, ctx.destination), id);
+      assert.ok(!leadsTo(source, synth.musicBus), id);
+      source.onended();
+    }
+    assert.ok(ctx.sources.every((s) => !s.connected), `${id} disconnects`);
+  }
+});
+
+test('effects run out of their own voices without touching the music', () => {
+  const ctx = createFakeContext();
+  const synth = createSynth(ctx);
+  const results = Array.from({ length: 12 }, () => synth.playSfx('wrongness_thrum'));
+  assert.equal(results.filter(Boolean).length, 8);
+  const before = ctx.sources.length;
+  synth.playNote('marimba', { freq: 440, time: 0, duration: 1 }, synth.musicBus);
+  assert.ok(ctx.sources.length > before);
+  ctx.currentTime = 10;
+  assert.equal(synth.playSfx('pickup'), true, 'voices free up');
+  assert.equal(synth.playSfx('no_such_sound'), false);
+  assert.equal(synth.playSfx('constructor'), false);
+});
+
+test('voices resolve from names, partial specs and nonsense', () => {
+  for (const name of ['cheryl', 'warm', 'low', 'high', 'reedy']) assert.ok(VOICES[name], name);
+  assert.equal(resolveVoice('low').pitch, VOICES.low.pitch);
+  assert.equal(resolveVoice('nobody').pitch, VOICES.warm.pitch);
+  assert.equal(resolveVoice(undefined).wave, 'noise');
+  const custom = resolveVoice({ wave: 'square', pitch: 200, speed: 2 });
+  assert.deepEqual([custom.wave, custom.pitch, custom.speed], ['square', 200, 2]);
+  const bad = resolveVoice({ wave: 'kazoo', pitch: NaN, speed: 0 });
+  assert.deepEqual([bad.wave, bad.pitch, bad.speed], ['triangle', VOICES.warm.pitch, 1]);
+  assert.ok(VOICES.cheryl.gain < resolveVoice('warm').gain, 'Cheryl thinks quietly');
+});
+
+test('blips are rate limited so fast text does not buzz', () => {
+  const ctx = createFakeContext();
+  const synth = createSynth(ctx);
+  assert.equal(synth.playBlip('warm'), true);
+  assert.equal(synth.playBlip('warm'), false);
+  ctx.currentTime = 0.2;
+  assert.equal(synth.playBlip({ wave: 'reed', pitch: 300, speed: 1 }), true);
+});
+
+test('generated noise and wavetables are usable samples', () => {
+  const noise = noiseSamples(8000);
+  assert.deepEqual(noise, noiseSamples(8000));
+  assert.ok(noise.every((v) => v >= -1 && v <= 1));
+  near(noise.reduce((a, b) => a + b, 0) / noise.length, 0, 0.05);
+  for (const harmonics of Object.values(WAVETABLES)) assert.ok(harmonics.every(Number.isFinite));
+});
+
+// --- Controller ------------------------------------------------------------------------------
+
+const world = {
+  rooms: {
+    'terrace.r00': { id: 'terrace.r00', music: 'music.terrace', variants: { saved: { music: 'music.title' }, changed: {} } },
+    'terrace.cellar': { id: 'terrace.cellar' },
+  },
+};
+const play = (change = {}) => ({
+  mode: 'play', currentRoom: 'terrace.r00', flags: {}, cityPhase: 'normal', script: null,
+  screen: { fade: 0, shake: 0, wrongness: 0 }, ...change,
+});
+const tremor = (screen = { shake: 0.5 }) => play({ mode: 'script', script: { stack: [] }, screen });
+
+test('music follows from state', () => {
+  assert.equal(musicForState(null, world), 'music.title');
+  assert.equal(musicForState({ mode: 'title' }, world), 'music.title');
+  assert.equal(musicForState(play(), world), 'music.terrace');
+  assert.equal(musicForState(play(), { rooms: new Map(Object.entries(world.rooms)) }), 'music.terrace');
+  assert.equal(musicForState(play({ cityPhase: 'saved' }), world), 'music.title');
+  assert.equal(musicForState(play({ cityPhase: 'changed' }), world), 'music.terrace');
+  assert.equal(musicForState(play({ currentRoom: 'terrace.cellar' }), world), null);
+  assert.equal(musicForState(play({ currentRoom: 'nowhere' }), undefined), null);
+  assert.equal(musicForState(tremor(), world), null);
+  assert.equal(musicForState(tremor({ wrongness: 0.2 }), world), null);
+  assert.equal(musicForState({ ...tremor(), flags: { 'terrace.act0_complete': true } }, world), 'music.terrace');
+});
+
+test('without Web Audio the controller does nothing, safely', () => {
+  assert.equal(globalThis.AudioContext, undefined);
+  const audio = createAudioController();
+  for (let i = 0; i < 2; i += 1) {
+    audio.playMusic('music.title');
+    assert.equal(audio.playSfx('pickup'), false);
+    assert.equal(audio.playBlip('warm'), false);
+    audio.consumeEvents([{ type: 'sfx', id: 'pickup' }, { type: 'blip', voice: 'low' }, { type: 'music', id: 'music.title' }, { type: 'save' }], play(), world);
+    audio.consumeEvents(null, null, null);
+    audio.syncMusic(play(), world);
+    audio.setMuted(true);
+    audio.setMuted(false);
+    audio.setVolume(0.4);
+    audio.suspend();
+    audio.resume();
+    assert.equal(audio.unlock(), false);
+  }
+  assert.equal(audio.currentTrack(), 'music.terrace');
+});
+
+test('a context the browser refuses to create is the same as none', () => {
+  const audio = createAudioController({ createContext: () => { throw new Error('no device'); } });
+  assert.equal(audio.unlock(), false);
+  assert.equal(audio.playSfx('pickup'), false);
+});
+
+function controllerRig(options = {}) {
+  const ctx = createFakeContext(options.context);
+  let created = 0;
+  const audio = createAudioController({ ...options, createContext: () => { created += 1; return ctx; } });
+  return { ctx, audio, created: () => created };
+}
+
+test('unlock creates one context and starts the pending track', () => {
+  const { ctx, audio, created } = controllerRig({ context: { state: 'suspended' } });
+  audio.syncMusic(null, world);
+  assert.equal(created(), 0, 'nothing before a gesture');
+  assert.equal(audio.unlock(), true);
+  assert.equal(audio.unlock(), true);
+  assert.equal(created(), 1);
+  assert.equal(ctx.state, 'running');
+  assert.ok(ctx.sources.length > 0, 'the title track is scheduled');
+  assert.equal(audio.playSfx('ui_confirm'), true);
+  audio.playMusic(null);
+});
+
+test('sounds are not queued up while the tab is hidden', async () => {
+  const { audio } = controllerRig();
+  audio.unlock();
+  audio.suspend();
+  assert.equal(audio.playSfx('pickup'), false);
+  audio.resume();
+  await Promise.resolve();
+  assert.equal(audio.playSfx('pickup'), true);
+});
+
+test('mute and volume move the master gain, and muted effects are skipped', () => {
+  const { ctx, audio } = controllerRig({ initialMuted: true, initialVolume: 0.5 });
+  const masters = [];
+  const createGain = ctx.createGain;
+  ctx.createGain = () => { const node = createGain(); masters.push(node); return node; };
+  audio.unlock();
+  const master = masters.find((node) => node.outputs.includes(ctx.destination));
+  const level = () => master.gain.calls.at(-1).value;
+  assert.equal(audio.isMuted(), true);
+  assert.equal(level(), 0);
+  assert.equal(audio.playSfx('pickup'), false);
+  audio.setMuted(false);
+  assert.equal(audio.isMuted(), false);
+  assert.equal(level(), 0.25);
+  assert.equal(audio.playSfx('pickup'), true);
+  audio.setVolume(7);
+  assert.equal(level(), 1);
+  audio.setVolume(NaN);
+  assert.equal(level(), 1);
+  audio.setMuted(true);
+  audio.setVolume(0.5);
+  assert.equal(level(), 0, 'volume does not unmute');
+});
+
+test('events reach the synth', () => {
+  const { ctx, audio } = controllerRig();
+  audio.unlock();
+  const count = (events) => {
+    const before = ctx.sources.length;
+    audio.consumeEvents(events);
+    return ctx.sources.length - before;
+  };
+  assert.equal(count([{ type: 'sfx', id: 'pickup' }]), SFX.pickup.parts.length);
+  assert.equal(count([{ type: 'blip', voice: { wave: 'triangle', pitch: 220, speed: 1 } }]), 1);
+  assert.equal(count([{ type: 'room', from: 'a', to: 'b' }, { type: 'sfx', id: 'unknown' }]), 0);
+});
+
+test('a script can choose the music until it ends', () => {
+  const audio = createAudioController();
+  const scene = play({ mode: 'script', script: { stack: [] } });
+  audio.consumeEvents([], scene, world);
+  audio.consumeEvents([{ type: 'music', id: 'music.title' }], scene, world);
+  assert.equal(audio.currentTrack(), 'music.title');
+  audio.syncMusic(scene, world);
+  assert.equal(audio.currentTrack(), 'music.title', 'per-frame sync does not undo it');
+  audio.syncMusic({ ...scene, currentRoom: 'terrace.cellar' }, world);
+  assert.equal(audio.currentTrack(), null, 'a new room does');
+  audio.consumeEvents([{ type: 'music', id: 'music.title' }], scene, world);
+  audio.syncMusic(play(), world);
+  assert.equal(audio.currentTrack(), 'music.terrace', 'the same as after a reload');
+});
+
+test('the tremor stays silent between shakes, then the terrace returns', () => {
+  const audio = createAudioController();
+  audio.syncMusic(play(), world);
+  audio.syncMusic(tremor(), world);
+  assert.equal(audio.currentTrack(), null);
+  audio.syncMusic(tremor({ shake: 0, wrongness: 0 }), world);
+  assert.equal(audio.currentTrack(), null);
+  audio.syncMusic(play({ flags: { 'terrace.act0_complete': true } }), world);
+  assert.equal(audio.currentTrack(), 'music.terrace');
+});

@@ -1,0 +1,554 @@
+// SPC700-flavoured Web Audio synthesizer. No audio files.
+//
+// Instruments and sound effects are data, rendered by two small functions. The module never looks
+// for a global AudioContext: createSynth() is given one.
+import { noteToHz } from './music.js';
+
+/** Short generated wavetables, as sine harmonic amplitudes starting at the fundamental. */
+export const WAVETABLES = {
+  // 25% pulse, truncated so it stays as soft as a small looped sample.
+  pulse: Array.from({ length: 12 }, (_, i) => (2 / ((i + 1) * Math.PI)) * Math.sin(((i + 1) * Math.PI) / 4)),
+  reed: [1, 0.5, 0.62, 0.28, 0.34, 0.14, 0.16, 0.07, 0.06],
+};
+
+/**
+ * layers: oscillators summed into one filter. `ratio` multiplies the note, `detune` is in cents,
+ *   and `decay` gives a layer its own, faster fade (the strike of a mallet, say).
+ * filter: `track` multiplies the note frequency and `base` is added; `env` is extra Hz at the
+ *   attack, falling away over `envTime`.
+ * env: attack, decay, sustain, release. With sustain 0 the note rings out and ignores its length.
+ *   `swell` instead rises and falls over the whole written length.
+ */
+export const INSTRUMENTS = {
+  nylon_guitar: {
+    gain: 0.34,
+    layers: [
+      { wave: 'triangle', ratio: 1, gain: 0.8 },
+      { wave: 'pulse', ratio: 1, gain: 0.32, detune: 4, decay: 0.5 },
+      { wave: 'noise', ratio: 1, gain: 0.1, decay: 0.03 },
+    ],
+    filter: { type: 'lowpass', base: 500, track: 2.2, env: 1900, envTime: 0.16, q: 0.6 },
+    env: { attack: 0.004, decay: 1.3, sustain: 0, release: 0 },
+  },
+  marimba: {
+    gain: 0.42,
+    layers: [
+      { wave: 'sine', ratio: 1, gain: 0.9 },
+      { wave: 'sine', ratio: 3.98, gain: 0.26, decay: 0.16 },
+      { wave: 'sine', ratio: 9.2, gain: 0.07, decay: 0.05 },
+    ],
+    filter: { type: 'lowpass', base: 5000, track: 1, q: 0.3 },
+    env: { attack: 0.003, decay: 0.85, sustain: 0, release: 0 },
+  },
+  accordion: {
+    gain: 0.15,
+    layers: [
+      { wave: 'reed', ratio: 1, gain: 0.5, detune: -7 },
+      { wave: 'reed', ratio: 1, gain: 0.5, detune: 7 },
+      { wave: 'triangle', ratio: 0.5, gain: 0.25 },
+    ],
+    filter: { type: 'lowpass', base: 900, track: 2, q: 0.4 },
+    env: { attack: 0.07, decay: 0.3, sustain: 0.8, release: 0.18 },
+  },
+  upright_bass: {
+    gain: 0.5,
+    layers: [
+      { wave: 'triangle', ratio: 1, gain: 0.8 },
+      { wave: 'sine', ratio: 1, gain: 0.3 },
+      { wave: 'sine', ratio: 2, gain: 0.22, decay: 0.3 }, // audible on small speakers
+    ],
+    filter: { type: 'lowpass', base: 320, track: 1.5, env: 500, envTime: 0.08, q: 0.5 },
+    env: { attack: 0.008, decay: 0.9, sustain: 0.18, release: 0.14 },
+  },
+  celesta: {
+    gain: 0.3,
+    layers: [
+      { wave: 'sine', ratio: 1, gain: 0.8 },
+      { wave: 'sine', ratio: 2, gain: 0.16, decay: 0.7 },
+      { wave: 'sine', ratio: 4.01, gain: 0.16, decay: 0.4 },
+      { wave: 'sine', ratio: 6.8, gain: 0.05, decay: 0.12 },
+    ],
+    filter: { type: 'lowpass', base: 6500, track: 1, q: 0.3 },
+    env: { attack: 0.003, decay: 1.7, sustain: 0, release: 0 },
+  },
+  surf_pad: {
+    gain: 0.3,
+    layers: [{ wave: 'noise', ratio: 1, gain: 1 }],
+    filter: { type: 'bandpass', base: 0, track: 2, q: 0.55 },
+    env: { swell: true, attack: 0.4, decay: 0, sustain: 0, release: 0 },
+  },
+  clockwork_tick: {
+    gain: 0.3,
+    layers: [
+      { wave: 'noise', ratio: 1, gain: 0.9 },
+      { wave: 'pulse', ratio: 2, gain: 0.3 },
+    ],
+    filter: { type: 'bandpass', base: 2600, track: 1, q: 3 },
+    env: { attack: 0.001, decay: 0.05, sustain: 0, release: 0 },
+  },
+  brass_drone: {
+    gain: 0.17,
+    layers: [
+      { wave: 'sawtooth', ratio: 1, gain: 0.5, detune: -5 },
+      { wave: 'sawtooth', ratio: 1, gain: 0.5, detune: 5 },
+      { wave: 'sine', ratio: 0.5, gain: 0.4 },
+    ],
+    filter: { type: 'lowpass', base: 180, track: 2, q: 0.8 },
+    env: { attack: 0.35, decay: 0.6, sustain: 0.75, release: 0.5 },
+  },
+};
+
+/**
+ * Each effect is a list of parts, all starting `at` seconds in:
+ *   { at, wave, freq, to, dur, gain, attack, filter: { type, freq, to, q } }
+ * `freq` is Hz or a note name, sweeping to `to`. Tonal effects sit in D major, like the music.
+ */
+const chime = (at, note, dur = 0.5, gain = 0.2) => [
+  { at, wave: 'triangle', freq: note, dur, gain },
+  { at, wave: 'sine', freq: noteToHz(note) * 2, dur: dur * 0.6, gain: gain * 0.35 },
+];
+const thud = (at, freq, dur, gain) => ({ at, wave: 'sine', freq, to: freq * 0.45, dur, gain });
+const hiss = (at, dur, gain, type, freq, to = freq, q = 0.8, attack = 0.002) => (
+  { at, wave: 'noise', freq: 440, dur, gain, attack, filter: { type, freq, to, q } });
+const drop = (at, freq, gain = 0.12) => ({ at, wave: 'sine', freq, to: freq * 1.9, dur: 0.07, gain });
+
+export const SFX = {
+  step_stone: {
+    vary: true,
+    parts: [thud(0, 130, 0.07, 0.16), hiss(0, 0.05, 0.1, 'bandpass', 900, 500)],
+  },
+
+  ui_move: { parts: [{ wave: 'triangle', freq: 'A5', dur: 0.05, gain: 0.12 }] },
+  ui_confirm: { echo: 0.15, parts: [...chime(0, 'A5', 0.1, 0.14), ...chime(0.06, 'D6', 0.22, 0.14)] },
+  ui_cancel: { parts: [...chime(0, 'A5', 0.09, 0.12), ...chime(0.06, 'E5', 0.16, 0.12)] },
+  ui_open: {
+    parts: [
+      hiss(0, 0.13, 0.08, 'bandpass', 700, 2600, 0.8, 0.05),
+      ...chime(0.03, 'D5', 0.1, 0.1), ...chime(0.08, 'A5', 0.16, 0.1),
+    ],
+  },
+  ui_close: {
+    parts: [
+      hiss(0, 0.13, 0.08, 'bandpass', 2400, 600, 0.8, 0.03),
+      ...chime(0.02, 'A5', 0.09, 0.09), ...chime(0.07, 'D5', 0.15, 0.09),
+    ],
+  },
+
+  pickup: {
+    echo: 0.35,
+    parts: [...chime(0, 'D5', 0.3), ...chime(0.09, 'F#5', 0.3), ...chime(0.18, 'A5', 0.6)],
+  },
+  puzzle_solve: {
+    echo: 0.45,
+    parts: [
+      ...chime(0, 'D5', 0.3), ...chime(0.1, 'G5', 0.3), ...chime(0.2, 'A5', 0.3),
+      ...chime(0.3, 'D6', 0.35), ...chime(0.44, 'F#6', 1),
+      { at: 0.44, wave: 'triangle', freq: 'D5', dur: 0.9, gain: 0.1 },
+      { at: 0.44, wave: 'triangle', freq: 'A5', dur: 0.9, gain: 0.08 },
+    ],
+  },
+
+  snip: {
+    parts: [
+      hiss(0, 0.07, 0.16, 'highpass', 2600, 4600),
+      { at: 0.07, wave: 'pulse', freq: 2350, dur: 0.05, gain: 0.07 },
+      hiss(0.07, 0.04, 0.22, 'highpass', 4200),
+      thud(0.08, 260, 0.05, 0.1),
+    ],
+  },
+  pulley_creak: {
+    echo: 0.1,
+    parts: [
+      { wave: 'sawtooth', freq: 240, to: 340, dur: 0.22, gain: 0.13, attack: 0.05, filter: { type: 'bandpass', freq: 900, to: 1500, q: 5 } },
+      { at: 0.24, wave: 'sawtooth', freq: 330, to: 215, dur: 0.3, gain: 0.13, attack: 0.05, filter: { type: 'bandpass', freq: 1400, to: 800, q: 5 } },
+    ],
+  },
+  pulley_slide: {
+    echo: 0.2,
+    parts: [
+      hiss(0, 0.75, 0.13, 'bandpass', 1300, 3400, 2.5, 0.12),
+      { wave: 'triangle', freq: 520, to: 1050, dur: 0.75, gain: 0.05, attack: 0.12 },
+      ...chime(0.74, 'A6', 0.35, 0.09), // the key reaches the hook
+      ...chime(0.82, 'D7', 0.3, 0.06),
+    ],
+  },
+  padlock_open: {
+    echo: 0.15,
+    parts: [
+      hiss(0, 0.03, 0.16, 'bandpass', 3000),
+      { at: 0.12, wave: 'pulse', freq: 420, to: 330, dur: 0.12, gain: 0.14, filter: { type: 'lowpass', freq: 1800, q: 1 } },
+      thud(0.12, 170, 0.18, 0.4),
+      hiss(0.12, 0.05, 0.2, 'bandpass', 1500),
+      { at: 0.15, wave: 'sine', freq: 1190, dur: 0.28, gain: 0.05 },
+    ],
+  },
+  water_fill: {
+    parts: [
+      hiss(0, 1, 0.15, 'bandpass', 700, 1900, 1.6, 0.1),
+      drop(0.1, 380, 0.08), drop(0.27, 450, 0.08), drop(0.43, 540, 0.09), drop(0.6, 650, 0.09), drop(0.78, 800, 0.1),
+    ],
+  },
+  water_pour: {
+    parts: [
+      hiss(0, 0.9, 0.17, 'bandpass', 1500, 850, 1.1, 0.08),
+      drop(0.14, 520), drop(0.31, 430), drop(0.46, 590), drop(0.65, 390), drop(0.8, 480),
+    ],
+  },
+  water_spill: {
+    parts: [
+      hiss(0, 0.28, 0.24, 'lowpass', 3200, 900, 0.7, 0.01),
+      hiss(0.2, 0.8, 0.11, 'bandpass', 1300, 420, 1, 0.1), // down the drain
+      drop(0.45, 360, 0.08), drop(0.62, 300, 0.07), drop(0.85, 240, 0.06),
+    ],
+  },
+  lever_latch: {
+    echo: 0.15,
+    parts: [
+      { wave: 'sawtooth', freq: 150, to: 95, dur: 0.24, gain: 0.12, attack: 0.04, filter: { type: 'lowpass', freq: 700, q: 2 } },
+      hiss(0.24, 0.04, 0.2, 'bandpass', 2100),
+      thud(0.25, 140, 0.2, 0.38),
+      { at: 0.25, wave: 'triangle', freq: 610, dur: 0.16, gain: 0.08 },
+    ],
+  },
+
+  wrongness_thrum: {
+    echo: 0.5,
+    parts: [
+      { wave: 'sine', freq: 38, to: 55, dur: 2.6, gain: 0.5, attack: 0.7 },
+      // Harmonics carry the swell on speakers that cannot reach 40 Hz.
+      { wave: 'sawtooth', freq: 55, to: 57, dur: 2.6, gain: 0.26, attack: 0.8, filter: { type: 'lowpass', freq: 90, to: 420, q: 5 } },
+      { at: 0.1, wave: 'triangle', freq: 110, to: 116, dur: 2.4, gain: 0.14, attack: 0.9 },
+      { at: 0.7, wave: 'sine', freq: 1244, to: 1262, dur: 1.8, gain: 0.035, attack: 0.7 },
+      { at: 0.7, wave: 'sine', freq: 1251, to: 1238, dur: 1.8, gain: 0.035, attack: 0.7 },
+      { at: 0.9, wave: 'sine', freq: 1760, to: 1790, dur: 1.5, gain: 0.02, attack: 0.6 },
+    ],
+  },
+  magnetic_clack: {
+    echo: 0.3,
+    parts: [
+      hiss(0, 0.025, 0.36, 'highpass', 2600),
+      { wave: 'pulse', freq: 1480, to: 1390, dur: 0.09, gain: 0.13 },
+      { wave: 'sine', freq: 2790, dur: 0.22, gain: 0.05 },
+      thud(0, 210, 0.08, 0.28),
+      hiss(0.05, 0.02, 0.16, 'highpass', 3200),
+    ],
+  },
+  shaft_drop: {
+    echo: 0.75,
+    parts: [
+      { wave: 'sawtooth', freq: 620, to: 62, dur: 1.5, gain: 0.17, attack: 0.05, filter: { type: 'lowpass', freq: 2200, to: 220, q: 2 } },
+      hiss(0, 1.5, 0.22, 'bandpass', 2400, 240, 1.2, 0.08),
+      { at: 1.45, wave: 'sine', freq: 330, to: 318, dur: 0.6, gain: 0.08 },
+      thud(1.45, 95, 0.4, 0.3),
+    ],
+  },
+  shutter_slam: {
+    echo: 0.4,
+    parts: [
+      hiss(0, 0.16, 0.12, 'bandpass', 700, 1600, 2, 0.1),
+      thud(0.16, 105, 0.5, 0.6),
+      hiss(0.16, 0.13, 0.36, 'lowpass', 1500, 300),
+      { at: 0.16, wave: 'pulse', freq: 196, to: 180, dur: 0.38, gain: 0.13, filter: { type: 'lowpass', freq: 900, q: 1 } },
+      { at: 0.16, wave: 'sine', freq: 523, dur: 0.55, gain: 0.05 },
+    ],
+  },
+  chain_snap: {
+    echo: 0.2,
+    parts: [
+      hiss(0, 0.05, 0.42, 'highpass', 1700),
+      { wave: 'pulse', freq: 900, to: 420, dur: 0.08, gain: 0.16 },
+      ...[[0.12, 1900], [0.18, 2300], [0.23, 1700], [0.31, 2100], [0.41, 1500]].flatMap(([at, freq], i) => [
+        hiss(at, 0.04, 0.17 - i * 0.022, 'bandpass', freq, freq, 4),
+        { at, wave: 'pulse', freq: freq * 0.6, dur: 0.05, gain: 0.05 - i * 0.006 },
+      ]),
+      thud(0.44, 150, 0.12, 0.22),
+    ],
+  },
+};
+
+/**
+ * Dialog voices. `pitch` is Hz, and `speed` scales how short and how frequent the blips are
+ * (1 is normal). A blip event may name one of these or carry its own { wave, pitch, speed }.
+ */
+export const VOICES = {
+  cheryl: { wave: 'noise', pitch: 1500, speed: 1.1, gain: 0.05 }, // a page turning, not a voice
+  warm: { wave: 'triangle', pitch: 294, speed: 1 },
+  low: { wave: 'triangle', pitch: 165, speed: 0.8, gain: 0.17 },
+  high: { wave: 'sine', pitch: 587, speed: 1.25 },
+  reedy: { wave: 'reed', pitch: 349, speed: 1.05, gain: 0.07 },
+};
+
+const BLIP_LILT = [1, 1.06, 0.95, 1.12, 1, 0.9]; // speech-like, and repeatable
+const STEP_LILT = [1, 0.91, 1.04, 0.95];
+const MAX_SFX = 8;
+
+/** Fill in a voice from a preset name or a partial spec. Unknown names get the warm voice. */
+export function resolveVoice(voice) {
+  const spec = typeof voice === 'string'
+    ? (Object.hasOwn(VOICES, voice) ? VOICES[voice] : VOICES.warm)
+    : voice ?? VOICES.cheryl;
+  const positive = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
+  const known = ['sine', 'triangle', 'square', 'sawtooth', 'noise', ...Object.keys(WAVETABLES)];
+  return {
+    wave: known.includes(spec.wave) ? spec.wave : 'triangle',
+    pitch: positive(spec.pitch, VOICES.warm.pitch),
+    speed: positive(spec.speed, 1),
+    gain: positive(spec.gain, 0.11),
+  };
+}
+
+/** Length of an effect in seconds, without its echo. */
+export function sfxDuration(sfx) {
+  return Math.max(...sfx.parts.map((part) => (part.at ?? 0) + part.dur));
+}
+
+/** Repeatable white noise in -1..1. */
+export function noiseSamples(length, seed = 0x4d6f6f6e) {
+  const samples = new Float32Array(length);
+  let s = seed >>> 0;
+  for (let i = 0; i < length; i += 1) {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    samples[i] = (s >>> 0) / 0x80000000 - 1;
+  }
+  return samples;
+}
+
+/** Build the shared graph on a context: music and effects buses, one stereo echo, and a master. */
+export function createSynth(ctx) {
+  const nyquist = ctx.sampleRate / 2;
+  const audible = (freq) => Math.min(Math.max(freq, 10), nyquist * 0.95);
+
+  const gainNode = (value, ...targets) => {
+    const node = ctx.createGain();
+    node.gain.value = value;
+    targets.forEach((target) => node.connect(target));
+    return node;
+  };
+
+  // Volume comes after the limiter, so turning it down does not change the dynamics.
+  const master = gainNode(0, ctx.destination);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -12;
+  limiter.ratio.value = 6;
+  limiter.connect(master);
+  // Stands in for the SPC700's Gaussian interpolation, which rolled off the top end.
+  const warmth = ctx.createBiquadFilter();
+  warmth.type = 'lowpass';
+  warmth.frequency.value = audible(8500);
+  warmth.Q.value = 0.4;
+  warmth.connect(limiter);
+
+  const musicBus = gainNode(0.8, warmth);
+  const sfxBus = gainNode(0.9, warmth);
+
+  // Two cross-fed delays, so repeats wander from side to side and darken each time.
+  const echoBus = gainNode(1);
+  const echoReturn = gainNode(0.5, warmth);
+  const taps = [[0.23, -0.5], [0.31, 0.5]].map(([seconds, pan]) => {
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = seconds;
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 2600;
+    delay.connect(damp);
+    if (ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      damp.connect(panner);
+      panner.connect(echoReturn);
+    } else {
+      damp.connect(echoReturn);
+    }
+    echoBus.connect(delay);
+    return { delay, damp };
+  });
+  taps[0].damp.connect(gainNode(0.34, taps[1].delay));
+  taps[1].damp.connect(gainNode(0.34, taps[0].delay));
+
+  const waves = Object.fromEntries(Object.entries(WAVETABLES).map(([name, harmonics]) => [
+    name,
+    ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), Float32Array.from([0, ...harmonics])),
+  ]));
+
+  const noiseLength = Math.floor(ctx.sampleRate * 2);
+  const noise = ctx.createBuffer(1, noiseLength, ctx.sampleRate);
+  noise.getChannelData(0).set(noiseSamples(noiseLength));
+
+  let sfxEnds = []; // end times of effects still sounding
+  let nextBlip = 0;
+  let blips = 0;
+  let steps = 0;
+
+  function startSource(wave, freq, time, stop) {
+    let source;
+    if (wave === 'noise') {
+      source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      source.start(time, (time * 0.77) % 1.9); // a different stretch of noise each time
+    } else {
+      source = ctx.createOscillator();
+      if (waves[wave]) source.setPeriodicWave(waves[wave]);
+      else source.type = wave;
+      source.frequency.setValueAtTime(audible(freq), time);
+      source.start(time);
+    }
+    source.stop(stop);
+    return source;
+  }
+
+  /** Release a voice's nodes once its last source ends. */
+  function releaseAfter(sources, nodes) {
+    let left = sources.length;
+    for (const source of sources) {
+      source.onended = () => {
+        left -= 1;
+        if (left === 0) [...sources, ...nodes].forEach((node) => node.disconnect());
+      };
+    }
+  }
+
+  function playNote(name, { freq, time, duration, gain = 1 }, destination) {
+    const spec = INSTRUMENTS[name];
+    if (!spec) return;
+    const { env, filter } = spec;
+    const peak = spec.gain * gain;
+    const gate = time + Math.max(duration, env.attack + 0.01);
+    const settled = time + env.attack;
+
+    const amp = ctx.createGain();
+    amp.connect(destination);
+    amp.gain.setValueAtTime(0, time);
+    let stop;
+    if (env.swell) {
+      amp.gain.linearRampToValueAtTime(peak, time + (gate - time) * env.attack);
+      amp.gain.linearRampToValueAtTime(0, gate);
+      stop = gate;
+    } else {
+      amp.gain.linearRampToValueAtTime(peak, settled);
+      amp.gain.setTargetAtTime(peak * env.sustain, settled, env.decay / 4);
+      if (env.sustain > 0) amp.gain.setTargetAtTime(0, gate, env.release / 4);
+      stop = env.sustain > 0 ? gate + env.release * 1.5 : settled + env.decay * 1.5;
+    }
+
+    const tone = ctx.createBiquadFilter();
+    tone.type = filter.type;
+    tone.Q.value = filter.q;
+    const cutoff = filter.base + filter.track * freq;
+    if (env.swell) {
+      // Brighten as the wave comes in, then darken as it draws back.
+      tone.frequency.setValueAtTime(audible(cutoff * 0.6), time);
+      tone.frequency.linearRampToValueAtTime(audible(cutoff * 1.4), time + (gate - time) * env.attack);
+      tone.frequency.linearRampToValueAtTime(audible(cutoff * 0.5), gate);
+    } else {
+      tone.frequency.setValueAtTime(audible(cutoff + (filter.env ?? 0)), time);
+      if (filter.env) tone.frequency.setTargetAtTime(audible(cutoff), time, filter.envTime);
+    }
+    tone.connect(amp);
+
+    const nodes = [amp, tone];
+    const sources = spec.layers.map((layer) => {
+      const source = startSource(layer.wave, freq * layer.ratio, time, stop);
+      if (layer.detune && source.detune) source.detune.value = layer.detune;
+      const level = gainNode(layer.gain, tone);
+      if (layer.decay) {
+        level.gain.setValueAtTime(layer.gain, time);
+        level.gain.setTargetAtTime(0, time, layer.decay / 3);
+      }
+      source.connect(level);
+      nodes.push(level);
+      return source;
+    });
+    releaseAfter(sources, nodes);
+  }
+
+  function playPart(part, start, pitch, destination) {
+    const time = start + (part.at ?? 0);
+    const end = time + part.dur;
+    const attack = Math.min(part.attack ?? 0.003, part.dur / 2);
+    const from = (typeof part.freq === 'string' ? noteToHz(part.freq) : part.freq) * pitch;
+
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, time);
+    amp.gain.linearRampToValueAtTime(part.gain, time + attack);
+    amp.gain.exponentialRampToValueAtTime(0.0005, end);
+    amp.connect(destination);
+    const nodes = [amp];
+
+    const source = startSource(part.wave, from, time, end + 0.01);
+    if (part.to && part.wave !== 'noise') {
+      source.frequency.exponentialRampToValueAtTime(audible(part.to * pitch), end);
+    }
+    if (part.filter) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = part.filter.type;
+      filter.Q.value = part.filter.q;
+      filter.frequency.setValueAtTime(audible(part.filter.freq * pitch), time);
+      filter.frequency.exponentialRampToValueAtTime(audible((part.filter.to ?? part.filter.freq) * pitch), end);
+      source.connect(filter);
+      filter.connect(amp);
+      nodes.push(filter);
+    } else {
+      source.connect(amp);
+    }
+    return { source, nodes };
+  }
+
+  /** Effects have their own voice budget and bus, so they can never steal a note of the music. */
+  function claimVoice(duration) {
+    const now = ctx.currentTime;
+    sfxEnds = sfxEnds.filter((end) => end > now);
+    if (sfxEnds.length >= MAX_SFX) return false;
+    sfxEnds.push(now + duration);
+    return true;
+  }
+
+  return {
+    musicBus,
+    echoBus,
+    playNote,
+
+    playSfx(id) {
+      if (!Object.hasOwn(SFX, id)) return false;
+      const sfx = SFX[id];
+      if (!claimVoice(sfxDuration(sfx))) return false;
+      const pitch = sfx.vary ? STEP_LILT[steps++ % STEP_LILT.length] : 1;
+      const out = gainNode(1, sfxBus);
+      const nodes = [out];
+      if (sfx.echo) {
+        const send = gainNode(sfx.echo, echoBus);
+        out.connect(send);
+        nodes.push(send);
+      }
+      const start = ctx.currentTime + 0.005;
+      const voices = sfx.parts.map((part) => playPart(part, start, pitch, out));
+      releaseAfter(voices.map((v) => v.source), [...voices.flatMap((v) => v.nodes), ...nodes]);
+      return true;
+    },
+
+    /** Drops blips that arrive faster than the voice speaks, so fast text does not buzz. */
+    playBlip(voice) {
+      const { wave, pitch, speed, gain } = resolveVoice(voice);
+      const now = ctx.currentTime;
+      const dur = 0.06 / speed;
+      if (now < nextBlip || !claimVoice(dur)) return false;
+      nextBlip = now + dur * 1.1;
+      const lilt = BLIP_LILT[blips++ % BLIP_LILT.length];
+      const filter = wave === 'noise'
+        ? { type: 'bandpass', freq: pitch, q: 1.2 }
+        : { type: 'lowpass', freq: pitch * 5 + 600, q: 0.5 };
+      const { source, nodes } = playPart(
+        { wave, freq: pitch, dur, gain, attack: 0.006, filter }, now + 0.002, lilt, sfxBus);
+      releaseAfter([source], nodes);
+      return true;
+    },
+
+    setMasterGain(value, seconds = 0.15) {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(value, now, seconds / 4);
+    },
+  };
+}
