@@ -46,10 +46,11 @@ test('from every way in, everything in the changed town can be reached', () => {
   const room = getRoom(world, CITY, 'changed');
   const grid = gridOf(state);
   const targets = getVisibleEntities(room, state, world).filter(isInteractive);
-  for (const slug of ['sluice_arch', 'tackle_box', 'skiff_bella_fortuna', 'footbridge_barricade', 'cracked_steps',
+  for (const slug of ['tackle_box', 'skiff_bella_fortuna', 'footbridge_barricade', 'cracked_steps',
     'mosaic_plinth', 'tower_shutter', 'archive_cabinet']) {
     assert.ok(targets.some(({ id }) => id === C + slug), slug);
   }
+  assert.ok(room.doors.some(({ id }) => id === C + 'p6_door'), 'p6_door');
   assert.deepEqual(Object.keys(room.spawns).sort(), [
     'from_belfry', 'from_epilogue', 'from_p1', 'from_p3', 'from_p4', 'from_p6', 'from_r00',
   ]);
@@ -103,7 +104,10 @@ for (const [portal, room, spawn, exit] of [
     assert.equal(d.state.currentRoom, CITY);
     assert.equal(d.state.flags[N + 'changed_reveal_seen'], true);
     assert.deepEqual([d.state.mode, d.state.camera, d.state.screen.wrongness], ['play', null, 0]);
-    walkThrough(d, C + 'sluice_arch');
+    walkThrough(d, C + 'p6_door');
+    assert.equal(d.state.currentRoom, 'selenostat.u05');
+    walkThrough(d, 'selenostat.u05.p6_door');
+    assert.equal(d.state.currentRoom, CITY);
     walkThrough(d, C + 'p4_door');
     assert.equal(d.state.currentRoom, U03);
     assert.equal(walkThrough(d, U03 + '.p4_door'), '');

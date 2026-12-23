@@ -39,10 +39,13 @@ for (const input of ['keyboard', 'pointer']) {
     d.idle(5);
     assert.equal(d.state.mode, 'play');
 
-    // R08 on foot, by Clockmaker's Stairs and the seawall steps, to the closed P6.
+    // R08 on foot, by Clockmaker's Stairs and the seawall steps, through P6 into U05 and back.
     assert.match(walkThrough(d, N + 'fisherman'), /Best Tuesday/);
     assert.ok(d.state.cheryl.y > 960, 'she is standing on the sea-bed');
-    assert.match(walkThrough(d, C + 'sluice_arch'), /as far as Calavero goes for now/);
+    walkThrough(d, C + 'p6_door');
+    assert.equal(d.state.currentRoom, 'selenostat.u05');
+    walkThrough(d, 'selenostat.u05.p6_door');
+    assert.equal(d.state.currentRoom, CITY);
 
     // P4 both ways, then P3 both ways, with no second Reveal.
     walkThrough(d, C + 'p4_door');

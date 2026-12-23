@@ -109,5 +109,5 @@ export const P6_DOOR = {
 
 export default {
   ...room,
-  variants: { changed: { doors: [...room.doors] } },
+  variants: { changed: { doors: [...room.doors, P6_DOOR] } },
 };

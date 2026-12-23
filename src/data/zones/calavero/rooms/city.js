@@ -85,17 +85,17 @@ export default {
         { id: 'upper', rect: [0, 0, 1536, 720], music: trackOr('music.calavero_changed', 'music.calavero') },
         { id: 'waterfront', rect: [0, 800, 1536, 352], music: trackOr('music.harbor_changed', 'music.harbor') },
       ],
-      // Where P6 lets Cheryl out. MERGE: once selenostat.u05 exists, add its other end to `doors`:
-      //   { id: 'calavero.city.p6_door', name: 'Sluice arch', rect: [1216, 944, 32, 16],
-      //     hitRect: [1216, 932, 32, 28], to: 'selenostat.u05', spawn: 'from_p6', reach: [[1224, 968], [1240, 968]] },
-      // and in quarters/harbor.js leave calavero.city.sluice_arch only its id, sprite, x, y and
-      // `solid: false`, as the art under the door.
+      // Where P6 lets Cheryl out into the exposed sea-bed.
       spawns: { ...spawns, from_p6: { x: 1224, y: 984, facing: 'down' } },
       doors: [
         ...doors,
         {
           id: 'calavero.city.p4_door', name: 'Plinth hatch', verb: 'Climb into', rect: [1232, 624, 16, 16],
           hitRect: [1232, 616, 16, 24], to: 'selenostat.u03', spawn: 'from_p4', reach: [[1224, 632]],
+        },
+        {
+          id: 'calavero.city.p6_door', name: 'Sluice arch', rect: [1216, 944, 32, 16],
+          hitRect: [1216, 932, 32, 28], to: 'selenostat.u05', spawn: 'from_p6', reach: [[1224, 968], [1240, 968]],
         },
       ],
       entities: [

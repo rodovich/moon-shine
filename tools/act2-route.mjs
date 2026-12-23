@@ -108,8 +108,11 @@ export const SEGMENTS = {
     async play(player) {
       await visit(player, [
         [N + 'ferryman', 'ferryman'], [N + 'tavern_keeper', 'tavern-keeper'], [C + 'skiff_bella_fortuna', 'bella-fortuna'],
-        [N + 'fisherman', 'fisherman'], [C + 'tackle_box', 'tackle-box'], [C + 'sluice_arch', 'sluice-arch'],
+        [N + 'fisherman', 'fisherman'], [C + 'tackle_box', 'tackle-box'],
       ]);
+      await player.door(C + 'p6_door', 'selenostat.u05');
+      await player.shot('u05-from-p6');
+      await player.door('selenostat.u05.p6_door', CITY);
     },
   },
   lane: {

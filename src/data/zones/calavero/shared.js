@@ -292,12 +292,10 @@ export const scripts = {
   ],
 
   // --- Hooks into the underground, which names these from its side (docs/ACT-3.md section 9) ---
-  // Run after each surface beam locks. MERGE: once selenostat.act3.check_optical exists, this is
-  //   [{ run: 'selenostat.act3.check_optical' }]
-  'calavero.act3.check_optical': [],
-  // Run when Cheryl picks up the sluice pin. MERGE: once selenostat.note.sluice exists, this is
-  //   [{ note: 'selenostat.note.sluice' }]
-  'calavero.act3.note_sluice': [],
+  // Run after each surface beam locks.
+  'calavero.act3.check_optical': [{ run: 'selenostat.act3.check_optical' }],
+  // Run when Cheryl picks up the sluice pin.
+  'calavero.act3.note_sluice': [{ note: 'selenostat.note.sluice' }],
 
   // The post-Change chord, heard at the culvert or the cistern (PZL-302). Neither ever ends the
   // script that called it.

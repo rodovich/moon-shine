@@ -85,11 +85,8 @@ export const entities = [
 
 export const changedEntities = [
   {
-    // P6. It becomes a door to selenostat.u05 when that room lands: see the note in rooms/city.js.
-    id: 'calavero.city.sluice_arch', name: 'Sluice arch', sprite: 'drain_arch',
-    x: 1232, y: 952, footprint: [1216, 944, 32, 16], hitRect: [1216, 932, 32, 28],
-    reach: [tile(76, 60), tile(77, 60)], solid: true,
-    interact: 'calavero.sluice_arch.look', useAny: 'calavero.sluice_arch.look',
+    // P6 art under calavero.city.p6_door.
+    id: 'calavero.city.sluice_arch', sprite: 'drain_arch', x: 1232, y: 952, solid: false,
   },
   {
     id: 'calavero.city.skiff_bella_fortuna', name: 'Bella Fortuna', sprite: 'skiff',

@@ -7,7 +7,7 @@ import { createState } from '../src/engine/state.js';
 import { UI_LAYOUT } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, controlValue, createWorld, getFootprint, getRoom,
-  getVisibleEntities, isBodyFree, isInteractive, isSolidEntity, rectCenter,
+  getVisibleEntities, isBodyFree, isDoorOpen, isInteractive, isSolidEntity, rectCenter,
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
 import { createViewState, render } from '../src/gfx/renderer.js';
@@ -30,6 +30,7 @@ const allReleased = {
   'selenostat.u03_door_open': true,
   'selenostat.u04_u03_hatch_open': true,
   'selenostat.p3_pipefitter_open': true,
+  'selenostat.core_iris_open': true,
 };
 
 function layout(id, flags = {}, { phase = 'normal', spawn } = {}) {
@@ -79,14 +80,15 @@ test('U03 (34x26) and U04 (36x26) have exact dimensions and U04 sump drains in c
 for (const id of [U01, U02, U03, U04]) {
   for (const phase of ['normal', 'changed']) {
     test(`${id} (${phase}) connects every spawn to every visible target and open doorway`, () => {
-      const { room, grid, entities } = layout(id, allReleased, { phase });
+      const { room, state, grid, entities } = layout(id, allReleased, { phase });
       for (const [spawn, at] of Object.entries(room.spawns)) {
         assert.ok(isBodyFree(grid, ...feet(at)), `${id} ${phase} ${spawn}`);
         const failures = entities.filter(isInteractive)
           .filter((entity) => !reachable(grid, feet(at), entity))
           .map(({ id: eid }) => eid);
         assert.deepEqual(failures, [], `${id} ${phase} ${spawn}`);
-        for (const door of room.doors) {
+        // The ladder down to U05 is under water until the Change.
+        for (const door of room.doors.filter((door) => isDoorOpen(door, state, world))) {
           const to = rectCenter(door.rect);
           assert.deepEqual(pointAt(grid, feet(at), to), to, `${id} ${phase} ${spawn} -> ${door.id}`);
         }
@@ -294,7 +296,7 @@ test('PZL-204: blocked emergency lever names each missing interlock, then fires 
   d.state.flags['selenostat.act2_ballast_ready'] = true;
   d.state.flags['selenostat.u04_u03_hatch_open'] = true;
 
-  assert.match(walkThrough(d, U04 + '.u05_ladder'), /Flooded solid/);
+  assert.match(walkThrough(d, U04 + '.u05_door'), /Flooded solid/);
   const climax = walkThrough(d, U04 + '.emergency_lever');
   assert.match(climax, /DRY-DOCK CALIBRATION LOCKDOWN ACTIVE/);
   assert.equal(d.state.cityPhase, 'changed');
@@ -302,9 +304,12 @@ test('PZL-204: blocked emergency lever names each missing interlock, then fires 
   assert.equal(controlValue(d.state, world, 'selenostat.mirror_a'), 'lunar');
   assert.ok(d.state.notebook.some((n) => n.id === 'selenostat.note.dry_dock'));
 
-  // Post-Change diagnostic printer, drained U05 ladder frontier, and idempotent lever.
+  // Post-Change diagnostic printer, drained ladder to U05 and back, and idempotent lever.
   assert.match(walkThrough(d, U04 + '.diagnostic_printer'), /40 \/ 40 \/ 40 BAR/);
-  assert.match(walkThrough(d, U04 + '.u05_ladder'), /drained completely out of the Tidal Intake Siphon/);
+  walkThrough(d, U04 + '.u05_door');
+  assert.equal(d.state.currentRoom, 'selenostat.u05');
+  walkThrough(d, 'selenostat.u05.north_door');
+  assert.equal(d.state.currentRoom, U04);
   assert.match(walkThrough(d, U04 + '.emergency_lever'), /One accidental tide-drain per afternoon/);
 
   // Cross into U03 to confirm Mirror A locked on lunar track and Iris Door frontier text.
