@@ -16,22 +16,27 @@ test('index.html uses relative URLs that exist, so it works under /moon-shine/',
   }
 });
 
-test('main.js boots, scales by whole device pixels, and draws a frame', async () => {
+test('main.js boots, scales by whole device pixels, renders title, and starts Act 0', async () => {
   const frames = [];
-  const listeners = {};
+  const winListeners = {};
+  const canvasListeners = {};
+  const docListeners = {};
   let sized = null;
-  // A stand-in <canvas>: the shim's size is fixed, so accept only the expected assignment.
   const pixels = createPixelCanvas(384, 216);
   const canvas = {
     style: {},
     set width(w) { sized = [w]; },
     set height(h) { sized.push(h); },
     getContext: (type) => pixels.getContext(type),
+    addEventListener: (type, fn) => { canvasListeners[type] = fn; },
+    removeEventListener: (type) => { delete canvasListeners[type]; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 768, height: 432 }),
   };
   globalThis.document = {
+    hidden: false,
     getElementById: (id) => (html.includes(`id="${id}"`) ? canvas : null),
+    addEventListener: (type, fn) => { docListeners[type] = fn; },
     createElement: () => {
-      // Real canvases are sized by assignment after creation.
       let w, h, c;
       return {
         set width(v) { w = v; }, get width() { return w; },
@@ -45,7 +50,8 @@ test('main.js boots, scales by whole device pixels, and draws a frame', async ()
     innerWidth: 1000,
     innerHeight: 700,
     devicePixelRatio: 2,
-    addEventListener: (type, fn) => { listeners[type] = fn; },
+    addEventListener: (type, fn) => { winListeners[type] = fn; },
+    removeEventListener: (type) => { delete winListeners[type]; },
   };
   globalThis.requestAnimationFrame = (fn) => frames.push(fn);
 
@@ -55,10 +61,18 @@ test('main.js boots, scales by whole device pixels, and draws a frame', async ()
   assert.deepEqual([canvas.style.width, canvas.style.height], ['960px', '540px']);
 
   globalThis.window.innerWidth = 150; // smaller than 1x: shrink rather than overflow
-  listeners.resize();
+  winListeners.resize();
   assert.equal(canvas.style.width, '150px');
 
+  // Render first title frame.
   frames.shift()(1000);
   assert.equal(frames.length, 1, 'schedules the next frame');
   assert.ok(pixels.data.every((v, i) => i % 4 !== 3 || v === 255), 'the frame covers the canvas');
+  const titleSnapshot = Buffer.from(pixels.data);
+
+  // Press Enter to start Act 0 from the title screen and advance a frame.
+  winListeners.keydown({ code: 'Enter', repeat: false, preventDefault() {} });
+  frames.shift()(1020);
+  assert.equal(frames.length, 1);
+  assert.notEqual(Buffer.compare(titleSnapshot, Buffer.from(pixels.data)), 0, 'pressing Enter transitions from title to gameplay');
 });

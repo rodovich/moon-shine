@@ -149,7 +149,7 @@ export default {
     {
       id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box',
       x: 352, y: 216, reach: [[344, 200]], solid: true,
-      footprint: [336, 208, 32, 16], hitRect: [332, 194, 40, 30],
+      footprint: [336, 208, 32, 16], hitRect: [332, 201, 40, 23],
       sprite: 'garden_coldbox',
       spriteStates: [
         { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
