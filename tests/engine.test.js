@@ -1,0 +1,824 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createState, deserialize, random, serialize } from '../src/engine/state.js';
+import {
+  buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
+  isSolidCell, targetAt,
+} from '../src/engine/world.js';
+import { step } from '../src/engine/simulation.js';
+import {
+  createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
+} from '../src/engine/input.js';
+import {
+  END_CARD, UI_LAYOUT, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
+} from '../src/engine/ui-layout.js';
+import { measureText } from '../src/gfx/font.js';
+import { attachInput, toVirtual } from '../src/browser/input-dom.js';
+import { SAVE_KEY, createStorage } from '../src/browser/storage.js';
+import { createDriver } from './helpers/driver.js';
+import { testContent } from './helpers/fixture.js';
+
+const makeWorld = (change = () => {}) => {
+  const content = testContent();
+  change(content);
+  return createWorld(content);
+};
+const playState = (world, opts) => createState(world, { startMode: 'play', ...opts });
+const run = (state, world, intents, ticks) => {
+  const events = [];
+  for (let i = 0; i < ticks; i++) events.push(...step(state, world, intents));
+  return events;
+};
+const move = (x, y) => ({ move: { x, y } });
+const center = (r) => ({ click: { x: r.x + r.w / 2, y: r.y + r.h / 2 } });
+/** Place Cheryl directly. Unit tests of one mechanism only; playthroughs use the driver. */
+const place = (state, x, y, facing = 'down') => Object.assign(state.cheryl, { x, y, facing });
+
+// --- State ---------------------------------------------------------------------
+
+test('a new state is plain JSON and starts on the title', () => {
+  const world = makeWorld();
+  const state = createState(world, { seed: 5 });
+  assert.equal(state.mode, 'title');
+  assert.deepEqual(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+  assert.deepEqual(state.notebook, [{ id: 'lab.note.drink', done: false }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+  assert.deepEqual(deserialize(serialize(state), world), state);
+  assert.throws(() => createState(world, { room: 'lab.missing' }), /Unknown start room/);
+});
+
+test('deserialize returns null for anything unusable', () => {
+  const world = makeWorld();
+  const good = playState(world);
+  const broken = (patch) => JSON.stringify({ ...good, ...patch });
+  const bad = [
+    null, undefined, 7, '', 'nonsense', 'null', '[]', '{}', '{"version":1}',
+    broken({ version: 99 }), broken({ version: 0 }), broken({ mode: 'fly' }), broken({ cheryl: { x: null, y: 1 } }),
+    broken({ cheryl: 'gone' }), broken({ inventory: [3] }), broken({ inventory: 'x' }), broken({ flags: [] }),
+    broken({ equippedItem: 'lab.key' }), broken({ mode: 'script' }), broken({ notebook: [null] }), broken({ rng: 'x' }),
+    broken({ path: 4 }), broken({ tweens: null }), broken({ cityPhase: 'odd' }),
+  ];
+  for (const text of bad) assert.equal(deserialize(text), null, String(text));
+  assert.ok(deserialize(broken({ currentRoom: 'lab.demolished' })), 'fine without a world to check');
+  assert.equal(deserialize(broken({ currentRoom: 'lab.demolished' }), world), null);
+  assert.equal(deserialize(broken({ inventory: ['lab.removed'] }), world), null);
+});
+
+test('deserialize fills in fields that older saves lack', () => {
+  const world = makeWorld();
+  const { tweens, movers, ...old } = playState(world);
+  delete old.ui.nav;
+  assert.deepEqual(deserialize(JSON.stringify(old), world), playState(world));
+});
+
+test('random is seeded, stored in the state, and evenly spread', () => {
+  const a = { rng: 42 };
+  const b = { rng: 42 };
+  const values = Array.from({ length: 1000 }, () => random(a));
+  assert.deepEqual(Array.from({ length: 1000 }, () => random(b)), values);
+  assert.ok(values.every((v) => v >= 0 && v < 1));
+  assert.ok(Math.abs(values.reduce((s, v) => s + v) / 1000 - 0.5) < 0.05);
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
+});
+
+test('the engine never names browser globals, clocks or Math.random', () => {
+  const dir = new URL('../src/engine/', import.meta.url);
+  for (const file of readdirSync(dir)) {
+    const code = readFileSync(new URL(file, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    const banned = /\b(window|document|localStorage|AudioContext|requestAnimationFrame|setTimeout|Date|performance)\b|Math\.random/;
+    assert.doesNotMatch(code, banned, file);
+  }
+});
+
+// --- World ---------------------------------------------------------------------
+
+test('conditions cover every form and reject unknown ones', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  state.flags['lab.a'] = true;
+  state.flags['lab.n'] = 2;
+  state.inventory.push('lab.key');
+  const check = (cond) => evaluateCondition(cond, state, world);
+  for (const cond of [
+    undefined, { flag: 'lab.a' }, { flag: 'lab.n', equals: 2 }, { flag: 'lab.none', equals: false }, { item: 'lab.key' },
+    { phase: 'normal' }, { room: 'lab.yard' }, { control: 'lab.dial', equals: 'left' },
+    { all: [{ flag: 'lab.a' }, { item: 'lab.key' }] }, { any: [{ flag: 'x' }, { flag: 'lab.a' }] }, { not: { flag: 'x' } },
+  ]) assert.equal(check(cond), true, JSON.stringify(cond));
+  for (const cond of [{ flag: 'x' }, { item: 'lab.can' }, { phase: 'saved' }, { room: 'lab.hall' }, { any: [] }]) {
+    assert.equal(check(cond), false, JSON.stringify(cond));
+  }
+  for (const cond of [{}, { flagg: 'x' }, { flag: 'x', item: 'y' }, { control: 'lab.dial' }, { control: 'none', equals: 1 },
+    { item: 'x', equals: 1 }, { not: { nope: 1 } }]) assert.throws(() => check(cond), JSON.stringify(cond));
+});
+
+test('rooms resolve phase variants; duplicate and unknown ids throw', () => {
+  const world = makeWorld();
+  assert.equal(getRoom(world, 'lab.yard', 'normal').music, 'music.yard');
+  assert.equal(getRoom(world, 'lab.yard', 'changed').music, 'music.uneasy');
+  assert.equal(getRoom(world, 'lab.yard', 'changed').name, 'The Yard');
+  assert.throws(() => getRoom(world, 'lab.nowhere'), /Unknown room/);
+  assert.throws(() => createWorld({ rooms: [{ id: 'a' }, { id: 'a' }] }), /Duplicate room id/);
+});
+
+test('entities follow when, sprite states and npc overrides', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const find = (id, roomId = 'lab.yard') =>
+    getVisibleEntities(getRoom(world, roomId), state, world).find((e) => e.id === id);
+  assert.equal(find('lab.yard.basin').sprite, 'basin');
+  state.flags['lab.plugged'] = true;
+  assert.equal(find('lab.yard.basin').sprite, 'basin_plugged');
+  state.flags['lab.basin_filled'] = true;
+  assert.equal(find('lab.yard.basin').sprite, 'basin_full', 'the first match wins');
+  state.flags['lab.got_can'] = true;
+  assert.equal(find('lab.yard.can'), undefined);
+
+  assert.ok(find('lab.pat', 'lab.hall'));
+  state.npcStates['lab.pat'] = { room: 'lab.yard', x: 100, y: 200 };
+  assert.equal(find('lab.pat', 'lab.hall'), undefined);
+  assert.equal(find('lab.pat').x, 100);
+  state.npcStates['lab.pat'].hidden = true;
+  assert.equal(find('lab.pat'), undefined);
+});
+
+test('item descriptions follow state', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  assert.equal(getItem(world, 'lab.can', state).look, 'Empty.');
+  state.flags['lab.can_full'] = true;
+  assert.equal(getItem(world, 'lab.can', state).look, 'Full of water.');
+});
+
+test('the collision grid combines tiles, quarter tiles, solid entities and doors', () => {
+  const world = makeWorld((c) => {
+    c.rooms['lab.yard'].ground[1] = '#==........................#.#';
+  });
+  const state = playState(world);
+  const grid = () => buildCollisionGrid(getRoom(world, 'lab.yard'), state, world);
+  const tileCells = (c, r) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => isSolidCell(grid(), c * 2 + x, r * 2 + y));
+  assert.deepEqual([grid().cols, grid().rows], [60, 36]);
+  assert.deepEqual(tileCells(0, 0), [true, true, true, true]);
+  assert.deepEqual(tileCells(1, 1), [true, true, false, false], 'a quarter-solid tile');
+  assert.deepEqual(tileCells(4, 8), [true, true, true, true], 'a solid prop blocks its anchor tile');
+  assert.deepEqual([tileCells(21, 12), tileCells(22, 12)].flat(), Array(8).fill(true), 'a wide prop blocks both');
+  assert.deepEqual(tileCells(8, 12), Array(4).fill(false), 'a pickup blocks nothing');
+  assert.deepEqual(tileCells(20, 17), Array(4).fill(true), 'a shut door');
+  state.flags['lab.hall_open'] = true;
+  assert.deepEqual(tileCells(20, 17), Array(4).fill(false), 'an open door in a wall');
+  assert.ok(isSolidCell(grid(), -1, 0));
+
+  const typo = makeWorld((c) => { c.rooms['lab.yard'].legend['.'] = 'flor'; });
+  assert.throws(() => buildCollisionGrid(getRoom(typo, 'lab.yard'), playState(typo), typo), /flor/);
+});
+
+test('the camera follows Cheryl, clamps, centres small rooms and obeys an override', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  place(state, 20, 20);
+  assert.deepEqual(cameraFor(state, world), { x: 0, y: 0 });
+  place(state, 240.5, 140);
+  assert.deepEqual(cameraFor(state, world), { x: 49, y: 32 });
+  place(state, 470, 270);
+  assert.deepEqual(cameraFor(state, world), { x: 96, y: 72 });
+  state.camera = { x: 192, y: 108 };
+  assert.deepEqual(cameraFor(state, world), { x: 0, y: 0 });
+  state.camera = null;
+  state.currentRoom = 'lab.hall';
+  assert.deepEqual(cameraFor(state, world), { x: -112, y: -68 });
+});
+
+// --- Input ---------------------------------------------------------------------
+
+test('keys become intents; presses fire once and held directions persist', () => {
+  const input = createInput();
+  assert.deepEqual(keyDown(input, { code: 'KeyZ' }), { handled: true, mute: false });
+  keyDown(input, { code: 'KeyD' });
+  keyDown(input, { code: 'ArrowUp' });
+  let intents = takeIntents(input);
+  assert.deepEqual([intents.interact, intents.move], [true, { x: 1, y: -1 }]);
+  keyDown(input, { code: 'KeyZ', repeat: true });
+  keyUp(input, 'ArrowUp');
+  intents = takeIntents(input);
+  assert.deepEqual([intents.interact, intents.move], [false, { x: 1, y: 0 }]);
+  releaseKeys(input);
+  assert.deepEqual(takeIntents(input).move, { x: 0, y: 0 });
+
+  keyDown(input, { code: 'KeyA' });
+  keyUp(input, 'KeyA');
+  assert.equal(takeIntents(input).move.x, -1, 'a tap between ticks is not lost');
+  assert.equal(takeIntents(input).move.x, 0);
+
+  const buttons = { Space: 'interact', Enter: 'interact', KeyX: 'inventory', KeyI: 'inventory', Tab: 'inventory',
+    KeyN: 'notebook', KeyH: 'help', Escape: 'cancel' };
+  for (const [code, name] of Object.entries(buttons)) {
+    keyDown(input, { code });
+    assert.equal(takeIntents(input)[name], true, code);
+  }
+});
+
+test('browser shortcuts pass through and mute never becomes an intent', () => {
+  const input = createInput();
+  keyDown(input, { code: 'KeyD' });
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    assert.deepEqual(keyDown(input, { code: 'KeyN', [modifier]: true }), { handled: false, mute: false });
+  }
+  assert.equal(takeIntents(input).notebook, false);
+  assert.equal(takeIntents(input).move.x, 0, 'a shortcut releases held keys');
+  assert.equal(keyDown(input, { code: 'KeyQ' }).handled, false);
+  assert.deepEqual(keyDown(input, { code: 'KeyM' }), { handled: true, mute: true });
+  assert.deepEqual(keyDown(input, { code: 'KeyM', repeat: true }), { handled: true, mute: false });
+  assert.ok(!('mute' in takeIntents(input)));
+});
+
+test('clicks are delivered once and hover persists', () => {
+  const input = createInput();
+  pointerDown(input, 10, 20);
+  pointerMove(input, 30, 40);
+  assert.deepEqual(takeIntents(input).click, { x: 10, y: 20 });
+  const next = takeIntents(input);
+  assert.deepEqual([next.click, next.hover], [null, { x: 30, y: 40 }]);
+});
+
+test('DOM events map to virtual pixels and detach cleanly', () => {
+  const target = () => {
+    const listeners = new Map();
+    return {
+      listeners,
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+      fire(type, event) {
+        const e = { prevented: false, preventDefault() { this.prevented = true; }, ...event };
+        listeners.get(type)(e);
+        return e;
+      },
+    };
+  };
+  const win = target();
+  const canvas = Object.assign(target(), {
+    style: {}, getBoundingClientRect: () => ({ left: 100, top: 50, width: 768, height: 432 }),
+  });
+  const input = createInput();
+  const calls = [];
+  const detach = attachInput(input, { canvas, win, onMute: () => calls.push('mute'), onGesture: () => calls.push('gesture') });
+  assert.deepEqual(toVirtual(canvas, 100, 50), { x: 0, y: 0 });
+  assert.deepEqual(toVirtual(canvas, 867, 481), { x: 383, y: 215 });
+  assert.equal(toVirtual(canvas, 868, 60), null);
+
+  assert.equal(win.fire('keydown', { code: 'Tab' }).prevented, true);
+  assert.equal(win.fire('keydown', { code: 'KeyR', metaKey: true }).prevented, false);
+  canvas.fire('pointerdown', { clientX: 300, clientY: 250, button: 0, isPrimary: true });
+  canvas.fire('pointerdown', { clientX: 400, clientY: 250, button: 2, isPrimary: true });
+  const intents = takeIntents(input);
+  assert.deepEqual([intents.inventory, intents.click], [true, { x: 100, y: 100 }]);
+  assert.deepEqual(calls, ['gesture', 'gesture']);
+
+  const { mute } = UI_LAYOUT.hud;
+  canvas.fire('pointerdown', { clientX: 100 + (mute.x + 5) * 2, clientY: 50 + (mute.y + 5) * 2, button: 0 });
+  win.fire('keydown', { code: 'KeyM' });
+  assert.deepEqual(calls, ['gesture', 'gesture', 'gesture', 'mute', 'gesture', 'mute']);
+  assert.equal(takeIntents(input).click, null);
+
+  canvas.fire('pointermove', { clientX: 300, clientY: 250, pointerType: 'mouse' });
+  win.fire('keydown', { code: 'KeyD' });
+  win.fire('blur', {});
+  assert.deepEqual([takeIntents(input).move.x, takeIntents(input).hover], [0, null]);
+  detach();
+  assert.equal(win.listeners.size + canvas.listeners.size, 0);
+});
+
+// --- Storage -------------------------------------------------------------------
+
+test('storage keeps saves and settings, and survives being blocked or corrupt', () => {
+  const data = new Map();
+  const backend = {
+    getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k),
+  };
+  const storage = createStorage(backend);
+  assert.equal(storage.loadSave(), null);
+  assert.equal(storage.writeSave('abc'), true);
+  storage.writeSettings({ mute: true, volume: 0.25 });
+  assert.equal(data.get(SAVE_KEY), 'abc');
+  const reopened = createStorage(backend);
+  assert.equal(reopened.loadSave(), 'abc');
+  assert.deepEqual(reopened.loadSettings(), { mute: true, volume: 0.25 });
+  reopened.clearSave();
+  assert.equal(createStorage(backend).loadSave(), null);
+  data.set('moonshine.settings', '{oops');
+  assert.deepEqual(createStorage(backend).loadSettings(), { mute: false, volume: 0.8 });
+  data.set('moonshine.settings', '{"mute":"yes","volume":9}');
+  assert.deepEqual(createStorage(backend).loadSettings(), { mute: false, volume: 1 });
+
+  const refuse = () => { throw new Error('SecurityError'); };
+  const blocked = createStorage({ getItem: refuse, setItem: refuse, removeItem: refuse });
+  assert.equal(blocked.loadSave(), null);
+  assert.equal(blocked.writeSave('abc'), false);
+  assert.equal(blocked.loadSave(), 'abc', 'still available until reload');
+
+  const { window } = globalThis;
+  globalThis.window = Object.defineProperty({}, 'localStorage', { get: refuse });
+  try {
+    assert.equal(createStorage().loadSave(), null);
+  } finally {
+    globalThis.window = window;
+  }
+});
+
+// --- UI layout -----------------------------------------------------------------
+
+test('every button is on screen, big enough to touch, and clear of its neighbours', () => {
+  const state = { ui: { hasSave: true } };
+  const groups = [
+    Object.values(UI_LAYOUT.hud), titleButtons(state).map((b) => b.rect),
+    [...Object.values(UI_LAYOUT.inventory.buttons), ...Array.from({ length: 24 }, (_, i) => inventorySlotRect(i))],
+    Object.values(UI_LAYOUT.notebook.buttons), Object.values(UI_LAYOUT.help.buttons), [UI_LAYOUT.endCard.button],
+  ];
+  for (const group of groups) {
+    group.forEach((a, i) => {
+      assert.ok(a.w >= 20 && a.h >= 20, JSON.stringify(a));
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= 384 && a.y + a.h <= 216, JSON.stringify(a));
+      for (const b of group.slice(i + 1)) {
+        assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, JSON.stringify([a, b]));
+      }
+    });
+  }
+});
+
+test('hitTestUI names what is under a point in each mode', () => {
+  const world = makeWorld();
+  const state = createState(world, { hasSave: true });
+  const hit = (r) => hitTestUI(r.x + 2, r.y + 2, state, world);
+  assert.deepEqual(titleButtons(state).map((b) => hit(b.rect).id), ['start', 'continue', 'help']);
+  assert.equal(hit(UI_LAYOUT.hud.bag).area, 'outside', 'no HUD on the title');
+  assert.equal(hit(UI_LAYOUT.hud.mute).id, 'mute');
+
+  state.mode = 'play';
+  for (const id of ['bag', 'notebook', 'help', 'mute']) assert.equal(hit(UI_LAYOUT.hud[id]).id, id);
+  assert.equal(hit(UI_LAYOUT.hud.equipped), null, 'nothing selected, so the world gets the click');
+  assert.equal(hitTestUI(100, 100, state, world), null);
+  state.inventory.push('lab.key', 'lab.can');
+  state.equippedItem = 'lab.key';
+  assert.equal(hit(UI_LAYOUT.hud.equipped).id, 'equipped');
+
+  state.mode = 'inventory';
+  assert.deepEqual([hit(inventorySlotRect(1)).area, hit(inventorySlotRect(1)).id], ['slot', 'lab.can']);
+  assert.equal(hit(inventorySlotRect(2)).area, 'panel', 'an empty slot');
+  assert.deepEqual(['equip', 'combine', 'close'].map((id) => hit(UI_LAYOUT.inventory.buttons[id]).id), ['equip', 'combine', 'close']);
+  assert.equal(hitTestUI(5, 100, state, world).area, 'outside');
+
+  state.mode = 'play';
+  state.screen.overlay = END_CARD;
+  assert.equal(hitTestUI(5, 100, state, world).area, 'endCard');
+});
+
+test('text wraps by width without losing words', () => {
+  const text = 'The key is up on the high wire where the gulls cannot swallow it.';
+  const lines = wrapText(text, 100);
+  assert.ok(lines.length > 1 && lines.every((l) => measureText(l) <= 100));
+  assert.equal(lines.join(' '), text);
+});
+
+test('the notebook lists active leads before completed ones and scrolls', () => {
+  const world = makeWorld((c) => {
+    for (let i = 0; i < 20; i++) c.notes[`lab.note.n${i}`] = { text: `Lead number ${i}` };
+  });
+  const state = playState(world);
+  state.notebook[0].done = true;
+  state.notebook.push({ id: 'lab.note.key', done: false });
+  const rows = notebookLines(state, world).filter((r) => r.kind !== 'blank').map((r) => r.text);
+  assert.deepEqual(rows, ['Active Leads', 'There is a key somewhere.', 'Completed Leads', 'Find the bottle and have a quiet drink.']);
+  assert.equal(maxNoteScroll(state, world), 0);
+
+  for (let i = 0; i < 20; i++) state.notebook.push({ id: `lab.note.n${i}`, done: false });
+  step(state, world, { notebook: true });
+  run(state, world, move(0, 1), 600);
+  assert.equal(state.ui.noteScroll, maxNoteScroll(state, world));
+  step(state, world, center(UI_LAYOUT.notebook.buttons.up));
+  assert.equal(state.ui.noteScroll, maxNoteScroll(state, world) - 11);
+});
+
+// --- Title and menus --------------------------------------------------------------
+
+test('the title starts, continues and shows help by keyboard and by click', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const world = makeWorld();
+    const d = createDriver(world, { input, hasSave: true });
+    assert.equal(titleButtons(d.state)[d.state.ui.titleCursor].id, 'continue', 'a stray confirm keeps the save');
+    d.chooseTitle('help');
+    assert.equal(d.state.mode, 'help');
+    if (input === 'keyboard') d.press('cancel');
+    else d.clickRect(UI_LAYOUT.help.buttons.close);
+    assert.equal(d.state.mode, 'title');
+    d.start();
+    assert.deepEqual([d.state.mode, d.state.currentRoom], ['play', 'lab.yard']);
+    assert.ok(d.events.some((e) => e.type === 'music' && e.id === 'music.yard'));
+    assert.ok(deserialize(d.save, world));
+  }
+});
+
+test('a start script runs before control is given', () => {
+  const world = makeWorld((c) => {
+    c.start.script = 'lab.intro';
+    c.scripts['lab.intro'] = [{ say: 'Afternoon.' }];
+  });
+  const d = createDriver(world);
+  d.start();
+  assert.equal(d.state.mode, 'script');
+  assert.equal(d.save, null, 'not saved mid-script');
+  d.read();
+  assert.ok(d.save);
+});
+
+test('menus open, switch, toggle and close without moving Cheryl', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const { x, y } = state.cheryl;
+  step(state, world, { inventory: true });
+  step(state, world, { notebook: true });
+  assert.equal(state.mode, 'notebook');
+  step(state, world, center(UI_LAYOUT.hud.help));
+  assert.equal(state.mode, 'help');
+  run(state, world, move(1, 0), 10);
+  step(state, world, { help: true });
+  assert.equal(state.mode, 'play');
+  step(state, world, center(UI_LAYOUT.hud.bag));
+  step(state, world, { click: { x: 5, y: 100 } });
+  assert.equal(state.mode, 'play');
+  assert.deepEqual([state.cheryl.x, state.cheryl.y, state.path], [x, y, null]);
+});
+
+test('an item is selected and put away by keyboard and by click', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const world = makeWorld((c) => { c.start.inventory = ['lab.wire', 'lab.hook', 'lab.can']; });
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.equip('lab.can');
+    assert.deepEqual([d.state.mode, d.state.equippedItem], ['play', 'lab.can']);
+    if (input === 'keyboard') d.press('cancel');
+    else d.clickRect(UI_LAYOUT.hud.equipped);
+    assert.equal(d.state.equippedItem, null);
+  }
+});
+
+test('items combine in either order, and a bad pair is refused harmlessly', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    for (const [a, b] of [['lab.wire', 'lab.hook'], ['lab.hook', 'lab.wire']]) {
+      const world = makeWorld((c) => { c.start.inventory = ['lab.wire', 'lab.hook', 'lab.can']; });
+      const d = createDriver(world, { input, startMode: 'play' });
+      d.combine(a, 'lab.can');
+      assert.equal(d.read().length > 0, true);
+      assert.deepEqual(d.state.inventory, ['lab.wire', 'lab.hook', 'lab.can']);
+      d.combine(a, b);
+      assert.deepEqual(d.read(), ['A key, near enough.']);
+      assert.deepEqual(d.state.inventory, ['lab.can', 'lab.key']);
+    }
+  }
+});
+
+// --- Movement ------------------------------------------------------------------------
+
+test('Cheryl walks at the documented speeds', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  place(state, 300, 100);
+  run(state, world, move(1, 0), 10);
+  assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.facing, state.cheryl.moving], [315, 100, 'right', true]);
+  run(state, world, move(-1, 1), 10);
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [305, 110]);
+  step(state, world, {});
+  assert.deepEqual([state.cheryl.moving, state.cheryl.moveTicks], [false, 0]);
+  const steps = run(state, world, move(1, 0), 32).filter((e) => e.id === 'step_stone').length;
+  assert.equal(steps, 2);
+});
+
+test('she stops flush against walls and slides along them', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  place(state, 30, 201.5);
+  run(state, world, move(-1, 0), 20);
+  assert.deepEqual([state.cheryl.x, state.cheryl.moving], [20, false]);
+  run(state, world, move(-1, 1), 10);
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [20, 211.5]);
+});
+
+test('she is nudged around a corner of up to 4 px, and no farther', () => {
+  const world = makeWorld();
+  // The sign fills tile (4, 8): x 64-80, y 128-144. A body clears its bottom at y 148.
+  const state = playState(world);
+  place(state, 50, 144);
+  run(state, world, move(1, 0), 40);
+  assert.ok(state.cheryl.x > 84, 'got around');
+  assert.equal(state.cheryl.y, 148);
+  place(state, 50, 143);
+  run(state, world, move(1, 0), 40);
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [60, 143], 'stays put');
+});
+
+test('no input can push her into anything solid', () => {
+  const world = makeWorld();
+  const state = playState(world, { seed: 9 });
+  const dice = { rng: 3 };
+  const pick = (n) => Math.floor(random(dice) * n);
+  for (let i = 0; i < 400; i++) {
+    const intents = pick(3) === 0
+      ? { click: { x: pick(384), y: 30 + pick(186) } }
+      : move(pick(3) - 1, pick(3) - 1);
+    step(state, world, intents);
+    for (let t = pick(30); t >= 0; t--) {
+      step(state, world, intents.click ? {} : intents);
+      if (state.mode === 'script') step(state, world, { interact: true });
+      if (state.mode !== 'play' && state.mode !== 'script') step(state, world, { cancel: true });
+      const grid = buildCollisionGrid(getRoom(world, state.currentRoom), state, world);
+      assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), `free at ${state.cheryl.x},${state.cheryl.y}`);
+    }
+  }
+});
+
+test('clicking the ground walks there; a held direction cancels it', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const click = { x: 200, y: 150 };
+  const { x, y } = cameraFor(state, world);
+  step(state, world, { click });
+  assert.ok(state.path);
+  for (let i = 0; state.path; i++) {
+    assert.ok(i < 400);
+    step(state, world, {});
+  }
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [click.x + x, click.y + y]);
+  step(state, world, { click: { x: 60, y: 60 } });
+  step(state, world, move(0, 1));
+  assert.equal(state.path, null);
+});
+
+test('a path replans around a new obstacle and gives up rather than walking on the spot', () => {
+  const world = makeWorld((c) => {
+    c.npcs['lab.crate'] = { name: 'Crate', x: 0, y: 0, room: 'lab.hall', footprint: null, interact: 'lab.sign.look' };
+  });
+  const state = playState(world);
+  place(state, 200, 200);
+  step(state, world, { click: { x: 300, y: 150 } });
+  run(state, world, {}, 3);
+  const goal = state.path.goal;
+  state.npcStates['lab.crate'] = { room: 'lab.yard', x: 216, y: 200 };
+  for (let i = 0; state.path && i < 400; i++) step(state, world, {});
+  assert.equal(state.path, null);
+  const [gx, gy] = goal;
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [gx, gy]);
+});
+
+// --- Interaction ---------------------------------------------------------------------
+
+test('the prompt follows what is in reach and faced, and what is selected', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  place(state, 72, 152, 'up');
+  step(state, world, {});
+  assert.deepEqual([state.ui.focusTarget, state.ui.hoverTarget, state.ui.prompt], ['lab.yard.sign', 'lab.yard.sign', 'Examine sign']);
+  state.inventory.push('lab.key');
+  state.equippedItem = 'lab.key';
+  step(state, world, {});
+  assert.equal(state.ui.prompt, 'Use Key on sign');
+  place(state, 72, 152, 'down');
+  step(state, world, {});
+  assert.deepEqual([state.ui.focusTarget, state.ui.prompt], [null, null]);
+  // Hover highlights from afar, but is never needed.
+  const { x, y } = cameraFor(state, world);
+  step(state, world, { hover: { x: 136 - x, y: 200 - y } });
+  assert.deepEqual([state.ui.focusTarget, state.ui.hoverTarget], [null, 'lab.yard.plug']);
+});
+
+test('overlapping parts resolve to the one clicked, and nearby ground stays ground', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const id = (x, y) => targetAt(state, world, x, y)?.id ?? null;
+  assert.equal(id(232, 156), 'lab.yard.basin');
+  assert.equal(id(232, 172), 'lab.yard.drain');
+  assert.equal(id(232, 167), 'lab.yard.drain', 'the smaller part wins where they overlap');
+  assert.equal(id(232, 180), null);
+  assert.equal(id(220, 168), null);
+  assert.equal(id(360, 196), 'lab.yard.lock');
+  assert.equal(id(344, 200), 'lab.yard.box');
+});
+
+test('a click walks into reach, faces the target and interacts', () => {
+  const world = makeWorld();
+  const d = createDriver(world, { input: 'pointer', startMode: 'play' });
+  d.interact('lab.yard.drain');
+  const { cheryl } = d.state;
+  assert.deepEqual([cheryl.x, cheryl.y, cheryl.facing], [232, 184, 'up']);
+  assert.deepEqual(d.read(), ['An open drain.']);
+  d.interact('lab.yard.basin');
+  assert.deepEqual([cheryl.x, cheryl.y, cheryl.facing], [216, 168, 'right']);
+  assert.deepEqual(d.read(), ['A dry basin.']);
+});
+
+test('a failed use keeps everything; a successful one deselects', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const world = makeWorld((c) => { c.start.inventory = ['lab.key', 'lab.plug']; });
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.use('lab.key', 'lab.yard.sign');
+    const [line] = d.read();
+    assert.ok(line.length > 20, 'says something helpful');
+    assert.deepEqual([d.state.inventory, d.state.equippedItem, d.state.flags], [['lab.key', 'lab.plug'], 'lab.key', {}]);
+    d.use('lab.plug', 'lab.yard.basin'); // the basin passes it on to the drain
+    d.read();
+    assert.deepEqual([d.state.inventory, d.state.equippedItem], [['lab.key'], null]);
+    assert.equal(d.state.flags['lab.plugged'], true);
+  }
+});
+
+test('NPCs talk, refuse items by useAny, and offer choices to both inputs', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const world = makeWorld((c) => {
+      c.start = { room: 'lab.hall', spawn: 'south', inventory: ['lab.key'] };
+    });
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.use('lab.key', 'lab.pat');
+    assert.deepEqual(d.read(), ['No, thank you.']);
+    // The key is still selected, so put it away to talk.
+    if (input === 'keyboard') d.press('cancel');
+    else d.clickRect(UI_LAYOUT.hud.equipped);
+    d.interact('lab.pat');
+    d.choose('(Coffee)');
+    d.read();
+    assert.equal(d.state.flags['lab.drink'], 'coffee');
+    assert.equal(d.state.stats.talks, 1);
+  }
+});
+
+// --- Doors and triggers -----------------------------------------------------------------
+
+test('a shut door explains itself once per push; an open one works both ways', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const world = makeWorld();
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.interact('lab.yard.hall_door');
+    assert.deepEqual(d.read(), ['Locked.']);
+    assert.equal(d.state.currentRoom, 'lab.yard');
+    if (input === 'keyboard') {
+      const before = d.events.length;
+      for (let i = 0; i < 120; i++) d.tick({ ...move(0, 1), interact: d.state.mode === 'script' });
+      const ended = d.events.slice(before).filter((e) => e.type === 'save').length;
+      assert.deepEqual([d.state.mode, ended], ['play', 1], 'leaning on it does not repeat the line');
+      d.idle();
+    }
+
+    const open = makeWorld((c) => { delete c.rooms['lab.yard'].doors[0].when; });
+    const o = createDriver(open, { input, startMode: 'play' });
+    o.interact('lab.yard.hall_door');
+    assert.equal(o.state.currentRoom, 'lab.hall');
+    assert.equal(JSON.parse(o.save).currentRoom, 'lab.hall', 'autosaved on entry');
+    assert.equal(o.state.screen.fade > 0.9, true);
+    o.idle(20);
+    assert.equal(o.state.screen.fade, 0);
+    o.interact('lab.hall.yard_door');
+    assert.equal(o.state.currentRoom, 'lab.yard');
+    assert.deepEqual([o.state.cheryl.x, o.state.cheryl.y], [328, 248]);
+  }
+});
+
+test('a door to a room this build lacks stays shut', () => {
+  const world = makeWorld((c) => { Object.assign(c.rooms['lab.yard'].doors[0], { to: 'lab.later', when: undefined }); });
+  const d = createDriver(world, { startMode: 'play' });
+  d.interact('lab.yard.hall_door');
+  assert.deepEqual(d.read(), ['Locked.']);
+});
+
+test('arriving inside a doorway does not bounce back', () => {
+  const world = makeWorld((c) => { c.rooms['lab.hall'].spawns.south = { x: 88, y: 72, facing: 'up' }; });
+  const state = playState(world, { room: 'lab.yard' });
+  state.flags['lab.hall_open'] = true;
+  place(state, 328, 264);
+  for (let i = 0; state.currentRoom === 'lab.yard' && i < 30; i++) step(state, world, move(0, 1));
+  assert.equal(state.currentRoom, 'lab.hall');
+  run(state, world, move(0, 1), 5);
+  assert.equal(state.currentRoom, 'lab.hall');
+  run(state, world, move(0, -1), 20);
+  for (let i = 0; state.currentRoom === 'lab.hall' && i < 30; i++) step(state, world, move(0, 1));
+  assert.equal(state.currentRoom, 'lab.yard', 'works after stepping out');
+});
+
+test('a path that only crosses a doorway does not use it', () => {
+  const world = makeWorld((c) => {
+    const [door] = c.rooms['lab.yard'].doors;
+    Object.assign(door, { rect: [160, 128, 16, 112], when: undefined });
+  });
+  const state = playState(world);
+  place(state, 100, 184);
+  step(state, world, { click: { x: 210, y: 184 - cameraFor(state, world).y } });
+  assert.ok(state.path);
+  for (let i = 0; state.path && i < 200; i++) step(state, world, {});
+  assert.deepEqual([state.currentRoom, state.cheryl.x > 180], ['lab.yard', true]);
+});
+
+test('a trigger fires on entry, once if asked, and leaves no queued movement', () => {
+  const world = makeWorld();
+  const d = createDriver(world, { startMode: 'play' });
+  d.walkTo([30, 260]);
+  assert.deepEqual(d.read(), ['A corner.']);
+  assert.equal(d.state.path, null);
+  d.walkTo([120, 200]);
+  d.walkTo([30, 260]);
+  assert.equal(d.state.mode, 'play');
+
+  const again = makeWorld((c) => { c.rooms['lab.yard'].triggers[0].once = false; });
+  const r = createDriver(again, { startMode: 'play' });
+  for (let i = 0; i < 2; i++) {
+    r.walkTo([30, 260]);
+    assert.deepEqual(r.read(), ['A corner.']);
+    r.idle(30);
+    assert.equal(r.state.mode, 'play', 'standing in it does not repeat');
+    r.walkTo([120, 200]);
+  }
+});
+
+test('an NPC routine loops, and the NPC waits rather than walk through Cheryl', () => {
+  const world = makeWorld((c) => {
+    c.npcs['lab.pat'].routine = [{ to: [120, 40] }, { wait: 10 }, { to: [56, 40] }, { face: 'up' }];
+  });
+  const state = playState(world, { room: 'lab.hall', spawn: 'south' });
+  const pat = () => state.npcStates['lab.pat'];
+  run(state, world, {}, 70);
+  assert.equal(pat().x, 120);
+  run(state, world, {}, 60);
+  assert.ok(pat().x < 75, `on the way back at ${pat().x}`);
+  place(state, 88, 40);
+  run(state, world, {}, 900);
+  assert.ok(Math.abs(pat().x - 88) >= 8, 'kept its distance');
+  run(state, world, move(0, 1), 10);
+  assert.ok(state.cheryl.y > 40, 'she can always leave');
+});
+
+// --- Playthroughs ----------------------------------------------------------------------------
+
+/** Solve the test yard from the title to the end card using one kind of input. */
+function playThrough(world, input) {
+  const d = createDriver(world, { input, seed: 11 });
+  const act = (id) => { d.interact(id); return d.read(); };
+  const use = (item, id) => { d.use(item, id); return d.read(); };
+  d.start();
+  assert.deepEqual(act('lab.yard.box'), ['Still shut.']);
+  act('lab.yard.can');
+  act('lab.yard.plug');
+  assert.deepEqual(use('lab.can', 'lab.yard.drain'), ['The can is empty.']);
+  use('lab.can', 'lab.yard.tap');
+  assert.deepEqual(use('lab.can', 'lab.yard.basin'), ['It all ran out.']);
+  use('lab.plug', 'lab.yard.drain');
+  use('lab.can', 'lab.yard.tap');
+  assert.deepEqual(use('lab.can', 'lab.yard.basin'), ['It holds.']);
+  assert.ok(d.state.inventory.includes('lab.can'));
+  assert.deepEqual(use('lab.key', 'lab.yard.box'), ['Click.', 'The latch moved.']);
+  d.interact('lab.yard.box');
+  const saved = d.save;
+  // The driver has already spent one cutscene tick letting go of the key.
+  const from = d.state.tick - (input === 'keyboard' ? 1 : 0);
+  d.read();
+  assert.equal(d.state.tick - from, 60 + 60 + 180 + 30 + 60, 'the cutscene keeps exact time');
+  assert.notEqual(d.save, saved, 'saved when it ended, not during');
+  return d;
+}
+
+for (const input of ['keyboard', 'pointer']) {
+  test(`the test yard can be finished from the title by ${input} alone, and resumed`, () => {
+    const world = makeWorld((c) => { c.start.inventory = ['lab.key']; });
+    const d = playThrough(world, input);
+    assert.deepEqual([d.state.mode, d.state.screen.overlay], ['play', END_CARD]);
+    assert.ok(d.log.every((i) => (input === 'keyboard' ? !i.click : !i.move && !i.interact && !i.inventory && !i.cancel)));
+
+    const dismiss = () => (input === 'keyboard' ? d.press('interact') : d.click(200, 100));
+    dismiss();
+    assert.equal(d.state.mode, 'play', 'too soon to have been meant');
+    d.idle(40);
+    dismiss();
+    assert.equal(d.state.mode, 'title');
+    d.resume();
+    d.idle(1);
+    assert.equal(d.state.screen.overlay, END_CARD, 'the card comes from the saved flag');
+    d.idle(40);
+    dismiss();
+    d.start();
+    assert.deepEqual([d.state.mode, d.state.flags, d.state.inventory], ['play', {}, ['lab.key']]);
+  });
+}
+
+test('replaying the same intents gives the identical state every time', () => {
+  const world = makeWorld((c) => { c.start.inventory = ['lab.key']; });
+  for (const input of ['keyboard', 'pointer']) {
+    const d = playThrough(world, input);
+    const state = createState(world, { seed: 11 });
+    const events = d.log.flatMap((intents) => step(state, world, intents));
+    assert.equal(serialize(state), serialize(d.state));
+    assert.deepEqual(events, d.events);
+  }
+});
+
+test('saving and reloading between any two ticks changes nothing', () => {
+  const world = makeWorld((c) => { c.start.inventory = ['lab.key']; });
+  const d = playThrough(world, 'pointer');
+  let state = createState(world, { seed: 11 });
+  for (const intents of d.log) {
+    state = deserialize(serialize(state), world);
+    step(state, world, intents);
+  }
+  assert.equal(serialize(state), serialize(d.state));
+});

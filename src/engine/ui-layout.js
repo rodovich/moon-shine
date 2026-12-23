@@ -1,0 +1,197 @@
+// Every UI rectangle, in 384x216 virtual pixels. step() hit-tests against these and
+// gfx/ui.js draws from them, so what is drawn and what is clickable cannot disagree.
+import { VIEW_W, VIEW_H } from '../gfx/surface.js';
+import { measureText } from '../gfx/font.js';
+
+export { VIEW_W, VIEW_H };
+
+export const END_CARD = 'm1_end_card';
+
+const rect = (x, y, w, h) => Object.freeze({ x, y, w, h });
+const PANEL = rect(40, 30, 304, 180);
+
+export const UI_LAYOUT = Object.freeze({
+  title: Object.freeze({ y: 188, buttonW: 104, buttonH: 20, gap: 8 }),
+  hud: Object.freeze({
+    equipped: rect(262, 4, 22, 22), // shown only while an item is equipped; click to put it away
+    bag: rect(286, 4, 22, 22),
+    notebook: rect(310, 4, 22, 22),
+    help: rect(334, 4, 22, 22),
+    mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
+  }),
+  prompt: rect(92, 192, 200, 18),
+  dialog: Object.freeze({
+    box: rect(8, 144, 368, 66),
+    portrait: rect(16, 153, 48, 48),
+    name: rect(72, 131, 140, 14),
+    text: rect(74, 154, 288, 42),
+    lineHeight: 13,
+    lines: 3,
+    more: rect(360, 198, 8, 6),
+  }),
+  choice: Object.freeze({ x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 }),
+  inventory: Object.freeze({
+    panel: PANEL,
+    title: rect(56, 36, 272, 10),
+    columns: 8,
+    rows: 3,
+    slot: Object.freeze({ x: 64, y: 50, w: 26, h: 26, pitchX: 32, pitchY: 28 }),
+    description: rect(56, 134, 272, 44), // the name, then wrapped text
+    buttons: Object.freeze({
+      equip: rect(80, 184, 72, 20),
+      combine: rect(156, 184, 72, 20),
+      close: rect(232, 184, 72, 20),
+    }),
+  }),
+  notebook: Object.freeze({
+    panel: PANEL,
+    title: rect(56, 36, 272, 10),
+    list: rect(56, 50, 256, 130),
+    rows: 13,
+    rowH: 10,
+    indent: 12, // room for the tick mark
+    buttons: Object.freeze({
+      up: rect(318, 50, 20, 20),
+      down: rect(318, 160, 20, 20),
+      close: rect(156, 184, 72, 20),
+    }),
+  }),
+  help: Object.freeze({
+    panel: PANEL,
+    title: rect(56, 36, 272, 10),
+    body: rect(56, 50, 272, 130),
+    buttons: Object.freeze({ close: rect(156, 184, 72, 20) }),
+  }),
+  endCard: Object.freeze({
+    panel: rect(52, 68, 280, 80),
+    button: rect(122, 120, 140, 20),
+    hit: rect(0, 0, VIEW_W, VIEW_H), // any click counts
+  }),
+});
+
+export const contains = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+
+/** Break text into lines no wider than `width`, splitting only between words. */
+export function wrapText(text, width) {
+  const lines = [];
+  for (const paragraph of String(text).split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(' ')) {
+      const longer = line === '' ? word : `${line} ${word}`;
+      if (line !== '' && measureText(longer) > width) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = longer;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** Title menu entries in cursor order. */
+export function titleButtons(state) {
+  const { y, buttonW, buttonH, gap } = UI_LAYOUT.title;
+  const entries = state.ui.hasSave
+    ? [['start', 'New Game'], ['continue', 'Continue'], ['help', 'Help']]
+    : [['start', 'Start'], ['help', 'Help']];
+  const left = (VIEW_W - entries.length * (buttonW + gap) + gap) / 2;
+  return entries.map(([id, label], i) => ({ id, label, rect: rect(left + i * (buttonW + gap), y, buttonW, buttonH) }));
+}
+
+/** Columns needed for `count` choices; long lists such as digits do not fit in one. */
+export const choiceColumns = (count) => Math.max(1, Math.ceil(count / UI_LAYOUT.choice.maxRows));
+
+/** One rectangle per option of the active choice, filled across then down. */
+export function choiceRects(state) {
+  const count = state.script?.choice?.options.length ?? 0;
+  const { x, bottom, w, rowH, gap } = UI_LAYOUT.choice;
+  const columns = choiceColumns(count);
+  const colW = Math.floor((w - gap * (columns - 1)) / columns);
+  const top = bottom - Math.ceil(count / columns) * rowH;
+  return Array.from({ length: count }, (_, i) =>
+    rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * rowH, colW, rowH));
+}
+
+export function inventorySlotRect(i) {
+  const { slot, columns } = UI_LAYOUT.inventory;
+  return rect(slot.x + (i % columns) * slot.pitchX, slot.y + Math.floor(i / columns) * slot.pitchY, slot.w, slot.h);
+}
+
+/**
+ * Every row of the notebook, before scrolling by `ui.noteScroll`:
+ * `{ kind: 'heading' | 'note' | 'blank', text, id?, done?, first? }`. Newest leads come first.
+ */
+export function notebookLines(state, world) {
+  const { list, indent } = UI_LAYOUT.notebook;
+  const out = [];
+  for (const [heading, done] of [['Active Leads', false], ['Completed Leads', true]]) {
+    const notes = state.notebook.filter((n) => Boolean(n.done) === done).reverse();
+    if (done && notes.length === 0) continue;
+    if (out.length > 0) out.push({ kind: 'blank', text: '' });
+    out.push({ kind: 'heading', text: heading });
+    if (notes.length === 0) out.push({ kind: 'note', text: 'Nothing pressing. Enjoy it.', first: false, done: false });
+    for (const { id } of notes) {
+      const note = world.notes[id];
+      wrapText(note?.text ?? note?.title ?? id, list.w - indent)
+        .forEach((text, i) => out.push({ kind: 'note', id, done, text, first: i === 0 }));
+    }
+  }
+  return out;
+}
+
+export const maxNoteScroll = (state, world) =>
+  Math.max(0, notebookLines(state, world).length - UI_LAYOUT.notebook.rows);
+
+const hitButtons = (area, buttons, x, y) => {
+  const found = Object.entries(buttons).find(([, r]) => contains(r, x, y));
+  return found ? { area, id: found[0], rect: found[1] } : null;
+};
+
+const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode === 'help';
+
+/**
+ * What the UI has at a screen point: `{ area, id?, index?, rect? }`, or null when the
+ * click belongs to the world. Areas: 'hud', 'title', 'endCard', 'dialog', 'choice', 'slot',
+ * 'button', 'panel' (inert part of a menu) and 'outside' (closes a menu, advances dialog).
+ */
+export function hitTestUI(x, y, state, world) {
+  const { hud } = UI_LAYOUT;
+  // The speaker button works everywhere, so the glue can ask without special cases.
+  if (contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
+
+  if (state.mode === 'title') {
+    const index = titleButtons(state).findIndex((b) => contains(b.rect, x, y));
+    return index < 0 ? { area: 'outside' } : { area: 'title', index, ...titleButtons(state)[index] };
+  }
+
+  if (state.mode === 'script') {
+    const rects = choiceRects(state);
+    const index = rects.findIndex((r) => contains(r, x, y));
+    if (index >= 0) return { area: 'choice', index, rect: rects[index] };
+    const { box } = UI_LAYOUT.dialog;
+    return state.script?.dialog && contains(box, x, y) ? { area: 'dialog', rect: box } : { area: 'outside' };
+  }
+
+  if (state.mode === 'play' && state.screen.overlay === END_CARD) {
+    return { area: 'endCard', id: 'return', rect: UI_LAYOUT.endCard.button };
+  }
+
+  if (isMenuMode(state.mode)) {
+    const layout = UI_LAYOUT[state.mode];
+    const button = hitButtons('button', layout.buttons, x, y);
+    if (button) return button;
+    if (state.mode === 'inventory') {
+      const index = state.inventory.findIndex((_, i) => contains(inventorySlotRect(i), x, y));
+      if (index >= 0) return { area: 'slot', index, id: state.inventory[index], rect: inventorySlotRect(index) };
+    }
+    if (contains(layout.panel, x, y)) return { area: 'panel', id: state.mode, rect: layout.panel };
+  }
+
+  // Help can be opened from the title, where there is no HUD behind it.
+  const hasHud = !isMenuMode(state.mode) || state.ui.returnMode !== 'title';
+  const button = hasHud ? hitButtons('hud', hud, x, y) : null;
+  if (button && (button.id !== 'equipped' || state.equippedItem !== null)) return button;
+  return isMenuMode(state.mode) ? { area: 'outside' } : null;
+}

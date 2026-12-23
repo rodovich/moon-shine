@@ -1,0 +1,525 @@
+// The script interpreter, and the effects scripts share with the simulation:
+// room changes, scripted walks and screen tweens. See docs/ARCHITECTURE.md section 7.
+//
+// `ctx` is `{ state, world, events }` throughout. All progress lives in `state`:
+//   script.stack    frames of { id, at }, where `at` is a path of keys into the script
+//   script.wait     what the script is waiting for, or null
+//   script.dialog   the line on screen
+//   script.choice   the open choice
+import {
+  buildCollisionGrid, clampFocus, controlValue, currentRoom, evaluateCondition, findEntity, getItem,
+  getRoom, inRect, isNpc, isSolidEntity, BODY,
+} from './world.js';
+import { findPath, walkToward } from './pathfinding.js';
+import { UI_LAYOUT, choiceColumns, hitTestUI, wrapText } from './ui-layout.js';
+
+export const WALK_SPEED = 1.5;
+const NPC_SPEED = 1;
+const STEP_TICKS = 16; // ticks of walking per footstep
+const BLIP_CHARS = 4; // characters per dialog blip
+const MAX_INSTANT_STEPS = 1000;
+
+export const sfx = (ctx, id) => ctx.events.push({ type: 'sfx', id });
+
+// --- Actors --------------------------------------------------------------------
+
+/** Move an actor or change its look. Cheryl keeps her own record; others are overrides. */
+function patchActor(state, id, patch) {
+  if (id === 'cheryl') Object.assign(state.cheryl, patch);
+  else state.npcStates[id] = { ...state.npcStates[id], ...patch };
+}
+
+/** Count one tick of Cheryl walking. */
+export function markWalking(ctx) {
+  const { cheryl, stats } = ctx.state;
+  cheryl.moving = true;
+  cheryl.moveTicks++;
+  if (cheryl.moveTicks % STEP_TICKS === 0) {
+    stats.steps++;
+    sfx(ctx, 'step_stone');
+  }
+}
+
+export function markStanding(cheryl) {
+  cheryl.moving = false;
+  cheryl.moveTicks = 0;
+}
+
+/** Put Cheryl at a spawn. Doors she arrives in stay quiet until she steps out of them. */
+export function changeRoom(ctx, to, spawnName) {
+  const { state, world, events } = ctx;
+  const from = state.currentRoom;
+  const oldMusic = currentRoom(state, world).music;
+  const room = getRoom(world, to, state.cityPhase);
+  const spawn = room.spawns?.[spawnName];
+  if (!spawn) throw new Error(`Unknown spawn: ${to} ${spawnName}`);
+  state.currentRoom = to;
+  Object.assign(state.cheryl, { x: spawn.x, y: spawn.y, facing: spawn.facing ?? state.cheryl.facing });
+  markStanding(state.cheryl);
+  state.path = null;
+  // Finish walks in the room being left; nobody is there to see them.
+  for (const [id, mover] of Object.entries(state.movers)) {
+    if (id !== 'cheryl') patchActor(state, id, { x: mover.to[0], y: mover.to[1], moving: false });
+  }
+  state.movers = {};
+  state.camera = null;
+  state.tweens = state.tweens.filter((t) => t.kind !== 'camera');
+  state.insideTriggers = [];
+  state.doorLatch = (room.doors ?? []).find((d) => inRect(d.rect, spawn.x, spawn.y))?.id ?? null;
+  events.push({ type: 'room', from, to });
+  if (room.music !== oldMusic) events.push({ type: 'music', id: room.music ?? null });
+}
+
+/** Send an actor walking. The time limit guarantees that it arrives. */
+export function startWalk(ctx, id, to, { speed, ticks, dir } = {}) {
+  const { state, world } = ctx;
+  const actor = id === 'cheryl' ? state.cheryl : findEntity(state, world, id);
+  if (!actor) {
+    // Not in this room (or not anywhere): no walk to see.
+    patchActor(state, id, { x: to[0], y: to[1] });
+    return;
+  }
+  const from = [actor.x, actor.y];
+  let points = findPath(buildCollisionGrid(currentRoom(state, world), state, world, id), from, to) ?? [];
+  const end = points.at(-1) ?? from;
+  // Scripts may send someone where walkers cannot go, such as through a wall gap.
+  if (end[0] !== to[0] || end[1] !== to[1]) points = [[...to]];
+  const pace = speed ?? (id === 'cheryl' ? WALK_SPEED : NPC_SPEED);
+  let length = 0;
+  [from, ...points].reduce((a, b) => {
+    length += Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
+    return b;
+  });
+  state.movers[id] = {
+    to: [...to], points, speed: pace, left: ticks ?? Math.ceil(length / pace) + 120, dir: dir ?? null,
+  };
+}
+
+function finishWalk(state, id) {
+  const { to, dir } = state.movers[id];
+  delete state.movers[id];
+  const patch = { x: to[0], y: to[1], moving: false, moveTicks: 0 };
+  if (dir) patch.facing = dir;
+  patchActor(state, id, patch);
+}
+
+const bodiesTouch = (a, b) => Math.abs(a.x - b.x) < BODY * 2 && Math.abs(a.y - b.y) < BODY * 2;
+
+/** Advance every scripted or routine walk by one tick. */
+export function updateMovers(ctx) {
+  const { state, world } = ctx;
+  for (const [id, mover] of Object.entries(state.movers)) {
+    const actor = id === 'cheryl' ? state.cheryl : findEntity(state, world, id);
+    if (!actor || mover.points.length === 0) {
+      finishWalk(state, id);
+      continue;
+    }
+    const next = walkToward({ facing: 'down', ...actor }, mover.points[0], mover.speed);
+    // NPCs give way to Cheryl. During play that has no time limit, so none can land on her.
+    const obstructed = (at) => id !== 'cheryl' && isSolidEntity(actor, world) && bodiesTouch(at, state.cheryl);
+    const timedOut = --mover.left <= 0;
+    if (timedOut && (state.mode === 'script' || !obstructed({ x: mover.to[0], y: mover.to[1] }))) {
+      finishWalk(state, id);
+      continue;
+    }
+    if (obstructed(next) && !bodiesTouch(actor, state.cheryl)) {
+      patchActor(state, id, { moving: false, moveTicks: 0 });
+      continue;
+    }
+    if (next.arrived) mover.points.shift();
+    patchActor(state, id, { x: next.x, y: next.y, facing: next.facing });
+    if (id === 'cheryl') markWalking(ctx);
+    else patchActor(state, id, { moving: true, moveTicks: (actor.moveTicks ?? 0) + 1 });
+    if (mover.points.length === 0) finishWalk(state, id);
+  }
+}
+
+// --- Screen effects ----------------------------------------------------------------
+
+function startTween(state, tween) {
+  state.tweens = state.tweens.filter((t) => t.kind !== tween.kind);
+  if (tween.ticks > 0) state.tweens.push({ ...tween, elapsed: 0 });
+}
+
+/** Change a screen level now, or over `ticks`. A timed shake holds, then stops. */
+export function setLevel(state, kind, level, ticks = 0) {
+  const from = state.screen[kind];
+  if (kind === 'shake' || ticks <= 0) state.screen[kind] = level;
+  startTween(state, kind === 'shake' ? { kind, from: level, to: level, end: 0, ticks } : { kind, from, to: level, end: level, ticks });
+}
+
+/** Pan to centre on a room point, or back to Cheryl for null. */
+function panCamera(ctx, to, ticks = 0) {
+  const { state, world } = ctx;
+  const room = currentRoom(state, world);
+  const at = state.camera ?? state.cheryl;
+  // Clamped at both ends, so no part of the pan is spent beyond the room's edge.
+  const from = clampFocus(room, at.x, at.y);
+  const target = to && clampFocus(room, to[0], to[1]);
+  state.camera = ticks > 0 ? from : target;
+  startTween(state, { kind: 'camera', from, to: target, ticks });
+}
+
+export function updateTweens(ctx) {
+  const { state, world } = ctx;
+  for (const tween of state.tweens) {
+    tween.elapsed++;
+    const done = tween.elapsed >= tween.ticks;
+    const t = tween.elapsed / tween.ticks;
+    if (tween.kind === 'camera') {
+      const to = tween.to ?? clampFocus(currentRoom(state, world), state.cheryl.x, state.cheryl.y);
+      const ease = t * t * (3 - 2 * t);
+      state.camera = done
+        ? tween.to
+        : { x: tween.from.x + (to.x - tween.from.x) * ease, y: tween.from.y + (to.y - tween.from.y) * ease };
+    } else {
+      state.screen[tween.kind] = done ? tween.end : tween.from + (tween.to - tween.from) * t;
+    }
+  }
+  state.tweens = state.tweens.filter((t) => t.elapsed < t.ticks);
+}
+
+// --- Dialog ---------------------------------------------------------------------------
+
+function openDialog(ctx, step) {
+  const { world } = ctx;
+  const { text, lines: perPage } = UI_LAYOUT.dialog;
+  const pages = [];
+  for (const passage of [].concat(step.say)) {
+    const lines = wrapText(passage, text.w);
+    for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+  }
+  const speaker = world.npcs[step.by];
+  const by = step.by ?? null;
+  const dialog = {
+    by,
+    name: by === null ? null : speaker?.name ?? (by === 'cheryl' ? 'Cheryl' : by),
+    portrait: step.portrait ?? speaker?.portrait ?? by ?? 'cheryl',
+    voice: speaker?.voice ?? 'cheryl',
+    pages, page: 0, lines: [], shown: 0, total: 0, done: false, more: false,
+  };
+  showPage(dialog, 0);
+  return dialog;
+}
+
+function showPage(dialog, page) {
+  dialog.page = page;
+  dialog.lines = dialog.pages[page];
+  dialog.total = dialog.lines.reduce((n, line) => n + line.length, 0);
+  dialog.more = page < dialog.pages.length - 1;
+  dialog.shown = 0;
+  dialog.done = dialog.total === 0;
+}
+
+function typeOn(ctx, dialog, count) {
+  if (dialog.done) return;
+  const before = dialog.shown;
+  dialog.shown = Math.min(dialog.total, before + count);
+  dialog.done = dialog.shown === dialog.total;
+  if (Math.floor(before / BLIP_CHARS) !== Math.floor(dialog.shown / BLIP_CHARS)) {
+    ctx.events.push({ type: 'blip', voice: dialog.voice });
+  }
+}
+
+// --- Steps -----------------------------------------------------------------------------
+
+/** Wait for a step's `ticks`, unless it is `async`. */
+const waitTicks = (step, ticks = step.ticks) => (ticks > 0 && !step.async ? { type: 'ticks', left: ticks } : null);
+
+const topFrame = (script) => script.stack[script.stack.length - 1];
+
+/** Enter the nested step list at `keys` below the current step, or skip the step if absent. */
+function enter(ctx, step, ...keys) {
+  const frame = topFrame(ctx.state.script);
+  const block = keys.reduce((node, key) => node?.[key], step);
+  if (block?.length > 0) frame.at = [...frame.at, ...keys, 0];
+  else frame.at[frame.at.length - 1]++;
+}
+
+/** Apply every update or none of them. Returns whether they were applied. */
+function writeControls(state, world, updates) {
+  const next = {};
+  for (const { id, value, delta } of updates) {
+    const old = controlValue(state, world, id);
+    if (Object.hasOwn(next, id)) throw new Error(`Control written twice: ${id}`);
+    next[id] = delta === undefined ? value : old + delta;
+    const { domain } = world.controls[id];
+    const allowed = Array.isArray(domain)
+      ? domain.includes(next[id])
+      : Number.isInteger(next[id]) && next[id] >= domain.min && next[id] <= domain.max;
+    if (!allowed) return false;
+  }
+  Object.assign(state.controls, next);
+  return true;
+}
+
+// Each handler applies a step and returns what to wait for, if anything. Those that
+// move the script position themselves are listed in BRANCHING.
+const STEPS = {
+  if(ctx, step) {
+    enter(ctx, step, evaluateCondition(step.if, ctx.state, ctx.world) ? 'then' : 'else');
+  },
+  choice(ctx, step) {
+    const { state, world } = ctx;
+    const options = step.choice
+      .map(({ text, when, cancel }, index) => ({ index, text, when, cancel: Boolean(cancel) }))
+      .filter(({ when }) => evaluateCondition(when, state, world))
+      .map(({ index, text, cancel }) => ({ index, text, cancel }));
+    if (options.length === 0) {
+      enter(ctx, step, 'nothing');
+      return null;
+    }
+    state.script.choice = { options, cursor: 0 };
+    return { type: 'choice' };
+  },
+  writeControls(ctx, step) {
+    const applied = writeControls(ctx.state, ctx.world, step.writeControls);
+    enter(ctx, step, applied ? 'then' : 'else');
+  },
+  say({ state, world, events }, step) {
+    state.script.dialog = openDialog({ state, world, events }, step);
+    return { type: 'say', left: step.ticks ?? null };
+  },
+  walk(ctx, step) {
+    startWalk(ctx, step.walk, step.to, step);
+    return step.async ? null : { type: 'walk', actor: step.walk };
+  },
+  anim({ state }, step) {
+    patchActor(state, step.anim, { anim: step.play ?? null, animTick: state.tick });
+    if (!state.script.anims.includes(step.anim)) state.script.anims.push(step.anim);
+    return waitTicks(step);
+  },
+  face({ state }, step) {
+    patchActor(state, step.face, { facing: step.dir });
+  },
+  npc({ state }, step) {
+    patchActor(state, step.npc, step.patch);
+    if ('x' in step.patch || 'y' in step.patch) delete state.movers[step.npc];
+  },
+  set({ state }, step) {
+    const value = step.value ?? true;
+    if (value === false) delete state.flags[step.set]; // absent means false
+    else state.flags[step.set] = value;
+  },
+  unset({ state }, step) {
+    delete state.flags[step.unset];
+  },
+  give({ state, world, events }, step) {
+    getItem(world, step.give, state); // throws for an unknown item
+    if (state.inventory.includes(step.give)) return;
+    state.inventory.push(step.give);
+    events.push({ type: 'give', id: step.give });
+  },
+  take({ state }, step) {
+    state.inventory = state.inventory.filter((id) => id !== step.take);
+    if (state.equippedItem === step.take) state.equippedItem = null;
+    state.ui.invCursor = Math.min(state.ui.invCursor, Math.max(0, state.inventory.length - 1));
+  },
+  note({ state, world, events }, step) {
+    if (!Object.hasOwn(world.notes, step.note)) throw new Error(`Unknown note: ${step.note}`);
+    if (state.notebook.some((n) => n.id === step.note)) return;
+    state.notebook.push({ id: step.note, done: false });
+    events.push({ type: 'note', id: step.note });
+  },
+  noteDone({ state, world, events }, step) {
+    if (!Object.hasOwn(world.notes, step.noteDone)) throw new Error(`Unknown note: ${step.noteDone}`);
+    const entry = state.notebook.find((n) => n.id === step.noteDone);
+    if (entry?.done) return;
+    // Solving something before hearing of it still records it, already ticked off.
+    if (entry) entry.done = true;
+    else state.notebook.push({ id: step.noteDone, done: true });
+    state.stats.puzzles++;
+    events.push({ type: 'noteDone', id: step.noteDone });
+  },
+  camera(ctx, step) {
+    panCamera(ctx, step.camera, step.ticks);
+    return waitTicks(step);
+  },
+  wait: (ctx, step) => waitTicks(step, step.wait),
+  fade({ state }, step) {
+    setLevel(state, 'fade', step.fade, step.ticks);
+    return waitTicks(step);
+  },
+  shake({ state }, step) {
+    setLevel(state, 'shake', step.shake, step.ticks);
+    return waitTicks(step);
+  },
+  wrongness({ state }, step) {
+    setLevel(state, 'wrongness', step.wrongness, step.ticks);
+    return waitTicks(step);
+  },
+  overlay({ state }, step) {
+    state.screen.overlay = step.overlay;
+    state.screen.overlayTick = 0;
+    return waitTicks(step);
+  },
+  sfx(ctx, step) {
+    sfx(ctx, step.sfx);
+  },
+  music({ events }, step) {
+    events.push({ type: 'music', id: step.music });
+  },
+  phase({ state, world, events }, step) {
+    const before = currentRoom(state, world).music;
+    state.cityPhase = step.phase;
+    events.push({ type: 'phase', id: step.phase });
+    const after = currentRoom(state, world).music;
+    if (after !== before) events.push({ type: 'music', id: after ?? null });
+  },
+  goto(ctx, step) {
+    changeRoom(ctx, step.goto, step.spawn);
+  },
+  run({ state, world }, step) {
+    pushFrame(state, world, step.run);
+  },
+  end({ state }) {
+    state.script.stack = [];
+  },
+};
+
+const BRANCHING = new Set(['if', 'choice', 'writeControls']);
+export const STEP_NAMES = Object.freeze(Object.keys(STEPS));
+
+// --- Running ----------------------------------------------------------------------------
+
+function pushFrame(state, world, id) {
+  if (!Object.hasOwn(world.scripts, id)) throw new Error(`Unknown script: ${id}`);
+  state.script.stack.push({ id, at: [0] });
+}
+
+/** Begin a script and run it up to its first wait. Queued movement is dropped. */
+export function startScript(ctx, id) {
+  const { state, world } = ctx;
+  state.mode = 'script';
+  state.path = null;
+  state.ui.combineWith = null;
+  markStanding(state.cheryl);
+  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [] };
+  pushFrame(state, world, id);
+  run(ctx);
+}
+
+/** Leave a finished nested list and step past the `if` or `choice` that held it. */
+function leaveBlock(at) {
+  at.pop();
+  while (typeof at.at(-1) === 'string') {
+    const key = at.pop();
+    // Paths look like [2, 'choice', 0, 'then', 1]: the option number is not a step.
+    if (key === 'then' && at.at(-2) === 'choice') at.pop();
+  }
+  at[at.length - 1]++;
+}
+
+function run(ctx) {
+  const { state, world } = ctx;
+  const { script } = state;
+  script.wait = null;
+  for (let budget = MAX_INSTANT_STEPS; budget > 0; budget--) {
+    const frame = topFrame(script);
+    if (!frame) {
+      finishScript(ctx);
+      return;
+    }
+    const block = frame.at.slice(0, -1).reduce((node, key) => node[key], world.scripts[frame.id]);
+    const step = block[frame.at.at(-1)];
+    if (step === undefined) {
+      if (frame.at.length === 1) script.stack.pop();
+      else leaveBlock(frame.at);
+      continue;
+    }
+    const name = STEP_NAMES.find((key) => key in step);
+    if (!name) throw new Error(`Unknown step in ${frame.id}: ${JSON.stringify(step)}`);
+    if (!BRANCHING.has(name)) frame.at[frame.at.length - 1]++;
+    const wait = STEPS[name](ctx, step);
+    if (wait) {
+      script.wait = wait;
+      // A line stays up behind the choice that answers it, but not through anything else.
+      if (wait.type !== 'say' && wait.type !== 'choice') script.dialog = null;
+      return;
+    }
+  }
+  throw new Error(`Script never waits or ends: ${topFrame(script)?.id}`);
+}
+
+function finishScript(ctx) {
+  const { state, events } = ctx;
+  for (const id of state.script.anims) patchActor(state, id, { anim: null });
+  if (state.movers.cheryl) finishWalk(state, 'cheryl');
+  state.script = null;
+  state.mode = 'play';
+  // A cutscene that forgot to clean up must not leave the screen black.
+  state.camera = null;
+  state.tweens = [];
+  Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+  events.push({ type: 'save' });
+}
+
+/** Advance the running script by one tick. `nav` is this tick's menu direction. */
+export function updateScript(ctx, intents, nav) {
+  const { state, world } = ctx;
+  const { script } = state;
+  const { wait } = script;
+  const hit = intents.click && hitTestUI(intents.click.x, intents.click.y, state, world);
+
+  if (wait?.type === 'ticks') {
+    if (--wait.left > 0) return;
+  } else if (wait?.type === 'walk') {
+    if (state.movers[wait.actor]) return;
+  } else if (wait?.type === 'say') {
+    if (!updateSay(ctx, intents.interact || hit?.area === 'dialog' || hit?.area === 'outside')) return;
+  } else if (wait?.type === 'choice') {
+    if (!updateChoice(ctx, intents, nav, hit)) return;
+  }
+  run(ctx);
+}
+
+/** Returns true when the line has been read. */
+function updateSay(ctx, confirm) {
+  const { dialog, wait } = ctx.state.script;
+  if (wait.left !== null) {
+    // Timed line: quick enough to be read, and not skippable, so the cutscene keeps time.
+    wait.left--;
+    typeOn(ctx, dialog, Math.max(1, Math.ceil(dialog.total / Math.max(1, wait.left))));
+    return wait.left <= 0;
+  }
+  if (!confirm) {
+    typeOn(ctx, dialog, 1);
+    return false;
+  }
+  if (!dialog.done) {
+    dialog.shown = dialog.total;
+    dialog.done = true;
+    return false;
+  }
+  if (!dialog.more) return true;
+  showPage(dialog, dialog.page + 1);
+  return false;
+}
+
+/** Returns true when an option has been chosen. */
+function updateChoice(ctx, intents, nav, hit) {
+  const { script } = ctx.state;
+  const { choice } = script;
+  const count = choice.options.length;
+  let picked = -1;
+  if (hit?.area === 'choice') picked = hit.index;
+  else if (intents.interact) picked = choice.cursor;
+  else if (intents.cancel) picked = choice.options.findIndex((o) => o.cancel);
+  if (picked < 0) {
+    const columns = choiceColumns(count);
+    const move = nav.y * columns + (columns > 1 ? nav.x : 0);
+    const next = columns > 1 ? choice.cursor + move : (choice.cursor + move + count) % count;
+    if (next !== choice.cursor && next >= 0 && next < count) {
+      choice.cursor = next;
+      sfx(ctx, 'ui_move');
+    }
+    return false;
+  }
+  sfx(ctx, 'ui_confirm');
+  const frame = topFrame(script);
+  const step = frame.at.reduce((node, key) => node[key], ctx.world.scripts[frame.id]);
+  enter(ctx, step, 'choice', choice.options[picked].index, 'then');
+  script.choice = null;
+  script.dialog = null;
+  return true;
+}

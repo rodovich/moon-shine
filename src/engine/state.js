@@ -1,0 +1,153 @@
+// GameState: one plain JSON object. See docs/ARCHITECTURE.md section 3.
+
+export const STATE_VERSION = 1;
+
+const MODES = ['title', 'play', 'script', 'inventory', 'notebook', 'help'];
+const PHASES = ['normal', 'changed', 'saved'];
+const FACINGS = ['up', 'down', 'left', 'right'];
+
+const defaultCheryl = () => ({
+  x: 0, y: 0, facing: 'down', moving: false, moveTicks: 0, anim: null, animTick: 0,
+});
+const defaultScreen = () => ({ fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+const defaultUi = () => ({
+  titleCursor: 0,
+  invCursor: 0,
+  invFocus: 'items', // 'items' | 'equip' | 'combine' | 'close'
+  combineWith: null, // first item of a combination in progress
+  noteScroll: 0,
+  hoverTarget: null, // entity or door to highlight
+  focusTarget: null, // entity or door the interact key would use now
+  prompt: null,
+  hasSave: false,
+  returnMode: 'play', // where closing help goes
+  nav: { x: 0, y: 0, ticks: 0 }, // held direction, for menu key repeat
+});
+
+const defaultState = () => ({
+  version: STATE_VERSION,
+  tick: 0,
+  rng: 1,
+  mode: 'title',
+  currentRoom: '',
+  cheryl: defaultCheryl(),
+  path: null,
+  inventory: [],
+  equippedItem: null,
+  flags: {},
+  controls: {},
+  notebook: [],
+  npcStates: {},
+  cityPhase: 'normal',
+  script: null,
+  camera: null, // cutscene focus: the room point the view centres on
+  screen: defaultScreen(),
+  tweens: [], // running screen and camera effects
+  movers: {}, // scripted and routine walks by actor id
+  doorLatch: null, // the door just used; it cannot fire again until Cheryl leaves it
+  insideTriggers: [],
+  ui: defaultUi(),
+  stats: { steps: 0, talks: 0, puzzles: 0 },
+});
+
+/**
+ * A fresh game. Options: `seed`, `startMode` (default 'title'), `room`, `spawn`, `hasSave`.
+ * With a save available the title cursor starts on Continue, so a stray confirm cannot overwrite it.
+ */
+export function createState(world, opts = {}) {
+  const start = world.start;
+  const currentRoom = opts.room ?? start.room;
+  const room = world.rooms[currentRoom];
+  if (!room) throw new Error(`Unknown start room: ${currentRoom}`);
+  const spawnName = opts.spawn ?? (currentRoom === start.room ? start.spawn : undefined) ?? Object.keys(room.spawns ?? {})[0];
+  const spawn = room.spawns?.[spawnName];
+  if (!spawn) throw new Error(`Unknown spawn: ${currentRoom} ${spawnName}`);
+
+  const state = defaultState();
+  state.rng = (opts.seed ?? 1) >>> 0;
+  state.mode = opts.startMode ?? 'title';
+  if (!MODES.includes(state.mode)) throw new Error(`Unknown mode: ${state.mode}`);
+  state.currentRoom = currentRoom;
+  state.cheryl.x = spawn.x;
+  state.cheryl.y = spawn.y;
+  state.cheryl.facing = spawn.facing ?? 'down';
+  state.inventory = [...(start.inventory ?? [])];
+  state.notebook = (start.notebook ?? []).map((id) => ({ id, done: false }));
+  state.ui.hasSave = Boolean(opts.hasSave);
+  state.ui.titleCursor = state.ui.hasSave ? 1 : 0;
+  return state;
+}
+
+export function serialize(state) {
+  return JSON.stringify(state);
+}
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+// Each entry upgrades a state from that version to the next.
+const MIGRATIONS = {};
+
+/**
+ * Parse a save. Returns null for anything unusable. Pass `world` to also reject
+ * saves that name rooms, items, notes or scripts this build does not have.
+ */
+export function deserialize(text, world = null) {
+  if (typeof text !== 'string') return null;
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(raw) || !Number.isInteger(raw.version) || raw.version < 1) return null;
+  while (raw.version < STATE_VERSION) {
+    const migrate = MIGRATIONS[raw.version];
+    if (!migrate) return null;
+    raw = migrate(raw);
+  }
+  if (raw.version !== STATE_VERSION) return null;
+
+  const base = defaultState();
+  const state = { ...base, ...raw };
+  for (const key of ['cheryl', 'screen', 'ui', 'stats']) {
+    if (raw[key] !== undefined && !isObject(raw[key])) return null;
+    state[key] = { ...base[key], ...raw[key] };
+  }
+  if (!isUsable(state)) return null;
+  if (world && !isKnownTo(state, world)) return null;
+  return state;
+}
+
+function isUsable(s) {
+  return MODES.includes(s.mode) && PHASES.includes(s.cityPhase) &&
+    Number.isInteger(s.tick) && s.tick >= 0 && Number.isInteger(s.rng) &&
+    typeof s.currentRoom === 'string' && s.currentRoom !== '' &&
+    Number.isFinite(s.cheryl.x) && Number.isFinite(s.cheryl.y) && FACINGS.includes(s.cheryl.facing) &&
+    isStrings(s.inventory) && isStrings(s.insideTriggers) &&
+    (s.equippedItem === null || s.inventory.includes(s.equippedItem)) &&
+    isObject(s.flags) && isObject(s.controls) && isObject(s.npcStates) && isObject(s.movers) &&
+    Object.values(s.npcStates).every(isObject) &&
+    Array.isArray(s.tweens) && s.tweens.every(isObject) &&
+    Array.isArray(s.notebook) && s.notebook.every((n) => isObject(n) && typeof n.id === 'string') &&
+    isObject(s.ui.nav) &&
+    (s.path === null || (isObject(s.path) && Array.isArray(s.path.points))) &&
+    (s.camera === null || (isObject(s.camera) && Number.isFinite(s.camera.x) && Number.isFinite(s.camera.y))) &&
+    (s.script === null ? s.mode !== 'script' : isObject(s.script) && Array.isArray(s.script.stack));
+}
+
+function isKnownTo(s, world) {
+  return Object.hasOwn(world.rooms, s.currentRoom) &&
+    s.inventory.every((id) => Object.hasOwn(world.items, id)) &&
+    s.notebook.every((n) => Object.hasOwn(world.notes, n.id)) &&
+    (s.script === null || s.script.stack.every((f) => Object.hasOwn(world.scripts, f.id)));
+}
+
+/** Advance the seeded generator (mulberry32) and return a number in [0, 1). */
+export function random(state) {
+  state.rng = (state.rng + 0x6d2b79f5) >>> 0;
+  let t = state.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+}
