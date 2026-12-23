@@ -166,6 +166,26 @@ export const INSTRUMENTS = {
     filter: { type: 'bandpass', base: 1600, track: 1.5, env: 2800, envTime: 0.22, q: 0.7 },
     env: { attack: 0.02, decay: 0.85, sustain: 0, release: 0 },
   },
+  detuned_accordion: {
+    gain: 0.15,
+    layers: [
+      { wave: 'reed', ratio: 1, gain: 0.48, detune: -18 },
+      { wave: 'reed', ratio: 1, gain: 0.48, detune: 17 },
+      { wave: 'hollow', ratio: 0.5, gain: 0.28, detune: -6 },
+    ],
+    filter: { type: 'lowpass', base: 640, track: 1.7, q: 0.55 },
+    env: { attack: 0.11, decay: 0.4, sustain: 0.78, release: 0.26 },
+  },
+  metallic_creak: {
+    gain: 0.2,
+    layers: [
+      { wave: 'brass', ratio: 1, gain: 0.55, detune: -14 },
+      { wave: 'hollow', ratio: 2.73, gain: 0.35, detune: 19, decay: 0.9 },
+      { wave: 'noise', ratio: 1, gain: 0.18, decay: 0.4 },
+    ],
+    filter: { type: 'bandpass', base: 420, track: 1.9, q: 3.2 },
+    env: { swell: true, attack: 0.45, decay: 0, sustain: 0, release: 0 },
+  },
 };
 
 /**
@@ -442,6 +462,181 @@ export const SFX = {
       { at: 0.15, wave: 'triangle', freq: 165, to: 165.8, dur: 2.2, gain: 0.12, attack: 0.8 },
       { at: 0.4, wave: 'sine', freq: 440, to: 443, dur: 1.8, gain: 0.04, attack: 0.7 },
       hiss(0.2, 1.9, 0.05, 'bandpass', 2400, 2000, 3, 0.8), // gravel on the move
+    ],
+  },
+
+  // Act 2 & Great City Change effects.
+  mirror_turn: {
+    echo: 0.3,
+    parts: [
+      ...[0, 0.055, 0.11].flatMap((at, i) => [
+        hiss(at, 0.025, 0.14, 'bandpass', 1800 + i * 250, 1500, 4),
+        { at, wave: 'pulse', freq: 920 + i * 110, dur: 0.03, gain: 0.06 },
+      ]),
+      hiss(0.17, 0.035, 0.2, 'bandpass', 2600, 1600, 3),
+      thud(0.17, 240, 0.07, 0.18),
+      { at: 0.19, wave: 'triangle', freq: 'A5', dur: 0.35, gain: 0.08 },
+      { at: 0.19, wave: 'sine', freq: 'E6', dur: 0.45, gain: 0.09 },
+      { at: 0.2, wave: 'sine', freq: 'B6', dur: 0.3, gain: 0.045 },
+    ],
+  },
+  beam_lock: {
+    echo: 0.55,
+    parts: [
+      { wave: 'triangle', freq: 'D4', dur: 1.35, gain: 0.14, attack: 0.18 },
+      { at: 0.04, wave: 'sine', freq: 'A4', dur: 1.26, gain: 0.11, attack: 0.2 },
+      { at: 0.04, wave: 'sine', freq: 442.5, dur: 1.26, gain: 0.07, attack: 0.22 },
+      hiss(0.15, 0.55, 0.07, 'bandpass', 2400, 4800, 3, 0.08),
+      ...chime(0.18, 'A5', 0.45, 0.16),
+      ...chime(0.28, 'D6', 0.7, 0.18),
+      { at: 0.32, wave: 'sine', freq: 'F#6', dur: 0.9, gain: 0.1 },
+      { at: 0.35, wave: 'sine', freq: 'A6', dur: 0.75, gain: 0.06 },
+    ],
+  },
+  card_slot: {
+    echo: 0.2,
+    parts: [
+      hiss(0, 0.18, 0.15, 'bandpass', 2200, 3900, 3.5, 0.02),
+      { wave: 'triangle', freq: 1620, to: 2180, dur: 0.16, gain: 0.05, attack: 0.015 },
+      hiss(0.19, 0.03, 0.26, 'highpass', 3000),
+      { at: 0.19, wave: 'pulse', freq: 1120, to: 880, dur: 0.07, gain: 0.12 },
+      thud(0.19, 260, 0.08, 0.22),
+      { at: 0.26, wave: 'pulse', freq: 1560, to: 1480, dur: 0.09, gain: 0.09 },
+      { at: 0.26, wave: 'sine', freq: 2340, dur: 0.22, gain: 0.05 },
+    ],
+  },
+  weight_clunk: {
+    echo: 0.25,
+    parts: [
+      thud(0, 115, 0.26, 0.58),
+      hiss(0, 0.06, 0.28, 'lowpass', 1400, 320),
+      { wave: 'triangle', freq: 392, to: 386, dur: 0.36, gain: 0.15 },
+      { wave: 'sine', freq: 784, to: 778, dur: 0.28, gain: 0.09 },
+      { wave: 'sine', freq: 1185, dur: 0.18, gain: 0.05 },
+      thud(0.2, 165, 0.12, 0.2),
+      { at: 0.2, wave: 'pulse', freq: 520, to: 490, dur: 0.08, gain: 0.07 },
+      hiss(0.2, 0.04, 0.12, 'bandpass', 1800, 1200, 2),
+    ],
+  },
+  capstan_turn: {
+    echo: 0.3,
+    parts: [
+      { wave: 'sawtooth', freq: 74, to: 96, dur: 1.1, gain: 0.16, attack: 0.18, filter: { type: 'lowpass', freq: 320, to: 640, q: 2.5 } },
+      ...[0.06, 0.3, 0.56, 0.82].flatMap((at, i) => [
+        thud(at, 130 + i * 10, 0.12, 0.32),
+        hiss(at, 0.045, 0.22, 'bandpass', 1600 + i * 140, 1100, 3),
+        { at, wave: 'pulse', freq: 340 + i * 28, to: 260, dur: 0.07, gain: 0.1 },
+      ]),
+      ...[[0.96, 2400], [1.05, 2900], [1.15, 2100]].map(([at, freq]) => (
+        hiss(at, 0.035, 0.16, 'bandpass', freq, freq * 0.85, 4))),
+      thud(1.18, 95, 0.3, 0.45),
+    ],
+  },
+  pier_bell: {
+    echo: 0.55,
+    parts: [
+      hiss(0, 0.035, 0.3, 'bandpass', 2800, 1400, 2),
+      thud(0, 220, 0.09, 0.25),
+      // Bronze harbor bell partials in D: hum, twin prime, minor-third tierce, quint, nominal, shimmer.
+      { wave: 'sine', freq: 147, dur: 2.1, gain: 0.16, attack: 0.01 },
+      { wave: 'triangle', freq: 293.7, dur: 1.95, gain: 0.22 },
+      { wave: 'sine', freq: 295.4, dur: 1.85, gain: 0.14 },
+      { wave: 'sine', freq: 349.2, dur: 1.45, gain: 0.12 },
+      { wave: 'sine', freq: 440, dur: 1.2, gain: 0.09 },
+      { wave: 'sine', freq: 587.3, dur: 1, gain: 0.1 },
+      { wave: 'sine', freq: 811, dur: 0.65, gain: 0.055 },
+      { wave: 'sine', freq: 1195, dur: 0.4, gain: 0.035 },
+    ],
+  },
+  awning_retract: {
+    echo: 0.15,
+    parts: [
+      hiss(0, 1.05, 0.18, 'bandpass', 650, 1700, 0.9, 0.08),
+      ...[0.04, 0.18, 0.32, 0.46, 0.6, 0.74].flatMap((at, i) => [
+        { at, wave: 'pulse', freq: 520 + i * 35, to: 380, dur: 0.04, gain: 0.08 },
+        hiss(at, 0.025, 0.13, 'bandpass', 2300 + i * 110, 1800, 3.5),
+      ]),
+      thud(0.94, 175, 0.14, 0.28),
+      hiss(0.96, 0.16, 0.16, 'lowpass', 1500, 420, 0.8, 0.01),
+    ],
+  },
+  alarm_klaxon: {
+    echo: 0.45,
+    parts: [
+      ...[0, 0.66].flatMap((at) => [
+        { at, wave: 'brass', freq: 220, to: 208, dur: 0.52, gain: 0.22, attack: 0.04, filter: { type: 'bandpass', freq: 680, to: 540, q: 1.8 } },
+        { at, wave: 'sawtooth', freq: 311, to: 296, dur: 0.52, gain: 0.14, attack: 0.05, filter: { type: 'lowpass', freq: 1100, to: 780, q: 2.2 } },
+        hiss(at, 0.54, 0.12, 'bandpass', 2400, 1500, 1.4, 0.03),
+        thud(at + 0.5, 160, 0.07, 0.18),
+      ]),
+    ],
+  },
+  counterweight_drop: {
+    echo: 0.7,
+    parts: [
+      hiss(0, 0.04, 0.34, 'highpass', 2100),
+      { wave: 'pulse', freq: 980, to: 440, dur: 0.08, gain: 0.14 },
+      { at: 0.06, wave: 'sawtooth', freq: 340, to: 52, dur: 0.88, gain: 0.18, attack: 0.06, filter: { type: 'lowpass', freq: 1400, to: 180, q: 2 } },
+      hiss(0.06, 0.88, 0.24, 'bandpass', 1900, 260, 1.1, 0.08),
+      { at: 0.94, wave: 'sine', freq: 68, to: 28, dur: 1.5, gain: 0.62, attack: 0.01 },
+      { at: 0.94, wave: 'sawtooth', freq: 86, to: 42, dur: 1.25, gain: 0.28, attack: 0.01, filter: { type: 'lowpass', freq: 520, to: 110, q: 2.5 } },
+      hiss(0.94, 0.32, 0.45, 'lowpass', 2200, 180, 0.7, 0.005),
+      { at: 0.95, wave: 'triangle', freq: 148, to: 142, dur: 1.15, gain: 0.16 },
+      { at: 0.95, wave: 'sine', freq: 415, to: 406, dur: 0.85, gain: 0.08 },
+      thud(1.38, 84, 0.32, 0.26),
+      hiss(1.38, 0.22, 0.16, 'bandpass', 950, 350, 1.5),
+      hiss(1.68, 0.35, 0.1, 'lowpass', 700, 220, 1, 0.05),
+    ],
+  },
+  harbor_drain: {
+    echo: 0.6,
+    parts: [
+      hiss(0, 2.7, 0.34, 'lowpass', 480, 1400, 1.2, 0.45),
+      hiss(0.35, 2.35, 0.28, 'bandpass', 2100, 320, 1.4, 0.25),
+      { at: 0.1, wave: 'sine', freq: 64, to: 36, dur: 2.5, gain: 0.36, attack: 0.5 },
+      { at: 0.15, wave: 'hollow', freq: 110, to: 62, dur: 2.4, gain: 0.18, attack: 0.55, filter: { type: 'lowpass', freq: 360, to: 140, q: 2 } },
+      hiss(0.55, 1.1, 0.16, 'bandpass', 1200, 480, 2.2, 0.2),
+      hiss(1.4, 1.2, 0.14, 'bandpass', 850, 260, 2, 0.2),
+      drop(2.15, 280, 0.12), drop(2.38, 220, 0.1), drop(2.56, 175, 0.09),
+    ],
+  },
+  printer_clatter: {
+    echo: 0.25,
+    parts: [
+      ...[0, 0.065, 0.13, 0.21, 0.27, 0.33, 0.43, 0.495, 0.56, 0.625].flatMap((at, i) => [
+        hiss(at, 0.022, 0.2, 'bandpass', 3200 + (i % 3) * 450, 1900, 3.5),
+        { at, wave: 'pulse', freq: 760 + (i % 4) * 95, to: 520, dur: 0.032, gain: 0.08 },
+      ]),
+      hiss(0.7, 0.14, 0.13, 'bandpass', 2100, 3400, 1.6, 0.02),
+      { at: 0.78, wave: 'sine', freq: 2093, dur: 0.36, gain: 0.08 },
+      { at: 0.78, wave: 'sine', freq: 4186, dur: 0.18, gain: 0.03 },
+    ],
+  },
+  archive_unlock: {
+    echo: 0.3,
+    parts: [
+      hiss(0, 0.09, 0.14, 'bandpass', 2400, 1600, 3),
+      { at: 0.04, wave: 'pulse', freq: 680, to: 590, dur: 0.06, gain: 0.09 },
+      hiss(0.14, 0.035, 0.2, 'bandpass', 2800),
+      thud(0.14, 210, 0.08, 0.24),
+      { at: 0.28, wave: 'sawtooth', freq: 135, to: 88, dur: 0.22, gain: 0.15, attack: 0.03, filter: { type: 'lowpass', freq: 620, to: 340, q: 2 } },
+      hiss(0.28, 0.14, 0.18, 'bandpass', 1500, 800, 1.8),
+      thud(0.48, 108, 0.32, 0.52),
+      hiss(0.48, 0.07, 0.26, 'lowpass', 1600, 420),
+      { at: 0.48, wave: 'sine', freq: 370, to: 364, dur: 0.45, gain: 0.07 },
+    ],
+  },
+  deadbolt_slide: {
+    echo: 0.3,
+    parts: [
+      hiss(0, 0.03, 0.18, 'bandpass', 2600),
+      { wave: 'pulse', freq: 540, to: 460, dur: 0.05, gain: 0.1 },
+      hiss(0.06, 0.36, 0.17, 'bandpass', 1200, 2300, 2.2, 0.04),
+      { at: 0.06, wave: 'triangle', freq: 280, to: 390, dur: 0.34, gain: 0.08, attack: 0.04 },
+      thud(0.41, 138, 0.22, 0.44),
+      hiss(0.41, 0.05, 0.24, 'bandpass', 2100, 1200, 2),
+      { at: 0.41, wave: 'sine', freq: 660, to: 652, dur: 0.38, gain: 0.075 },
+      { at: 0.41, wave: 'sine', freq: 1320, dur: 0.22, gain: 0.035 },
     ],
   },
 };
