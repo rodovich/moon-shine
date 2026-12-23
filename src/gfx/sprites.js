@@ -896,6 +896,110 @@ function paintCistern(ctx, P, frame) {
   }
 }
 
+/** The hatch art, from the cold-box's own corner. The box is drawn at (HATCH.x, HATCH.y) in the sprite. */
+const HATCH = { x: 18, y: 30, w: 76, h: 60, frames: 20 };
+const RISEN = 16; // frames of travel; the rest are the tray at the top, smoking gently
+
+/** Dispatch Hatch No. 0 bringing the bottle back: shutter, brass lid, cold mist, and up she comes. */
+function paintHatchRise(ctx, P, frame, bottle) {
+  const { x: ox, y: oy } = HATCH;
+  const b = brush(ctx, ox, oy);
+  const t = Math.min(1, frame / (RISEN - 1));
+  const ease = (from, to) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+  const [b0, b1, b2, b3] = P.brass;
+  const cx = 24;
+  const cy = 10;
+  ctx.save();
+  ctx.translate(ox, oy);
+  paintColdbox(ctx, P, 'shutter', 0);
+  ctx.restore();
+
+  // The slats run back to the left and leave the brass collar in its recess.
+  const slid = Math.round(ease(0, 0.22) * 32);
+  b('#0b1420', 36 - slid, 6, slid, 7);
+  if (slid > 26) {
+    disc(ctx, ox + cx, oy + cy, 14, 5, P.ink);
+    disc(ctx, ox + cx, oy + cy, 13, 4, (x, y) => (y < -2 || x < -9 ? b3 : x > 8 ? b1 : b2));
+    disc(ctx, ox + cx, oy + cy, 11, 3, '#07131c');
+    disc(ctx, ox + cx, oy + cy, 8, 2, '#1d7a91');
+    // The lid parts down the middle, a 0 on it.
+    const gap = Math.round(ease(0.2, 0.42) * 11);
+    disc(ctx, ox + cx, oy + cy, 11, 3, (x, y) => (Math.abs(x + 0.5) < gap ? null : y < -1 ? b3 : y > 1 ? b1 : b2));
+    if (gap < 3) { b(b0, cx - 2, cy - 2, 4, 4); b(b3, cx - 1, cy - 1, 2, 2); }
+  }
+
+  const mist = (list, alpha) => {
+    for (const [dx, dy, r] of list) {
+      disc(ctx, ox + cx + dx, oy + cy + dy, r + 1, Math.max(1, Math.round(r * 0.7)), (x, y) => (dither(x + 32, y + 32) < 0.55 ? `rgba(150,226,240,${alpha * 0.7})` : null));
+      disc(ctx, ox + cx + dx - 1, oy + cy + dy - 1, r, Math.max(1, Math.round(r * 0.55)), `rgba(214,250,255,${alpha})`);
+      disc(ctx, ox + cx + dx - 1, oy + cy + dy - 2, Math.max(1, r - 2), Math.max(1, Math.round(r * 0.3)), `rgba(255,255,255,${alpha})`);
+    }
+  };
+  // Puffs leave the rim in turn, roll outward and curl up at the ends.
+  const puffs = (front) => Array.from({ length: 10 }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const age = frame < RISEN ? (frame - 4 - i * 0.8) / 11 : ((frame - RISEN) / 4 + i * 0.3) % 1;
+    if (age <= 0 || age > 1 || (i % 4 < 2) !== front) return null;
+    const out = side * (6 + age * (front ? 22 : 17) + (i % 3));
+    const lift = front ? 3 - age * age * 7 : -2 - age * 12 - (i % 3) * 2;
+    return [Math.round(out), Math.round(lift), Math.max(1, Math.round((frame < RISEN ? 5 : 3) * Math.sin(Math.PI * (0.2 + age * 0.75))))];
+  }).filter(Boolean);
+  mist(puffs(false), 0.55);
+
+  // The tray on its piston, cut off by the collar until it clears it.
+  const up = Math.round(ease(0.32, 0.95) * 37);
+  if (up > 0) {
+    const tray = cy + 24 - up;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox + cx - 14, 0, 28, oy + cy + 2);
+    ctx.clip();
+    b(P.ink, cx - 4, tray, 8, 40); b(b1, cx - 3, tray, 6, 40); b(b3, cx - 2, tray, 1, 40);
+    disc(ctx, ox + cx, oy + tray + 1, 10, 4, P.ink);
+    disc(ctx, ox + cx, oy + tray + 1, 9, 3, b1);
+    disc(ctx, ox + cx, oy + tray, 9, 3, (x, y) => (y < -1 || x < -5 ? b3 : b2));
+    if (bottle) paintRisingBottle(brush(ctx, ox + cx, oy + tray), P.ink, frame);
+    ctx.restore();
+    // The front of the collar, over whatever is still inside it.
+    if (tray > cy - 4) disc(ctx, ox + cx, oy + cy, 13, 4, (x, y) => (y > 1 ? (x < -4 ? b3 : x > 6 ? b1 : b2) : null));
+  }
+  mist(puffs(true), 0.6);
+}
+
+/** Margo's 1974, furred with frost, a brass tag on its neck. (0, 0) is the middle of its foot. */
+function paintRisingBottle(b, ink, frame) {
+  b(ink, -5, -14, 11, 15);
+  b(ink, -4, -16, 9, 3);
+  b(ink, -3, -23, 6, 9);
+  b('#d96b43', -2, -24, 4, 3);
+  b('#f6a878', -2, -24, 2, 1);
+  b('#3fb873', -2, -21, 4, 6);
+  b('#3fb873', -3, -15, 7, 2);
+  b('#3fb873', -4, -13, 9, 13);
+  b('#1f7a4c', 3, -13, 2, 13);
+  b('#c8ffd8', -1, -21, 1, 6);
+  b('#a2f2c0', -4, -13, 2, 13);
+  b('#f4fffa', -4, -13, 1, 5);
+  for (const [x, y] of [[-2, -14], [1, -15], [3, -13], [-3, -1], [0, -2], [2, -1], [4, -3]]) b('#e6fff4', x, y); // frost
+  b('#fdf4dc', -4, -10, 9, 7);
+  b('#dfc394', 4, -10, 1, 7);
+  b('#a84228', -2, -8, 5, 1);
+  b('#43302f', -1, -6, 3, 1);
+  // The tag of 1866, on its string, turning a little as it comes.
+  b('#f0cc98', -2, -18, 5, 1);
+  b(ink, 4, -19, 8, 7);
+  b('#e6b24a', 5, -18, 6, 5);
+  b('#ffe9a0', 5, -18, 6, 1);
+  b('#8a5a22', 7, -16, 3, 1);
+  b('#8a5a22', 7, -14, 2, 1);
+  const glint = frame % 4;
+  if (glint === 1 || glint === 2) {
+    b('#ffffff', 10, -20, 1, 5);
+    b('#ffffff', 8, -18, 5, 1);
+    if (glint === 2) { b('#fff6d0', 10, -21, 1, 7); b('#fff6d0', 7, -18, 7, 1); }
+  }
+}
+
 /** Tommaso's Bakery warm sourdough oven counter with oversized rising loaves & steam. */
 function paintFlourShelf(ctx, P, frame) {
   const b = brush(ctx);
@@ -1148,28 +1252,112 @@ function paintFlagstone(ctx, P, muffled, frame) {
   }
 }
 
-/** Three tiny identical scruffy terriers! */
+// --- Terriers ----------------------------------------------------------------------
+// k ink, m coat, l light coat, d ears and saddle, w beard and socks, n nose, e eye, t tongue.
+// All of them look left, at the flagstone; the tail and the legs are drawn over these.
+const TERRIER_SIDE = [
+  '..kk.kk...........',
+  '.kddkddk..........',
+  '.kddmddmk.........',
+  '.kmmllmmmk........',
+  'kklemmmmmk........',
+  'nnllmmmddkkkkkkk..',
+  'kwllwmmddmdddddmk.',
+  '.kwwwlmmmmddddmmk.',
+  '..kwwkmmmmmdmmmmk.',
+  '...kkkwmmmmmmmmk..',
+  '.....kwwmmmmmmmmk.',
+  '.....kwlkllklmmmk.',
+];
+// The same dog with his ears folded over.
+const TERRIER_FLOPPY = [
+  '..................',
+  '...kkkkkk.........',
+  '..kmmmmddk........',
+  '.kmlmmmdddk.......',
+  'kklemmmdddk.......',
+  'nnllmmmkddkkkkkk..',
+  ...TERRIER_SIDE.slice(6),
+];
+const TERRIER_FRONT = [
+  '..kk.....kk..',
+  '.kddk...kddk.',
+  '.kddkkkkkddk.',
+  '.kdmmmlmmmdk.',
+  '..kmmmlmmmk..',
+  '..kmemlmemk..',
+  '.kmllnnnllmk.',
+  '.kwllnnnllwk.',
+  '..kwwwkwwwk..',
+  '..kkwtttwkk..',
+  '...kkwtwkk...',
+  '..kmmwwwmmk..',
+  '.kdmmwwwmmdk.',
+  '.kdmmlwlmmdk.',
+  '.kmmlklklmmk.',
+  '.kmlwkwkwlmk.',
+  '..kkkk.kkkk..',
+];
+const TERRIER_ASLEEP = [
+  '..kk.kk...........',
+  '.kddkddkkkkkkkk...',
+  '.kdmmmmdmmdddddk..',
+  'kklmmmmmddddddmmk.',
+  'nnlkkmmmkmmmdmmmmk',
+  'kwllwmmkmmmmmmmdmk',
+  '.kwwwwkwwkmmmkddmk',
+  '..kkkkkkkkkkkkkkk.',
+];
+const COATS = [
+  { m: '#a8683a', l: '#d69a5e', d: '#6e3e22', w: '#f2d6a4' }, // warm brown
+  { m: '#d8b27a', l: '#f2d8a4', d: '#a87a46', w: '#fff3d6' }, // tan
+  { m: '#8c7f74', l: '#b8aa9a', d: '#544a46', w: '#e6dccc' }, // grey-brown
+].map((coat) => ({ ...coat, k: '#261e24', n: '#1a1418', e: '#1a1418', t: '#e0705e' }));
+
+/** One terrier on his feet, with (x, y) his ground line's left end. */
+function paintTerrier(ctx, rows, coat, x, y, { step = 0, wag = 0 } = {}) {
+  const b = brush(ctx, x, y);
+  // Far legs, tail, body, near legs.
+  for (const lx of [8 - step, 12 + step]) { b(coat.k, lx - 1, -4, 4, 4); b(coat.d, lx, -4, 2, 3); }
+  const tip = [16, 18][wag];
+  b(coat.k, 14, -12, 4, 4);
+  b(coat.k, tip - 1, -15, 4, 5);
+  b(coat.m, 15, -11, 2, 3);
+  b(coat.m, tip, -14, 2, 4);
+  b(coat.l, tip, -14, 1, 2);
+  stamp(ctx, rows, coat, x, y - 15);
+  for (const lx of [6 + step, 14 - step]) { b(coat.k, lx - 1, -4, 4, 4); b(coat.m, lx, -4, 2, 2); b(coat.w, lx, -2, 2, 1); }
+}
+
+/** Three scruffy little terriers: one barks, one sits, one bounces. Later, two sleep and one keeps watch. */
 function paintTerriers(ctx, P, resting, frame) {
   const b = brush(ctx);
-  const pups = resting ? [[6, 12], [16, 13], [25, 11]] : [[6, 14], [17, 10], [26, 15]];
-  pups.forEach(([px, py], i) => {
-    const hop = !resting && ((frame + i) % 2 === 0) ? -2 : 0;
-    const y = py + hop;
-    // Scruffy tan-and-charcoal terrier silhouette
-    b(P.ink, px - 4, y - 4, 9, 7);
-    b('#8a684a', px - 3, y - 3, 7, 5);
-    b('#c9a67e', px - 2, y - 3, 4, 3);
-    // Pointy ears & wagging tail
-    b(P.ink, px - 4, y - 6, 2, 3);
-    b(P.ink, px - 1, y - 6, 2, 3);
-    b('#4a382c', px + 4, y - 5, 2, 3);
-    // Snout
-    b('#261e24', px - 3, y - 1, 1, 1);
-    if (!resting && (frame + i) % 3 === 0) {
-      // Bark exclamation tick!
-      b('#fffbe8', px - 5, y - 8, 2, 2);
+  const shade = (x, y, r) => disc(ctx, x, y, r, 2, P.shadow);
+  const [brown, tan, grey] = COATS;
+  const sitting = (coat, x, y, wag) => {
+    b(coat.k, x + (wag ? 11 : 10), y - 7, 5, 4);
+    b(coat.k, x + (wag ? 13 : 12), y - 9, 4, 4);
+    b(coat.m, x + 10, y - 6, wag ? 5 : 4, 2);
+    b(coat.l, x + (wag ? 14 : 13), y - 8, 2, 3);
+    stamp(ctx, TERRIER_FRONT, coat, x, y - 17);
+  };
+  if (resting) {
+    const breath = frame ? 1 : 0;
+    shade(13, 25, 9); shade(35, 26, 9);
+    sitting(tan, 17, 18, frame);
+    for (const [coat, x, y, flip] of [[grey, 4, 25, false], [brown, 26, 26, true]]) {
+      stamp(ctx, TERRIER_ASLEEP, coat, x, y - 8, flip);
+      b(coat.l, x + (flip ? 5 : 10), y - 7 + breath, 3, 1); // the ribs rise and fall
     }
-  });
+    return;
+  }
+  const beat = [0, 1, 0, 1][frame];
+  const hop = [0, 2, 3, 1][frame];
+  shade(12, 15, 9); shade(33, 18, 8); shade(18, 34, 9);
+  paintTerrier(ctx, TERRIER_SIDE, brown, 2, 15, { step: beat, wag: beat });
+  sitting(tan, 27, 18, 1 - beat);
+  paintTerrier(ctx, TERRIER_FLOPPY, grey, 8, 34 - hop, { step: hop > 1 ? 2 : 0, wag: 1 - beat });
+  if (beat) for (const [x, y, n] of [[0, 2, 2], [0, 5, 1], [2, 0, 1]]) b('#fffbe8', x, y, n, 1); // a yap
 }
 
 /** Bell-Tower heavy door (closed with DANGER WHALE sign vs open P2 brass chute). */
@@ -4036,57 +4224,139 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   }
 }
 
-/** 16x16 Coastal Cat sprite (4 facings x 4 frames: walk + idle sit/wash!). */
-function paintCat(ctx, fur, dir, frame) {
-  const flip = dir === 'right';
-  const facing = flip ? 'left' : dir;
-  const k = '#261e24';
-  const [c0, c1, c2] = fur;
-  const px = (color, x, y, w = 1, h = 1) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(flip ? 16 - x - w : x), Math.round(y), Math.round(w), Math.round(h));
-  };
+// --- Cats --------------------------------------------------------------------------
+// k ink, m coat, l light coat, d markings, w bib and socks, e eye, i ear and nose.
+// "l" on the back is a highlight and "d" the tabby bars, so a cat of one colour has quiet ones.
+const CAT_SIDE = [
+  '..k...k...............',
+  '.kik.kmk..............',
+  '.kmmkmmk..............',
+  '.kmdmdmmk.............',
+  'kmmmmmmdk.............',
+  'kmemmmmmkkkkkkkkkk....',
+  'kmkmmmddmlldlldlldk...',
+  'iwwmmmmmmmdmmdmmdmmk..',
+  'kwwwmmddmmdmmdmmdmmk..',
+  '.kkwwmmmmmdmmdmmdmmk..',
+  '...kkkwwmmmmmmmmmmmk..',
+  '.....kwwllllllmmmmmk..',
+  '.....kwwkkkkkkkmmmk...',
+];
+// Two tails, an S held high and the same one flicked over.
+const CAT_TAILS = [
+  ['...kkk', '..kmmk', '..kdkk', '..kmk.', '...kmk', '...kdk', '..kmmk', '.kmmk.'],
+  ['.kkk..', '.kmmk.', '.kkdk.', '..kmk.', '.kmmk.', '.kdk..', '.kmmk.', '.kmmk.'],
+];
+const CAT_FACE = [
+  '.k.......k.',
+  'kmk.....kmk',
+  'kimkkkkkmik',
+  'kimdmdmdmik',
+  'kmmdmdmdmmk',
+  'kmmmmdmmmmk',
+  'kmeemmmeemk',
+  'kmekmmmkemk',
+  'kdmwwiwwmdk',
+  '.kmwkwkwmk.',
+  '..kkwwwkk..',
+];
+const CAT_BLINK = [...CAT_FACE.slice(0, 6), 'kmmmmmmmmmk', 'kmkkmmmkkmk', ...CAT_FACE.slice(8)];
+const CAT_NAPE = [
+  '.k.......k.',
+  'kmk.....kmk',
+  'kmmkkkkkmmk',
+  'kmmmdmdmmmk',
+  'kmmmdmdmmmk',
+  'kmmmmdmmmmk',
+  'kddmmdmmddk',
+  'kmmmmdmmmmk',
+  'kddmmdmmddk',
+  '.kmmmdmmmk.',
+  '..kkkkkkk..',
+];
+const CAT_SIT_FRONT = [
+  '..kmwwwmk..',
+  '.kmmwwwmmk.',
+  '.kdmwwwmdk.',
+  'kmmmmwmmmmk',
+  'kddmmkmmddk',
+  'kmmmmkmmmmk',
+  'kmkwwkwwkmk',
+  '.kkkkkkkkk.',
+];
+const CAT_SIT_BACK = [
+  '..kmmdmmk..',
+  '.kmmmdmmmk.',
+  '.kddmdmddk.',
+  'kmmmmdmmmmk',
+  'kdddmdmdddk',
+  'kmmmmdmmmmk',
+  'kmmmmmmmmmk',
+  '.kkkkkkkkk.',
+];
+// The tail of a sitting cat, coming round from behind: at rest, and with the tip up.
+const CAT_CURL = [
+  ['.....', '.....', '..kk.', '.kmmk', 'kkdmk', 'mmmk.', 'dmkk.', 'kk...'],
+  ['.kkk.', 'kmmdk', 'kkkmk', '..kdk', 'kkmmk', 'mdmk.', 'mkk..', 'k....'],
+];
+
+const CAT_BOX = { side: [26, 18, 12, 17], front: [17, 20, 7, 19] };
+
+/** A coastal cat. Frames: 0 at ease, 1 and 2 walking, 3 a slow blink and a swish of the tail. */
+function paintCat(ctx, key, dir, frame) {
+  const b = brush(ctx);
+  const { k, m, l, d, w } = key;
   const step = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-  const wash = frame === 3;
-  if (facing === 'left') {
-    // Sleek side-profile cat with raised curved tail
-    px(k, 4, 8, 9, 6);
-    px(c1, 5, 9, 7, 4);
-    px(c2, 6, 9, 5, 2);
-    // Head & pointy ears
-    px(k, 2, 5, 6, 5);
-    px(c1, 3, 6, 4, 3);
-    px(c2, 3, 6, 2, 2);
-    px(k, 3, 4, 2, 2);
-    px(k, 6, 4, 2, 2);
-    px('#6f9954', 3, 7, 1, 1);
-    // Tail curled high
-    px(k, 12, 4, 3, 6);
-    px(c0, 13, 5, 1, 4);
-    // Paws
-    px(k, 4 + step, 13, 2, 3);
-    px(c2, 4 + step, 14, 1, 2);
-    px(k, 10 - step, 13, 2, 3);
-    px(c2, 10 - step, 14, 1, 2);
-  } else {
-    // Front/back seated or strolling cat
-    px(k, 4, 7, 8, 7);
-    px(c1, 5, 8, 6, 5);
-    px(c2, 6, 9, 4, 3);
-    px(k, 4, 3, 8, 5);
-    px(c1, 5, 4, 6, 4);
-    px(k, 4, 2, 2, 2);
-    px(k, 10, 2, 2, 2);
-    if (facing === 'down') {
-      px('#6f9954', 6, 5, 1, 1);
-      px('#6f9954', 9, 5, 1, 1);
-      if (wash) px(c2, 7, 6, 2, 2); // licking paw!
-    } else {
-      px(k, 7, 9, 2, 5);
-      px(c0, 7, 10, 2, 3);
-    }
-    px(k, 5, 13 + (step > 0 ? 1 : 0), 2, 2);
-    px(k, 9, 13 + (step < 0 ? 1 : 0), 2, 2);
+  const swish = frame === 3 || frame === 2 ? 1 : 0;
+  if (dir === 'left' || dir === 'right') {
+    const flip = dir === 'right';
+    const px = (color, x, y, bw, bh) => b(color, flip ? 26 - x - bw : x, y, bw, bh);
+    const put = (rows, x, y, using) => stamp(ctx, rows, using, flip ? 26 - x - rows[0].length : x, y, flip);
+    const leg = (x, lean, fur, sock) => {
+      px(k, x - 1, 13, 5, 2);
+      px(fur, x, 13, 3, 2);
+      px(k, x - 1 + lean, 15, 4, 3);
+      px(fur, x + lean, 15, 2, 1);
+      px(sock, x + lean, 16, 2, 1);
+      if (lean <= 0) px(k, x - 2 + lean, 16, 1, 1); // toes point the way it is going
+    };
+    leg(8, -step * 2, d, m);
+    leg(14, step * 2, d, m);
+    put(CAT_TAILS[swish], 17, 0, key);
+    put(CAT_SIDE, 1, 1, key);
+    leg(6, step * 2, m, w);
+    leg(17, -step * 2, m, w);
+    if (frame === 3) { px(m, 3, 6, 1, 1); px(k, 2, 7, 2, 1); }
+    return;
+  }
+  const back = dir === 'up';
+  if (!step) {
+    // Sitting up, paws together, tail round one side.
+    stamp(ctx, CAT_CURL[swish], key, 11, 12);
+    stamp(ctx, back ? CAT_SIT_BACK : CAT_SIT_FRONT, key, 2, 12);
+    stamp(ctx, back ? CAT_NAPE : frame === 3 ? CAT_BLINK : CAT_FACE, key, 2, 1);
+    return;
+  }
+  // Coming or going: tail up behind, one paw in front of the other.
+  const tail = (x, y, h) => {
+    b(k, x - 1, y + 1, 4, h); b(m, x, y + 1, 2, h); b(k, x + step, y - 1, 4, 3); b(m, x + 1 + step, y, 2, 1);
+    for (let i = 3; i < h; i += 3) b(d, x, y + i, 2, 1);
+  };
+  const paw = (x, lift, tone) => { b(k, x - 1, 15, 4, 5 - lift); b(m, x, 15, 2, 4 - lift); b(tone, x, 17 - lift, 2, 2); };
+  if (!back) tail(12, 2, 11);
+  b(k, 3, 11, 9, 6);
+  b(m, 4, 11, 7, 5);
+  b(back ? d : w, back ? 7 : 6, 12, back ? 1 : 3, 4);
+  if (back) for (const y of [12, 14]) { b(d, 4, y, 2, 1); b(d, 9, y, 2, 1); }
+  else b(l, 4, 12, 1, 3);
+  paw(4, step > 0 ? 1 : 0, w);
+  paw(9, step > 0 ? 0 : 1, w);
+  stamp(ctx, back ? CAT_NAPE : CAT_FACE, key, 2, 2);
+  if (back) {
+    // From the rump it bends out to one side and up past the ear.
+    const bend = [[7, 14], [8, 14], [9, 13], [10, 12], [11, 11], [12, 10], [12, 8], [12, 6], [12 + step, 4], [12 + step, 2]];
+    for (const [x, y] of bend) b(k, x - 1, y - 1, 4, 4);
+    bend.forEach(([x, y], i) => b(i % 3 === 2 ? d : m, x, y, 2, 2));
   }
 }
 
@@ -4194,10 +4464,12 @@ const NPC_CONFIGS = {
 };
 
 const CAT_CONFIGS = {
-  cat_ginger: ['#a84e24', '#d97a38', '#f6b86a'],
-  cat_grey: ['#4a505c', '#7c8492', '#b8c0cc'],
-  cat_white: ['#b8aa98', '#e6dcc8', '#fffdf6'],
+  cat_ginger: { m: '#e08a42', l: '#ffc67c', d: '#a84e24', w: '#fff0d2', e: '#8fd06a', i: '#f0a088' },
+  cat_grey: { m: '#8b94a6', l: '#bcc6d4', d: '#606a7e', w: '#eef2f6', e: '#ffd25e', i: '#e8a09a' },
+  cat_white: { m: '#f1e8d6', l: '#fffdf6', d: '#d6c4a6', w: '#fffdf6', e: '#6cb8e0', i: '#f0a8a0' },
+  cat_black: { m: '#3d3a50', l: '#6a6886', d: '#2c293b', w: '#5a5774', e: '#ffd84a', i: '#b8788a' },
 };
+for (const cat of Object.values(CAT_CONFIGS)) cat.k = '#1e171d';
 
 const CARDINAL_DIRS = ['down', 'up', 'left', 'right'];
 
@@ -4211,7 +4483,8 @@ function buildActorSprites() {
   }
   for (const [name, fur] of Object.entries(CAT_CONFIGS)) {
     for (const dir of CARDINAL_DIRS) {
-      out[`${name}_${dir}`] = prop(16, 16, 8, 15, (ctx, P, f) => paintCat(ctx, fur, dir, f), 4);
+      const box = CAT_BOX[dir === 'left' || dir === 'right' ? 'side' : 'front'];
+      out[`${name}_${dir}`] = prop(...box, (ctx, P, f) => paintCat(ctx, fur, dir, f), 4);
     }
     out[name] = out[`${name}_down`];
   }
@@ -4291,6 +4564,56 @@ function paintNeighbor(ctx, P, frame) {
   b(sk2, 26 + swing, 2, 3, 3);
 }
 
+// --- Pigeons and gulls
+// k ink, h head, e eye, o beak, g and p the sheen on the neck, l and m wing and breast, d bars and tail, r feet.
+const PIGEON_KEY = {
+  k: '#261e24', h: '#8f9bb0', e: '#ffb84a', o: '#e6a84c', g: '#5fa88c', p: '#9a78a8', l: '#d4dce4', m: '#97a3b4', d: '#4c5868', r: '#c8523a',
+};
+const PIGEON_UP = [
+  '..kkk......',
+  '.khhhk.....',
+  'okehhk.....',
+  '.khggkkk...',
+  '.kpgplllkk.',
+  '.kmplldlldk',
+  '.kmmmldlddk',
+  '..kmmmmkkk.',
+  '...krkrk...',
+  '..rr.rr....',
+];
+const PIGEON_PECK = [
+  '...........',
+  '...........',
+  '....kkkkk..',
+  '..kkplllkk.',
+  '.kggplldldk',
+  '.khgmmldldk',
+  'kehhkmmkkk.',
+  'okkkrkrk...',
+  'o...r.r....',
+  '...rr.rr...',
+];
+const paintPigeon = (ctx, x, peck) => stamp(ctx, peck ? PIGEON_PECK : PIGEON_UP, PIGEON_KEY, x, 3);
+/** A pair that never pecks in step. */
+function paintPigeons(ctx, frame) {
+  paintPigeon(ctx, 0, frame % 4 === 1);
+  paintPigeon(ctx, 11, frame % 4 === 3);
+}
+
+const GULL_KEY = { k: '#261e24', w: '#fffdf2', s: '#a4b2c4', S: '#7d8ca0', d: '#3f4654', o: '#f2a838', r: '#d94130', c: '#d6dfe6' };
+const GULL_SITTING = [
+  '..kkk........',
+  '.kwwwk.......',
+  'kwkwwwk......',
+  'oowwwwk......',
+  '.rkwwwkkkkk..',
+  '..kwwwssssskk',
+  '..kwwwwsssSdk',
+  '..kcwwwwwSkk.',
+  '...kccccck...',
+  '....kkkkk....',
+];
+
 /** A gull on the parapet, facing the sea. Frames: 0 still, 1 bob, 2 looking back, 3 ruffle. */
 function paintParapetGull(ctx, P, frame) {
   const b = brush(ctx);
@@ -4300,8 +4623,10 @@ function paintParapetGull(ctx, P, frame) {
   b(bill, 7, 17, 2, 1);
   b(bill, 10, 17, 2, 1);
   b(P.ink, 13, 8, 6, 4);
-  b(P.ink, 5, 7, 11, 8);
-  b(white, 6, 8, 9, 6);
+  b(P.ink, 5, 7, 11, 6);
+  b(P.ink, 6, 13, 9, 1);
+  b(P.ink, 7, 14, 7, 1);
+  b(white, 6, 8, 9, 5);
   b(shade, 7, 13, 7, 1);
   if (frame === 3) {
     b(P.ink, 8, 3, 9, 8);
@@ -4316,8 +4641,10 @@ function paintParapetGull(ctx, P, frame) {
   const back = frame === 2;
   const x = 3;
   const y = frame === 1 ? 4 : 1;
-  b(P.ink, x, y, 7, 8);
-  b(white, x + 1, y + 1, 5, 7);
+  b(P.ink, x + 1, y, 5, 8);
+  b(P.ink, x, y + 1, 7, 7);
+  b(white, x + 2, y + 1, 3, 1);
+  b(white, x + 1, y + 2, 5, 6);
   b(P.ink, back ? x + 4 : x + 2, y + 2, 1, 2);
   b(P.ink, back ? x + 6 : x - 3, y + 3, 4, 4);
   b(bill, back ? x + 6 : x - 2, y + 4, 3, 2);
@@ -5032,6 +5359,7 @@ function paintVaneLog4(ctx, P) {
 }
 
 const ROOT_FRAMES = 3;
+const ROOTS = [[18, 28, 4, 1], [40, 50, 5, 2], [64, 63, 7, 4], [92, 28, 4, 3], [120, 28, 5, 5], [142, 40, 4, 6], [160, 60, 5, 7], [204, 28, 4, 8]];
 
 /** Living fig roots through the crown of the arch, pale as candles. */
 function paintFigRoots(ctx, P, frame) {
@@ -5057,7 +5385,8 @@ function paintFigRoots(ctx, P, frame) {
   };
   // Hair roots behind, then the great ones.
   for (let i = 0; i < 26; i++) root(6 + i * 8 + hash(i, 832) * 5, 12 + Math.floor(hash(i, 833) * 26), 1, i + 20);
-  for (const [x, len, thick, seed] of [[18, 40, 4, 1], [47, 56, 5, 2], [76, 34, 4, 3], [104, 63, 7, 4], [120, 48, 5, 5], [150, 38, 4, 6], [176, 58, 5, 7], [204, 42, 4, 8]]) {
+  // Those over a pillar (x 9, 105 and 201 here) stop short of its cap; the long ones hang between.
+  for (const [x, len, thick, seed] of ROOTS) {
     const path = root(x, len, thick, seed);
     // Side shoots, every one with a bead of water waiting at its tip.
     for (const at of [0.4, 0.66]) {
@@ -5128,9 +5457,21 @@ function paintBob(ctx, P, bright) {
   b(P.lunar[3], 17, 39, 2, 4);
 }
 
-/** Three readings, thrown up in cyan over a brass projector. */
-function paintEphemeris(ctx, P, frame) {
+// Where the readout hangs, from the projector's anchor: up and west, clear of the pendulum's whole
+// swing and of the beam that comes down from the north-west.
+export const READOUT = { x: -88, y: -72, w: 66, h: 37 };
+
+/** The brass projector, and the light it throws up and west to the readout. */
+function paintEphemeris(ctx, P) {
   const b = brush(ctx);
+  // The cone spreads from the lens to the readout's lower edge.
+  for (let y = 0; y < 30; y++) {
+    const k = 1 - y / 30;
+    const left = Math.round(88 * (1 - k));
+    const right = Math.round(66 + (88 - 66) * (1 - k));
+    for (let x = left; x < right; x++) if (dither(x, y) < 0.16 + (1 - k) * 0.3) b('rgba(78,216,230,0.45)', x, y);
+  }
+  ctx.translate(55, -7);
   disc(ctx, 33, 52, 13, 5, P.ink);
   disc(ctx, 33, 51, 12, 4, P.brass[1]);
   b(P.ink, 27, 42, 12, 9);
@@ -5138,8 +5479,11 @@ function paintEphemeris(ctx, P, frame) {
   b(P.brass[3], 28, 42, 3, 8);
   disc(ctx, 33, 42, 8, 3, P.ink);
   disc(ctx, 33, 42, 7, 2, P.lunar[3]);
-  // The projection widens as it climbs.
-  for (let y = 36; y < 42; y++) for (let x = 0; x < 66; x++) if (Math.abs(x - 33) < 8 + (42 - y) * 4 && dither(x, y) < 0.4) b('rgba(78,216,230,0.5)', x, y);
+}
+
+/** Three readings in cyan, hanging in the air. */
+function paintReadout(ctx, P, frame) {
+  const b = brush(ctx);
   b('#0a1a28', 1, 1, 64, 35);
   for (let y = 1; y < 36; y += 2) b('#0d2434', 1, y, 64, 1);
   b(P.lunar[1], 0, 0, 66, 1);
@@ -5406,6 +5750,9 @@ export const SPRITES = {
     [`basin_${s}`, prop(30, 38, 15, 23, (ctx, P, f) => paintBasin(ctx, P, s, f), s === 'filled' ? 4 : 2)]))),
   ...Object.fromEntries(['locked', 'latched', 'unlatched', 'open', 'shaft', 'shutter'].map((s) => (
     [`coldbox_${s}`, prop(40, 30, 20, 22, (ctx, P, f) => paintColdbox(ctx, P, s, f), 2)]))),
+  coldbox_hatch_rise: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, f, true), HATCH.frames),
+  // Afterwards the tray stays up, with nothing on it but a little mist.
+  coldbox_hatch_empty: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, RISEN + f, false), HATCH.frames - RISEN),
   gate_chained: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'chained')),
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
 
@@ -5501,8 +5848,8 @@ export const SPRITES = {
   humming_flagstone: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, false, f), 2),
   humming_flagstone_muffled: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
   humming_flagstone_matted: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
-  terriers: prop(34, 24, 17, 16, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
-  terriers_resting: prop(34, 20, 17, 14, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
+  terriers: prop(44, 36, 22, 20, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
+  terriers_resting: prop(48, 28, 24, 19, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
   tower_door: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, false)),
   p2_chute: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, true)),
   tower_plaque: prop(18, 20, 9, 12, (ctx, P) => {
@@ -5642,80 +5989,15 @@ export const SPRITES = {
   laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
   harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   skiff: prop(44, 28, 22, 16, paintSkiff, 2),
-  pigeon: prop(16, 14, 8, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    const peck = f === 1 ? 2 : 0;
-    b(P.ink, 4, 5, 8, 6);
-    b('#7b8594', 5, 6, 6, 4);
-    b('#c8d2dc', 6, 6, 3, 2);
-    b(P.ink, 2, 4 + peck, 4, 4);
-    b('#9aa4b2', 3, 5 + peck, 2, 2);
-    b('#e6a84c', 1, 6 + peck, 2, 1);
-    b('#a84228', 6, 11, 1, 2);
-    b('#a84228', 9, 11, 1, 2);
-  }, 4),
-  pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 0], [11, 2]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  cistern_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 0], [11, 2]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  tower_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 1], [11, 3]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  gull: prop(18, 16, 9, 13, (ctx, P, f) => {
-    const b = brush(ctx);
-    const dy = f % 2;
-    b(P.ink, 4, 5 + dy, 10, 6);
-    b('#fffdf2', 5, 6 + dy, 8, 4);
-    b('#8a98a8', 7, 7 + dy, 5, 2);
-    b('#e6a84c', 2, 7 + dy, 3, 1);
-    b('#e6a84c', 8, 11, 1, 3);
-  }, 2),
-  gulls: prop(26, 16, 13, 13, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, dy] of [[0, f % 2], [11, (f + 1) % 2]]) {
-      b(P.ink, ox + 3, 5 + dy, 9, 5);
-      b('#fffdf2', ox + 4, 6 + dy, 7, 3);
-      b('#8a98a8', ox + 6, 7 + dy, 4, 2);
-      b('#e6a84c', ox + 1, 7 + dy, 3, 1);
-    }
+  pigeon: prop(16, 14, 8, 12, (ctx, P, f) => paintPigeon(ctx, 2, f === 1), 4),
+  pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f), 4),
+  cistern_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f), 4),
+  tower_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f + 1), 4),
+  gull: prop(18, 16, 9, 13, (ctx, P, f) => stamp(ctx, GULL_SITTING, GULL_KEY, 2, 4 + (f % 2)), 2),
+  // Two of them, back to back, riding the same swell.
+  gulls: prop(28, 16, 14, 13, (ctx, P, f) => {
+    stamp(ctx, GULL_SITTING, GULL_KEY, 0, 4 + (f % 2));
+    stamp(ctx, GULL_SITTING, GULL_KEY, 15, 5 - (f % 2), true);
   }, 2),
   bunting: prop(84, 46, 42, 8, paintBunting, 4),
   market_bunting: prop(84, 46, 42, 8, paintBunting, 4),
@@ -6008,7 +6290,8 @@ export const SPRITES = {
     disc(ctx, 22, 8, 22, 8, 'rgba(2,4,10,0.35)');
     disc(ctx, 22, 8, 15, 5, 'rgba(2,4,10,0.45)');
   }),
-  lunar_ephemeris: prop(66, 57, 33, 48, paintEphemeris, 4),
+  lunar_ephemeris: prop(102, 50, 88, 41, paintEphemeris),
+  ephemeris_readout: prop(READOUT.w, READOUT.h, 0, 0, paintReadout, 4),
   vernier_console: prop(56, 47, 28, 38, paintVernier),
   vernier_pointer: prop(5, 5, 2, 2, (ctx, P, f) => {
     const b = brush(ctx);
@@ -6022,7 +6305,7 @@ export const SPRITES = {
   phaselock_lever_down: prop(44, 58, 21, 49, (ctx, P) => paintPhaselock(ctx, P, true, true)),
   epilogue_lift: prop(56, 66, 28, 57, paintLift, 2),
 
-  // All 17 NPCs + 6 Walkers + 3 Cats
+  // All 17 NPCs + 6 Walkers + 4 Cats
   ...buildActorSprites(),
 
   // Item icons (M1 + all 11 M2 items + convenience aliases)
@@ -6148,7 +6431,8 @@ export function cherylFrame(tick, moving, anim) {
 
 /** Walk or idle frame for an NPC, ambient walker, or cat (E6). */
 export function actorFrame(tick, moving, moveTicks = 0, isCat = false) {
-  if (moving) return [1, 0, 2, 0][Math.floor((moveTicks || tick) / 8) % 4];
-  if (isCat) return (tick % 240) > 150 ? 3 : 0;
+  const beat = Math.floor((moveTicks || tick) / 8);
+  if (moving) return isCat ? 1 + (beat % 2) : [1, 0, 2, 0][beat % 4]; // a cat at rest is sitting down
+  if (isCat) return tick % 240 > 150 && Math.floor(tick / 15) % 2 ? 3 : 0;
   return Math.floor(tick / 42) % 3 === 0 ? 3 : 0;
 }

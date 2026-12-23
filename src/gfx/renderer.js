@@ -5,7 +5,7 @@
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
-import { PILLAR, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { PILLAR, READOUT, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -117,6 +117,20 @@ function capstanFrame({ anim, age }, pulled) {
   return pulled ? 4 : 0;
 }
 
+const HATCH_TICKS = 48; // as long as the script gives hatch_rise
+const HATCH_STEP = 3;
+const AT_COLDBOX = 320; // west of this, Cheryl has left the cold-box and has the bottle with her
+
+/**
+ * Hatch No. 0 bringing the bottle up, then holding it in the mist. Once Cheryl has walked off
+ * with the bottle the tray is empty. The engine ends the animation, and so shuts the box, with the script.
+ */
+function hatchRise(state, age) {
+  const smoke = Math.floor(age / 8) % 4;
+  if (state.cheryl.x < AT_COLDBOX) return { name: 'coldbox_hatch_empty', frame: smoke, shadow: 'large' };
+  return { name: 'coldbox_hatch_rise', frame: age < HATCH_TICKS ? Math.floor(age / HATCH_STEP) : HATCH_TICKS / HATCH_STEP + smoke, shadow: 'large' };
+}
+
 /** Skiffs rock on the water. Aground, each has its own paint and its own way of lying. */
 const aground = (paint) => () => [{ name: `skiff_aground_${paint}` }];
 
@@ -164,12 +178,13 @@ const PROPS = {
     return [{ name, frame: Math.floor(tick / 12), shadow: 'large' }];
   },
   basin_drain: () => [],
-  garden_coldbox: ({ flag, anim, tick }) => {
+  garden_coldbox: ({ state, flag, anim, tick }) => {
     let name = 'coldbox_locked';
     if (flag('coldbox_padlock_open')) name = 'coldbox_latched';
     if (flag('coldbox_unlatched')) name = anim.anim === 'latch_release' && anim.age < 14 ? 'coldbox_latched' : 'coldbox_unlatched';
     if (anim.anim === 'lid_lift') name = 'coldbox_open';
     if (flag('coldbox_shutter_closed') || flag('act0_complete')) name = 'coldbox_shutter';
+    if (anim.anim === 'hatch_rise' && anim.age >= 0) return [hatchRise(state, anim.age)];
     return [{ name, frame: Math.floor(tick / 10), shadow: 'large' }];
   },
   coldbox_padlock: () => [],
@@ -509,7 +524,10 @@ const SPRITE_PROPS = {
         ? [{ name: 'core_crosshair', frame: [0, 1, 2, 1][Math.floor(state.tick / 9) % 4], x: x + dx, y: y + dy - 18, high: true }] : []),
     ];
   },
-  lunar_ephemeris: ({ tick }) => [{ name: 'lunar_ephemeris', frame: Math.floor(tick / 40) % 4, shadow: 'large' }],
+  lunar_ephemeris: ({ entity, tick }) => [
+    { name: 'lunar_ephemeris', shadow: 'large' },
+    { name: 'ephemeris_readout', x: entity.x + READOUT.x, y: entity.y + READOUT.y, frame: Math.floor(tick / 40) % 4 },
+  ],
   vernier_console: ({ entity, state }) => {
     const aligned = flagged(state, 'selenostat.vernier_aligned');
     return [
@@ -959,14 +977,14 @@ function drawCoreLight(ctx, room, state, cam) {
   const [cx, cy] = [bob.x, bob.y - 20];
   const table = entityAt(room, 'lunar_ephemeris');
   const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy]];
-  // The middle beam passes behind the ephemeris, whose figures have to stay readable.
-  if (table) rays.push([cx, 0, cx, table.y - 58], [cx, table.y + 6, cx, cy]);
+  // The middle beam passes behind the ephemeris projector.
+  if (table) rays.push([cx, 0, cx, table.y - 16], [cx, table.y + 6, cx, cy]);
   else rays.push([cx, 0, cx, cy]);
   for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.8 + breathe, 9);
   const fused = flagged(state, 'selenostat.vernier_aligned');
   drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.8 + breathe);
   drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.38 + breathe);
-  if (table) drawGlow(ctx, cam, MOON, table.x, table.y - 28, 44, 30, 0.42 + breathe);
+  if (table) drawGlow(ctx, cam, MOON, table.x + READOUT.x + (READOUT.w >> 1), table.y + READOUT.y + (READOUT.h >> 1), 44, 30, 0.42 + breathe);
   const lift = entityAt(room, 'epilogue_lift');
   if (lift) drawGlow(ctx, cam, LAMPLIGHT, lift.x, lift.y - 20, 42, 36, 0.55 + breathe);
   const desk = entityAt(room, 'vernier_console');
@@ -1197,7 +1215,13 @@ const ROOM_LIGHT = {
   'selenostat.u07': drawCoreLight,
   'calavero.city': drawCityLight,
   'calavero.belfry': drawBelfryLight,
-  'terrace.r00': (ctx, room, state, cam) => { if (state.cityPhase === 'saved') drawTerraceNight(ctx, cam, state.tick); },
+  'terrace.r00': (ctx, room, state, cam) => {
+    if (state.cityPhase === 'saved') drawTerraceNight(ctx, cam, state.tick);
+    const { anim, age } = animOf(state, 'terrace.r00.garden_coldbox');
+    const box = anim === 'hatch_rise' && age >= 0 && entityAt(room, 'garden_coldbox');
+    // Cold light from the shaft, coming up with the tray.
+    if (box) drawGlow(ctx, cam, MOON, box.x + 4, box.y - 16, 40, 34, clamp(age / HATCH_TICKS, 0, 1) * 0.5 + Math.sin(state.tick / 11) * 0.04);
+  },
 };
 
 /** Home, with somebody's lamp left on: the cottage windows, its door, and the porch. */

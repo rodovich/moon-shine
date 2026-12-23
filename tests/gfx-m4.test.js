@@ -12,6 +12,7 @@ import { createState } from '../src/engine/state.js';
 import * as worldModule from '../src/engine/world.js';
 import * as layout from '../src/engine/ui-layout.js';
 import { CONTENT } from '../src/data/index.js';
+import { createDriver } from './helpers/driver.js';
 
 setCanvasFactory(createPixelCanvas);
 configureRenderer({ ...worldModule, layout });
@@ -353,6 +354,125 @@ test('credits_roll stays unobstructed by dialog and hides its hint badge once ch
   const withoutHint = createSurface(VIEW_W, VIEW_H);
   drawOverlay(withoutHint.ctx, 'credits_roll', 180, { showHint: false });
   assert.ok(differing(pure, withoutHint.canvas.data) > 500, 'showHint=false hides the continue badge');
+});
+
+const COLDBOX = 'terrace.r00.garden_coldbox';
+const HOME = on('terrace.act0_complete', 'terrace.coldbox_shutter_closed', 'terrace.terrace_gate_open');
+/** The finale at the cold-box, `age` ticks into hatch_rise, or before it when `age` is null. */
+const hatchScene = (age, patch = {}) => ({
+  phase: 'saved', mode: 'script', flags: HOME, x: 344, y: 200, camera: { x: 344, y: 216 }, tick: 300 + (age ?? 0),
+  npcStates: age === null ? {} : { [COLDBOX]: { anim: 'hatch_rise', animTick: 300 } }, ...patch,
+});
+
+test('hatch_rise lifts the bottle out of the cold-box over its 48 ticks, within budget', () => {
+  const [step] = REAL.scripts['terrace.epilogue.finale'].filter((s) => s.play === 'hatch_rise');
+  assert.deepEqual([step.anim, step.ticks], [COLDBOX, 48]);
+  const coldbox = worldModule.getRoom(REAL, 'terrace.r00', 'saved').entities.find((e) => e.id === COLDBOX);
+  const look = (age, patch) => propsFor(coldbox, stateIn('terrace.r00', hatchScene(age, patch)));
+  assert.deepEqual(look(null).map((p) => p.name), ['coldbox_shutter']);
+
+  const view = createViewState();
+  frame('terrace.r00', hatchScene(0), view);
+  const seen = new Set();
+  let last = -1;
+  for (let age = 0; age < 48; age++) {
+    const [prop] = look(age);
+    assert.equal(prop.name, 'coldbox_hatch_rise');
+    assert.ok(prop.frame === last || prop.frame === last + 1, `no frame is skipped at ${age}`);
+    last = prop.frame;
+    calls = 0;
+    const lit = frame('terrace.r00', hatchScene(age), view);
+    assert.ok(calls < BUDGET, `${age}: ${calls} calls`);
+    seen.add(cell('coldbox_hatch_rise', prop.frame, PALETTES.saved));
+    // The same tick with the box idle, so that only the hatch can differ.
+    const idle = frame('terrace.r00', hatchScene(age, { npcStates: {} }));
+    if (age >= 6) assert.ok(differing(lit, idle) > 60, `${age} differs from the shuttered box`);
+    if (age === 47) assert.ok(differing(lit, idle) > 700, 'the bottle stands clear of the box');
+  }
+  assert.ok(seen.size >= 12, `${seen.size} distinct frames`);
+
+  // The bottle waits on the tray while she reads, and goes with her when she leaves.
+  assert.deepEqual([400, 408, 416, 424].map((age) => look(age)[0].name), Array(4).fill('coldbox_hatch_rise'));
+  assert.equal(look(400, { x: 32, y: 120 })[0].name, 'coldbox_hatch_empty');
+});
+
+test('in the real finale the hatch opens, gives up its bottle and shuts, every time it is played', () => {
+  const d = createDriver(REAL, { room: 'terrace.r00', spawn: 'from_r01', startMode: 'play' });
+  d.state.cityPhase = 'saved';
+  Object.assign(d.state.flags, HOME);
+  const coldbox = worldModule.getRoom(REAL, 'terrace.r00', 'saved').entities.find((e) => e.id === COLDBOX);
+  for (const time of ['first', 'again']) {
+    const seen = ['coldbox_shutter'];
+    const rise = new Set();
+    d.interact(COLDBOX);
+    for (let i = 0; !d.state.script?.choice && i < 4000; i++) {
+      const [{ name, frame: f }] = propsFor(coldbox, d.state);
+      if (name !== seen.at(-1)) seen.push(name);
+      if (name === 'coldbox_hatch_rise') rise.add(f);
+      const { wait } = d.state.script;
+      if (wait.type === 'say' && wait.left === null) d.confirm();
+      else d.tick();
+    }
+    assert.deepEqual(seen, ['coldbox_shutter', 'coldbox_hatch_rise', 'coldbox_hatch_empty'], time);
+    for (let f = 0; f < 16; f++) assert.ok(rise.has(f), `${time}: frame ${f}`);
+    d.choose('(Stay on the Terrace)');
+    d.read();
+    assert.deepEqual([d.state.mode, propsFor(coldbox, d.state)[0].name], ['play', 'coldbox_shutter']);
+  }
+});
+
+test('no fig root hangs over a pressure pillar', () => {
+  const room = worldModule.getRoom(REAL, 'selenostat.u06', 'changed');
+  const roots = room.entities.find((e) => e.sprite === 'arch_fig_roots');
+  const { w, h, ax, ay, frames } = SPRITES.arch_fig_roots;
+  const atlas = getSpriteAtlas(PALETTES.changed);
+  const pillars = room.entities.filter((e) => e.sprite === 'pressure_pillar');
+  assert.equal(pillars.length, 3);
+  for (let f = 0; f < frames; f++) {
+    const at = atlas.cells.arch_fig_roots[f];
+    const { data } = atlas.canvas.getContext('2d').getImageData(at.x, at.y, w, h);
+    for (const { id, x, y } of pillars) {
+      const s = SPRITES.pressure_pillar;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const [wx, wy] = [roots.x - ax + px, roots.y - ay + py];
+          const over = wx >= x - s.ax && wx < x - s.ax + s.w && wy >= y - s.ay && wy < y - s.ay + s.h;
+          if (over && data[(py * w + px) * 4 + 3]) assert.fail(`frame ${f} covers ${id} at ${wx},${wy}`);
+        }
+      }
+    }
+  }
+});
+
+test('the pendulum never crosses the lunar readout, at any tick, before or after the lock', () => {
+  const { entities } = worldModule.getRoom(REAL, 'selenostat.u07', 'changed');
+  const [pendulum, table] = ['foucault_pendulum', 'lunar_ephemeris'].map((name) => entities.find((e) => e.sprite === name));
+  const state = stateIn('selenostat.u07');
+  const box = ({ name, x, y }) => { const s = SPRITES[name]; return [x - s.ax, y - s.ay, x - s.ax + s.w, y - s.ay + s.h]; };
+  const [x0, y0, x1, y1] = box(propsFor(table, state).find((p) => p.name === 'ephemeris_readout'));
+  for (const flags of [{}, on('selenostat.vernier_aligned'), on('selenostat.vernier_aligned', 'selenostat.act3_complete')]) {
+    for (let tick = 0; tick < 1000; tick++) {
+      for (const p of propsFor(pendulum, { ...state, tick, flags })) {
+        const [a0, b0, a1, b1] = box(p);
+        if (a0 < x1 && a1 > x0 && b0 < y1 && b1 > y0) assert.fail(`${p.name} covers the readout at ${tick}`);
+      }
+    }
+  }
+});
+
+test('cats sit, walk and swish their tails, and the terriers are never still', () => {
+  for (const cat of ['ginger', 'grey', 'white', 'black']) {
+    for (const dir of ['down', 'up', 'left', 'right']) {
+      const name = `cat_${cat}_${dir}`;
+      assert.equal(new Set([0, 1, 2, 3].map((f) => cell(name, f, PALETTES.surface))).size, 4, name);
+    }
+  }
+  const cat = (tick, moving) => propsFor({ id: 'terrace.r00.patio_cat', sprite: 'cat_ginger', x: 0, y: 0, facing: 'down', moving, moveTicks: tick }, stateIn('terrace.r00', { tick }))[0].frame;
+  const ticks = Array.from({ length: 480 }, (_, t) => t);
+  assert.deepEqual([...new Set(ticks.map((t) => cat(t, false)))].sort(), [0, 3]);
+  assert.deepEqual([...new Set(ticks.map((t) => cat(t, true)))].sort(), [1, 2], 'it never sits down in mid-stride');
+  assert.equal(new Set([0, 1, 2, 3].map((f) => cell('terriers', f, PALETTES.surface))).size, 4);
+  assert.notEqual(cell('terriers_resting', 0, PALETTES.surface), cell('terriers_resting', 1, PALETTES.surface));
 });
 
 test('U02 tuning forks match their drawn sprite x at all 12 notch positions', () => {
