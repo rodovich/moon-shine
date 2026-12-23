@@ -22,8 +22,11 @@ const placements = [CITY, U01, U02];
 const feet = ({ x, y }) => [x, y];
 const pointAt = (grid, from, to) => findPath(grid, from, to).at(-1) ?? from;
 const set = (...flags) => Object.fromEntries(flags.map((flag) => [N + flag, true]));
-const released = set('felt_mat_placed', 'p1_bakery_open', 'p2_tower_chute_open',
-  'p5_conservatory_open', 'u01_mezzanine_ladder_down', 'u02_bulkhead_open');
+const released = {
+  ...set('felt_mat_placed', 'p1_bakery_open', 'p2_tower_chute_open',
+    'p5_conservatory_open', 'u01_mezzanine_ladder_down', 'u02_bulkhead_open'),
+  'selenostat.u03_door_open': true,
+};
 
 function layout(id, flags, spawn) {
   const room = getRoom(world, id);

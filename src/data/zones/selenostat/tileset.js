@@ -8,6 +8,9 @@ const tiles = {
   'D': { id: 'door_recess_dark', solid: false },
   'v': { id: 'deep_shaft', solid: true },
   't': { id: 'baffle_track', solid: true },
+  'o': { id: 'optical_floor', solid: false },
+  's': { id: 'basalt_steps', solid: false },
+  'w': { id: 'brine_water', solid: true },
 };
 
 export const SELENOSTAT_LEGEND = Object.fromEntries(Object.entries(tiles).map(([symbol, { id }]) => [symbol, id]));
