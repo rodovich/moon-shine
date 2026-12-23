@@ -17,9 +17,13 @@ const BUTTON_KEYS = {
   KeyM: 'mute',
 };
 
+const DOUBLE_CLICK_MS = 350;
+const DOUBLE_CLICK_RANGE = 24; // virtual pixels; fingers are not precise, and the view scrolls between taps
+
 /** A complete set of intents with nothing happening. */
 export const emptyIntents = () => ({
   move: { x: 0, y: 0 },
+  run: false, // this tick's click is the second of a double, so jog there
   interact: false,
   cancel: false,
   inventory: false,
@@ -30,10 +34,10 @@ export const emptyIntents = () => ({
 });
 
 /** Fill in whatever a caller left out. */
-export const normalizeIntents = (intents) => ({ ...emptyIntents(), ...intents });
+export const normalizeIntents = (intents) => ({ ...emptyIntents(), ...intents, run: Boolean(intents?.run) });
 
 export function createInput() {
-  return { held: {}, tapped: {}, pressed: {}, click: null, hover: null };
+  return { held: {}, tapped: {}, pressed: {}, click: null, isDouble: false, lastClick: null, hover: null };
 }
 
 /**
@@ -69,7 +73,12 @@ export function releaseKeys(input) {
   input.tapped = {};
 }
 
-export function pointerDown(input, x, y) {
+/** Record a click. With `time` in milliseconds, a second one soon after and close by asks for a jog. */
+export function pointerDown(input, x, y, time = null) {
+  const { lastClick } = input;
+  input.isDouble = time !== null && lastClick !== null && time - lastClick.time <= DOUBLE_CLICK_MS &&
+    Math.abs(x - lastClick.x) <= DOUBLE_CLICK_RANGE && Math.abs(y - lastClick.y) <= DOUBLE_CLICK_RANGE;
+  input.lastClick = time === null ? null : { x, y, time };
   input.click = { x, y };
 }
 
@@ -93,9 +102,11 @@ export function takeIntents(input) {
       x: Number(down.has('right')) - Number(down.has('left')),
       y: Number(down.has('down')) - Number(down.has('up')),
     },
+    run: input.isDouble,
     click: input.click,
     hover: input.hover,
   };
+  input.isDouble = false;
   input.tapped = {};
   input.pressed = {};
   input.click = null;

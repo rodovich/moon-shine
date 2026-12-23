@@ -60,6 +60,7 @@ const defaultState = () => ({
   tweens: [], // running screen and camera effects
   movers: {}, // scripted and routine walks by actor id
   doorLatch: null, // the door just used; it cannot fire again until Cheryl leaves it
+  doorHold: null, // the direction held since arriving in this room, as { x, y, at, into }; never saved
   insideTriggers: [],
   ui: defaultUi(),
   stats: { steps: 0, talks: 0, puzzles: 0 },
@@ -95,8 +96,8 @@ export function createState(world, opts = {}) {
   return state;
 }
 
-/** Save text. The bubbles over passers-by last about a second, so they are left out. */
-export function serialize(state) {
+/** Save text. Bubbles over passers-by last about a second, and a held key only as long as it is held, so both are left out. */
+export function serialize({ doorHold, ...state }) {
   const npcStates = Object.fromEntries(Object.entries(state.npcStates).map(([id, { emote, ...own }]) => [id, own]));
   return JSON.stringify({ ...state, npcStates });
 }
@@ -141,7 +142,7 @@ export function deserialize(text, world = null) {
   if (raw.version !== STATE_VERSION) return null;
 
   const base = defaultState();
-  const state = { ...base, ...raw };
+  const state = { ...base, ...raw, doorHold: null };
   for (const key of ['cheryl', 'screen', 'ui', 'stats']) {
     if (raw[key] !== undefined && !isObject(raw[key])) return null;
     state[key] = { ...base[key], ...raw[key] };

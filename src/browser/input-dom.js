@@ -39,7 +39,7 @@ export function attachInput(input, {
       const at = toVirtual(canvas, e.clientX, e.clientY);
       if (!at) return;
       if (isMuteVisible() && contains(UI_LAYOUT.hud.mute, at.x, at.y)) onMute();
-      else pointerDown(input, at.x, at.y);
+      else pointerDown(input, at.x, at.y, e.timeStamp);
     }],
     [canvas, 'pointerup', (e) => {
       if (e.isPrimary !== false && (e.pointerType === 'touch' || e.pointerType === 'pen')) onGesture();

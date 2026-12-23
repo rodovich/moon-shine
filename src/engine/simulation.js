@@ -10,13 +10,22 @@ import {
   WALK_SPEED, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
   updateMovers, updateScript, updateTweens,
 } from './script.js';
-import { END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, maxNoteScroll, noteTabOf, titleButtons } from './ui-layout.js';
+import {
+  END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, inventoryButtons, maxNoteScroll, noteTabOf, titleButtons,
+} from './ui-layout.js';
 import { normalizeIntents } from './input.js';
 
-const DIAGONAL_SPEED = 1; // on each axis
-// Climbing is about four fifths of that, in sixteenths of a pixel so that positions stay exact.
-const STAIR_SPEED = 1.1875;
-const STAIR_DIAGONAL_SPEED = 0.8125;
+// Pixels a tick, `diagonal` being on each axis when walking by keys. Climbing is about four fifths of the
+// pace on the flat. All are in sixteenths of a pixel so that positions stay exact.
+const WALK = { flat: { straight: WALK_SPEED, diagonal: 1 }, stairs: { straight: 1.1875, diagonal: 0.8125 } };
+// The city is 96 tiles across, so she steps out there.
+const CITY = 'calavero.city';
+const CITY_WALK = { flat: { straight: 1.875, diagonal: 1.3125 }, stairs: { straight: 1.4375, diagonal: 1 } };
+// Only paths are jogged, and those go straight at any angle.
+const JOG = { flat: { straight: 2.25 }, stairs: { straight: 1.75 } };
+const DETOUR_RATIO = 2.5; // a click on the ground will not take her farther round than this, times the
+const DETOUR_SLACK = 160; // straight distance, or this many pixels more than it, whichever allows more
+const BARRIER_STEP = 2; // pixels between places tried when backing off to the near side of a barrier
 const PUSH_TICKS = 18; // of walking into somebody before they step aside
 const MAX_WAIT = 180; // ticks a path waits for walkers to clear it
 const NUDGE = 4; // how far Cheryl slips sideways around a corner
@@ -28,6 +37,7 @@ const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that cou
 const TURN_DELAY = 6; // ticks in which two keys count as released together
 const MAX_REPATHS = 3;
 const DOOR_FADE_TICKS = 16;
+const DOOR_CLEARANCE = 32; // pixels from where she arrived, past the door she came by
 const EMOTE_TICKS = 75; // that the renderer shows a passer-by's bubble for
 const NAV_DELAY = 24; // ticks before a held direction repeats in menus
 const NAV_REPEAT = 8;
@@ -40,6 +50,7 @@ export function step(state, world, rawIntents) {
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
   const nav = updateNav(state, intents.move);
+  updateDoorHold(state, intents.move);
 
   switch (state.mode) {
     case 'title': stepTitle(ctx, intents, nav); break;
@@ -74,6 +85,27 @@ function updateNav(state, move) {
   const repeats = nav.ticks >= NAV_DELAY && (nav.ticks - NAV_DELAY) % NAV_REPEAT === 0;
   return repeats ? { x: move.x, y: move.y } : { x: 0, y: 0 };
 }
+
+/** Whether the held direction on an axis (0 or 1) leads back to the door she arrived by. */
+const pointsBack = ({ x, y, into }, axis) => [x, y][axis] * into[axis] < 0;
+
+/**
+ * Two doors that face the same way would pass her back and forth for as long as one key was down. So a
+ * direction held through a room change cannot use a door here, and does not move her if it leads back,
+ * until it is let go. One that leads on into the room walks as usual, and is free again once clear.
+ */
+function updateDoorHold(state, move) {
+  const { doorHold: hold, cheryl } = state;
+  if (!hold) return;
+  const isNear = lengthOf(cheryl.x - hold.at[0], cheryl.y - hold.at[1]) <= DOOR_CLEARANCE;
+  if (move.x !== hold.x || !(isNear || pointsBack(hold, 0))) hold.x = 0;
+  if (move.y !== hold.y || !(isNear || pointsBack(hold, 1))) hold.y = 0;
+  if (hold.x === 0 && hold.y === 0) state.doorHold = null;
+}
+
+/** The held direction without any part of it that leads back to the door she arrived by. */
+const onward = ({ doorHold: hold }, move) => (hold
+  ? { x: pointsBack(hold, 0) ? 0 : move.x, y: pointsBack(hold, 1) ? 0 : move.y } : move);
 
 const uiHit = ({ state, world }, { click }) => (click ? hitTestUI(click.x, click.y, state, world) : null);
 
@@ -164,7 +196,8 @@ function openMenu(ctx, mode) {
   ui.noteScroll = 0;
   ui.noteTab = 'leads';
   const equipped = state.inventory.indexOf(state.equippedItem);
-  ui.invCursor = Math.max(0, equipped);
+  // With empty hands, start on the newest item: it is the likeliest to be wanted.
+  ui.invCursor = equipped >= 0 ? equipped : Math.max(0, state.inventory.length - 1);
   sfx(ctx, 'ui_open');
 }
 
@@ -237,16 +270,14 @@ function stepNotebook(ctx, intents, nav) {
   state.ui.noteScroll = next;
 }
 
-const INVENTORY_BUTTONS = Object.keys(UI_LAYOUT.inventory.buttons);
-
 function stepInventory(ctx, intents, nav) {
-  const { state } = ctx;
+  const { state, world } = ctx;
   const { ui } = state;
   const hit = uiHit(ctx, intents);
   if (stepMenuFrame(ctx, intents, hit)) return;
 
   if (nav.x || nav.y) {
-    moveInventoryCursor(state, nav);
+    moveInventoryCursor(state, nav, Object.keys(inventoryButtons(world)));
     sfx(ctx, 'ui_move');
   }
   if (hit?.area === 'slot') {
@@ -264,10 +295,10 @@ function stepInventory(ctx, intents, nav) {
   }
 }
 
-function moveInventoryCursor({ ui, inventory }, nav) {
+function moveInventoryCursor({ ui, inventory }, nav, buttons) {
   if (ui.invFocus !== 'items') {
-    const at = INVENTORY_BUTTONS.indexOf(ui.invFocus) + nav.x;
-    ui.invFocus = nav.y < 0 ? 'items' : INVENTORY_BUTTONS[Math.min(Math.max(at, 0), INVENTORY_BUTTONS.length - 1)];
+    const at = buttons.indexOf(ui.invFocus) + nav.x;
+    ui.invFocus = nav.y < 0 ? 'items' : buttons[Math.min(Math.max(at, 0), buttons.length - 1)];
     return;
   }
   const { columns } = UI_LAYOUT.inventory;
@@ -374,7 +405,7 @@ function stepPlay(ctx, intents) {
     }
   }
   if (intents.click && !hit) {
-    clickWorld(ctx, intents.click);
+    clickWorld(ctx, intents.click, intents.run);
     if (state.mode !== 'play') return;
   }
 
@@ -382,11 +413,12 @@ function stepPlay(ctx, intents) {
   const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
   grid.walkers = solidWalkers(state, world);
   const { x, y } = state.cheryl;
-  const heading = headingOf(state, intents.move);
+  const move = onward(state, intents.move);
+  const heading = headingOf(state, move);
   let arrived = null;
-  if (intents.move.x || intents.move.y) {
+  if (move.x || move.y) {
     state.path = null;
-    walkByKeys(ctx, grid, intents.move);
+    walkByKeys(ctx, grid, move);
   } else if (state.path) {
     arrived = walkPath(ctx, grid);
   } else {
@@ -396,7 +428,7 @@ function stepPlay(ctx, intents) {
 
   if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
   updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null);
-  if (checkDoors(ctx, intents.move, arrived)) return;
+  if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
     const target = resolveTarget(state, world, arrived.target);
@@ -440,10 +472,14 @@ function updatePush(ctx, grid, heading) {
   stepAside(ctx, walker, heading);
 }
 
+/** Cheryl's speeds where she stands, `{ straight, diagonal }`. */
+const paceOf = (state, world, isJogging = false) =>
+  (isJogging ? JOG : state.currentRoom === CITY ? CITY_WALK : WALK)[
+    isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
+
 function walkByKeys(ctx, grid, move) {
   const { cheryl } = ctx.state;
-  const [straight, diagonal] = isOnStairs(ctx.state, ctx.world, cheryl.x, cheryl.y)
-    ? [STAIR_SPEED, STAIR_DIAGONAL_SPEED] : [WALK_SPEED, DIAGONAL_SPEED];
+  const { straight, diagonal } = paceOf(ctx.state, ctx.world);
   const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
   turnByKeys(cheryl, move);
@@ -530,7 +566,8 @@ function resolveTarget(state, world, id) {
 }
 
 /**
- * Plan a walk to a target or to a ground point. Returns `{ points, target, facing, goal, fails, waits }`.
+ * Plan a walk to a target or to a ground point. Returns `{ points, target, facing, goal, fails, waits }`,
+ * to which clickWorld adds `run` for a jog.
  * It goes round people where it can. Where they fill the way it goes up to them, and they step aside.
  */
 function planPath(state, world, target, goal) {
@@ -540,6 +577,47 @@ function planPath(state, world, target, goal) {
   const through = planOn(buildCollisionGrid(room, state, world, isWalker), state, world, target, goal);
   const shortfall = ({ end }) => lengthOf(end[0] - goal[0], end[1] - goal[1]);
   return through.reached || shortfall(through) < shortfall(around) - CELL ? through.path : around.path;
+}
+
+/** How far it is from a position along a list of points. */
+function lengthAlong([x, y], points) {
+  let length = 0;
+  for (const [px, py] of points) {
+    length += lengthOf(px - x, py - y);
+    [x, y] = [px, py];
+  }
+  return length;
+}
+
+const isDetour = (length, direct) => length > Math.max(direct * DETOUR_RATIO, direct + DETOUR_SLACK);
+
+/**
+ * Plan a walk to a clicked spot of ground. A spot just across a barrier can be districts away on foot,
+ * and nobody clicking there means that, so she goes straight up to the near side of the barrier instead.
+ */
+function planGroundWalk(state, world, goal) {
+  const { x, y } = state.cheryl;
+  const [dx, dy] = [goal[0] - x, goal[1] - y];
+  const distance = lengthOf(dx, dy);
+  const isLong = ({ points }, direct) => isDetour(lengthAlong([x, y], points), direct);
+  const path = planPath(state, world, null, goal);
+  if (!isLong(path, distance)) return path;
+
+  // Back along the straight line from the goal to the first place that is not a detour. People do not
+  // count as a barrier, because they step aside.
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+  let tried = null; // the last cell looked at, as the way to anywhere in one cell is the same
+  for (let left = distance; left > 0; left -= BARRIER_STEP) {
+    const spot = [x + (dx * left) / distance, y + (dy * left) / distance].map(Math.round);
+    const cell = `${Math.floor(spot[0] / CELL)},${Math.floor(spot[1] / CELL)}`;
+    if (cell === tried || !isBodyFree(grid, ...spot)) continue;
+    tried = cell;
+    const near = planOn(grid, state, world, null, spot);
+    if (!near.reached || isLong(near.path, left)) continue;
+    const around = planPath(state, world, null, spot);
+    return isLong(around, left) ? near.path : around;
+  }
+  return { ...path, points: [] }; // she is up against it already
 }
 
 function planOn(grid, state, world, target, goal) {
@@ -561,7 +639,7 @@ function planOn(grid, state, world, target, goal) {
   return plan(points, reached, reached ? target.id : null, reached ? facing : null);
 }
 
-function clickWorld(ctx, click) {
+function clickWorld(ctx, click, run) {
   const { state, world } = ctx;
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
@@ -574,8 +652,8 @@ function clickWorld(ctx, click) {
     triggerAmbientEmote(ctx, walker);
     return;
   }
-  const path = planPath(state, world, target, goal);
-  state.path = path.points.length > 0 || path.target !== null ? path : null;
+  const path = target ? planPath(state, world, target, goal) : planGroundWalk(state, world, goal);
+  state.path = path.points.length > 0 || path.target !== null ? { ...path, run } : null;
 }
 
 /** Follow the path for one tick. Returns the path on the tick it reaches its target. */
@@ -584,9 +662,10 @@ function walkPath(ctx, grid) {
   const { cheryl } = state;
   if (state.path.points.length > 0) {
     const from = [cheryl.x, cheryl.y];
-    const next = walkToward(cheryl, state.path.points[0], isOnStairs(state, world, ...from) ? STAIR_SPEED : WALK_SPEED);
+    const isJogging = Boolean(state.path.run);
+    const next = walkToward(cheryl, state.path.points[0], paceOf(state, world, isJogging).straight);
     if (isBlocked(grid, from, [next.x, next.y])) {
-      const { target, goal, fails, waits = 0 } = state.path;
+      const { target, goal, fails, waits = 0, run = false } = state.path;
       markStanding(cheryl);
       const found = target === null ? null : resolveTarget(state, world, target);
       const walker = walkerBetween(grid, from, [next.x, next.y]);
@@ -597,17 +676,18 @@ function walkPath(ctx, grid) {
       }
       if (walker) {
         // Look for a way round now and then. Otherwise stand there until they step aside.
-        state.path = waits >= MAX_WAIT ? null
-          : { ...(waits % 10 === 0 ? planPath(state, world, found, goal) : state.path), fails, waits: waits + 1 };
+        const round = waits % 10 === 0 ? planPath(state, world, found, goal) : state.path;
+        const isTooFar = target === null && isDetour(lengthAlong(from, round.points), lengthAlong(from, state.path.points));
+        state.path = waits >= MAX_WAIT ? null : { ...(isTooFar ? state.path : round), fails, waits: waits + 1, run };
         return null;
       }
       const path = planPath(state, world, found, goal);
       const givesUp = fails + 1 >= MAX_REPATHS || (path.points.length === 0 && path.target === null);
-      state.path = givesUp ? null : { ...path, fails: fails + 1 };
+      state.path = givesUp ? null : { ...path, fails: fails + 1, run };
       return null;
     }
     Object.assign(cheryl, { x: next.x, y: next.y, facing: next.facing });
-    markWalking(ctx);
+    markWalking(ctx, isJogging);
     if (next.arrived) state.path.points.shift();
   }
   if (state.path.points.length > 0) return null;
@@ -636,7 +716,7 @@ function checkDoors(ctx, move, arrived) {
     state.doorLatch = null;
     return false;
   }
-  if (door.id === state.doorLatch) return false;
+  if (door.id === state.doorLatch || (state.doorHold && !arrived)) return false;
   // A path only uses the door it was sent to, even if it ends inside another.
   if (move.x === 0 && move.y === 0 && arrived?.target !== door.id) return false;
   useDoor(ctx, door);

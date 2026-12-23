@@ -30,6 +30,7 @@ export const UI_LAYOUT = Object.freeze({
     more: rect(360, 198, 8, 6),
   }),
   choice: Object.freeze({ x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 }),
+  creditsChoice: Object.freeze({ x: 48, y: 188, w: 288, h: 20, gap: 8 }), // one row, below the scrolling names
   inventory: Object.freeze({
     panel: PANEL,
     title: rect(56, 36, 272, 10),
@@ -42,6 +43,8 @@ export const UI_LAYOUT = Object.freeze({
       combine: rect(156, 184, 72, 20),
       close: rect(232, 184, 72, 20),
     }),
+    // For a world with nothing to combine: see inventoryButtons.
+    pairButtons: Object.freeze({ equip: rect(118, 184, 72, 20), close: rect(194, 184, 72, 20) }),
   }),
   notebook: Object.freeze({
     panel: PANEL,
@@ -106,9 +109,17 @@ export function titleButtons(state) {
 /** Columns needed for `count` choices; long lists such as digits do not fit in one. */
 export const choiceColumns = (count) => Math.max(1, Math.ceil(count / UI_LAYOUT.choice.maxRows));
 
+/** Whether the open choice goes along the bottom of the screen, to keep the credits in view. */
+export const isCreditsChoice = (state) => state.screen?.overlay === 'credits_roll';
+
 /** One rectangle per option of the active choice, filled across then down. */
 export function choiceRects(state) {
   const count = state.script?.choice?.options.length ?? 0;
+  if (isCreditsChoice(state)) {
+    const { x, y, w, h, gap } = UI_LAYOUT.creditsChoice;
+    const each = Math.floor((w - gap * (count - 1)) / count);
+    return Array.from({ length: count }, (_, i) => rect(x + i * (each + gap), y, each, h));
+  }
   const { x, bottom, w, rowH, gap } = UI_LAYOUT.choice;
   const columns = choiceColumns(count);
   const colW = Math.floor((w - gap * (columns - 1)) / columns);
@@ -116,6 +127,10 @@ export function choiceRects(state) {
   return Array.from({ length: count }, (_, i) =>
     rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * rowH, colW, rowH));
 }
+
+/** The satchel's buttons, in focus order. Combine is there only in a world that has combinations. */
+export const inventoryButtons = (world) =>
+  UI_LAYOUT.inventory[(world?.combinations?.length ?? 0) > 0 ? 'buttons' : 'pairButtons'];
 
 export function inventorySlotRect(i) {
   const { slot, columns } = UI_LAYOUT.inventory;
@@ -190,7 +205,9 @@ export function hitTestUI(x, y, state, world) {
   if (isMenuMode(state.mode)) {
     const layout = UI_LAYOUT[state.mode];
     const onMap = state.mode === 'notebook' && noteTabOf(state) === 'map';
-    const button = hitButtons('button', onMap ? { close: layout.buttons.close } : layout.buttons, x, y);
+    const buttons = state.mode === 'inventory' ? inventoryButtons(world)
+      : onMap ? { close: layout.buttons.close } : layout.buttons;
+    const button = hitButtons('button', buttons, x, y);
     if (button) return button;
     const tab = state.mode === 'notebook' && hasCalaveroMap(state) ? hitButtons('tab', layout.tabs, x, y) : null;
     if (tab) return tab;

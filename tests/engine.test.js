@@ -4,8 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { FACINGS, createState, deserialize, random, serialize } from '../src/engine/state.js';
 import {
   buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
-  isSolidCell, musicFor, targetAt,
+  isDoorOpen, isSolidCell, musicFor, targetAt,
 } from '../src/engine/world.js';
+import { CONTENT } from '../src/data/index.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { ambientAt, step } from '../src/engine/simulation.js';
 import { changeRoom, startScript } from '../src/engine/script.js';
@@ -13,7 +14,7 @@ import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
 } from '../src/engine/input.js';
 import {
-  END_CARD, UI_LAYOUT, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
+  END_CARD, UI_LAYOUT, choiceRects, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
 } from '../src/engine/ui-layout.js';
 import { measureText } from '../src/gfx/font.js';
 import { attachInput, toVirtual } from '../src/browser/input-dom.js';
@@ -755,6 +756,298 @@ test('a path replans around a new obstacle and gives up rather than walking on t
   assert.deepEqual([state.cheryl.x, state.cheryl.y], [gx, gy]);
 });
 
+// --- Jogging and detours ---------------------------------------------------------------
+
+test('a quick second click asks for a jog, and no key does', () => {
+  const input = createInput();
+  for (const code of ['ShiftLeft', 'ShiftRight']) {
+    assert.deepEqual(keyDown(input, { code }), { handled: false, mute: false });
+    assert.deepEqual(takeIntents(input), takeIntents(createInput()), `${code} does nothing`);
+  }
+  const click = (x, y, time) => {
+    pointerDown(input, x, y, time);
+    return takeIntents(input).run;
+  };
+  assert.equal(click(100, 100, 1000), false);
+  assert.equal(click(104, 98, 1350), true);
+  assert.equal(takeIntents(input).run, false, 'delivered once, with its click');
+  assert.equal(click(104, 98, 1701), false, 'too late');
+  assert.equal(click(200, 98, 1800), false, 'somewhere else');
+  assert.deepEqual([click(200, 98), click(200, 98)], [false, false], 'no clock, no double');
+});
+
+/** The yard with a band of stairs, x 288-416, across the open ground on its east side. */
+const stairsWorld = () => makeWorld((c) => {
+  const yard = c.rooms['lab.yard'];
+  c.tilesets.lab.steps = { solid: false, stairs: true };
+  yard.legend.s = 'steps';
+  yard.ground = yard.ground.map((row, r) => (r >= 5 && r <= 7 ? `${row.slice(0, 18)}ssssssss${row.slice(26)}` : row));
+});
+
+test('she jogs along a path at 2.25 on the flat and 1.75 on stairs, with quicker steps', () => {
+  const world = stairsWorld();
+  for (const [y, speed, sound] of [[40, 2.25, 'step_stone'], [88, 1.75, 'step_stair']]) {
+    const state = playState(world);
+    place(state, 300, y);
+    const events = step(state, world, { click: { x: 400 - cameraFor(state, world).x, y }, run: true });
+    events.push(...run(state, world, {}, 31));
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.moveTicks], [300 + speed * 32, y, 48]);
+    assert.equal(events.filter((e) => e.id === sound).length, 3);
+  }
+});
+
+test('she walks more briskly in the city than in any other room, by keys and by clicks', () => {
+  const world = makeWorld((c) => {
+    c.tilesets.lab.steps = { solid: false, stairs: true };
+    const yard = stairsWorld().rooms['lab.yard'];
+    c.rooms['lab.yard'] = yard;
+    c.rooms['calavero.city'] = { ...yard, doors: [], triggers: [], entities: [] };
+  });
+  for (const [room, y, straight, diagonal] of [
+    ['lab.yard', 40, 1.5, 1], ['lab.yard', 88, 1.1875, 0.8125], ['calavero.city', 40, 1.875, 1.3125], ['calavero.city', 88, 1.4375, 1],
+  ]) {
+    const state = playState(world, { room, spawn: 'start' });
+    place(state, 300, y);
+    run(state, world, move(1, 0), 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + straight * 10, y], `${room} ${y}`);
+    run(state, world, move(-1, 1), 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + (straight - diagonal) * 10, y + diagonal * 10]);
+    place(state, 300, y);
+    step(state, world, { click: { x: 360 - cameraFor(state, world).x, y } });
+    assert.equal(state.cheryl.x, 300 + straight);
+    assert.ok(straight < (y === 40 ? 2.25 : 1.75), 'a jog is faster still');
+    assert.ok(Math.abs((y === 40 ? 1 : 0.8) - straight / (room === 'lab.yard' ? 1.5 : 1.875)) < 0.04);
+  }
+});
+
+test('a double click jogs the whole way there', () => {
+  const world = makeWorld();
+  const ticksTo = (first) => {
+    const state = playState(world);
+    place(state, 200, 200);
+    step(state, world, { click: { x: 300, y: 130 }, ...first });
+    assert.equal(state.path.run, Boolean(first.run));
+    const { goal } = state.path;
+    let ticks = 1;
+    for (; state.path; ticks++) step(state, world, {});
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], goal);
+    return ticks;
+  };
+  const walk = ticksTo({});
+  const jog = ticksTo({ run: true });
+  assert.ok(Math.abs(walk / jog - 1.5) < 0.1, `${walk} against ${jog}`);
+});
+
+test('a jog keeps its pace when it has to plan again', () => {
+  const world = makeWorld((c) => {
+    c.npcs['lab.crate'] = { name: 'Crate', x: 0, y: 0, room: 'lab.hall', footprint: null, interact: 'lab.sign.look' };
+  });
+  const state = playState(world);
+  place(state, 200, 200);
+  step(state, world, { click: { x: 300, y: 150 }, run: true });
+  state.npcStates['lab.crate'] = { room: 'lab.yard', x: 216, y: 200 };
+  for (let i = 0; state.path?.fails === 0 && i < 60; i++) step(state, world, {});
+  assert.deepEqual([state.path.fails, state.path.run], [1, true]);
+});
+
+test('jogging never takes her into a wall or a walker', () => {
+  const world = makeWorld((c) => {
+    c.rooms['lab.yard'].entities.push({
+      id: 'lab.yard.stroller', sprite: 'walker_basket', x: 300, y: 100, solid: true, ambient: 'busy',
+      routine: [{ to: [400, 100] }, { to: [220, 210] }, { wait: 20 }, { to: [300, 100] }],
+    });
+  });
+  const state = playState(world, { seed: 9 });
+  const dice = { rng: 8 };
+  const pick = (n) => Math.floor(random(dice) * n);
+  let jogged = 0;
+  for (let i = 0; i < 400; i++) {
+    const intents = pick(3) === 0
+      ? { click: { x: pick(384), y: 30 + pick(186) }, run: true }
+      : move(pick(3) - 1, pick(3) - 1);
+    for (let t = 0; t < 30; t++) {
+      const { x, y } = state.cheryl;
+      step(state, world, t > 0 && intents.click ? {} : intents);
+      if (state.mode === 'script') step(state, world, { interact: true });
+      else if (state.mode !== 'play') step(state, world, { cancel: true });
+      if (Math.abs(state.cheryl.x - x) > 1.5) jogged++;
+      const grid = buildCollisionGrid(getRoom(world, state.currentRoom), state, world, (e) => Boolean(e.ambient));
+      assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), `free at ${state.cheryl.x},${state.cheryl.y}`);
+      if (state.currentRoom !== 'lab.yard') continue;
+      const { x: wx = 300, y: wy = 100 } = state.npcStates['lab.yard.stroller'] ?? {};
+      assert.ok(Math.abs(wx - state.cheryl.x) >= 8 || Math.abs(wy - state.cheryl.y) >= 8, 'clear of the walker');
+    }
+  }
+  assert.ok(jogged > 500, `${jogged} ticks at a jog`);
+});
+
+/** The yard cut in two by a wall at x 272-288, with a way round only at the bottom, y 256-272. */
+const dividedWorld = () => makeWorld((c) => {
+  const yard = c.rooms['lab.yard'];
+  yard.ground = yard.ground.map((row, r) => (r >= 1 && r <= 15 ? `${row.slice(0, 17)}#${row.slice(18)}` : row));
+});
+const clickGround = (state, world, x, y, more = {}) => {
+  const camera = cameraFor(state, world);
+  step(state, world, { click: { x: x - camera.x, y: y - camera.y }, ...more });
+};
+
+test('a click just across a barrier walks up to the near side, not all the way round', () => {
+  const world = dividedWorld();
+  for (const [from, to, end] of [
+    [[200, 40], [320, 40], [268, 40]], // open ground beyond
+    [[200, 40], [280, 40], [268, 44]], // the wall itself: the nearest cell to it, as ever
+    [[340, 40], [230, 40], [292, 40]], // from the other side
+  ]) {
+    const state = playState(world);
+    place(state, ...from);
+    clickGround(state, world, ...to);
+    let ticks = 1;
+    for (; state.path; ticks++) {
+      assert.ok(ticks < 60, 'a short walk');
+      step(state, world, {});
+    }
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], end);
+    clickGround(state, world, ...to);
+    run(state, world, {}, 5);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.path], [...end, null], 'and there she stays');
+  }
+});
+
+test('a fair way round is still taken, and so is any way to a thing she was sent to', () => {
+  const world = dividedWorld();
+  const near = playState(world);
+  place(near, 240, 230);
+  clickGround(near, world, 320, 230);
+  for (let i = 0; near.path && i < 400; i++) step(near, world, {});
+  assert.deepEqual([near.cheryl.x, near.cheryl.y], [320, 230]);
+
+  const sent = playState(world);
+  place(sent, 250, 150);
+  clickGround(sent, world, 440, 150); // the tap, beyond the wall
+  assert.equal(sent.path.target, 'lab.yard.tap');
+  for (let i = 0; sent.path && i < 1000; i++) step(sent, world, {});
+  assert.deepEqual([sent.mode, sent.cheryl.x], ['script', 424]);
+});
+
+test('a person filling the only short way is not a barrier', () => {
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    // Two gaps: a body's width at the top, where somebody stands, and the long way round.
+    yard.ground = yard.ground.map((row, r) => (r >= 2 && r <= 15 ? `${row.slice(0, 17)}#${row.slice(18)}` : row));
+    yard.entities.push({
+      id: STROLLER, sprite: 'walker_basket', x: 280, y: 24, solid: true, ambient: 'busy', routine: [{ wait: 9999 }, { to: [400, 100] }],
+    });
+  });
+  const state = playState(world);
+  place(state, 200, 40);
+  clickGround(state, world, 320, 40);
+  let lowest = 0;
+  for (let i = 0; state.path && i < 600; i++) {
+    step(state, world, {});
+    lowest = Math.max(lowest, state.cheryl.y);
+  }
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [320, 40]);
+  assert.ok(lowest < 100, `went as far as ${lowest}`);
+});
+
+// --- Satchel, credits and the equip step --------------------------------------------------
+
+test('with nothing to combine the satchel has two centred buttons and no trace of Combine', () => {
+  const world = makeWorld((c) => {
+    c.combinations = [];
+    c.start.inventory = ['lab.wire', 'lab.hook'];
+  });
+  const state = playState(world);
+  const { buttons, pairButtons, panel } = UI_LAYOUT.inventory;
+  assert.equal(pairButtons.equip.x - panel.x, panel.x + panel.w - pairButtons.close.x - pairButtons.close.w);
+  step(state, world, { inventory: true });
+  for (let x = panel.x; x < panel.x + panel.w; x++) {
+    assert.notEqual(hitTestUI(x, buttons.combine.y + 5, state, world).id, 'combine');
+  }
+  const focus = (x, y) => {
+    step(state, world, move(x, y));
+    step(state, world, {});
+    return state.ui.invFocus;
+  };
+  assert.deepEqual([focus(0, 1), focus(1, 0), focus(1, 0), focus(-1, 0), focus(-1, 0), focus(0, -1)],
+    ['equip', 'close', 'close', 'equip', 'equip', 'items']);
+  step(state, world, center(pairButtons.equip));
+  assert.deepEqual([state.mode, state.equippedItem, state.ui.combineWith], ['play', 'lab.hook', null]);
+  step(state, world, { inventory: true });
+  step(state, world, center(pairButtons.close));
+  assert.equal(state.mode, 'play');
+});
+
+test('the satchel opens on what is in hand, or else on the newest item', () => {
+  const world = makeWorld((c) => { c.start.inventory = ['lab.wire', 'lab.hook', 'lab.can']; });
+  const state = playState(world);
+  const cursor = () => {
+    step(state, world, { inventory: true });
+    step(state, world, { cancel: true });
+    return state.ui.invCursor;
+  };
+  assert.equal(cursor(), 2);
+  state.equippedItem = 'lab.wire';
+  assert.equal(cursor(), 0);
+  Object.assign(state, { equippedItem: null, inventory: [] });
+  assert.equal(cursor(), 0);
+});
+
+test('choices over the credits sit in one row at the bottom and answer to every direction and to clicks', () => {
+  const world = makeWorld((c) => {
+    c.scripts['lab.credits'] = [
+      { overlay: 'credits_roll' },
+      { choice: [{ text: '(Return to Title)', then: [{ set: 'lab.left' }] }, { text: '(Stay on the Terrace)', cancel: true, then: [{ set: 'lab.stayed' }] }] },
+    ];
+  });
+  const open = () => {
+    const state = playState(world);
+    startScript({ state, world, events: [] }, 'lab.credits');
+    return state;
+  };
+  const rects = choiceRects(open());
+  assert.equal(rects.length, 2);
+  assert.ok(rects.every((r) => r.y >= 186 && r.y + r.h <= 216 && r.h >= 20), 'below the roll');
+  assert.equal(rects[0].x + rects[1].x + rects[1].w, 384, 'centred');
+  assert.ok(rects[0].x + rects[0].w <= rects[1].x);
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const state = open();
+    step(state, world, move(x, y));
+    assert.equal(state.script.choice.cursor, 1, `${x},${y}`);
+    step(state, world, {});
+    step(state, world, move(x, y));
+    assert.equal(state.script.choice.cursor, 0, `${x},${y} again`);
+  }
+  for (const [i, flag] of [[0, 'lab.left'], [1, 'lab.stayed']]) {
+    const state = open();
+    step(state, world, center(rects[i]));
+    assert.deepEqual([state.flags, state.mode], [{ [flag]: true }, 'play']);
+  }
+  const state = open();
+  step(state, world, { click: { x: 192, y: 100 } });
+  assert.ok(state.script.choice, 'a tap on the names chooses nothing');
+});
+
+test('an equip step puts a carried item back in hand, and does nothing without it', () => {
+  const world = makeWorld((c) => {
+    c.start.inventory = ['lab.can', 'lab.key'];
+    c.scripts['lab.tap.fill'] = [{ set: 'lab.can_full' }, { equip: 'lab.can' }, { say: 'Full.' }];
+    c.scripts['lab.lose'] = [{ take: 'lab.can' }, { equip: 'lab.can' }];
+  });
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.use('lab.can', 'lab.yard.tap');
+    d.read();
+    assert.equal(d.state.equippedItem, 'lab.can');
+  }
+  for (const held of [null, 'lab.key']) {
+    const state = playState(world);
+    state.equippedItem = held;
+    startScript({ state, world, events: [] }, 'lab.lose');
+    assert.deepEqual([state.equippedItem, state.inventory], [held, ['lab.key']]);
+  }
+});
+
 // --- Interaction ---------------------------------------------------------------------
 
 test('the prompt follows what is in reach and faced, and what is selected', () => {
@@ -919,6 +1212,126 @@ test('arriving inside a doorway does not bounce back', () => {
   run(state, world, move(0, -1), 20);
   for (let i = 0; state.currentRoom === 'lab.hall' && i < 30; i++) step(state, world, move(0, 1));
   assert.equal(state.currentRoom, 'lab.yard', 'works after stepping out');
+});
+
+/** The real world just outside one of its doors, with every door that a flag opens open. */
+const REAL = createWorld(CONTENT);
+const STRAIGHT = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+function besideDoor(door, roomId, phase, [dx, dy]) {
+  const state = playState(REAL, { room: roomId });
+  state.cityPhase = phase;
+  const flagsIn = (when) => (Array.isArray(when) ? when.flatMap(flagsIn)
+    : when?.flag ? [when.flag] : [...flagsIn(when?.all ?? []), ...flagsIn(when?.any ?? [])]);
+  for (const id of Object.keys(REAL.rooms)) {
+    const room = getRoom(REAL, id, phase);
+    for (const { when } of room.doors) for (const flag of flagsIn(when ?? [])) state.flags[flag] = true;
+    // Scenes that play on arrival have been seen.
+    for (const { id: seen, when } of room.triggers ?? []) {
+      for (const flag of [seen, ...[when, ...(when?.all ?? [])].flatMap((w) => flagsIn(w?.not ?? []))]) state.flags[flag] = true;
+    }
+  }
+  if (!isDoorOpen(door, state, REAL)) return null;
+  // A step back from the doorway, somewhere along its width.
+  const [x, y, w, h] = door.rect;
+  const grid = buildCollisionGrid(getRoom(REAL, roomId, phase), state, REAL);
+  const across = Array.from({ length: (dx ? h : w) / 4 - 1 }, (_, i) => 4 + i * 4);
+  const spots = across.map((a) => [dx ? x + w / 2 - dx * (w / 2 + 6) : x + a, dy ? y + h / 2 - dy * (h / 2 + 6) : y + a]);
+  const spot = spots.find((at) => isBodyFree(grid, ...at));
+  if (spot) place(state, ...spot);
+  return spot ? state : null;
+}
+
+/** Hold a direction, reading past any scene in the way. Returns the rooms entered. */
+function holdDirection(state, [x, y], ticks) {
+  const entered = [];
+  for (let i = 0; i < ticks; i++) {
+    const events = step(state, REAL, { move: { x, y }, interact: state.mode === 'script' && i % 2 === 0 });
+    entered.push(...events.filter((e) => e.type === 'room').map((e) => e.to));
+  }
+  return entered;
+}
+
+test('holding Up goes through the bakery cellar once, and a fresh press climbs back once', () => {
+  const [city, hall] = ['calavero.city', 'selenostat.u01'];
+  const door = getRoom(REAL, city, 'normal').doors.find((d) => d.id === 'calavero.city.p1_cellar');
+  const state = besideDoor(door, city, 'normal', [0, -1]);
+  const up = [0, -1];
+  assert.deepEqual(holdDirection(state, up, 180), [hall]);
+  const { from_p1: below } = REAL.rooms[hall].spawns;
+  assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.facing, state.cheryl.moving], [below.x, below.y, 'down', false]);
+  step(state, REAL, {});
+  assert.equal(state.doorHold, null);
+  assert.deepEqual(holdDirection(state, up, 180), [city]);
+  step(state, REAL, {});
+  assert.deepEqual(holdDirection(state, up, 180), [hall], 'and so on, a press at a time');
+});
+
+test('turning aside ends the hold on a door, adding a direction does not, and saves leave it out', () => {
+  const door = getRoom(REAL, 'calavero.city', 'normal').doors.find((d) => d.id === 'calavero.city.p1_cellar');
+  const arrive = () => {
+    const state = besideDoor(door, 'calavero.city', 'normal', [0, -1]);
+    assert.deepEqual(holdDirection(state, [0, -1], 60), ['selenostat.u01']);
+    return state;
+  };
+  const state = arrive();
+  assert.ok(state.doorHold);
+  assert.ok(!serialize(state).includes('doorHold'));
+  assert.equal(deserialize(serialize(state), REAL).doorHold, null);
+  assert.equal(deserialize(JSON.stringify(state), REAL).doorHold, null);
+  const { x, y } = state.cheryl;
+  step(state, REAL, move(1, 0));
+  assert.deepEqual([state.cheryl.x > x, state.doorHold], [true, null]);
+
+  const both = arrive();
+  assert.deepEqual(holdDirection(both, [1, -1], 20), []);
+  assert.ok(both.cheryl.x > x && both.cheryl.y === y, 'she goes sideways only');
+});
+
+test('a direction that leads on into the next room keeps her walking', () => {
+  const door = getRoom(REAL, 'terrace.r00', 'normal').doors.find((d) => d.id === 'terrace.r00.city_door');
+  const state = besideDoor(door, 'terrace.r00', 'normal', [0, 1]);
+  assert.deepEqual(holdDirection(state, [0, 1], 60), ['calavero.city']);
+  assert.ok(state.cheryl.y > REAL.rooms['calavero.city'].spawns.from_r00.y + 40);
+  assert.deepEqual([state.cheryl.moving, state.doorHold], [true, null]);
+});
+
+test('no door in the game leads round in a circle while one direction is held', () => {
+  const used = new Set();
+  const turned = new Set();
+  for (const phase of ['normal', 'changed', 'saved']) {
+    for (const roomId of Object.keys(REAL.rooms)) {
+      for (const door of getRoom(REAL, roomId, phase).doors) {
+        for (const way of STRAIGHT) {
+          // Also with a second key down, which slides her along the wall beside the door.
+          const aside = way[0] ? [[way[0], -1], [way[0], 1]] : [[-1, way[1]], [1, way[1]]];
+          for (const held of [way, ...aside]) {
+            const state = besideDoor(door, roomId, phase, way);
+            if (!state) continue;
+            const name = `${door.id} (${phase}) holding ${held}`;
+            const entered = holdDirection(state, held, 180);
+            if (entered[0] !== door.to) continue;
+            used.add(`${phase} ${door.id}`);
+            assert.equal(new Set([roomId, ...entered]).size, entered.length + 1, `${name}: ${entered}`);
+            // Held on arrival at a door that faces the same way: let go, press again, and go back just once.
+            const { into } = state.doorHold ?? {};
+            if (held !== way || !into || into[0] * way[0] + into[1] * way[1] >= 0) continue;
+            assert.equal(state.cheryl.moving, false, name);
+            step(state, REAL, {});
+            // Some ways down are shut for good once the town is saved.
+            const isOpen = getRoom(REAL, door.to, phase).doors.some((d) => d.to === roomId && isDoorOpen(d, state, REAL));
+            assert.deepEqual(holdDirection(state, way, 180), isOpen ? [roomId] : [], `${name}, then again`);
+            if (isOpen) turned.add(door.id);
+          }
+        }
+      }
+    }
+  }
+  const open = ['normal', 'changed', 'saved'].flatMap((phase) => Object.keys(REAL.rooms).flatMap((id) => getRoom(REAL, id, phase).doors
+    .filter((door) => STRAIGHT.some((way) => besideDoor(door, id, phase, way))).map((door) => `${phase} ${door.id}`)));
+  assert.deepEqual([...used].sort(), open.sort(), 'every door that can be open was tried');
+  assert.deepEqual([...turned].sort(), [
+    'calavero.city.p1_cellar', 'calavero.city.p3_door', 'selenostat.u01.p1_ladder', 'selenostat.u04.p3_door',
+  ]);
 });
 
 test('a path that only crosses a doorway does not use it', () => {
