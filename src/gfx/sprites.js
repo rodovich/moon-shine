@@ -642,6 +642,13 @@ const MICRO = {
   I: ['###', '.#.', '.#.', '.#.', '###'], L: ['#..', '#..', '#..', '#..', '###'],
   S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'],
   U: ['#.#', '#.#', '#.#', '#.#', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+  E: ['###', '#..', '##.', '#..', '###'], G: ['.##', '#..', '#.#', '#.#', '.##'],
+  C: ['.##', '#..', '#..', '#..', '.##'], H: ['#.#', '#.#', '###', '#.#', '#.#'],
+  K: ['#.#', '#.#', '##.', '#.#', '#.#'], O: ['###', '#.#', '#.#', '#.#', '###'],
+  P: ['##.', '#.#', '##.', '#..', '#..'], X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  '1': ['.#.', '##.', '.#.', '.#.', '###'], '3': ['###', '..#', '.##', '..#', '###'],
+  '6': ['###', '#..', '###', '#.#', '###'], '7': ['###', '..#', '.#.', '.#.', '.#.'],
+  '8': ['###', '#.#', '###', '#.#', '###'], '.': ['...', '...', '...', '...', '.#.'],
   '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
 };
 
@@ -2162,6 +2169,724 @@ function paintHornCluster(ctx, P, frame) {
   }
 }
 
+// --- U03 Optical Prism Vault & U04 Counterweight Shaft ------------------------
+
+/** An ellipse outline turned by `rot`, inked and lit from the upper left. */
+function tiltRing(ctx, cx, cy, rx, ry, rot, ramp, ink, thick = 2) {
+  const dots = [];
+  const n = Math.ceil((rx + ry) * 5);
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const u = Math.cos(t) * rx;
+    const v = Math.sin(t) * ry;
+    dots.push([Math.round(cx + u * Math.cos(rot) - v * Math.sin(rot)), Math.round(cy + u * Math.sin(rot) + v * Math.cos(rot))]);
+  }
+  const b = brush(ctx);
+  for (const [x, y] of dots) b(ink, x - 1, y - 1, thick + 2, thick + 2);
+  for (const [x, y] of dots) {
+    const lit = (cx - x + cy - y) / (rx + ry);
+    b(lit > 0.35 ? ramp[3] : lit > -0.3 ? ramp[2] : ramp[1], x, y, thick, thick);
+  }
+}
+
+/** A faceted quartz mirror: an ellipse turned by `rot`, cut into eight facets. */
+function facetedMirror(ctx, cx, cy, rx, ry, rot, shades, ink) {
+  const b = brush(ctx);
+  const R = Math.ceil(Math.max(rx, ry)) + 1;
+  for (let y = -R; y <= R; y++) {
+    for (let x = -R; x <= R; x++) {
+      const u = (x * Math.cos(rot) + y * Math.sin(rot)) / rx;
+      const v = (-x * Math.sin(rot) + y * Math.cos(rot)) / ry;
+      const d = Math.hypot(u, v);
+      if (d > 1.08) continue;
+      const facet = Math.floor(((Math.atan2(v, u) + Math.PI) / (Math.PI * 2)) * 8) % 8;
+      const tone = d < 0.42 ? 3 : [2, 1, 3, 2, 1, 0, 1, 0][facet];
+      b(d > 0.92 ? ink : shades[tone], cx + x, cy + y);
+    }
+  }
+}
+
+const GLASS_DARK = ['#1a2b3d', '#28425a', '#3d617c', '#6f97ad'];
+const GLASS_MOON = ['#1d7a91', '#3ab2c6', '#7fe6ee', '#e4ffff'];
+const GLASS_SUN = ['#b88a3e', '#f2c45c', '#ffe9a0', '#fffdf0'];
+// How the inner ring and mirror sit at each stop: [squash, turn].
+const GIMBAL_POSE = { off: [0.24, 0], aux: [0.55, -Math.PI / 4], lunar: [0.86, 0] };
+
+/** Brass gimbal reflector on a graduated pedestal. */
+function paintGimbal(ctx, P, { w, h, r, pose, glass }) {
+  const b = brush(ctx);
+  const cx = w >> 1;
+  const cy = r + 3;
+  const foot = h - 6;
+  const wide = cx - 2;
+  disc(ctx, cx, foot, wide + 1, 6, P.ink);
+  disc(ctx, cx, foot, wide, 5, P.brass[1]);
+  disc(ctx, cx, foot - 1, wide - 1, 4, P.brass[2]);
+  disc(ctx, cx, foot - 1, wide - 3, 3, P.basalt[1]);
+  // Degree marks on the graduated base.
+  for (let i = -wide + 3; i < wide - 2; i += 4) b(P.brass[3], cx + i, foot + 2, 1, 2);
+  b(P.ink, cx - 4, cy + r - 1, 8, foot - cy - r + 2);
+  b(P.brass[1], cx - 3, cy + r - 1, 6, foot - cy - r + 1);
+  b(P.brass[3], cx - 2, cy + r - 1, 2, foot - cy - r + 1);
+  tiltRing(ctx, cx - 1, cy - 1, r, r, 0, P.brass, P.ink);
+  disc(ctx, cx, cy, r - 2, r - 2, '#0b1220');
+  const [squash, turn] = GIMBAL_POSE[pose];
+  tiltRing(ctx, cx - 1, cy - 1, r - 3, Math.max(2, (r - 3) * squash), turn, P.brass, P.ink, 1);
+  facetedMirror(ctx, cx, cy, r - 4, Math.max(2, (r - 4) * squash), turn, glass, P.ink);
+  // Trunnions and the clamp at the crown.
+  for (const x of [cx - r - 2, cx + r - 2]) {
+    b(P.ink, x, cy - 3, 5, 6);
+    b(P.brass[2], x + 1, cy - 2, 3, 4);
+    b(P.brass[3], x + 1, cy - 2, 2, 1);
+  }
+  b(P.ink, cx - 3, 0, 6, 5);
+  b(P.brass[3], cx - 2, 1, 4, 2);
+  b(P.brass[1], cx - 2, 3, 4, 1);
+  if (glass !== GLASS_DARK) b('#ffffff', cx - 2, cy - 1, 3, 1);
+}
+
+/** 1866 photoelectric bank: selenium cells under a glass bell, between two coils. */
+function paintAuxRelay(ctx, P, live, frame) {
+  const b = brush(ctx);
+  b(P.ink, 1, 25, 28, 13);
+  b(P.basalt[2], 2, 26, 26, 11);
+  b(P.basalt[3], 2, 26, 26, 1);
+  b(P.brass[2], 2, 28, 26, 2);
+  b(P.brass[3], 2, 28, 16, 1);
+  b(P.ink, 5, 31, 14, 6);
+  b(P.brass[3], 5, 31, 14, 1);
+  micro(ctx, 'AUX', 6, 32, P.brass[3]);
+  disc(ctx, 24, 34, 3, 3, P.ink);
+  disc(ctx, 24, 34, 2, 2, live ? '#6fd68a' : P.vermilion[0]);
+  if (live) b('#e2ffe4', 23, 33, 1, 1);
+  for (const x of [1, 23]) {
+    b(P.ink, x, 9, 6, 17);
+    for (let y = 10; y < 25; y += 2) {
+      b(P.brass[3], x + 1, y, 3, 1);
+      b(P.brass[2], x + 4, y, 1, 1);
+      b(P.brass[0], x + 1, y + 1, 4, 1);
+    }
+    b(P.ink, x + 1, 6, 4, 3);
+    b(live ? P.lunar[3] : P.brass[2], x + 2, 6, 2, 2);
+  }
+  // The bell.
+  disc(ctx, 15, 11, 8, 10, P.ink);
+  b(P.ink, 7, 11, 16, 15);
+  const air = live ? (frame ? '#1d8ea6' : '#1d7a91') : '#0e1826';
+  disc(ctx, 15, 11, 7, 9, air);
+  b(air, 8, 11, 14, 14);
+  for (const [i, y] of [6, 12, 18].entries()) {
+    b(P.brass[1], 9, y + 4, 12, 1);
+    for (const x of [10, 14, 18]) {
+      b(P.ink, x - 1, y - 1, 4, 5);
+      b(live ? ((x + i + frame) % 3 ? P.lunar[2] : P.lunar[3]) : '#4a3a4a', x - 1, y, 3, 4);
+      b(live ? '#ffffff' : '#76616e', x - 1, y, 1, 2);
+    }
+  }
+  b('rgba(196,251,255,0.5)', 9, 7, 1, 14);
+  b('rgba(255,255,255,0.7)', 10, 4, 2, 3);
+  b(P.brass[3], 13, 0, 4, 2);
+  if (live && frame) for (const [x, y] of [[6, 7], [23, 7]]) b('#ffffff', x, y - 2, 1, 3);
+}
+
+/** Brass plaque on a stanchion, with a pilot lamp for its shaft. */
+function paintShaftPlaque(ctx, P, clear) {
+  const b = brush(ctx);
+  disc(ctx, 10, 23, 7, 3, P.ink);
+  disc(ctx, 10, 22, 6, 2, P.brass[1]);
+  b(P.ink, 8, 12, 4, 11);
+  b(P.brass[2], 9, 12, 2, 10);
+  b(P.ink, 0, 1, 20, 13);
+  b(P.brass[1], 1, 2, 18, 11);
+  b(P.brass[2], 1, 2, 18, 9);
+  b(P.brass[3], 1, 2, 18, 1);
+  micro(ctx, 'A', 3, 5, P.ink);
+  b(P.brass[0], 8, 5, 5, 1);
+  b(P.brass[0], 8, 7, 4, 1);
+  b(P.brass[0], 8, 9, 5, 1);
+  b(P.ink, 14, 4, 4, 5);
+  b(clear ? '#6fd68a' : P.vermilion[1], 15, 5, 2, 3);
+  b(clear ? '#e2ffe4' : P.vermilion[3], 15, 5, 1, 1);
+}
+
+/** Twin-weight diagram on the shaft rail. */
+function paintWeightsPlaque(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 26, 15);
+  b(P.brass[1], 1, 1, 24, 13);
+  b(P.brass[2], 1, 1, 24, 11);
+  b(P.brass[3], 1, 1, 24, 1);
+  for (const x of [3, 17]) {
+    b(P.brass[0], x + 2, 3, 1, 3);
+    b(P.ink, x, 6, 6, 5);
+    b(P.basalt[3], x + 1, 6, 3, 1);
+  }
+  for (const y of [5, 7, 9]) b(P.brass[0], 11, y, y === 7 ? 3 : 4, 1);
+  for (const [x, y] of [[2, 2], [23, 2], [2, 12], [23, 12]]) b(P.brass[0], x, y, 1, 1);
+}
+
+/** The central tri-beam drum. `amber` is the lamp beat, or null when they are dark. */
+function paintComparator(ctx, P, amber) {
+  const b = brush(ctx);
+  const cx = 26;
+  disc(ctx, cx, 47, 25, 8, P.ink);
+  disc(ctx, cx, 46, 24, 7, P.basalt[2]);
+  disc(ctx, cx, 45, 22, 6, P.basalt[1]);
+  // Drum wall, shaded round its curve.
+  for (let x = -20; x < 20; x++) {
+    const sag = Math.round(5 * Math.sqrt(1 - ((x + 0.5) / 20.5) ** 2));
+    const t = (x + 0.5) / 20;
+    const tone = t < -0.8 ? 1 : t < -0.35 ? 3 : t < 0.3 ? 2 : t < 0.75 ? 1 : 0;
+    b(P.brass[tone], cx + x, 24, 1, 18 + sag);
+    b(P.ink, cx + x, 42 + sag, 1, 1);
+    b(P.brass[0], cx + x, 28 + sag, 1, 1);
+  }
+  b(P.ink, cx - 21, 24, 1, 18);
+  b(P.ink, cx + 20, 24, 1, 18);
+  // Optical table with its quartz lens ring.
+  disc(ctx, cx, 24, 21, 7, P.ink);
+  disc(ctx, cx, 24, 20, 6, P.brass[3]);
+  disc(ctx, cx, 24, 18, 5, P.brass[1]);
+  disc(ctx, cx, 24, 16, 4, '#0b1a2a');
+  for (const [x, y] of [[-12, 0], [11, 0], [-7, -3], [6, -3], [-7, 2], [6, 2]]) b(amber === null ? P.lunar[1] : P.lunar[2], cx + x, 24 + y, 2, 1);
+  // Collimator barrels to the east and west; the spire takes the third beam.
+  for (const s of [-1, 1]) {
+    const x = s < 0 ? 1 : cx + 15;
+    b(P.ink, x, 17, 10, 9);
+    b(P.brass[2], x + 1, 18, 8, 7);
+    b(P.brass[3], x + 1, 19, 8, 1);
+    b(P.brass[0], x + 1, 24, 8, 1);
+    const lens = s < 0 ? x : x + 7;
+    b(P.ink, lens, 15, 3, 13);
+    b(P.lunar[2], lens + 1, 17, 1, 9);
+    b(P.lunar[3], lens + 1, 18, 1, 3);
+  }
+  // The quartz spire that splits and compares the beams.
+  for (let y = 0; y < 22; y++) {
+    const half = Math.min(5, 1 + Math.floor(y / 2.6));
+    b(P.ink, cx - half - 1, 2 + y, half * 2 + 2, 1);
+    b(P.lunar[1], cx - half, 2 + y, half, 1);
+    b(P.lunar[2], cx, 2 + y, Math.ceil(half / 2), 1);
+    b(P.lunar[0], cx + Math.ceil(half / 2), 2 + y, half - Math.ceil(half / 2), 1);
+    b(P.lunar[3], cx - 1, 2 + y, 1, 1);
+  }
+  b('#ffffff', cx - 1, 6, 1, 5);
+  b(P.ink, cx - 7, 23, 14, 4);
+  b(P.brass[3], cx - 6, 24, 12, 1);
+  b(P.brass[1], cx - 6, 25, 12, 1);
+  // Lamps A, B, C.
+  ['A', 'B', 'C'].forEach((ch, i) => {
+    const x = cx - 12 + i * 12;
+    const y = 34 + (i === 1 ? 2 : 0);
+    disc(ctx, x, y, 4, 4, P.ink);
+    disc(ctx, x, y, 3, 3, amber === null ? '#33291f' : (amber + i) % 3 ? P.vermilion[2] : '#7a4a1c');
+    b(amber === null ? '#5c4a34' : P.vermilion[3], x - 2, y - 2, 2, 1);
+    b(P.brass[3], x - 2, y + 4, 5, 6);
+    micro(ctx, ch, x - 1, y + 4, P.ink);
+  });
+}
+
+/** Dr. Vane's third plate: three lenses under a crescent. */
+function paintVaneLog3(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 1, 1, 20, 24);
+  b(P.brass[1], 2, 2, 18, 22);
+  b(P.brass[2], 3, 3, 16, 20);
+  b(P.brass[3], 3, 3, 16, 1);
+  b(P.brass[3], 3, 3, 1, 20);
+  disc(ctx, 11, 8, 4, 4, P.ink);
+  disc(ctx, 11, 8, 3, 3, P.lunar[3]);
+  disc(ctx, 13, 7, 3, 3, P.brass[2]);
+  for (const x of [5, 10, 15]) {
+    b(P.ink, x, 13, 3, 3);
+    b(P.lunar[2], x + 1, 14, 1, 1);
+  }
+  for (const [y, w] of [[18, 12], [20, 9]]) b(P.brass[0], 5, y, w, 1);
+  for (const [x, y] of [[4, 4], [17, 4], [4, 21], [17, 21]]) b(P.brass[0], x, y, 1, 1);
+}
+
+/** Passage P4: a quartz-rimmed hatch, sealed or standing open to the dusk. */
+function paintP4Hatch(ctx, P, open, frame) {
+  const b = brush(ctx);
+  const cx = 20;
+  const cy = 22;
+  const [d0, d1, d2, d3] = RAMPS.copperDusk;
+  disc(ctx, cx, cy, 19, 17, P.ink);
+  disc(ctx, cx, cy, 18, 16, (x, y) => (-x - y > 8 ? P.brass[3] : -x - y > -10 ? P.brass[2] : P.brass[1]));
+  disc(ctx, cx, cy, 16, 14, P.ink);
+  // Quartz rim, cut in wedges.
+  disc(ctx, cx, cy, 15, 13, (x, y) => (
+    Math.floor(((Math.atan2(y, x) + Math.PI) / Math.PI) * 6) % 2 ? P.lunar[open ? 2 : 1] : P.lunar[open ? 3 : 2]));
+  disc(ctx, cx, cy, 12, 10, P.ink);
+  if (open) {
+    disc(ctx, cx, cy, 11, 9, (x, y) => {
+      const v = (9 - y) / 18 + (dither(x + 32, y + 32) - 0.5) * 0.3;
+      return v > 0.8 ? d0 : v > 0.55 ? d1 : v > 0.25 ? d2 : d3;
+    });
+    b('#fff0c0', 14, 17, 1, 1);
+    b('#fff0c0', 25, 15, 1, 1);
+    // The leaf, swung up against the wall.
+    disc(ctx, cx, 5, 13, 4, P.ink);
+    disc(ctx, cx, 5, 12, 3, P.brass[1]);
+    b(P.brass[3], 11, 3, 14, 1);
+    for (const x of [13, 25]) {
+      b(P.ink, x - 1, 15, 4, 34);
+      b(P.brass[2], x, 15, 2, 33);
+      b(P.brass[3], x, 15, 1, 33);
+    }
+    for (let y = 18; y < 47; y += 5) {
+      b(P.ink, 15, y - 1, 10, 4);
+      b(P.brass[3], 15, y, 10, 1);
+      b(P.brass[1], 15, y + 1, 10, 1);
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = 5 + Math.floor(hash(i, 81) * 24) + (frame ? 2 : 0);
+      b('rgba(224,154,107,0.45)', x, 32 + i * 2, 6, 1);
+      b('rgba(196,251,255,0.35)', x + 2, 33 + i * 2, 5, 1);
+    }
+  } else {
+    disc(ctx, cx, cy, 11, 9, P.basalt[2]);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      for (let r = 4; r < 11; r++) b(P.basalt[0], cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82);
+    }
+    b(P.basalt[3], 13, 16, 8, 1);
+    tiltRing(ctx, cx - 1, cy - 1, 4, 4, 0, P.brass, P.ink, 1);
+    b(P.vermilion[1], cx - 1, cy - 1, 2, 2);
+    b(P.ink, 13, 37, 14, 10);
+    b(P.brass[2], 14, 38, 12, 8);
+    b(P.brass[3], 14, 38, 12, 1);
+    micro(ctx, 'P4', 17, 40, P.ink);
+  }
+}
+
+/** The monumental iris to the Core. `glow` is the lock lamps: null dark, 0 dim, 1 bright. */
+function paintIrisDoor(ctx, P, glow) {
+  const b = brush(ctx);
+  const cx = 42;
+  const cy = 27;
+  // Flanking pylons.
+  for (const x of [0, 70]) {
+    b(P.ink, x, 7, 14, 38);
+    b(P.basalt[1], x + 1, 8, 12, 37);
+    b(P.basalt[2], x + 1, 8, 4, 37);
+    b(P.basalt[3], x + 1, 8, 1, 37);
+    for (const y of [12, 26, 40]) {
+      b(P.brass[2], x + 1, y, 12, 2);
+      b(P.brass[3], x + 1, y, 7, 1);
+    }
+    b(P.lunar[1], x + 6, 17, 2, 6);
+    b(P.lunar[1], x + 6, 31, 2, 6);
+  }
+  // Ring, then eight overlapping petals that spiral into the boss.
+  disc(ctx, cx, cy, 30, 18, P.ink);
+  disc(ctx, cx, cy, 29, 17, (x, y) => (-x - y > 12 ? P.brass[3] : -x - y > -14 ? P.brass[2] : P.brass[1]));
+  disc(ctx, cx, cy, 25, 15, P.ink);
+  disc(ctx, cx, cy, 24, 14, (x, y) => {
+    const u = (x + 0.5) / 24;
+    const v = (y + 0.5) / 14;
+    const d = Math.hypot(u, v);
+    if (d < 0.2) return P.brass[3];
+    if (d < 0.28) return P.ink;
+    const turn = (Math.atan2(v, u) / (Math.PI * 2) + 1 + d * 0.3) * 8;
+    const f = turn % 1;
+    if (f < 0.09 / d ** 0.5) return P.ink;
+    return f < 0.3 ? P.brass[3] : f < 0.62 ? P.brass[2] : f < 0.85 ? P.brass[1] : P.brass[0];
+  });
+  b(P.ink, cx - 2, cy - 1, 4, 2);
+  for (let i = 0; i < 14; i++) {
+    const a = ((i + 0.5) / 14) * Math.PI * 2;
+    b(P.brass[0], cx + Math.cos(a) * 27, cy + Math.sin(a) * 16, 2, 1);
+  }
+  // Lintel with the three master lock lamps: Optical, Acoustic, Hydraulic.
+  b(P.ink, 9, 0, 66, 12);
+  b(P.basalt[2], 10, 1, 64, 10);
+  b(P.brass[3], 10, 1, 64, 1);
+  b(P.brass[1], 10, 10, 64, 1);
+  ['O', 'A', 'H'].forEach((ch, i) => {
+    const x = 20 + i * 21;
+    disc(ctx, x, 6, 4, 4, P.ink);
+    disc(ctx, x, 6, 3, 3, glow === null ? '#2b1418' : glow ? P.vermilion[1] : P.vermilion[0]);
+    b(glow === null ? '#57262a' : glow ? P.vermilion[3] : P.vermilion[1], x - 2, 4, 2, 1);
+    micro(ctx, ch, x + 6, 4, P.brass[3]);
+  });
+  b(P.ink, 34, 36, 16, 9);
+  b(P.brass[3], 35, 37, 14, 7);
+  micro(ctx, 'U07', 37, 38, P.ink);
+}
+
+const DROP_FRAMES = 6;
+
+/** A cast-iron counterweight on its chains, from frame 0 (hung high) to the bottom stops. */
+function paintCounterweight(ctx, P, frame) {
+  const b = brush(ctx);
+  const k = frame / (DROP_FRAMES - 1);
+  const top = Math.round(27 + k * 36);
+  const w = Math.round(46 - k * 8);
+  const h = Math.round(54 - k * 12);
+  const x = 28 - (w >> 1);
+  // Head-frame beam and sheaves.
+  b(P.ink, 0, 1, 56, 8);
+  b(P.basalt[2], 1, 2, 54, 6);
+  b(P.basalt[3], 1, 2, 54, 1);
+  for (let i = 4; i < 54; i += 8) b(P.brass[2], i, 5, 2, 1);
+  for (const cx of [16, 40]) {
+    disc(ctx, cx, 11, 7, 7, P.ink);
+    disc(ctx, cx, 11, 6, 6, P.brass[2]);
+    disc(ctx, cx, 11, 4, 4, P.brass[0]);
+    disc(ctx, cx, 11, 2, 2, P.brass[3]);
+    // Heavy brass links.
+    for (let y = 16; y < top + 3; y += 4) {
+      const flat = ((y - 16) >> 2) % 2;
+      b(P.ink, cx - (flat ? 2 : 3), y, flat ? 4 : 6, 5);
+      b(P.brass[flat ? 1 : 2], cx - (flat ? 1 : 2), y, flat ? 2 : 4, 4);
+      b(P.brass[3], cx - (flat ? 1 : 2), y, 1, 3);
+      if (!flat) b(P.ink, cx - 1, y + 1, 2, 2);
+    }
+  }
+  // Darker the deeper it hangs.
+  const [i0, i1, i2, i3] = k > 0.6 ? ['#0a0e16', '#141c2a', '#212d41', '#374962'] : ['#111827', '#243044', '#3a4a64', '#647b9a'];
+  b(P.ink, x - 1, top, w + 2, h + 2);
+  b(i1, x, top + 1, w, h);
+  b(i2, x, top + 1, w - 8, h);
+  b(i3, x, top + 1, w, 3);
+  b(i3, x, top + 1, 2, h);
+  b(i0, x + w - 4, top + 4, 4, h - 3);
+  for (let y = top + 13; y < top + h - 2; y += 13) {
+    b(P.ink, x, y, w, 1);
+    b(i3, x, y + 1, w - 4, 1);
+  }
+  for (let y = top + 7; y < top + h; y += 13) {
+    for (const rx of [x + 4, x + w - 7]) {
+      b(i0, rx, y, 3, 3);
+      b(i3, rx, y, 2, 1);
+    }
+  }
+  // Foundry plate.
+  const py = top + (h >> 1) - 5;
+  b(P.ink, 16, py, 24, 11);
+  b(P.brass[k > 0.6 ? 1 : 2], 17, py + 1, 22, 9);
+  b(P.brass[k > 0.6 ? 2 : 3], 17, py + 1, 22, 1);
+  micro(ctx, '1866', 20, py + 3, P.ink);
+  if (frame === DROP_FRAMES - 1) {
+    // Resting on the stops, in a skirt of settled dust.
+    b(P.ink, x - 5, top + h, w + 10, 6);
+    b(P.basalt[2], x - 4, top + h + 1, w + 8, 3);
+    b(P.vermilion[2], x - 4, top + h + 1, w + 8, 1);
+    for (let i = 0; i < 9; i++) b('rgba(111,151,173,0.35)', 2 + i * 6, top + h - 1 - (i % 3) * 2, 5, 2);
+  } else if (frame) {
+    for (const sx of [x + 5, x + 20, x + w - 8]) b('rgba(196,251,255,0.3)', sx, top - 10, 1, 9);
+  }
+}
+
+/** Precision balance. The empty Meridian pan rides high until its weight is set. */
+function paintTrimPan(ctx, P, placed) {
+  const b = brush(ctx);
+  b(P.ink, 3, 25, 34, 12);
+  b(P.wood[1], 4, 26, 32, 10);
+  b(P.wood[2], 4, 26, 32, 1);
+  b(P.ink, 6, 28, 28, 8);
+  b(P.brass[2], 7, 28, 26, 7);
+  b(P.brass[3], 7, 28, 26, 1);
+  micro(ctx, '1.00KG', 9, 29, P.ink);
+  b(P.ink, 17, 3, 6, 23);
+  b(P.brass[1], 18, 4, 4, 21);
+  b(P.brass[3], 19, 4, 1, 21);
+  const [ly, ry] = placed ? [8, 8] : [5, 11];
+  for (let x = 6; x < 35; x++) {
+    const y = Math.round(ly + ((ry - ly) * (x - 6)) / 28);
+    b(P.ink, x, y - 1, 1, 4);
+    b(P.brass[3], x, y, 1, 1);
+    b(P.brass[1], x, y + 1, 1, 1);
+  }
+  disc(ctx, 20, 7, 3, 3, P.ink);
+  disc(ctx, 20, 7, 2, 2, P.brass[3]);
+  for (const [cx, y0] of [[7, ly], [33, ry]]) {
+    const y = y0 + 12;
+    for (let i = 1; i < 11; i++) {
+      b(P.brass[1], cx - Math.round(i / 2), y0 + 1 + i);
+      b(P.brass[1], cx + Math.round(i / 2), y0 + 1 + i);
+    }
+    disc(ctx, cx, y, 7, 3, P.ink);
+    disc(ctx, cx, y, 6, 2, P.brass[2]);
+    b(P.brass[3], cx - 5, y - 1, 7, 1);
+  }
+  // Iron reference weight, always on the far pan.
+  b(P.ink, 29, ry + 4, 8, 8);
+  b(P.basalt[3], 30, ry + 5, 5, 6);
+  b(P.basalt[2], 34, ry + 5, 2, 6);
+  if (placed) {
+    // The Meridian weight, polished, with its knob.
+    b(P.ink, 2, ly + 3, 10, 9);
+    b(P.ink, 4, ly, 6, 4);
+    b('#fff0c0', 5, ly + 1, 4, 2);
+    b(P.brass[3], 3, ly + 4, 8, 7);
+    b('#fff6d0', 4, ly + 4, 2, 6);
+    b(P.brass[2], 9, ly + 4, 2, 7);
+    b('#ffffff', 4, ly + 4, 1, 2);
+  } else tiltRing(ctx, 6, ly + 11, 3, 1, 0, P.brass, P.ink, 1);
+}
+
+/** Clutch pressure dial: red is engaged (locked), green is free. */
+function paintClutchGauge(ctx, P, free, frame) {
+  const b = brush(ctx);
+  b(P.ink, 11, 24, 8, 14);
+  b(P.brass[1], 12, 24, 6, 13);
+  b(P.brass[3], 13, 24, 2, 13);
+  b(P.ink, 7, 34, 16, 5);
+  b(P.brass[2], 8, 35, 14, 3);
+  disc(ctx, 15, 14, 14, 14, P.ink);
+  disc(ctx, 15, 14, 13, 13, (x, y) => (-x - y > 6 ? P.brass[3] : -x - y > -9 ? P.brass[2] : P.brass[1]));
+  disc(ctx, 15, 14, 11, 11, P.ink);
+  disc(ctx, 15, 14, 10, 10, (x, y) => {
+    const d = Math.hypot(x + 0.5, y + 0.5);
+    if (d > 6.5 && y < 3) return x < -2 ? P.vermilion[1] : x > 1 ? '#3fa35f' : P.vermilion[2];
+    return '#fdf4dc';
+  });
+  const a = free ? -0.6 : -Math.PI + 0.55 + (frame ? 0.12 : 0);
+  for (let r = -3; r < 9; r += 0.5) b(P.ink, 14.5 + Math.cos(a) * r, 13.5 + Math.sin(a) * r);
+  b(P.ink, 14, 13, 2, 2);
+  b(P.ink, 10, 18, 10, 4);
+  b(free ? '#6fd68a' : P.vermilion[1], 11, 19, 8, 2);
+  b(free ? '#e2ffe4' : P.vermilion[3], 11, 19, 3, 1);
+  b('rgba(255,255,255,0.8)', 9, 7, 3, 1);
+}
+
+/** The Control Gallery console. Its three lamps and the card are drawn over it. */
+function paintConsole(ctx, P, alert) {
+  const b = brush(ctx);
+  // Back panel.
+  b(P.ink, 0, 0, 68, 26);
+  b(P.basalt[2], 1, 1, 66, 24);
+  b(P.brass[3], 1, 1, 66, 1);
+  b(P.brass[1], 1, 2, 66, 1);
+  b(P.basalt[1], 3, 4, 62, 18);
+  ['AUX', 'TEL', 'BAL'].forEach((label, i) => {
+    const x = 14 + i * 20;
+    b(P.ink, x - 8, 4, 16, 19);
+    b(P.basalt[2], x - 7, 5, 14, 17);
+    b(P.brass[2], x - 7, 16, 14, 7);
+    micro(ctx, label, x - 5, 17, P.ink);
+  });
+  // Sloping desk.
+  b(P.ink, 2, 25, 64, 17);
+  b(P.basalt[3], 3, 25, 62, 1);
+  b(P.basalt[2], 3, 26, 62, 8);
+  b(P.brass[2], 3, 34, 62, 2);
+  b(P.brass[3], 3, 34, 40, 1);
+  b(P.basalt[1], 3, 36, 62, 5);
+  for (const x of [10, 19, 49, 58]) {
+    disc(ctx, x, 30, 4, 4, P.ink);
+    disc(ctx, x, 30, 3, 3, alert ? P.vermilion[2] : '#fdf4dc');
+    b(P.ink, x, 28, 1, 3);
+  }
+  // Card slot.
+  b(P.ink, 25, 26, 18, 7);
+  b(P.brass[1], 26, 27, 16, 5);
+  b('#05070c', 28, 29, 12, 2);
+  for (let x = 8; x < 62; x += 9) b(P.lunar[1], x, 38, 4, 1);
+}
+
+function paintInterlockLamp(ctx, P, green, frame) {
+  disc(ctx, 6, 6, 6, 6, P.ink);
+  disc(ctx, 6, 6, 5, 5, P.brass[2]);
+  const [edge, core, hot] = green ? ['#2f8f57', '#6fd68a', '#e2ffe4'] : [P.vermilion[0], frame ? P.vermilion[1] : '#a8302a', P.vermilion[3]];
+  disc(ctx, 6, 6, 4, 4, edge);
+  disc(ctx, 6, 6, 3, 3, core);
+  brush(ctx)(hot, 4, 3, 2, 2);
+}
+
+/** Emergency ticker under a glass bell. When it has news the tape runs to the floor. */
+function paintPrinter(ctx, P, printing, frame) {
+  const b = brush(ctx);
+  b(P.ink, 3, 17, 24, 20);
+  b(P.basalt[2], 4, 18, 22, 18);
+  b(P.basalt[3], 4, 18, 22, 1);
+  b(P.brass[2], 4, 20, 22, 2);
+  b(P.brass[1], 4, 33, 22, 2);
+  b(P.brass[3], 4, 20, 12, 1);
+  disc(ctx, 15, 9, 10, 9, P.ink);
+  b(P.ink, 5, 9, 20, 10);
+  disc(ctx, 15, 9, 9, 8, '#14283a');
+  b('#14283a', 6, 9, 18, 9);
+  // Type wheel and paper drum.
+  disc(ctx, 11, 11, 4, 4, P.brass[1]);
+  disc(ctx, 11, 11, 3, 3, P.brass[3]);
+  b(P.ink, 11 - (frame % 2), 9 + (frame % 2), 1 + (frame % 2) * 2, 4 - (frame % 2) * 2);
+  disc(ctx, 19, 11, 4, 5, P.brass[0]);
+  disc(ctx, 19, 11, 3, 4, '#f4e4c1');
+  b('rgba(196,251,255,0.6)', 7, 6, 1, 9);
+  b('#ffffff', 9, 3, 3, 1);
+  b(P.brass[3], 13, 0, 4, 2);
+  b(P.ink, 9, 23, 12, 4);
+  disc(ctx, 23, 28, 2, 2, printing ? P.vermilion[2] : '#33291f');
+  if (!printing) {
+    b('#f4e4c1', 11, 24, 8, 3);
+    b('#dfc394', 11, 26, 8, 1);
+    return;
+  }
+  b(P.ink, 9, 24, 12, 16);
+  b('#fdf4dc', 10, 24, 10, 16);
+  b('#dfc394', 18, 24, 2, 16);
+  for (let i = 0; i < 6; i++) {
+    const y = 24 + ((i * 3 + frame) % 16);
+    b(i % 3 ? '#43302f' : P.vermilion[1], 11, y, [6, 4, 7][i % 3], 1);
+  }
+  // It pools in loops on the deck.
+  disc(ctx, 14, 41, 13, 4, P.ink);
+  disc(ctx, 14, 41, 12, 3, '#fdf4dc');
+  disc(ctx, 14, 41, 7, 2, '#dfc394');
+  b('#43302f', 5, 41, 4, 1);
+  b('#43302f', 19, 40, 5, 1);
+}
+
+/** The big red lever, on a hazard-striped quadrant. */
+function paintEmergencyLever(ctx, P, down) {
+  const b = brush(ctx);
+  b(P.ink, 3, 25, 26, 16);
+  b(P.basalt[2], 4, 26, 24, 14);
+  b(P.basalt[3], 4, 26, 24, 1);
+  for (let x = 0; x < 24; x++) for (let y = 0; y < 4; y++) b((x + y) % 8 < 4 ? P.vermilion[2] : P.ink, 4 + x, 36 + y);
+  // Slotted brass quadrant.
+  disc(ctx, 16, 27, 10, 8, P.ink);
+  disc(ctx, 16, 27, 9, 7, P.brass[2]);
+  b(P.brass[3], 10, 22, 8, 1);
+  b(P.ink, 14, 20, 4, 14);
+  const [r0, r1, r2, r3] = P.vermilion;
+  if (down) {
+    b(P.ink, 13, 24, 6, 11);
+    b(P.basalt[3], 14, 24, 4, 10);
+    b(P.ink, 5, 31, 22, 7);
+    b(r1, 6, 32, 20, 5);
+    b(r2, 6, 32, 20, 1);
+    b(r3, 8, 32, 5, 1);
+    b(r0, 6, 36, 20, 1);
+  } else {
+    b(P.ink, 13, 6, 6, 22);
+    b(P.basalt[3], 14, 7, 4, 20);
+    b('#aebfd2', 14, 7, 1, 20);
+    b(P.ink, 5, 0, 22, 9);
+    b(r1, 6, 1, 20, 7);
+    b(r2, 6, 1, 20, 2);
+    b(r3, 8, 1, 6, 1);
+    b(r0, 6, 7, 20, 1);
+    b(P.brass[3], 14, 8, 4, 2);
+    b(P.brass[1], 14, 10, 4, 1);
+  }
+  disc(ctx, 16, 28, 3, 3, P.ink);
+  disc(ctx, 16, 28, 2, 2, P.brass[3]);
+}
+
+/** Bronze release wheel for the hatch to U03. */
+function paintHatchWheel(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 8, 18, 8, 13);
+  b(P.basalt[2], 9, 18, 6, 12);
+  b(P.basalt[3], 9, 18, 2, 12);
+  b(P.ink, 4, 27, 16, 5);
+  b(P.brass[1], 5, 28, 14, 3);
+  tiltRing(ctx, 11, 11, 10, 10, 0, P.brass, P.ink);
+  for (const [dx, dy] of [[1, 0], [0, 1], [0.7, 0.7], [0.7, -0.7]]) {
+    for (let r = -8; r <= 8; r++) b(P.brass[r < 0 ? 3 : 2], 11 + dx * r, 11 + dy * r, 2, 2);
+  }
+  disc(ctx, 12, 12, 4, 4, P.ink);
+  disc(ctx, 12, 12, 3, 3, P.lunar[1]);
+  b(P.lunar[3], 10, 10, 2, 1);
+}
+
+/** Sliding brass bolt on its post, shot or drawn. */
+function paintDeadbolt(ctx, P, drawn) {
+  const b = brush(ctx);
+  b(P.ink, 6, 3, 18, 25);
+  b(P.basalt[2], 7, 4, 16, 23);
+  b(P.basalt[3], 7, 4, 16, 1);
+  b(P.basalt[0], 7, 22, 16, 1);
+  for (const [x, y] of [[8, 5], [21, 5], [8, 25], [21, 25]]) b(P.brass[3], x, y, 1, 1);
+  const x = drawn ? 6 : 0;
+  b(P.ink, x, 9, 22, 9);
+  b(P.brass[2], x + 1, 10, 20, 7);
+  b(P.brass[3], x + 1, 10, 20, 2);
+  b(P.brass[0], x + 1, 16, 20, 1);
+  for (const kx of [9, 18]) {
+    b(P.ink, kx, 7, 4, 13);
+    b(P.basalt[3], kx + 1, 8, 2, 11);
+  }
+  b(P.ink, x + 13, 16, 5, 7);
+  b(P.brass[3], x + 14, 17, 3, 5);
+  b(drawn ? '#6fd68a' : P.vermilion[1], 10, 23, 3, 2);
+}
+
+/** Pipefitter's door in the west wall, standing open on its stairs once unbolted. */
+function paintP3Door(ctx, P, open) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 22, 44);
+  b(P.brass[1], 0, 1, 21, 42);
+  b(P.brass[3], 0, 1, 21, 1);
+  b(P.ink, 0, 3, 19, 40);
+  if (open) {
+    b('#0b1220', 0, 4, 18, 38);
+    for (let i = 0; i < 5; i++) {
+      b(P.basalt[2], 4, 38 - i * 5, 14 - i * 2, 3);
+      b(P.basalt[3], 4, 38 - i * 5, 14 - i * 2, 1);
+    }
+    b(P.ink, 0, 3, 4, 40);
+    b(P.basalt[3], 0, 4, 3, 38);
+  } else {
+    b(P.basalt[2], 0, 4, 18, 38);
+    b(P.basalt[3], 0, 4, 18, 1);
+    b(P.basalt[1], 15, 5, 3, 37);
+    for (const y of [15, 30]) {
+      b(P.ink, 0, y, 18, 4);
+      b(P.brass[2], 0, y + 1, 18, 2);
+      for (const x of [2, 8, 14]) b(P.brass[3], x, y + 1, 1, 1);
+    }
+    b(P.ink, 13, 22, 4, 6);
+    b(P.brass[3], 14, 23, 2, 4);
+  }
+  b(P.ink, 4, 5, 11, 9);
+  b(P.brass[2], 5, 6, 9, 7);
+  micro(ctx, 'P3', 6, 7, P.ink);
+}
+
+/** Service ladder to U05: awash in brine, or dry and hung with kelp. */
+function paintU05Ladder(ctx, P, dry, frame) {
+  const b = brush(ctx);
+  const wet = 24; // where the brine begins
+  for (let y = 12; y < 56; y += 6) {
+    if (y > wet && !dry) {
+      b('rgba(95,196,174,0.28)', 10, y, 16, 2);
+      continue;
+    }
+    const far = dry && y > 42;
+    b(P.ink, 9, y - 1, 18, 4);
+    b(far ? P.basalt[2] : P.basalt[3], 10, y, 16, 1);
+    b(far ? P.basalt[1] : P.brass[1], 10, y + 1, 16, 1);
+  }
+  for (const x of [6, 26]) {
+    b(P.ink, x - 1, 1, 6, dry ? 57 : wet);
+    b(P.brass[2], x, 2, 4, dry ? 40 : wet - 2);
+    b(P.brass[3], x, 2, 1, dry ? 40 : wet - 2);
+    if (dry) b(P.brass[0], x, 42, 4, 15);
+    else b('rgba(95,196,174,0.3)', x, wet, 4, 32);
+  }
+  // Hazard-striped sill at the lip.
+  b(P.ink, 5, 0, 26, 5);
+  b(P.vermilion[1], 6, 1, 24, 3);
+  for (let x = 6; x < 30; x += 6) b(P.vermilion[3], x, 1, 3, 3);
+  if (dry) {
+    for (const [x, y, n] of [[8, 28, 9], [28, 22, 12], [15, 37, 7], [21, 31, 6]]) {
+      for (let i = 0; i < n; i++) b(i % 3 ? '#2f6b4a' : '#58a070', x + ((i >> 1) % 2), y + i, 2, 1);
+    }
+    return;
+  }
+  const s = frame ? 1 : 0;
+  for (const x of [2, 22]) {
+    b('#5fc4ae', x + s, wet - 1, 12 - s * 2, 1);
+    b('#2d8a80', x - 1 + s * 2, wet + 1, 12, 1);
+    b('#c4fbff', x + 4 + s, wet - 1, 3, 1);
+  }
+}
+
 // --- Item Icons (16x16) ------------------------------------------------------
 const ICON_KEY = {
   k: '#261e24', w: '#e6ece6', m: '#9aa4a8', d: '#5a636c', r: '#d94130', R: '#8e2a22', q: '#f6a08a',
@@ -3403,6 +4128,56 @@ export const SPRITES = {
   baffle_mid: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 1, f), 4),
   baffle_high: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 2, f), 4),
   horn_cluster: prop(48, 34, 24, 22, paintHornCluster, 2),
+
+  // M3 Underground: U03 Optical Prism Vault
+  ...Object.fromEntries([
+    ['gimbal_mirror_a', 'off', GLASS_DARK], ['gimbal_mirror_a_aux', 'aux', GLASS_DARK],
+    ['gimbal_mirror_a_aux_lit', 'aux', GLASS_SUN], ['gimbal_mirror_a_lunar', 'lunar', GLASS_MOON],
+  ].map(([name, pose, glass]) => [name, prop(40, 44, 20, 31, (ctx, P) => paintGimbal(ctx, P, { w: 40, h: 44, r: 14, pose, glass }))])),
+  ...Object.fromEntries(['b', 'c'].flatMap((side) => [
+    [`gimbal_mirror_${side}`, 'off', GLASS_DARK], [`gimbal_mirror_${side}_moonlit`, 'lunar', GLASS_MOON],
+  ].map(([name, pose, glass]) => [name, prop(28, 36, 14, 27, (ctx, P) => paintGimbal(ctx, P, { w: 28, h: 36, r: 10, pose, glass }))]))),
+  aux_power_relay: prop(30, 38, 15, 30, (ctx, P) => paintAuxRelay(ctx, P, false, 0)),
+  aux_power_relay_live: prop(30, 38, 15, 30, (ctx, P, f) => paintAuxRelay(ctx, P, true, f), 2),
+  shaft_plaque: prop(20, 26, 10, 18, (ctx, P) => paintShaftPlaque(ctx, P, false)),
+  shaft_plaque_clear: prop(20, 26, 10, 18, (ctx, P) => paintShaftPlaque(ctx, P, true)),
+  phase_comparator: prop(52, 56, 26, 38, (ctx, P) => paintComparator(ctx, P, null)),
+  phase_comparator_amber: prop(52, 56, 26, 38, paintComparator, 3),
+  vane_log_3: prop(22, 26, 11, 16, paintVaneLog3),
+  p4_ceiling_hatch: prop(40, 50, 20, 33, (ctx, P) => paintP4Hatch(ctx, P, false, 0)),
+  p4_ceiling_hatch_open: prop(40, 50, 20, 33, (ctx, P, f) => paintP4Hatch(ctx, P, true, f), 2),
+  iris_door: prop(84, 45, 42, 21, (ctx, P) => paintIrisDoor(ctx, P, null)),
+  iris_door_locked: prop(84, 45, 42, 21, paintIrisDoor, 2),
+
+  // M3 Underground: U04 Counterweight Shaft & Control Gallery
+  counterweight: prop(56, 112, 28, 56, paintCounterweight, DROP_FRAMES),
+  weights_plaque: prop(26, 15, 12, 8, paintWeightsPlaque),
+  trim_pan: prop(40, 37, 20, 29, (ctx, P) => paintTrimPan(ctx, P, false)),
+  trim_pan_level: prop(40, 37, 20, 29, (ctx, P) => paintTrimPan(ctx, P, true)),
+  clutch_gauge: prop(30, 39, 15, 31, (ctx, P, f) => paintClutchGauge(ctx, P, false, f), 2),
+  clutch_gauge_free: prop(30, 39, 15, 31, (ctx, P) => paintClutchGauge(ctx, P, true, 0)),
+  interlock_console: prop(68, 42, 34, 34, (ctx, P) => paintConsole(ctx, P, false)),
+  interlock_console_amber: prop(68, 42, 34, 34, (ctx, P) => paintConsole(ctx, P, true)),
+  interlock_lamp_red: prop(12, 12, 6, 6, (ctx, P, f) => paintInterlockLamp(ctx, P, false, f), 2),
+  interlock_lamp_green: prop(12, 12, 6, 6, (ctx, P) => paintInterlockLamp(ctx, P, true, 0)),
+  console_card: prop(12, 10, 6, 8, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 0, 12, 10);
+    b(P.brass[3], 1, 1, 10, 8);
+    b('#fff0c0', 1, 1, 10, 1);
+    for (const [x, y] of [[3, 3], [6, 3], [8, 5], [3, 6], [5, 6]]) b(P.ink, x, y, 1, 1);
+  }),
+  diagnostic_printer: prop(30, 46, 15, 29, (ctx, P) => paintPrinter(ctx, P, false, 0)),
+  diagnostic_printer_tape: prop(30, 46, 15, 29, (ctx, P, f) => paintPrinter(ctx, P, true, f), 4),
+  emergency_lever: prop(32, 42, 16, 33, (ctx, P) => paintEmergencyLever(ctx, P, false)),
+  emergency_lever_down: prop(32, 42, 16, 33, (ctx, P) => paintEmergencyLever(ctx, P, true)),
+  u03_hatch: prop(24, 33, 12, 24, paintHatchWheel),
+  p3_deadbolt: prop(28, 30, 15, 21, (ctx, P) => paintDeadbolt(ctx, P, false)),
+  p3_deadbolt_drawn: prop(28, 30, 15, 21, (ctx, P) => paintDeadbolt(ctx, P, true)),
+  p3_stair_door: prop(22, 44, 8, 28, (ctx, P) => paintP3Door(ctx, P, false)),
+  p3_stair_door_open: prop(22, 44, 8, 28, (ctx, P) => paintP3Door(ctx, P, true)),
+  u05_ladder: prop(36, 58, 18, 16, (ctx, P, f) => paintU05Ladder(ctx, P, false, f), 2),
+  u05_ladder_dry: prop(36, 58, 18, 16, (ctx, P) => paintU05Ladder(ctx, P, true, 0)),
 
   // All 17 NPCs + 6 Walkers + 3 Cats
   ...buildActorSprites(),
