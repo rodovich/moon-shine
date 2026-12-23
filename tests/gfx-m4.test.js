@@ -8,6 +8,7 @@ import { PALETTES, paletteFor } from '../src/gfx/palette.js';
 import { bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
 import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
 import { CREDITS, configureRenderer, createViewState, drawOverlay, propsFor, render } from '../src/gfx/renderer.js';
+import { measureText } from '../src/gfx/font.js';
 import { createState } from '../src/engine/state.js';
 import * as worldModule from '../src/engine/world.js';
 import * as layout from '../src/engine/ui-layout.js';
@@ -354,6 +355,33 @@ test('credits_roll stays unobstructed by dialog and hides its hint badge once ch
   const withoutHint = createSurface(VIEW_W, VIEW_H);
   drawOverlay(withoutHint.ctx, 'credits_roll', 180, { showHint: false });
   assert.ok(differing(pure, withoutHint.canvas.data) > 500, 'showHint=false hides the continue badge');
+
+  // The choices themselves go below the scrolling names, and their labels fit.
+  const labels = ['(Return to Title)', '(Stay on the Terrace)'];
+  state.script.choice = { options: labels.map((text, index) => ({ index, text, cancel: index === 1 })), cursor: 0 };
+  const open = createSurface(VIEW_W, VIEW_H);
+  render(open.ctx, state, REAL, createViewState());
+  const rollEnd = 187 * VIEW_W * 4;
+  assert.equal(differing(open.canvas.data.slice(0, rollEnd), withoutHint.canvas.data.slice(0, rollEnd)), 0, 'the roll is untouched');
+  assert.ok(differing(open.canvas.data, withoutHint.canvas.data) > 3000, 'the choices are drawn');
+  layout.choiceRects(state).forEach((r, i) => assert.ok(measureText(labels[i]) <= r.w - 24, labels[i]));
+});
+
+test('the satchel draws a Combine button only in a world with something to combine', () => {
+  const draw = (world) => {
+    const s = createSurface(VIEW_W, VIEW_H);
+    const state = stateIn('terrace.r00', { phase: 'normal', mode: 'inventory', inventory: Object.keys(REAL.items).slice(0, 2) });
+    render(s.ctx, state, world, createViewState());
+    return s.canvas.data;
+  };
+  const row = (data) => data.slice(184 * VIEW_W * 4, 204 * VIEW_W * 4);
+  const real = row(draw(REAL));
+  const [a, b] = Object.keys(REAL.items);
+  const mixing = row(draw({ ...REAL, combinations: [{ a, b, run: 'none' }] }));
+  assert.equal(REAL.combinations.length, 0);
+  assert.ok(differing(real, mixing) > 500);
+  const { equip, close } = layout.UI_LAYOUT.inventory.pairButtons;
+  assert.equal(equip.x + close.x + close.w, VIEW_W, 'the pair is centred');
 });
 
 const COLDBOX = 'terrace.r00.garden_coldbox';

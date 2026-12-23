@@ -13,7 +13,7 @@ import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
 } from '../src/engine/input.js';
 import {
-  END_CARD, UI_LAYOUT, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
+  END_CARD, UI_LAYOUT, choiceRects, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
 } from '../src/engine/ui-layout.js';
 import { measureText } from '../src/gfx/font.js';
 import { attachInput, toVirtual } from '../src/browser/input-dom.js';
@@ -753,6 +753,285 @@ test('a path replans around a new obstacle and gives up rather than walking on t
   assert.equal(state.path, null);
   const [gx, gy] = goal;
   assert.deepEqual([state.cheryl.x, state.cheryl.y], [gx, gy]);
+});
+
+// --- Jogging and detours ---------------------------------------------------------------
+
+test('Shift and a quick second click both ask for a jog', () => {
+  const input = createInput();
+  for (const code of ['ShiftLeft', 'ShiftRight']) {
+    keyDown(input, { code });
+    assert.deepEqual([takeIntents(input).run, takeIntents(input).run], [true, true], `${code} is held`);
+    keyUp(input, code);
+    assert.equal(takeIntents(input).run, false);
+  }
+  keyDown(input, { code: 'ShiftLeft' });
+  releaseKeys(input);
+  assert.equal(takeIntents(input).run, false, 'let go when the window loses focus');
+
+  const click = (x, y, time) => {
+    pointerDown(input, x, y, time);
+    return takeIntents(input).run;
+  };
+  assert.equal(click(100, 100, 1000), false);
+  assert.equal(click(104, 98, 1350), true);
+  assert.equal(takeIntents(input).run, false, 'delivered once, with its click');
+  assert.equal(click(104, 98, 1701), false, 'too late');
+  assert.equal(click(200, 98, 1800), false, 'somewhere else');
+  assert.deepEqual([click(200, 98), click(200, 98)], [false, false], 'no clock, no double');
+});
+
+/** The yard with a band of stairs, x 288-416, across the open ground on its east side. */
+const stairsWorld = () => makeWorld((c) => {
+  const yard = c.rooms['lab.yard'];
+  c.tilesets.lab.steps = { solid: false, stairs: true };
+  yard.legend.s = 'steps';
+  yard.ground = yard.ground.map((row, r) => (r >= 5 && r <= 7 ? `${row.slice(0, 18)}ssssssss${row.slice(26)}` : row));
+});
+
+test('she jogs half as fast again by keys, with quicker steps, on the flat and on stairs', () => {
+  const world = stairsWorld();
+  const state = playState(world);
+  for (const [y, straight, diagonal] of [[40, 2.25, 1.5], [88, 1.75, 1.1875]]) {
+    place(state, 300, y);
+    run(state, world, { ...move(1, 0), run: true }, 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + straight * 10, y]);
+    run(state, world, { ...move(-1, 1), run: true }, 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + (straight - diagonal) * 10, y + diagonal * 10]);
+    step(state, world, {});
+  }
+  place(state, 300, 40);
+  const footsteps = run(state, world, { ...move(1, 0), run: true }, 32).filter((e) => e.id === 'step_stone').length;
+  assert.deepEqual([footsteps, state.cheryl.moveTicks], [3, 48]);
+});
+
+test('a double click jogs the whole way there, and Shift hurries a walk already begun', () => {
+  const world = makeWorld();
+  const ticksTo = (first, during = {}) => {
+    const state = playState(world);
+    place(state, 200, 200);
+    step(state, world, { click: { x: 300, y: 130 }, ...first });
+    assert.equal(state.path.run, Boolean(first.run));
+    const { goal } = state.path;
+    let ticks = 1;
+    for (; state.path; ticks++) step(state, world, during);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], goal);
+    return ticks;
+  };
+  const walk = ticksTo({});
+  const jog = ticksTo({ run: true });
+  assert.ok(Math.abs(walk / jog - 1.5) < 0.1, `${walk} against ${jog}`);
+  assert.ok(ticksTo({}, { run: true }) <= jog + 1);
+});
+
+test('a jog keeps its pace when it has to plan again', () => {
+  const world = makeWorld((c) => {
+    c.npcs['lab.crate'] = { name: 'Crate', x: 0, y: 0, room: 'lab.hall', footprint: null, interact: 'lab.sign.look' };
+  });
+  const state = playState(world);
+  place(state, 200, 200);
+  step(state, world, { click: { x: 300, y: 150 }, run: true });
+  state.npcStates['lab.crate'] = { room: 'lab.yard', x: 216, y: 200 };
+  for (let i = 0; state.path?.fails === 0 && i < 60; i++) step(state, world, {});
+  assert.deepEqual([state.path.fails, state.path.run], [1, true]);
+});
+
+test('jogging never takes her into a wall or a walker', () => {
+  const world = makeWorld((c) => {
+    c.rooms['lab.yard'].entities.push({
+      id: 'lab.yard.stroller', sprite: 'walker_basket', x: 300, y: 100, solid: true, ambient: 'busy',
+      routine: [{ to: [400, 100] }, { to: [220, 210] }, { wait: 20 }, { to: [300, 100] }],
+    });
+  });
+  const state = playState(world, { seed: 9 });
+  const dice = { rng: 8 };
+  const pick = (n) => Math.floor(random(dice) * n);
+  let jogged = 0;
+  for (let i = 0; i < 400; i++) {
+    const intents = pick(3) === 0
+      ? { click: { x: pick(384), y: 30 + pick(186) }, run: true }
+      : { ...move(pick(3) - 1, pick(3) - 1), run: true };
+    for (let t = 0; t < 30; t++) {
+      const { x, y } = state.cheryl;
+      step(state, world, t > 0 && intents.click ? {} : intents);
+      if (state.mode === 'script') step(state, world, { interact: true });
+      else if (state.mode !== 'play') step(state, world, { cancel: true });
+      if (Math.abs(state.cheryl.x - x) > 1.5) jogged++;
+      const grid = buildCollisionGrid(getRoom(world, state.currentRoom), state, world, (e) => Boolean(e.ambient));
+      assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), `free at ${state.cheryl.x},${state.cheryl.y}`);
+      if (state.currentRoom !== 'lab.yard') continue;
+      const { x: wx = 300, y: wy = 100 } = state.npcStates['lab.yard.stroller'] ?? {};
+      assert.ok(Math.abs(wx - state.cheryl.x) >= 8 || Math.abs(wy - state.cheryl.y) >= 8, 'clear of the walker');
+    }
+  }
+  assert.ok(jogged > 500, `${jogged} ticks at a jog`);
+});
+
+/** The yard cut in two by a wall at x 272-288, with a way round only at the bottom, y 256-272. */
+const dividedWorld = () => makeWorld((c) => {
+  const yard = c.rooms['lab.yard'];
+  yard.ground = yard.ground.map((row, r) => (r >= 1 && r <= 15 ? `${row.slice(0, 17)}#${row.slice(18)}` : row));
+});
+const clickGround = (state, world, x, y, more = {}) => {
+  const camera = cameraFor(state, world);
+  step(state, world, { click: { x: x - camera.x, y: y - camera.y }, ...more });
+};
+
+test('a click just across a barrier walks up to the near side, not all the way round', () => {
+  const world = dividedWorld();
+  for (const [from, to, end] of [
+    [[200, 40], [320, 40], [268, 40]], // open ground beyond
+    [[200, 40], [280, 40], [268, 44]], // the wall itself: the nearest cell to it, as ever
+    [[340, 40], [230, 40], [292, 40]], // from the other side
+  ]) {
+    const state = playState(world);
+    place(state, ...from);
+    clickGround(state, world, ...to);
+    let ticks = 1;
+    for (; state.path; ticks++) {
+      assert.ok(ticks < 60, 'a short walk');
+      step(state, world, {});
+    }
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], end);
+    clickGround(state, world, ...to);
+    run(state, world, {}, 5);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.path], [...end, null], 'and there she stays');
+  }
+});
+
+test('a fair way round is still taken, and so is any way to a thing she was sent to', () => {
+  const world = dividedWorld();
+  const near = playState(world);
+  place(near, 240, 230);
+  clickGround(near, world, 320, 230);
+  for (let i = 0; near.path && i < 400; i++) step(near, world, {});
+  assert.deepEqual([near.cheryl.x, near.cheryl.y], [320, 230]);
+
+  const sent = playState(world);
+  place(sent, 250, 150);
+  clickGround(sent, world, 440, 150); // the tap, beyond the wall
+  assert.equal(sent.path.target, 'lab.yard.tap');
+  for (let i = 0; sent.path && i < 1000; i++) step(sent, world, {});
+  assert.deepEqual([sent.mode, sent.cheryl.x], ['script', 424]);
+});
+
+test('a person filling the only short way is not a barrier', () => {
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    // Two gaps: a body's width at the top, where somebody stands, and the long way round.
+    yard.ground = yard.ground.map((row, r) => (r >= 2 && r <= 15 ? `${row.slice(0, 17)}#${row.slice(18)}` : row));
+    yard.entities.push({
+      id: STROLLER, sprite: 'walker_basket', x: 280, y: 24, solid: true, ambient: 'busy', routine: [{ wait: 9999 }, { to: [400, 100] }],
+    });
+  });
+  const state = playState(world);
+  place(state, 200, 40);
+  clickGround(state, world, 320, 40);
+  let lowest = 0;
+  for (let i = 0; state.path && i < 600; i++) {
+    step(state, world, {});
+    lowest = Math.max(lowest, state.cheryl.y);
+  }
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [320, 40]);
+  assert.ok(lowest < 100, `went as far as ${lowest}`);
+});
+
+// --- Satchel, credits and the equip step --------------------------------------------------
+
+test('with nothing to combine the satchel has two centred buttons and no trace of Combine', () => {
+  const world = makeWorld((c) => {
+    c.combinations = [];
+    c.start.inventory = ['lab.wire', 'lab.hook'];
+  });
+  const state = playState(world);
+  const { buttons, pairButtons, panel } = UI_LAYOUT.inventory;
+  assert.equal(pairButtons.equip.x - panel.x, panel.x + panel.w - pairButtons.close.x - pairButtons.close.w);
+  step(state, world, { inventory: true });
+  for (let x = panel.x; x < panel.x + panel.w; x++) {
+    assert.notEqual(hitTestUI(x, buttons.combine.y + 5, state, world).id, 'combine');
+  }
+  const focus = (x, y) => {
+    step(state, world, move(x, y));
+    step(state, world, {});
+    return state.ui.invFocus;
+  };
+  assert.deepEqual([focus(0, 1), focus(1, 0), focus(1, 0), focus(-1, 0), focus(-1, 0), focus(0, -1)],
+    ['equip', 'close', 'close', 'equip', 'equip', 'items']);
+  step(state, world, center(pairButtons.equip));
+  assert.deepEqual([state.mode, state.equippedItem, state.ui.combineWith], ['play', 'lab.hook', null]);
+  step(state, world, { inventory: true });
+  step(state, world, center(pairButtons.close));
+  assert.equal(state.mode, 'play');
+});
+
+test('the satchel opens on what is in hand, or else on the newest item', () => {
+  const world = makeWorld((c) => { c.start.inventory = ['lab.wire', 'lab.hook', 'lab.can']; });
+  const state = playState(world);
+  const cursor = () => {
+    step(state, world, { inventory: true });
+    step(state, world, { cancel: true });
+    return state.ui.invCursor;
+  };
+  assert.equal(cursor(), 2);
+  state.equippedItem = 'lab.wire';
+  assert.equal(cursor(), 0);
+  Object.assign(state, { equippedItem: null, inventory: [] });
+  assert.equal(cursor(), 0);
+});
+
+test('choices over the credits sit in one row at the bottom and answer to every direction and to clicks', () => {
+  const world = makeWorld((c) => {
+    c.scripts['lab.credits'] = [
+      { overlay: 'credits_roll' },
+      { choice: [{ text: '(Return to Title)', then: [{ set: 'lab.left' }] }, { text: '(Stay on the Terrace)', cancel: true, then: [{ set: 'lab.stayed' }] }] },
+    ];
+  });
+  const open = () => {
+    const state = playState(world);
+    startScript({ state, world, events: [] }, 'lab.credits');
+    return state;
+  };
+  const rects = choiceRects(open());
+  assert.equal(rects.length, 2);
+  assert.ok(rects.every((r) => r.y >= 186 && r.y + r.h <= 216 && r.h >= 20), 'below the roll');
+  assert.equal(rects[0].x + rects[1].x + rects[1].w, 384, 'centred');
+  assert.ok(rects[0].x + rects[0].w <= rects[1].x);
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const state = open();
+    step(state, world, move(x, y));
+    assert.equal(state.script.choice.cursor, 1, `${x},${y}`);
+    step(state, world, {});
+    step(state, world, move(x, y));
+    assert.equal(state.script.choice.cursor, 0, `${x},${y} again`);
+  }
+  for (const [i, flag] of [[0, 'lab.left'], [1, 'lab.stayed']]) {
+    const state = open();
+    step(state, world, center(rects[i]));
+    assert.deepEqual([state.flags, state.mode], [{ [flag]: true }, 'play']);
+  }
+  const state = open();
+  step(state, world, { click: { x: 192, y: 100 } });
+  assert.ok(state.script.choice, 'a tap on the names chooses nothing');
+});
+
+test('an equip step puts a carried item back in hand, and does nothing without it', () => {
+  const world = makeWorld((c) => {
+    c.start.inventory = ['lab.can', 'lab.key'];
+    c.scripts['lab.tap.fill'] = [{ set: 'lab.can_full' }, { equip: 'lab.can' }, { say: 'Full.' }];
+    c.scripts['lab.lose'] = [{ take: 'lab.can' }, { equip: 'lab.can' }];
+  });
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.use('lab.can', 'lab.yard.tap');
+    d.read();
+    assert.equal(d.state.equippedItem, 'lab.can');
+  }
+  for (const held of [null, 'lab.key']) {
+    const state = playState(world);
+    state.equippedItem = held;
+    startScript({ state, world, events: [] }, 'lab.lose');
+    assert.deepEqual([state.equippedItem, state.inventory], [held, ['lab.key']]);
+  }
 });
 
 // --- Interaction ---------------------------------------------------------------------

@@ -13,7 +13,7 @@ import {
 } from './world.js';
 import { findPath, hasClearLine, walkToward } from './pathfinding.js';
 import { CARDINALS, FACINGS } from './state.js';
-import { UI_LAYOUT, choiceColumns, hitTestUI, wrapText } from './ui-layout.js';
+import { UI_LAYOUT, choiceColumns, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
 const NPC_SPEED = 1;
@@ -42,12 +42,13 @@ function patchActor(state, id, patch) {
   else state.npcStates[id] = { ...state.npcStates[id], ...patch };
 }
 
-/** Count one tick of Cheryl walking. */
-export function markWalking(ctx) {
-  const { cheryl, stats } = ctx.state;
+/** Count one tick of Cheryl walking. Jogging counts three for every two, so her legs keep up with her. */
+export function markWalking(ctx, isJogging = false) {
+  const { cheryl, stats, tick } = ctx.state;
+  const before = cheryl.moveTicks;
   cheryl.moving = true;
-  cheryl.moveTicks++;
-  if (cheryl.moveTicks % STEP_TICKS === 0) {
+  cheryl.moveTicks += isJogging && tick % 2 === 0 ? 2 : 1;
+  if (Math.floor(cheryl.moveTicks / STEP_TICKS) > Math.floor(before / STEP_TICKS)) {
     stats.steps++;
     sfx(ctx, isOnStairs(ctx.state, ctx.world, cheryl.x, cheryl.y) ? 'step_stair' : 'step_stone');
   }
@@ -424,6 +425,14 @@ const STEPS = {
     if (state.equippedItem === step.take) state.equippedItem = null;
     state.ui.invCursor = Math.min(state.ui.invCursor, Math.max(0, state.inventory.length - 1));
   },
+  /**
+   * `{ equip: itemId }` puts a carried item in Cheryl's hand. Using an item deselects it, so a script
+   * that changes a tool in place, such as filling a can, says this to keep it out. Without the item it
+   * does nothing.
+   */
+  equip({ state }, step) {
+    if (state.inventory.includes(step.equip)) state.equippedItem = step.equip;
+  },
   note({ state, world, events }, step) {
     if (!Object.hasOwn(world.notes, step.note)) throw new Error(`Unknown note: ${step.note}`);
     if (state.notebook.some((n) => n.id === step.note)) return;
@@ -650,8 +659,10 @@ function updateChoice(ctx, intents, nav, hit) {
   else if (intents.interact) picked = choice.cursor;
   else if (intents.cancel) picked = choice.options.findIndex((o) => o.cancel);
   if (picked < 0) {
-    const columns = choiceColumns(count);
-    const move = nav.y * columns + (columns > 1 ? nav.x : 0);
+    const onCredits = isCreditsChoice(ctx.state);
+    const columns = onCredits ? 1 : choiceColumns(count);
+    // Along the bottom of the credits every direction steps through the one row.
+    const move = onCredits ? nav.x || nav.y : nav.y * columns + (columns > 1 ? nav.x : 0);
     const next = columns > 1 ? choice.cursor + move : (choice.cursor + move + count) % count;
     if (next !== choice.cursor && next >= 0 && next < count) {
       choice.cursor = next;

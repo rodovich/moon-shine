@@ -26,11 +26,13 @@ export const FALLBACK_LAYOUT = {
     text: rect(74, 154, 288, 42), lineHeight: 13, lines: 3, more: rect(360, 198, 8, 6),
   },
   choice: { x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 },
+  creditsChoice: { x: 48, y: 188, w: 288, h: 20, gap: 8 },
   inventory: {
     panel: PANEL, title: rect(56, 36, 272, 10), columns: 8, rows: 3,
     slot: { x: 64, y: 50, w: 26, h: 26, pitchX: 32, pitchY: 28 },
     description: rect(56, 134, 272, 44),
     buttons: { equip: rect(80, 184, 72, 20), combine: rect(156, 184, 72, 20), close: rect(232, 184, 72, 20) },
+    pairButtons: { equip: rect(118, 184, 72, 20), close: rect(194, 184, 72, 20) },
   },
   notebook: {
     panel: PANEL, title: rect(56, 36, 272, 10), list: rect(56, 50, 256, 130), rows: 13, rowH: 10, indent: 12,
@@ -54,8 +56,13 @@ function fallbackTitleButtons(state) {
 }
 
 function fallbackChoiceRects(state) {
-  const { x, bottom, w, rowH } = FALLBACK_LAYOUT.choice;
   const n = state.script.choice.options.length;
+  if (state.screen?.overlay === 'credits_roll') {
+    const bar = FALLBACK_LAYOUT.creditsChoice;
+    const each = Math.floor((bar.w - bar.gap * (n - 1)) / n);
+    return state.script.choice.options.map((_, i) => rect(bar.x + i * (each + bar.gap), bar.y, each, bar.h));
+  }
+  const { x, bottom, w, rowH } = FALLBACK_LAYOUT.choice;
   return state.script.choice.options.map((_, i) => rect(x, bottom - (n - i) * rowH, w, rowH));
 }
 
@@ -341,7 +348,9 @@ function itemView(state, world, id) {
 
 function drawInventory(ctx, state, world) {
   const at = layout.ui.inventory;
-  const { buttons, slot } = at;
+  const { slot } = at;
+  const canCombine = (world.combinations?.length ?? 0) > 0;
+  const buttons = canCombine ? at.buttons : at.pairButtons;
   const icons = getSpriteAtlas();
   shade(ctx);
   drawPanel(ctx, at.panel);
@@ -386,7 +395,9 @@ function drawInventory(ctx, state, world) {
   }
   const any = Boolean(id);
   drawButton(ctx, buttons.equip, id && id === state.equippedItem ? 'Put away' : 'Equip', { active: invFocus === 'equip', enabled: any });
-  drawButton(ctx, buttons.combine, combineWith ? 'With...' : 'Combine', { active: invFocus === 'combine', enabled: state.inventory.length > 1 });
+  if (canCombine) {
+    drawButton(ctx, buttons.combine, combineWith ? 'With...' : 'Combine', { active: invFocus === 'combine', enabled: state.inventory.length > 1 });
+  }
   drawButton(ctx, buttons.close, 'Close', { active: invFocus === 'close' });
 }
 
@@ -727,7 +738,8 @@ function drawNotebook(ctx, state, world) {
 
 const HELP_ROWS = [
   ['Walk', ['Arrows', 'WASD'], 'Tap the ground'],
-  ['Look, use, talk', ['Z', 'Space'], 'Tap the thing'],
+  ['Jog', ['Shift'], 'Double-tap'],
+  ['Look, use, talk',['Z', 'Space'], 'Tap the thing'],
   ['Satchel', ['X'], 'hud_bag'],
   ['Notebook', ['N'], 'hud_notebook'],
   ['Sound on or off', ['M'], 'hud_sound'],
@@ -745,8 +757,8 @@ function drawHelp(ctx) {
   shadowText(ctx, 'Keyboard', x + 118, y + 15, UI.textDim);
   shadowText(ctx, 'Mouse or touch', x + 206, y + 15, UI.textDim);
   HELP_ROWS.forEach(([action, keys, tap], i) => {
-    const ry = y + 28 + i * 16;
-    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 2, at.panel.w - 24, 16);
+    const ry = y + 27 + i * 14;
+    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 1, at.panel.w - 24, 14);
     shadowText(ctx, action, x + 18, ry + 2, UI.text);
     let kx = x + 118;
     for (const key of keys) kx += drawKey(ctx, key, kx, ry + 1) + 4;
