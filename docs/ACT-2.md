@@ -170,6 +170,41 @@ The changed rooms name `music.calavero_changed`, `music.harbor_changed` and `mus
 | `tests/act2-puzzles.test.js` | Each rule in sections 2 and 3 |
 | `tests/changed-city.test.js` | Reach from every spawn, shut and open routes, the Reveal by `P1`, `P3` and `P4`, everyone's new lines |
 | `tests/city.test.js` | Standing props are solid and answer the keyboard from every side, in both phases |
-| `tests/act2-route.test.js` | The route of `tools/play-act2.mjs`, without a browser |
+| `tests/play-act2.test.js` | Every Chrome segment below, on a stand-in page with a virtual clock |
 
-`node tools/play-act2.mjs keyboard|touch [url]` plays the same thing in real Chrome. `node tools/render-city-tour.js changed-plaza` and its fellow `changed-*` stops draw the changed town to `out/`.
+### 12.1 In real Chrome
+
+`node tools/play-act2.mjs keyboard|touch <segment> [url]` plays one segment and leaves pictures in `out/act2-chrome/<segment>/`. `node tools/play-act2.mjs list` names the segments. Each starts from its own save, so they can run at the same time and in any order.
+
+| Seed save | Where | Segments |
+| --- | --- | --- |
+| `act1-done` | Market, by `P1` | `underground` |
+| `underground-done` | Clockmaker's Lane, by `P3` | `archive` |
+| `archive-done` | At the archive cabinet | `harbor` |
+| `harbor-done` | At the capstan | `plaza` |
+| `before-lever` | `U04`, all three lamps green, normal phase | `change` |
+| `changed-lane` | By `P3`, just after the Reveal | `seabed`, `lane`, `shortcut` |
+| `changed-plaza` | By `P4` | `plinth`, `belfry` |
+| `changed-market` | By `P1` | `market`, `heights` |
+
+`node tools/make-act2-seeds.mjs` writes `tools/act2-seeds.json` by playing the game from the title. Run it again if a change to progress makes the seeds stale. The test above fails if they no longer load or no longer work.
+
+### 12.2 Viewpoints in the changed town
+
+Where to stand for a look round. `node tools/render-city-tour.js <stop>` draws those with a stop to `out/`.
+
+| View | Tile | Pixels | Tour stop | Segment |
+| --- | --- | --- | --- | --- |
+| Raised plinth and `P4` hatch | (76,42) | 1224, 680 | `changed-plaza` | `plinth` |
+| Broken South Steps, from above | (81,47) | 1304, 760 | `changed-steps` | `plinth` |
+| Barricade and Bellini | (58,43) | 936, 696 | `changed-barricade` | `market` |
+| Open belfry shutter, Nina | (88,10) | 1416, 168 | `changed-belfry` | `belfry` |
+| `P3` arch and the archive | (9,40) | 152, 648 | `changed-lane` | `shortcut` |
+| Clockmaker's Stairs, the open route | (13,44) | 216, 712 | - | `seabed` |
+| Tavern patio, Ferryman | (26,55) | 424, 888 | `changed-quay` | `seabed` |
+| Seawall steps, Bella Fortuna | (47,61) | 760, 984 | `changed-seawall-steps` | `seabed` |
+| Pier standing in silt | (63,63) | 1016, 1016 | `changed-tide-pier` | - |
+| Sluice arch `P6`, Fisherman | (75,62) | 1208, 1000 | `changed-sea-bed` | `seabed` |
+| Edge of the drained bay | (82,65) | 1320, 1048 | `changed-sea-bed-east` | - |
+| Sealed `P5` | (18,13) | 296, 216 | - | `lane` |
+| Terraces overlook, Tourist | (44,8) | 712, 136 | - | `heights` |

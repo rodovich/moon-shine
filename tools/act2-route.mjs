@@ -1,86 +1,181 @@
-// Act 2 from the end of Act 1 to the sea-bed, as steps for any player that can press the
-// game's own buttons: real Chrome in play-act2.mjs, the Node driver in act2-route.test.js.
+// Act 2 and the changed town in short segments, each from its own seed save. The steps suit
+// any player that can press the game's own buttons: real Chrome in play-act2.mjs, a stand-in
+// page in tests/play-act2.test.js, and the Node driver that makes the seeds.
 const N = 'calavero.', C = 'calavero.city.', CITY = 'calavero.city';
 const S = 'selenostat.', U01 = S + 'u01', U02 = S + 'u02', U03 = S + 'u03', U04 = S + 'u04';
-const LONG = 90000; // The two big scenes outlast the usual limit on a script.
+const LONG = 45000; // The big scenes outlast the usual limit on a script.
 
-export async function playAct2({ look, use, door, choose, read, until, check, shot, state }) {
-  // Under the bakery first: the mirror, the card and the weight, and the way out by P3.
-  await door(C + 'p1_cellar', U01);
-  await look(U01 + '.u03_wheel');
-  await door(U01 + '.south_door', U03);
-  await look(U03 + '.mirror_a');
-  await choose('(Aim at Auxiliary Power Relay)');
-  let s = await read();
-  check(!s.flags[S + 'act2_aux_power_on'], 'Mirror A waits for daylight');
-  await door(U03 + '.north_door', U01);
-  await door(U01 + '.east_door', U02);
-  await door(U02 + '.south_door', U04);
-  await look(U04 + '.u03_hatch');
-  s = await use(S + 'telemetry_card', U04 + '.interlock_console');
-  check(s.flags[S + 'act2_telemetry_on'], 'TELEMETRY is green');
-  s = await use(N + 'meridian_brass_weight', U04 + '.trim_pan');
-  check(s.flags[S + 'trim_weight_placed'] && !s.flags[S + 'act2_ballast_ready'], 'the pan waits for the capstan');
-  await look(U04 + '.emergency_lever');
-  await shot('lever-blocked');
-  await look(U04 + '.p3_deadbolt');
-  await door(U04 + '.p3_door', CITY);
-
-  // The archive. The gear tooth is proof enough for Aldo.
-  if (!(await state()).flags[N + 'aldo_named']) await look(N + 'aldo');
-  await look(C + 'clock_bench');
-  await use(N + 'archive_key', C + 'archive_door');
-  await look(C + 'archive_cabinet');
-  await shot('dials');
-  for (const digit of ['1', '8', '6']) await choose(digit);
-  s = await read();
-  check(s.inv.includes(N + 'sunlight_covenant') && s.inv.includes(N + 'safety_exemption'), 'archive cabinet open');
-
-  // The harbor.
-  await use(N + 'cork_pads', N + 'tavern_keeper');
-  await use(N + 'bell_clapper', C + 'pier_bell');
-  s = await look(C + 'pier_bell');
-  check(s.flags[N + 'ferryman_awake'], 'the ferryman is awake');
-  s = await look(C + 'harbor_capstan');
-  check(s.flags[S + 'act2_ballast_ready'], 'BALLAST is green');
-  await shot('capstan');
-
-  // The plaza.
-  await look(N + 'tile_polisher');
-  await use(N + 'photo_map', N + 'tourist');
-  await shot('awning-before');
-  s = await use(N + 'sunlight_covenant', N + 'bellini', LONG);
-  check(s.flags[N + 'awning_retracted'] && s.flags[S + 'act2_aux_power_on'], 'awning back, AUX POWER is green');
-  await shot('awning-after');
-
-  // The lever.
-  await door(C + 'p1_cellar', U01);
-  await door(U01 + '.south_door', U03);
-  await door(U03 + '.east_door', U04);
-  s = await look(U04 + '.emergency_lever', LONG);
-  check(s.phase === 'changed' && s.flags[S + 'act2_complete'], 'the Great City Change');
-  await shot('changed-u04');
-
-  // Up by P3 to the Reveal, then down to the water. To where the water was.
-  await door(U04 + '.p3_door', CITY);
-  await until((q) => q.flags[N + 'changed_reveal_seen'], 'the Reveal starts');
-  s = await read(LONG);
-  check(s.mode === 'play' && s.camera === null, 'the Reveal returns control');
-  check(['chord', 'belfry', 'plinth', 'seabed'].every((slug) => s.notes.includes(N + 'note.' + slug)), 'four leads for Act 3');
-  await shot('changed-lane');
-  await look(N + 'fisherman');
-  await shot('sea-bed');
-  await look(C + 'sluice_arch');
-  await shot('sluice-arch');
-  await look(C + 'cracked_steps');
-  await look(N + 'bellini');
-  await look(C + 'footbridge_barricade');
-  await shot('barricade');
-  await look(C + 'tower_shutter');
-  await shot('belfry');
-  await door(C + 'p4_door', U03);
-  await door(U03 + '.p4_door', CITY);
-  await shot('plinth');
-  s = await state();
-  check(s.mode === 'play' && s.phase === 'changed', 'P4 goes both ways, with no second Reveal');
+/** Talk to or examine each thing in turn, and keep a picture of it. */
+async function visit({ look, shot, check }, stops) {
+  for (const [id, name] of stops) {
+    const s = await look(id);
+    check(s.mode === 'play', name);
+    await shot(name);
+  }
 }
+
+// Each `seed` names an entry in act2-seeds.json.
+export const SEGMENTS = {
+  // --- Before the Change ---
+  underground: {
+    about: 'U03 mirror, U04 card and weight, and out by P3', seed: 'act1-done',
+    async play({ look, use, door, choose, read, check, shot }) {
+      await door(C + 'p1_cellar', U01);
+      await look(U01 + '.u03_wheel');
+      await door(U01 + '.south_door', U03);
+      await look(U03 + '.mirror_a');
+      await choose('(Aim at Auxiliary Power Relay)');
+      let s = await read();
+      check(!s.flags[S + 'act2_aux_power_on'], 'Mirror A waits for daylight');
+      await door(U03 + '.north_door', U01);
+      await door(U01 + '.east_door', U02);
+      await door(U02 + '.south_door', U04);
+      await look(U04 + '.u03_hatch');
+      s = await use(S + 'telemetry_card', U04 + '.interlock_console');
+      check(s.flags[S + 'act2_telemetry_on'], 'TELEMETRY is green');
+      s = await use(N + 'meridian_brass_weight', U04 + '.trim_pan');
+      check(s.flags[S + 'trim_weight_placed'] && !s.flags[S + 'act2_ballast_ready'], 'the pan waits for the capstan');
+      await look(U04 + '.p3_deadbolt');
+      await door(U04 + '.p3_door', CITY);
+      await shot('lane');
+    },
+  },
+  archive: {
+    about: 'Aldo, the cork, the archive gate and its three dials', seed: 'underground-done',
+    async play({ state, look, use, choose, read, check, shot }) {
+      if (!(await state()).flags[N + 'aldo_named']) await look(N + 'aldo');
+      await look(C + 'clock_bench');
+      await use(N + 'archive_key', C + 'archive_door');
+      await look(C + 'archive_cabinet');
+      await shot('dials');
+      for (const digit of ['1', '8', '6']) await choose(digit);
+      const s = await read();
+      check(s.inv.includes(N + 'sunlight_covenant') && s.inv.includes(N + 'safety_exemption'), 'archive cabinet open');
+      await shot('cabinet');
+    },
+  },
+  harbor: {
+    about: 'Tavern, pier bell, ferryman and capstan', seed: 'archive-done',
+    async play({ look, use, check, shot }) {
+      await use(N + 'cork_pads', N + 'tavern_keeper');
+      await use(N + 'bell_clapper', C + 'pier_bell');
+      let s = await look(C + 'pier_bell');
+      check(s.flags[N + 'ferryman_awake'], 'the ferryman is awake');
+      s = await look(C + 'harbor_capstan');
+      check(s.flags[S + 'act2_ballast_ready'], 'BALLAST is green');
+      await shot('capstan');
+    },
+  },
+  plaza: {
+    about: 'Photo map, tourist, Bellini and the awning', seed: 'harbor-done',
+    async play({ look, use, check, shot }) {
+      await look(N + 'tile_polisher');
+      await use(N + 'photo_map', N + 'tourist');
+      await shot('awning-before');
+      const s = await use(N + 'sunlight_covenant', N + 'bellini', LONG);
+      check(s.flags[N + 'awning_retracted'] && s.flags[S + 'act2_aux_power_on'], 'awning back, AUX POWER is green');
+      await shot('awning-after');
+    },
+  },
+
+  // --- The Change ---
+  change: {
+    about: 'All three lamps green: pull the lever, climb out, see the Reveal', seed: 'before-lever',
+    async play({ look, door, until, read, check, shot, state }) {
+      let s = await state();
+      check(s.phase === 'normal' && ['aux_power_on', 'telemetry_on', 'ballast_ready']
+        .every((lamp) => s.flags[S + 'act2_' + lamp]), 'three green lamps, before the lever');
+      await shot('before');
+      s = await look(U04 + '.emergency_lever', LONG);
+      check(s.phase === 'changed' && s.flags[S + 'act2_complete'], 'the Great City Change');
+      await shot('u04-after');
+      await door(U04 + '.p3_door', CITY);
+      await until((q) => q.flags[N + 'changed_reveal_seen'], 'the Reveal starts');
+      // Stop at the line over the drained bay for its picture.
+      await read(LONG, (q) => q.say && q.camera?.y > 990 && q.camera.x < 900);
+      await shot('reveal-bay');
+      s = await read(LONG);
+      check(s.mode === 'play' && s.camera === null && s.flags[N + 'changed_reveal_seen'], 'the Reveal returns control');
+      check(['chord', 'belfry', 'plinth', 'seabed'].every((slug) => s.notes.includes(N + 'note.' + slug)),
+        'four leads for Act 3');
+      await shot('lane');
+    },
+  },
+
+  // --- After the Change ---
+  seabed: {
+    about: "Down Clockmaker's Stairs to the Quay, the sea-bed and P6", seed: 'changed-lane',
+    async play(player) {
+      await visit(player, [
+        [N + 'ferryman', 'ferryman'], [N + 'tavern_keeper', 'tavern-keeper'], [C + 'skiff_bella_fortuna', 'bella-fortuna'],
+        [N + 'fisherman', 'fisherman'], [C + 'tackle_box', 'tackle-box'], [C + 'sluice_arch', 'sluice-arch'],
+      ]);
+    },
+  },
+  lane: {
+    about: "Clockmaker's Lane, the conservatory and its sealed P5", seed: 'changed-lane',
+    async play(player) {
+      await visit(player, [
+        [N + 'barber', 'barber'], [N + 'aldo', 'aldo'], [C + 'clock_wall', 'clock-wall'],
+        [N + 'vera', 'vera'], [C + 'p5_grate', 'p5-sealed'],
+      ]);
+    },
+  },
+  plinth: {
+    about: 'P4 down and up, the plinth, and the broken South Steps', seed: 'changed-plaza',
+    async play(player) {
+      const { door, state, check, shot } = player;
+      await shot('from-p4');
+      await visit(player, [
+        [N + 'tile_polisher', 'tile-polisher'], [C + 'cracked_steps', 'cracked-steps'], [N + 'waiter', 'waiter'],
+        [C + 'plaza_rail', 'sea-rail'], [C + 'mosaic_plinth', 'mosaic-plinth'],
+      ]);
+      await door(C + 'p4_door', U03);
+      await shot('u03');
+      await door(U03 + '.p4_door', CITY);
+      const s = await state();
+      check(s.mode === 'play' && s.phase === 'changed', 'P4 goes both ways, with no second Reveal');
+    },
+  },
+  market: {
+    about: 'Market residents, Bellini and the barricaded footbridge', seed: 'changed-market',
+    async play(player) {
+      await visit(player, [
+        [N + 'tommaso', 'tommaso'], [N + 'postman', 'postman'], [C + 'whispering_cistern', 'cistern'],
+        [N + 'olive_seller', 'olive-seller'], [N + 'bellini', 'bellini'], [C + 'footbridge_barricade', 'barricade'],
+      ]);
+    },
+  },
+  heights: {
+    about: 'Upper Terraces, then home to the neighbor', seed: 'changed-market',
+    async play(player) {
+      const { door } = player;
+      await visit(player, [
+        [N + 'laundry_auntie', 'laundry-auntie'], [N + 'widow', 'widow'], [N + 'tourist', 'tourist'],
+      ]);
+      await door(C + 'terrace_door', 'terrace.r00');
+      await visit(player, [
+        ['terrace.r00.neighbor', 'neighbor'], ['terrace.r00.parapet_gull', 'gull'], ['terrace.r00.sea_parapet', 'terrace-bay'],
+      ]);
+    },
+  },
+  belfry: {
+    about: 'Bell-Tower Alley, Nina and the open shutter', seed: 'changed-plaza',
+    async play(player) {
+      await visit(player, [
+        [N + 'dog_walker', 'dog-walker'], [N + 'nina', 'nina'], [C + 'tower_shutter', 'belfry-shutter'],
+      ]);
+    },
+  },
+  shortcut: {
+    about: 'P3 down to U04 and back up to the lane', seed: 'changed-lane',
+    async play({ door, state, check, shot }) {
+      await door(C + 'p3_door', U04);
+      await shot('u04');
+      await door(U04 + '.p3_door', CITY);
+      const s = await state();
+      check(s.mode === 'play' && s.phase === 'changed', 'P3 goes both ways, with no second Reveal');
+      await shot('lane');
+    },
+  },
+};
