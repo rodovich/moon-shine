@@ -63,6 +63,12 @@ function animOf(state, id) {
   return { anim, age: state.tick - animTick };
 }
 
+// A washing line hides whoever is behind it, up to this far south of its anchor.
+const LINE_BASE = 8;
+
+/** Laundry and flags lift, hold and settle: four frames, unevenly timed. */
+const sway = (tick) => [0, 1, 2, 3, 2, 1, 0, 0][Math.floor(tick / 13) % 8];
+
 const PROPS = {
   porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
   rubber_stopper: ({ flag }) => [{ name: flag('got_stopper') ? 'cider_jug_open' : 'cider_jug' }],
@@ -127,9 +133,11 @@ const PROPS = {
     else if (anim.anim) frame = 2;
     return [{ name: 'basket_pulley', frame, high: true }];
   },
-  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: Math.floor(tick / 18) % 2, high: true }],
-  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: Math.floor(tick / 18) % 2, high: true }],
-  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: Math.floor(tick / 18) % 2, high: true }],
+  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: sway(tick), high: true, base: LINE_BASE }],
+  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: sway(tick + 20), high: true, base: LINE_BASE }],
+  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: sway(tick + 45), high: true, base: LINE_BASE }],
+  // Strung between poles that stand in the square, so it sorts by their feet.
+  'calavero.city.market_bunting': ({ tick }) => [{ name: 'market_bunting', frame: Math.floor(tick / 11), high: false, base: 36 }],
   'calavero.city.conservatory_dome': ({ hasFlag, anim }) => {
     let frame = hasFlag('calavero.p5_conservatory_open') ? 3 : 0;
     if (anim.anim === 'dome_open') frame = Math.min(3, Math.floor((anim.age / 60) * 3.99));
@@ -150,14 +158,14 @@ const PROPS = {
   'calavero.city.market_puddle': ({ tick }) => {
     const beat = tick % 840;
     const frame = beat < 140 ? (Math.floor(beat / 12) % 3) + 1 : 0;
-    return [{ name: 'market_puddle', frame, lift: -10 }];
+    return [{ name: 'market_puddle', frame, floor: true }];
   },
   'calavero.city.olive_stall': ({ entity, hasFlag }) => [{
     name: entity.sprite === 'olive_stall_plain' || hasFlag('calavero.weight_traded') ? 'olive_stall_plain' : 'olive_stall',
     shadow: 'large',
   }],
   'calavero.city.plaza_awning': ({ entity }) => [
-    { name: 'plaza_awning_shade', x: entity.x, y: entity.y, high: false, lift: -200 },
+    { name: 'plaza_awning_shade', high: false, floor: true },
     { name: 'plaza_awning', x: entity.x, y: entity.y, high: true },
   ],
   'calavero.city.wax_kiosk': ({ tick }) => {
@@ -167,15 +175,16 @@ const PROPS = {
   },
   'calavero.city.humming_flagstone': ({ entity, hasFlag, tick }) => {
     if (entity.sprite === 'humming_flagstone_matted' || hasFlag('calavero.felt_mat_placed')) {
-      return [{ name: 'humming_flagstone_matted', lift: -10 }];
+      return [{ name: 'humming_flagstone_matted', floor: true }];
     }
     const beat = tick % 840;
-    return [{ name: 'humming_flagstone', frame: beat < 160 ? Math.floor(tick / 4) % 2 : 0, lift: -10 }];
+    return [{ name: 'humming_flagstone', frame: beat < 160 ? Math.floor(tick / 4) % 2 : 0, floor: true }];
   },
-  'calavero.city.clock_wall': ({ tick }) => {
+  'calavero.city.clock_wall': ({ entity, tick }) => {
     const beat = tick % 840;
     const frame = beat < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4;
-    return [{ name: 'clock_wall', frame }];
+    // The case leans on the arch's west pier: in front of the stone, clear of the way through.
+    return [{ name: 'clock_wall', x: entity.x - 12, frame, base: -7 }];
   },
   'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
     { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2 },
@@ -189,7 +198,7 @@ const PROPS = {
   'calavero.city.p5_grate': ({ hasFlag, state, tick }) => {
     const sealed = state.cityPhase && state.cityPhase !== 'normal';
     const name = sealed ? 'p5_grate_sealed' : hasFlag('calavero.p5_conservatory_open') ? 'p5_grate_open' : 'p5_grate';
-    return [{ name, frame: Math.floor(tick / 22) % 2, lift: -10 }];
+    return [{ name, frame: Math.floor(tick / 22) % 2, floor: true }];
   },
   'calavero.city.bar_stools': ({ tick }) => {
     const beat = tick % 840;
@@ -206,6 +215,11 @@ const PROPS = {
   'selenostat.u02.baffle_mid': ({ tick }) => [{ name: 'baffle_mid', frame: Math.floor((tick + 3) / 7) % 4, shadow: 'large' }],
   'selenostat.u02.baffle_high': ({ tick }) => [{ name: 'baffle_high', frame: Math.floor((tick + 5) / 6) % 4, shadow: 'large' }],
 };
+// Art laid flat in the street, by sprite: always underfoot.
+const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
+// Art fixed to the face of a wall. It sorts from the back of that wall, because
+// anyone who can overlap it is standing in front, or up on the terrace above.
+const ON_WALLS = new Set(['barber_mirror', 'archive_door', 'drain_arch', 'rain_culvert', 'tower_plaque']);
 const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
 
 const slugOf = (id) => String(id).split('.').pop();
@@ -218,7 +232,12 @@ function cardinalFacing(facing = 'down') {
   return 'down';
 }
 
-/** What to draw for an entity: `[{ name, x, y, frame, sort, high, shadow }]`. */
+const STREET_SHADOWS = {
+  lemon_urn: 'small', olive_urn: 'small', flower_planter: 'large', stone_bench: 'large', cafe_chair: 'small',
+  striped_parasol: 'large', wall_lantern: 'small', harbor_barrel_stack: 'large', mooring_rope_crates: 'large',
+};
+
+/** What to draw for an entity: `[{ name, x, y, frame, sort, high, floor, shadow }]`. */
 export function propsFor(entity, state) {
   const slug = slugOf(entity.id);
   const zone = String(entity.id).split('.')[0];
@@ -242,9 +261,10 @@ export function propsFor(entity, state) {
     }];
   } else if (entity.sprite === 'laundry_line' && entity.w) {
     const name = entity.w <= 80 ? 'laundry_line_64' : entity.w >= 200 ? 'laundry_line_208' : entity.w >= 160 ? 'laundry_line_192' : 'laundry_line';
-    list = [{ name, frame: Math.floor(state.tick / 18) % 2, high: true }];
+    list = [{ name, frame: sway(state.tick), high: true, base: LINE_BASE }];
   } else if (SPRITES[entity.sprite]) {
-    list = [{ name: entity.sprite, frame: Math.floor(state.tick / 12) }];
+    const lantern = entity.sprite === 'wall_lantern';
+    list = [{ name: entity.sprite, frame: Math.floor((state.tick + entity.x) / (lantern ? 17 : 12)), shadow: STREET_SHADOWS[entity.sprite] }];
   } else {
     // An entity that names art we lack shows a crate; one with no sprite is painted scenery.
     list = entity.sprite && !SCENERY.has(slug) ? [{ name: 'icon_unknown', x: entity.x - 8, y: entity.y - 8 }] : [];
@@ -253,7 +273,10 @@ export function propsFor(entity, state) {
     x: entity.x, y: entity.y, frame: 0, ...p,
     // E5: Entity-level high: true lifts overhead props above Cheryl and NPCs.
     high: p.high ?? Boolean(entity.high),
-    sort: entity.y + (p.lift ?? 0) * 0.1,
+    floor: p.floor ?? FLOOR_SPRITES.has(p.name),
+    // Hung things with a known footing sort with the actors; the rest go over everyone.
+    sorted: p.base != null,
+    sort: entity.y + (p.base ?? 0) + (p.lift ?? 0) * 0.1 - (ON_WALLS.has(slug) ? TILE * 1.5 : 0),
     id: entity.id,
   }));
 }
@@ -313,8 +336,9 @@ function drawSkiffs(ctx, sprites, cam, tick) {
   }
 }
 
-function drawButterflies(ctx, sprites, cam, tick) {
-  for (const { name, x, y, rx, ry, turn, at } of BUTTERFLIES) {
+function drawButterflies(ctx, sprites, cam, tick, list = BUTTERFLIES) {
+  for (const { name, x, y, rx, ry, turn, at } of list) {
+    if (!onScreen(x - rx - 8 - cam.x, y - ry - 8 - cam.y, rx * 2 + 16, ry * 2 + 16)) continue;
     const t = tick + at;
     const a = t / turn;
     const bx = Math.round(x + Math.sin(a) * rx) - cam.x;
@@ -341,6 +365,45 @@ function drawSmoke(ctx, sprites, cam, tick) {
   ctx.restore();
 }
 
+// Calavero's own small life. The bake says where the flowers and chimneys are, and
+// the lists are built once per bake; drawing culls to the view.
+const cityLife = new WeakMap();
+
+function lifeOf(baked) {
+  if (!cityLife.has(baked)) {
+    const kinds = ['butterfly_white', 'butterfly_yellow', 'butterfly_blue'];
+    const beds = baked.life.flowers.filter((bed) => hash(bed.seed, 951) > 0.3);
+    // Two more keep Vera company, and two work the conservatory's front.
+    const spots = [...beds, { x: 210, y: 214, seed: 3 }, { x: 292, y: 208, seed: 8 }, { x: 176, y: 306, seed: 5 }, { x: 314, y: 308, seed: 11 }];
+    cityLife.set(baked, {
+      butterflies: spots.map(({ x, y, seed }) => ({
+        name: kinds[seed % 3], x, y, rx: 12 + (seed % 9), ry: 6 + (seed % 4), turn: 46 + (seed % 5) * 6, at: seed * 37,
+      })),
+      chimneys: baked.life.chimneys.filter((_, i) => i % 2 === 0),
+    });
+  }
+  return cityLife.get(baked);
+}
+
+/** Thin breakfast smoke, drifting inland from every other chimney. */
+function drawCitySmoke(ctx, sprites, cam, tick, chimneys) {
+  const puffs = 4;
+  const every = 52;
+  ctx.save();
+  for (const { x, y } of chimneys) {
+    if (!onScreen(x - 40 - cam.x, y - 34 - cam.y, 56, 42)) continue;
+    const at = tick + x * 7;
+    for (let i = puffs - 1; i >= 0; i--) {
+      const age = (at % every) + i * every;
+      const k = age / (puffs * every);
+      ctx.globalAlpha = Math.min(1, age / 12) * (0.7 - 0.62 * k);
+      const px = Math.round(x - 26 * k ** 1.3 + 2 * Math.sin(k * 8 + x)) - cam.x;
+      drawSprite(ctx, sprites, 'chimney_puff', px, Math.round(y - 2 - 24 * k) - cam.y, Math.min(3, Math.floor(k * 4)));
+    }
+  }
+  ctx.restore();
+}
+
 /** Water that has escaped the basin and is climbing along the pipe. */
 function drawCreep(ctx, mask, x, y, tick) {
   const [, mid, lit, foam] = RAMPS.sea;
@@ -360,12 +423,13 @@ function drawCreep(ctx, mask, x, y, tick) {
   }
 }
 
-function drawActors(ctx, sprites, room, state, world, cam) {
+function drawActors(ctx, sprites, room, state, world, cam, spans) {
   const low = [];
   const high = [];
+  const floor = [];
   for (const entity of engine.getVisibleEntities(room, state, world)) {
     if (entity.x == null) continue;
-    for (const p of propsFor(entity, state)) (p.high ? high : low).push(p);
+    for (const p of propsFor(entity, state)) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
   }
   const { cheryl } = state;
   const cx = Math.round(cheryl.x);
@@ -378,18 +442,25 @@ function drawActors(ctx, sprites, room, state, world, cam) {
     name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet',
     frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, cherylAnim),
   });
+  // Arches and pergolas cover whoever is under them, and nobody who has come out in front.
+  for (const span of spans) low.push({ span, sort: span.base, id: '' });
   low.sort((a, b) => a.sort - b.sort || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const visible = (p) => {
+    if (p.span) return onScreen(p.span.x - cam.x, p.span.y - cam.y, p.span.w, p.span.h);
     const s = SPRITES[p.name];
     return onScreen(p.x - s.ax - cam.x, p.y - s.ay - cam.y, s.w, s.h);
   };
+  for (const p of floor.filter(visible)) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
   const drawn = low.filter(visible);
   for (const p of drawn) {
     if (p.shadow === 'feet') drawSprite(ctx, sprites, 'shadow_small', p.x - cam.x, p.y - cam.y);
     else if (p.shadow) drawSprite(ctx, sprites, `shadow_${p.shadow}`, p.x + 2 - cam.x, p.y + 6 - cam.y);
   }
-  for (const p of drawn) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  for (const p of drawn) {
+    if (p.span) ctx.drawImage(p.span.canvas, p.span.x - cam.x, p.span.y - cam.y);
+    else drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  }
   return high.filter(visible);
 }
 
@@ -1042,12 +1113,17 @@ function drawWorld(ctx, state, world, cam) {
   if (onTerrace && calm) drawSkiffs(ctx, sprites, cam, state.tick);
   const playing = state.mode === 'play';
   if (playing) drawDestination(ctx, state, cam);
-  const high = drawActors(ctx, sprites, room, state, world, cam);
+  // Over the flowerbeds but behind everyone: never across a face.
+  if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
+  const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   for (const p of high) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
   if (onTerrace) {
     if (calm) drawButterflies(ctx, sprites, cam, state.tick);
     drawSmoke(ctx, sprites, cam, state.tick);
+  }
+  if (room.id === 'calavero.city') {
+    if (calm) drawCitySmoke(ctx, sprites, cam, state.tick, lifeOf(baked).chimneys);
   }
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHighlight(ctx, room, state, world, cam);

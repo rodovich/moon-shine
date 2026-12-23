@@ -741,57 +741,6 @@ function paintStepsEW(ctx, P, edge) {
   }
 }
 
-/** Sunlit Mediterranean dressed ashlar retaining wall (upper / lower). */
-function paintRetaining(ctx, P, lower, variant) {
-  const b = brush(ctx);
-  const [s0, s1, s2, s3] = P.stone;
-  if (!lower) {
-    // Upper course of a 2-row terrace drop: sunny coping + dressed ashlar
-    b(P.ink, 0, 0, 16, 1);
-    b(s3, 0, 1, 16, 4);
-    b('#fffbe8', 1, 1, 12, 1);
-    b(s1, 0, 5, 16, 1);
-    b(s0, 0, 6, 16, 1);
-    b(s2, 0, 7, 16, 9);
-    b(s1, 0, 7, 16, 1);
-    b(s0, 0, 11, 16, 1);
-    b(s1, (variant * 5 + 4) & 15, 7, 1, 4);
-    b(s1, (variant * 7 + 10) & 15, 12, 1, 4);
-    b(s3, 1, 12, 6, 1);
-    return;
-  }
-  // Lower course or single-row retaining wall with shadow niche & plinth
-  b(s2, 0, 0, 16, 14);
-  b(s0, 0, 0, 16, 1);
-  b(s3, 0, 1, 16, 2);
-  b(s1, 0, 7, 16, 1);
-  b(s0, 0, 13, 16, 2);
-  b(P.ink, 0, 15, 16, 1);
-  // Staggered ashlar joints
-  b(s0, (variant * 6 + 3) & 15, 1, 1, 6);
-  b(s0, (variant * 6 + 11) & 15, 8, 1, 5);
-  if (variant === 0) {
-    // Recessed drainage arch niche
-    b(s0, 4, 5, 8, 8);
-    b(s1, 5, 6, 6, 7);
-    b(s3, 4, 4, 8, 1);
-  }
-  b(P.shadow, 0, 16, 16, 3);
-}
-
-/** Dark arched stone doorway recess. */
-function paintDoorRecess(ctx, P) {
-  const b = brush(ctx);
-  const [s0, s1, s2, s3] = P.stone;
-  b(s2, 0, 0, 16, 16);
-  b(s3, 0, 0, 16, 2);
-  b(P.ink, 1, 1, 14, 15);
-  b('#161118', 2, 2, 12, 14);
-  b(s1, 0, 2, 1, 14);
-  b(s1, 15, 2, 1, 14);
-  b(s0, 2, 14, 12, 2);
-}
-
 const N = 1, E = 2, S = 4, W = 8;
 /** Copper pipe for a neighbour mask. A single-ended run carries on straight. */
 function paintPipe(ctx, x, y, P, mask) {
@@ -885,11 +834,6 @@ export function getTileAtlas(P = PALETTES.surface) {
   ['t', 'm', 'b'].forEach((e, i) => put(`steps_ew_${e}`, 144 + i * 16, 84, 16, 16, (c) => paintStepsEW(c, P, e)));
   for (let v = 0; v < 3; v++) put(`pot${v}`, 192 + v * 18, 64, 18, 24, (c) => paintPot(c, P, v));
   put('rosette', 256, 64, 56, 56, (c) => paintRosette(c, P));
-  for (let v = 0; v < 4; v++) {
-    put(`retain_top${v}`, 336 + v * 16, 64, 16, 16, (c) => paintRetaining(c, P, false, v));
-    put(`retain_bot${v}`, 336 + v * 16, 84, 16, 19, (c) => paintRetaining(c, P, true, v));
-  }
-  put('door_recess', 400, 64, 16, 16, (c) => paintDoorRecess(c, P));
   put('bridge_planks', 416, 64, 16, 16, (c) => paintBridge(c, P));
   put('mosaic_tile', 432, 64, 16, 16, (c) => paintMosaicTile(c, P));
   put('barnacle_rock', 448, 64, 16, 16, (c) => paintBarnacleRock(c, P));
@@ -923,6 +867,18 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('deep_shaft0', 368, 224, 16, 16, (c) => paintDeepShaft(c, P, 0));
   put('deep_shaft1', 384, 224, 16, 16, (c) => paintDeepShaft(c, P, 1));
   put('baffle_track', 400, 224, 16, 16, (c) => paintBaffleTrack(c, P));
+
+  // Calavero's terraces, walls and stairs
+  put('scrub', 256, 160, 64, 64, (c) => paintScrub(c, P));
+  put('cobble_court', 320, 160, 64, 64, (c) => paintCobble(c, P));
+  for (let v = 0; v < 4; v++) {
+    put(`terrace_face${v}`, v * 16, 288, 16, 19, (c) => paintTerraceFace(c, P, v));
+    put(`garden_wall${v}`, 64 + v * 16, 288, 16, 19, (c) => paintGardenWall(c, P, v));
+  }
+  for (let v = 0; v < 6; v++) put(`cliff${v}`, 128 + v * 16, 288, 16, 16, (c) => paintCliff(c, P, v));
+  put('treads', 224, 288, 16, 16, (c) => paintTreads(c, P));
+  put('treads_ew_l', 240, 288, 16, 16, (c) => paintTreadsEW(c, P, 'l'));
+  put('treads_ew_r', 256, 288, 16, 16, (c) => paintTreadsEW(c, P, 'r'));
 
   const atlas = { canvas, cells, palette: P };
   atlases.set(P.name, atlas);
@@ -1227,427 +1183,1215 @@ function drawLantern(ctx, x, y, P) {
   b(P.brass[1], 1, 7, 3, 1);
 }
 
-// --- Calavero City Buildings, Bell-Tower, Conservatory & Gardens -------------
+// --- Calavero ----------------------------------------------------------------
+// The city is drawn from neighbouring tiles rather than one cell at a time, so a
+// house has corners, a stair has kerbs and a flowerbed has one continuous edge.
 
-/** Barrel-tiled roof texture over one 16x16 cell, with edge eaves & ridge lines. */
-function drawRoofTile(ctx, x, y, P, c, r, at, tintIdx) {
-  const b = brush(ctx, x, y);
-  const [r0, r1, r2, r3] = tintIdx === 2 && P.name === 'surface'
-    ? ['#6c3424', '#9c4b2e', '#c96f44', '#e3a25c']
-    : P.roof;
-  const isB = (cc, rr) => at(cc, rr) === 'town_building';
-  const topEdge = !isB(c, r - 1);
-  const leftEdge = !isB(c - 1, r);
-  const rightEdge = !isB(c + 1, r);
-  const botEdge = !isB(c, r + 1);
+const ROOFS = new Set(['town_building', 'roof_hip', 'roof_deck']);
+const FACADES = new Set(['facade_honey', 'facade_ochre', 'facade_rose', 'facade_blue', 'facade_shop']);
+const CITY_WALK = new Set([
+  'paving', 'plaza_mosaic', 'steps', 'steps_ew', 'door_recess', 'bridge_planks', 'quay_stone',
+  'pier_planks', 'courtyard_tile', 'cobble_court', 'glasshouse_portal',
+]);
+const CREAM = '#fffbe8';
 
-  for (let py = 0; py < 16; py++) {
-    const rowInTile = (15 - py) % 6;
-    for (let px = 0; px < 16; px++) {
-      const u = (c * 16 + px) % 6;
-      let col = [r0, r1, r2, r2, r1, r1][u];
-      if (rowInTile === 0) col = u === 0 ? P.ink : r0;
-      else if (rowInTile === 1) col = u === 0 ? r0 : r1;
-      else if (rowInTile === 5 && (u === 2 || u === 3)) col = r3;
-      else if (u === 2 && hash((c * 16 + px) / 6 | 0, (r * 16 + py) / 6 | 0, 5) > 0.5) col = r3;
-      b(col, px, py);
-    }
-  }
-  if (topEdge) {
-    b(P.ink, 0, 0, 16, 1);
-    b(r3, 0, 1, 16, 2);
-    b(r1, 0, 3, 16, 1);
-  }
-  if (leftEdge) {
-    b(P.ink, 0, 0, 1, 16);
-    b(r3, 1, 0, 1, 16);
-  }
-  if (rightEdge) {
-    b(r0, 14, 0, 1, 16);
-    b(P.ink, 15, 0, 1, 16);
-  }
-  if (botEdge) {
-    b(P.ink, 0, 15, 16, 1);
-    b(r0, 0, 14, 16, 1);
-  }
-  // Occasional rooftop chimney pot
-  if (!topEdge && !botEdge && !leftEdge && !rightEdge && hash(c, r, 611) > 0.94) {
-    b(P.ink, 4, 3, 8, 10);
-    b(P.stucco[2], 5, 5, 6, 7);
-    b(P.stucco[3], 5, 5, 2, 7);
-    b(P.roof[2], 4, 3, 8, 2);
-    b(P.roof[3], 5, 3, 5, 1);
-  }
+/** Curved pantiles. `up` counts rows from the eave, `px` is a world column. */
+function pantile(px, up, [r0, r1, r2, r3], ink) {
+  const u = ((px % 6) + 6) % 6;
+  const row = up % 6;
+  const odd = hash(Math.floor(px / 6), Math.floor(up / 6), 6);
+  if (row === 0) return u === 0 ? ink : r0;
+  if (row === 1) return u === 0 ? r0 : r1;
+  if (u === 0) return r0;
+  if (u === 2 || u === 3) return row === 5 || odd > 0.86 ? r3 : r2;
+  return u === 1 && odd > 0.3 ? r2 : r1;
 }
 
-/** Draw Mediterranean facades for every town_building block (ACT-1 2.4 facade rule). */
-function bakeCityBuildings(ctx, at, room, P) {
-  const isCity = room.id === 'calavero.city';
-  const isWalk = (k) => k === 'paving' || k === 'quay_stone' || k === 'courtyard_tile'
-    || k === 'steps' || k === 'plaza_mosaic' || k === 'bridge_planks' || k === 'door_recess';
-  const isTowerCell = (c, r) => isCity && c >= 84 && c <= 89 && r >= 2 && r <= 9;
-
-  // Map each (c, r) of town_building to role: 'front1' (bottom facade), 'front2' (upper facade), or 'roof'
-  const role = new Map();
-  const key = (c, r) => r * 200 + c;
-  forEachCell(at, (k, c, r) => {
-    if (k !== 'town_building' || isTowerCell(c, r)) return;
-    const south = at(c, r + 1);
-    if (isWalk(south)) role.set(key(c, r), 'front1');
-    else if (south === 'town_building' && isWalk(at(c, r + 2))) role.set(key(c, r), 'front2');
-    else if (south === 'door_recess') role.set(key(c, r), 'front2');
-    else role.set(key(c, r), 'roof');
-  });
-
-  // Group contiguous horizontal house segments (4-7 columns wide) so stucco & shutters stay coherent!
-  const houseMeta = new Map();
-  const ramps = [P.stucco, P.ochre, P.terracottaWall, P.seaGlass];
-  const shutterRamps = [P.sea, P.roof, P.leaf];
-  for (let r = 0; r < at.rows; r++) {
-    let c = 0;
-    while (c < at.cols) {
-      if (role.get(key(c, r)) !== 'front1' && !(at(c, r) === 'door_recess' && role.get(key(c, r - 1)) === 'front2')) {
-        c++;
-        continue;
-      }
-      const runStart = c;
-      while (c < at.cols && (role.get(key(c, r)) === 'front1' || (at(c, r) === 'door_recess' && role.get(key(c, r - 1)) === 'front2'))) c++;
-      let x = runStart;
-      while (x < c) {
-        let w = 4 + Math.floor(hash(x, r, 501) * 4);
-        if (c - (x + w) < 3) w = c - x;
-        const ramp = ramps[Math.floor(hash(x, r, 502) * ramps.length)];
-        const shutter = shutterRamps[Math.floor(hash(x, r, 503) * shutterRamps.length)];
-        const hasBalcony = hash(x, r, 504) > 0.45;
-        const hasDoor = hash(x, r, 505) > 0.35;
-        const meta = { c0: x, c1: x + w - 1, ramp, shutter, hasBalcony, hasDoor, seed: x * 31 + r };
-        for (let cx = x; cx < x + w; cx++) {
-          houseMeta.set(key(cx, r), meta);
-          if (role.get(key(cx, r - 1)) === 'front2') houseMeta.set(key(cx, r - 1), meta);
-        }
-        x += w;
-      }
+/** Hillside between terraces: sage scrub, dry grass and limestone poking through. */
+function paintScrub(ctx, P) {
+  const b = brush(ctx);
+  const [g0, g1, g2, g3] = P.scrub;
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const a = Math.PI / 32;
+      const v = Math.sin(x * a * 2 + Math.sin(y * a) * 1.7) + Math.cos(y * a * 3 + Math.sin(x * a * 2));
+      b(v + (dither(x, y) - 0.5) * 0.7 > 0.35 ? g2 : g1, x, y);
     }
   }
-
-  // Pass 1: roofs
-  forEachCell(at, (k, c, r) => {
-    if (k !== 'town_building' || isTowerCell(c, r)) return;
-    if (role.get(key(c, r)) !== 'roof') return;
-    const tint = Math.floor(hash(c >> 2, r >> 2, 511) * 3);
-    drawRoofTile(ctx, c * TILE, r * TILE, P, c, r, at, tint);
-  });
-
-  // Pass 2: upper & lower facade plaster + stone footings + eaves
-  forEachCell(at, (k, c, r) => {
-    if (k !== 'town_building' || isTowerCell(c, r)) return;
-    const rl = role.get(key(c, r));
-    if (rl !== 'front1' && rl !== 'front2') return;
-    const meta = houseMeta.get(key(c, r)) ?? { c0: c, c1: c, ramp: P.stucco, shutter: P.sea, seed: c };
-    const [t0, t1, t2, t3] = meta.ramp;
-    const b = brush(ctx, c * TILE, r * TILE);
-    b(t2, 0, 0, 16, 16);
-    // Subtle plaster variation
-    for (let i = 0; i < 5; i++) {
-      const px = Math.floor(hash(c, r, 520 + i) * 14);
-      const py = 2 + Math.floor(hash(c, r, 530 + i) * 11);
-      b(i & 1 ? t3 : t1, px, py, 2, 1);
-    }
-    // Party-wall borders between neighboring houses
-    if (c === meta.c0) {
-      b(P.ink, 0, 0, 1, 16);
-      b(t3, 1, 0, 1, 16);
-    }
-    if (c === meta.c1) {
-      b(t1, 14, 0, 1, 16);
-      b(P.ink, 15, 0, 1, 16);
-    }
-    if (rl === 'front2') {
-      // Terracotta eave overhang at top of upper facade
-      b(P.roof[0], 0, 0, 16, 4);
-      b(P.roof[2], 0, 0, 16, 2);
-      b(P.roof[3], 0, 0, 16, 1);
-      for (let px = 0; px < 16; px += 4) b(P.ink, px, 2, 1, 2);
-      b(P.ink, 0, 4, 16, 1);
-      b(t0, 0, 5, 16, 2); // eave cast shadow
-      // Moulded cornice strip between floors
-      b(t3, 0, 15, 16, 1);
+  for (let i = 0; i < 52; i++) {
+    const x = Math.floor(hash(i, 801) * 60);
+    const y = 2 + Math.floor(hash(i, 802) * 58);
+    if (i % 4 === 0) {
+      b(P.paving[0], x, y + 1, 4, 2);
+      b(P.paving[3], x, y, 3, 2);
+      b(CREAM, x, y, 1, 1);
     } else {
-      // Ground floor: stone footing & drop shadow onto street
-      if (role.get(key(c, r - 1)) !== 'front2') {
-        b(P.roof[0], 0, 0, 16, 3);
-        b(P.roof[2], 0, 0, 16, 1);
-        b(P.ink, 0, 3, 16, 1);
-        b(t0, 0, 4, 16, 2);
-      } else {
-        b(t1, 0, 0, 16, 1);
-      }
-      // Dressed limestone plinth at base
-      b(P.stone[0], 0, 11, 16, 5);
-      b(P.stone[2], 0, 12, 15, 3);
-      b(P.stone[3], 0, 12, 15, 1);
-      b(P.ink, 0, 15, 16, 1);
-      b(P.shadow, 0, 16, 16, 3);
+      b(g0, x, y + 2, 3, 1);
+      b(g3, x, y, 1, 2);
+      b(g3, x + 2, y + 1, 1, 1);
+      if (i % 7 === 0) b(i % 2 ? P.citrus[2] : P.lavender[2], x + 1, y - 1, 1, 1);
     }
+  }
+}
+
+/** Dressed terrace wall: sunny coping over two courses of honey stone. */
+function paintTerraceFace(ctx, P, v) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  b(s2, 0, 0, 16, 16);
+  b(s3, 0, 0, 16, 3);
+  b(CREAM, 0, 0, 16, 1);
+  b(s1, (v * 5 + 6) & 15, 1, 1, 2);
+  b(s0, 0, 3, 16, 1);
+  b(s1, 0, 4, 16, 1);
+  b(s1, 0, 9, 16, 1);
+  b(s1, (v * 7 + 4) & 15, 5, 1, 4);
+  b(s1, (v * 7 + 12) & 15, 10, 1, 4);
+  b(s3, (v * 7 + 5) & 15, 5, 5, 1);
+  b(s3, (v * 7 + 1) & 15, 10, 6, 1);
+  b(P.paving[1], (v * 5 + 9) & 15, 6, 4, 2);
+  b(s1, 0, 14, 16, 1);
+  b(s0, 0, 15, 16, 1);
+  b(P.shadow, 0, 16, 16, 3);
+}
+
+/** Living cliff: broken strata, upright courses and the odd fissure. */
+function paintCliff(ctx, P, v) {
+  const b = brush(ctx);
+  const [p0, p1, , p3] = P.paving;
+  const s0 = P.stone[0];
+  b(p1, 0, 0, 16, 16);
+  // Strata, each one stepping up or down where a fissure crosses it.
+  [[0, 5], [5, 6], [11, 5]].forEach(([y, h], i) => {
+    const split = 4 + Math.floor(hash(v, i, 821) * 8);
+    const jog = hash(v, i, 822) > 0.5 ? 1 : 0;
+    b(p3, 1, y, split - 2, 1);
+    b(p3, split + 1, y + jog, 14 - split, 1);
+    b(p0, 0, y + h - 1, split, 1);
+    b(p0, split, y + h - 1 + (jog && i < 2 ? 1 : 0), 16 - split, 1);
+    b(s0, split, y + jog, 1, h - 1);
+    b(p3, split + 1, y + jog + 1, 1, h - 3);
+    if (hash(v, i, 823) > 0.4) b(p0, (split + 5) & 15, y + 2, 3, 1);
+    if (hash(v, i, 824) > 0.5) b(P.stone[2], (split + 9) & 15, y + 1, 3, 2);
   });
+}
 
-  // Pass 3: Architectural details per house (windows, balconies, doors, flower boxes)
-  const visited = new Set();
-  for (const [k, meta] of houseMeta.entries()) {
-    const r = Math.floor(k / 200);
-    const c = k % 200;
-    const rl = role.get(k);
-    if (rl !== 'front1') continue;
-    const hKey = `${meta.c0},${r}`;
-    if (visited.has(hKey)) continue;
-    visited.add(hKey);
-    const cols = meta.c1 - meta.c0 + 1;
-    const hasUpper = role.get(key(meta.c0, r - 1)) === 'front2';
-    const x0 = meta.c0 * TILE;
-    const y1 = r * TILE;
-    const b = brush(ctx);
-    const doorCol = meta.c0 + Math.floor(cols / 2);
+/** Broad sunlit treads that descend south. Kerbs go on the open sides. */
+function paintTreads(ctx, P) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  for (const y of [0, 8]) {
+    b(CREAM, 0, y, 16, 1);
+    b(s3, 0, y + 1, 16, 2);
+    b(s2, 0, y + 3, 16, 2);
+    b(s0, 0, y + 5, 16, 1);
+    b(s1, 0, y + 6, 16, 2);
+    b(s2, y ? 3 : 10, y + 1, 3, 1);
+    b(s0, y ? 11 : 4, y + 6, 1, 2);
+  }
+}
 
-    // Upper storey windows & wrought-iron Juliet balconies
-    if (hasUpper) {
-      const y2 = (r - 1) * TILE;
-      for (let cx = meta.c0; cx <= meta.c1; cx++) {
-        if ((cx - meta.c0) % 2 !== (cols > 4 ? 1 : 0)) continue;
-        if (cx === meta.c1 && cols % 2 === 0) continue;
-        const wx = cx * TILE + 3;
-        const wy = y2 + 6;
-        // Compact crisp shuttered window (10x9)
-        b(P.ink, wx, wy, 10, 9);
-        b(P.glass[0], wx + 1, wy + 1, 8, 7);
-        b(P.glass[1], wx + 2, wy + 2, 6, 5);
-        b(P.glass[3], wx + 2, wy + 2, 2, 1);
-        b(P.stucco[3], wx + 5, wy + 1, 1, 7);
-        // Shutters
-        const [sd, sm, sl] = meta.shutter;
-        for (const sx of [wx - 3, wx + 10]) {
-          b(P.ink, sx, wy, 3, 9);
-          b(sm, sx + 1, wy + 1, 1, 7);
-          b(sl, sx + 1, wy + 1, 1, 1);
-          b(sd, sx + 1, wy + 7, 1, 1);
-        }
-        if (meta.hasBalcony) {
-          // Wrought-iron balcony railing
-          b(P.ink, wx - 2, wy + 8, 14, 4);
-          b(P.stone[2], wx - 2, wy + 11, 14, 2);
-          for (let px = wx - 1; px < wx + 11; px += 2) b(P.iron[2], px, wy + 8, 1, 3);
-        } else {
-          // Terracotta windowsill & flower box
-          b(P.stone[3], wx - 1, wy + 9, 12, 2);
-          if (hash(cx, r, 555) > 0.5) {
-            b(P.roof[1], wx + 1, wy + 7, 8, 2);
-            b(P.leaf[2], wx + 2, wy + 6, 6, 2);
-            b(P.vermilion[1], wx + 3, wy + 5, 2, 1);
-            b(P.vermilion[2], wx + 6, wy + 6, 1, 1);
-          }
+/** The same stair turned sideways. `rise` says which end is the higher one. */
+function paintTreadsEW(ctx, P, rise) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  for (const x of [0, 8]) {
+    const at = (i, w) => (rise === 'l' ? x + i : x + 8 - i - w);
+    b(CREAM, at(0, 1), 0, 1, 16);
+    b(s3, at(1, 2), 0, 2, 16);
+    b(s2, at(3, 2), 0, 2, 16);
+    b(s0, at(5, 1), 0, 1, 16);
+    b(s1, at(6, 2), 0, 2, 16);
+    b(s2, at(1, 1), x ? 4 : 10, 1, 3);
+    b(s0, at(6, 2), x ? 11 : 3, 2, 1);
+  }
+}
+
+/** Pebbles in a herringbone, with moss in the joints. */
+function paintCobble(ctx, P) {
+  const b = brush(ctx);
+  const [p0, p1, p2, p3] = P.paving;
+  b(p0, 0, 0, MACRO, MACRO);
+  const tones = [[p1, p2], [p2, p3], [P.stone[2], P.stone[3]], [P.rose[2], P.rose[3]]];
+  for (let gy = 0; gy < 16; gy++) {
+    for (let gx = 0; gx < 16; gx++) {
+      // Along each diagonal: a flat sett, then an upright one, two cells each.
+      const turn = (gx - gy + 16) & 3;
+      const x = gx * 4;
+      const y = gy * 4;
+      if (turn === 0 || turn === 3) {
+        const n = hash(gx, gy, 831);
+        const [face, lit] = tones[n > 0.92 ? 3 : Math.floor(n * 3.2)];
+        // Drawn twice so that setts crossing the edge of the macro tile carry on.
+        for (const wrap of [0, MACRO]) {
+          if (turn === 0) { b(face, x - wrap, y, 7, 3); b(lit, x - wrap, y, 6, 1); }
+          else { b(face, x, y - wrap, 3, 7); b(lit, x, y - wrap, 1, 6); }
         }
       }
-    }
-
-    // Ground floor arched wooden door or shopfront window
-    for (let cx = meta.c0; cx <= meta.c1; cx++) {
-      if (at(cx, r) === 'door_recess') continue;
-      if (at(cx - 1, r) === 'door_recess' || at(cx + 1, r) === 'door_recess') continue;
-      const gx = cx * TILE;
-      if (meta.hasDoor && cx === doorCol && cols >= 3) {
-        // Arched wooden Mediterranean door
-        b(P.ink, gx + 2, y1 + 1, 12, 14);
-        b(P.stone[3], gx + 3, y1 + 2, 10, 13);
-        b(P.ink, gx + 4, y1 + 3, 8, 12);
-        b(P.wood[1], gx + 5, y1 + 4, 6, 11);
-        b(P.wood[2], gx + 5, y1 + 4, 2, 11);
-        b(P.brass[3], gx + 9, y1 + 9, 1, 2);
-        drawLantern(ctx, gx + 12, y1 + 3, P);
-      } else if ((cx - meta.c0) % 2 === 0 && cx !== doorCol) {
-        // Ground-floor window with sill
-        b(P.ink, gx + 4, y1 + 3, 8, 7);
-        b(P.glass[1], gx + 5, y1 + 4, 6, 5);
-        b(P.glass[3], gx + 5, y1 + 4, 2, 1);
-        b(P.stone[3], gx + 3, y1 + 10, 10, 2);
-      }
-    }
-
-    // Warm awning valence over Tommaso's Bakery (R02 rows 24-25 cols 36-41)
-    if (isCity && r === 25 && meta.c0 <= 41 && meta.c1 >= 36) {
-      for (let px = Math.max(x0, 36 * TILE); px < Math.min((meta.c1 + 1) * TILE, 42 * TILE); px += 4) {
-        const stripe = ((px >> 2) & 1) ? P.roof[2] : '#fbf0d2';
-        b(stripe, px, y1 - 2, 4, 4);
-        b(P.ink, px, y1 + 2, 4, 1);
+      if (hash(gx, gy, 832) > 0.93) {
+        b(P.leaf[1], x + 3, y + 1, 1, 3);
+        b(P.leaf[2], x + 2, y + 3, 2, 1);
       }
     }
   }
-
-  // Sea-Beacon Bell-Tower (calavero.city cols 84-89, rows 2-9)
-  if (isCity) drawBellTower(ctx, 84 * TILE, 2 * TILE, 6 * TILE, 8 * TILE, P);
 }
 
-/** Red-and-cream striped Sea-Beacon Bell-Tower (96x128 px, visible from afar!). */
-function drawBellTower(ctx, x, y, w, h, P) {
+/** Honey garden wall under a row of rounded terracotta coping stones. */
+function paintGardenWall(ctx, P, v) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  const [r0, r1, r2, r3] = P.roof;
+  b(P.shadow, 0, 16, 16, 3);
+  b(s2, 0, 6, 16, 10);
+  b(s1, 0, 6, 16, 1);
+  b(s3, 1, 7, 6, 1);
+  b(s3, 9, 7, 5, 1);
+  b(s1, 7 - (v & 1) * 2, 7, 1, 4);
+  b(s1, 15, 7, 1, 4);
+  b(s1, 0, 11, 16, 1);
+  b(s3, 3, 12, 6, 1);
+  b(s1, 2 + (v & 1) * 3, 12, 1, 3);
+  b(s1, 11 + (v >> 1), 12, 1, 3);
+  b(s0, 0, 15, 16, 1);
+  for (const x of [0, 8]) {
+    b(P.ink, x, 1, 8, 5);
+    b(P.ink, x + 1, 0, 6, 1);
+    b(r1, x, 2, 7, 3);
+    b(r2, x, 1, 7, 3);
+    b(r3, x + 1, 1, 5, 1);
+    b(r3, x + 1, 2, 1, 1);
+    b(r0, x, 4, 7, 1);
+  }
+}
+
+/** A few trailing ivy strands, hung from the top of a wall cell. */
+function drawIvy(ctx, x, y, P, seed, reach = 14) {
   const b = brush(ctx, x, y);
-  const cream = P.stucco[3];
-  const creamShade = P.stucco[1];
-  const red = P.roof[1];
-  const redLit = P.roof[2];
-  const redDark = P.roof[0];
-  // Cast drop shadow to east & south
-  b(P.shadow, 2, h, w - 2, 4);
-  // Conical cupola roof & brass lightning spire rising into row 0-2
-  const spireX = w >> 1;
-  b(P.ink, spireX - 1, -24, 3, 18);
-  b(P.brass[3], spireX, -23, 1, 16);
-  disc(ctx, x + spireX, y - 16, 3, 3, P.brass[2]);
-  for (let ry = -12; ry < 14; ry++) {
-    const half = Math.round(4 + ((ry + 12) / 26) * (w / 2 - 4));
-    b(P.ink, spireX - half - 1, ry, half * 2 + 2, 1);
-    b(ry % 3 === 0 ? redDark : redLit, spireX - half, ry, half * 2, 1);
-    b(P.roof[3], spireX - half + 2, ry, Math.max(2, half - 4), 1);
+  const [l0, l1, l2, l3] = P.leaf;
+  for (let i = 0; i < 4; i++) {
+    const sx = 1 + i * 4 + Math.floor(hash(seed, i, 841) * 3);
+    const len = 3 + Math.floor(hash(seed, i, 842) * (reach - 3));
+    for (let k = 0; k < len; k += 2) {
+      const wob = Math.round(Math.sin(k * 0.8 + i));
+      b(l0, sx + wob, k + 1, 3, 2);
+      b(l1, sx + wob, k, 3, 2);
+      b(k % 4 ? l2 : l3, sx + wob, k, 1 + (k % 4 ? 1 : 0), 1);
+    }
   }
-  // Tower shaft: alternating red terracotta & warm limestone cream stripes!
-  b(P.ink, 3, 14, w - 6, h - 14);
-  for (let sy = 15; sy < h - 1; sy++) {
-    const band = Math.floor((sy - 15) / 10) % 2;
-    const base = band === 0 ? cream : redLit;
-    const hi = band === 0 ? '#fffbe8' : P.roof[3];
-    const sh = band === 0 ? creamShade : red;
-    b(base, 4, sy, w - 8, 1);
-    b(hi, 4, sy, 14, 1);
-    b(sh, w - 18, sy, 14, 1);
-  }
-  // Stone cornice bands
-  for (const cy of [14, 52, 92, h - 18]) {
-    b(P.ink, 1, cy, w - 2, 5);
-    b(P.stone[3], 2, cy + 1, w - 4, 2);
-    b(P.stone[1], 2, cy + 3, w - 4, 1);
-  }
-  // Arched belfry lantern openings (with giant bronze bell silhouette inside!)
-  for (const bx of [16, 42, 68]) {
-    b(P.ink, bx - 1, 22, 14, 26);
-    b('#15131c', bx, 23, 12, 24);
-    b(P.stone[3], bx - 1, 21, 14, 2);
-    b(P.stone[2], bx - 2, 47, 16, 3);
-  }
-  // Bronze harbor bell hanging in central arch
-  b(P.brass[1], 44, 29, 8, 11);
-  b(P.brass[2], 45, 29, 5, 10);
-  b(P.brass[3], 45, 30, 2, 8);
-  b(P.brass[3], 43, 39, 10, 2);
-  b(P.brass[0], 47, 41, 2, 2);
-  // Sealed brass oculus shutter on mid tower (M3/M4 foreshadowing!)
-  disc(ctx, x + spireX, y + 73, 11, 11, P.ink);
-  disc(ctx, x + spireX, y + 73, 10, 10, P.brass[1]);
-  disc(ctx, x + spireX, y + 73, 8, 8, P.brass[2]);
-  for (let i = 0; i < 6; i++) {
-    b(P.brass[0], spireX - 7, 66 + i * 3, 14, 1);
-  }
-  b(P.brass[3], spireX - 6, 67, 4, 2);
-  // Stone base plinth framing the tower door recess at cols 86-87 row 9
-  b(P.stone[2], 4, h - 13, 28, 12);
-  b(P.stone[2], w - 32, h - 13, 28, 12);
-  b(P.stone[3], 4, h - 13, 28, 2);
-  b(P.stone[3], w - 32, h - 13, 28, 2);
 }
 
-/** Victorian wrought-iron & gleaming sea-glass Conservatory dome and walls! */
-function bakeConservatory(ctx, at, P) {
-  const boxes = regions(at, 'conservatory_frame');
-  for (const box of boxes) {
+/** Dark, slim cypress: the exclamation mark of every coastal hillside. */
+function drawCypress(ctx, x, y, h, P, seed) {
+  const b = brush(ctx, x, y);
+  const [l0, l1, l2] = P.leaf;
+  b(P.shadow, -2, h - 2, 12, 3);
+  b(P.wood[0], 3, h - 4, 2, 4);
+  for (let i = 0; i < h - 3; i++) {
+    const t = i / (h - 4);
+    const half = Math.max(1, Math.round(4.4 * Math.sin(Math.min(1, t * 1.25 + 0.08) * Math.PI * 0.62) - (t > 0.88 ? 1 : 0)));
+    b(P.ink, 3 - half, i, half * 2 + 2, 1);
+    b(l0, 4 - half, i, half * 2, 1);
+    b(l1, 4 - half, i, half, 1);
+    if (hash(seed, i, 851) > 0.35) b(l2, 4 - half + Math.floor(hash(seed, i, 852) * half), i, 1, 1);
+  }
+}
+
+// --- Houses ----------------------------------------------------------------------
+
+/** Shuttered window with a sill, 22 px wide in all. (x, y) is the glass's top left. */
+function drawCityWindow(ctx, x, y, P, { shutter, trim, box = false, balcony = false }) {
+  const b = brush(ctx, x, y);
+  const [d, m, l] = shutter;
+  b(trim, -1, -2, 12, 2);
+  b(P.ink, 0, 0, 10, 13);
+  b(P.glass[0], 1, 1, 8, 11);
+  b(P.glass[1], 1, 1, 8, 6);
+  for (let i = 0; i < 4; i++) b(P.glass[2], 2 + i, 6 - i, 2, 1);
+  b(P.glass[3], 2, 2, 2, 2);
+  b(trim, 4, 1, 2, 11);
+  b(trim, 1, 6, 8, 1);
+  for (const sx of [-6, 10]) {
+    b(P.ink, sx, -1, 6, 15);
+    b(m, sx + 1, 0, 4, 13);
+    b(l, sx + 1, 0, 4, 1);
+    b(l, sx + 1, 0, 1, 13);
+    for (let i = 2; i < 12; i += 2) b(d, sx + 2, i, 3, 1);
+  }
+  if (balcony) {
+    b(P.ink, -5, 7, 20, 1);
+    for (let i = -5; i < 15; i += 3) b(P.ink, i, 7, 1, 7);
+    for (let i = -4; i < 14; i += 3) b(P.iron[2], i, 10, 1, 1);
+    b(P.stone[3], -6, 14, 22, 2);
+    b(P.stone[0], -6, 16, 22, 1);
+    b(P.shadow, -5, 17, 20, 1);
+    return;
+  }
+  b(trim, -2, 13, 14, 2);
+  b(P.stone[0], -2, 15, 14, 1);
+  if (!box) return;
+  b(P.ink, -2, 11, 14, 6);
+  b(P.roof[2], -1, 13, 12, 3);
+  b(P.roof[3], -1, 13, 12, 1);
+  b(P.leaf[1], -2, 10, 14, 3);
+  for (let i = 0; i < 7; i++) {
+    b(P.leaf[2], -2 + i * 2, 9 + (i % 2), 1, 2);
+    b([P.bloom[1], P.bloom[2], P.citrus[2]][i % 3], -1 + i * 2, 9 + ((i * 5) % 3), 2, 2);
+    b(CREAM, -1 + i * 2, 9 + ((i * 5) % 3), 1, 1);
+  }
+}
+
+/** Plank door in a stone surround, 16x21 with its foot at y + 21. */
+function drawCityDoor(ctx, x, y, P, colour, trim) {
+  const b = brush(ctx, x, y);
+  const [d, m, l] = colour;
+  b(P.ink, 2, 0, 12, 1);
+  b(P.ink, 0, 1, 16, 20);
+  b(trim, 3, 1, 10, 1);
+  b(trim, 1, 2, 14, 19);
+  b(P.stone[1], 13, 3, 2, 18);
+  b(P.ink, 4, 3, 8, 1);
+  b(P.ink, 3, 4, 10, 17);
+  b(m, 5, 4, 6, 1);
+  b(m, 4, 5, 8, 15);
+  b(l, 4, 5, 1, 15);
+  b(l, 8, 5, 1, 15);
+  b(d, 7, 5, 1, 15);
+  b(d, 11, 5, 1, 15);
+  b(P.ink, 6, 6, 4, 4);
+  b(P.glass[2], 6, 6, 3, 3);
+  b(P.glass[3], 6, 6, 1, 1);
+  b(P.brass[3], 10, 13, 1, 2);
+  b(P.stone[3], 1, 20, 14, 1);
+}
+
+/** One arched shop bay, 22x24: striped lintel, dressed window, timber shutters. */
+function drawShopBay(ctx, x, y, P, seed) {
+  const b = brush(ctx, x, y);
+  const [w0, w1, w2, w3] = P.wood;
+  // Voussoirs round a dark opening.
+  for (let i = 0; i < 24; i++) {
+    const cut = i < 6 ? [7, 4, 3, 2, 1, 1][i] : 0;
+    b(P.stone[0], cut, i, 22 - cut * 2, 1);
+    b(i % 4 === 3 ? P.stone[1] : P.stone[3], cut + 1, i, 20 - cut * 2, 1);
+  }
+  for (let i = 2; i < 24; i++) {
+    const cut = 3 + (i < 8 ? [6, 4, 2, 1, 1, 0][i - 2] : 0);
+    b(P.ink, cut, i, 22 - cut * 2, 1);
+    if (i > 2) b(i < 14 ? P.glass[1] : P.glass[0], cut + 1, i, 20 - cut * 2, 1);
+  }
+  b(P.glass[2], 6, 8, 3, 7);
+  b(P.glass[3], 6, 8, 1, 5);
+  // Goods on the sill.
+  const goods = [[P.citrus[2], P.roof[2]], [P.bloom[2], P.sea[2]], [P.ochre[2], P.leaf[2]]][seed % 3];
+  for (let i = 0; i < 4; i++) {
+    b(goods[i % 2], 5 + i * 3, 15, 2, 2);
+    b(CREAM, 5 + i * 3, 15, 1, 1);
+  }
+  b(P.ink, 3, 17, 16, 7);
+  b(w1, 4, 18, 14, 6);
+  b(w2, 4, 18, 14, 1);
+  b(w0, 10, 18, 2, 6);
+  // Folded shutters, then the little striped lintel over them.
+  for (const sx of [-1, 20]) {
+    b(P.ink, sx - 1, 8, 5, 16);
+    b(w2, sx, 9, 3, 14);
+    b(w3, sx, 9, 1, 14);
+    for (let i = 11; i < 22; i += 3) b(w0, sx, i, 3, 1);
+  }
+  b(P.ink, 0, 6, 22, 5);
+  for (let i = 0; i < 20; i += 4) {
+    const red = (i >> 2) % 2 === 0;
+    b(red ? P.roof[2] : CREAM, 1 + i, 6, 4, 4);
+    b(red ? P.roof[3] : '#ffffff', 1 + i, 6, 4, 1);
+    b(red ? P.roof[2] : CREAM, 2 + i, 10, 2, 1);
+  }
+}
+
+const FACADE_STYLE = {
+  facade_honey: (P) => ({ wall: [P.stone[1], P.paving[2], P.stone[2], P.stone[3]], blocks: true, shutter: P.leaf, trim: P.stone[3], door: P.sea }),
+  facade_ochre: (P) => ({ wall: P.ochre, shutter: P.sea, trim: '#fff6dc', balcony: true, door: P.leaf }),
+  facade_rose: (P) => ({ wall: P.rose, shutter: P.seaGlass, trim: '#fff6dc', box: true, door: P.wood }),
+  facade_blue: (P) => ({ wall: P.seaGlass, shutter: P.sea, trim: '#fff6dc', door: P.roof }),
+  facade_shop: (P) => ({ wall: P.stucco, shutter: P.wood, trim: P.stone[3], shop: true, door: P.wood }),
+};
+
+/** The street front: plaster, quoins, plinth, then doors and windows by bay. */
+function drawFacade(ctx, P, house) {
+  const { x, w, wallTop, foot, kind, seed, doorOk } = house;
+  const style = FACADE_STYLE[kind](P);
+  // Night and dusk palettes tint the trim too.
+  if (P.name !== 'surface') style.trim = P.stone[3];
+  const [t0, t1, t2, t3] = style.wall;
+  const h = foot - wallTop;
+  const b = brush(ctx, x, wallTop);
+  b(P.shadow, 1, h, w, 3);
+  b(P.ink, 0, 0, w, h);
+  b(t2, 1, 0, w - 2, h - 1);
+  if (style.blocks) {
+    for (let y = 4, row = 0; y < h - 5; y += 5, row++) {
+      b(t1, 1, y + 4, w - 2, 1);
+      for (let bx = 4 + (row & 1) * 6; bx < w - 2; bx += 12) {
+        b(t1, bx, y, 1, 4);
+        b(t3, bx + 1, y, 5, 1);
+      }
+    }
+  } else {
+    for (let i = 0; i < w * 0.7; i++) {
+      b(i % 3 ? t3 : t1, 3 + Math.floor(hash(i, seed, 861) * (w - 8)), 5 + Math.floor(hash(i, seed, 862) * (h - 11)), 1 + (i % 3), 1);
+    }
+  }
+  // Shade under the eaves and down the east side, so that every house turns a corner.
+  b(t0, 1, 0, w - 2, 2);
+  b(t1, 1, 2, w - 2, 1);
+  b(t1, w - 9, 3, 2, h - 7);
+  // Stone plinth.
+  for (let px = 1, i = 0; px < w - 1; i++) {
+    const pw = Math.min(w - 1 - px, 6 + Math.floor(hash(i, seed, 863) * 5));
+    b(P.stone[2], px, h - 5, pw, 4);
+    b(P.stone[3], px, h - 5, pw - 1, 1);
+    b(P.stone[0], px + pw - 1, h - 5, 1, 4);
+    px += pw;
+  }
+  b(P.stone[0], 1, h - 2, w - 2, 1);
+  // Corner quoins, long and short.
+  for (let y = 3, i = 0; y < h - 5; y += 5, i++) {
+    const qw = i & 1 ? 4 : 6;
+    const qh = Math.min(4, h - 5 - y);
+    b(P.stone[3], 1, y, qw, qh);
+    b(P.stone[1], 1, y + qh, qw, 1);
+    b(P.stone[1], 1 + qw, y, 1, qh);
+    b(P.stone[2], w - 1 - qw, y, qw, qh);
+    b(P.stone[0], w - 1 - qw, y + qh, qw, 1);
+    b(P.stone[1], w - 2 - qw, y, 1, qh);
+  }
+
+  const inner = w - 14;
+  if (style.shop && h >= 24) {
+    const bays = Math.max(1, Math.floor((w - 6) / 28));
+    const door = bays === 1 && w >= 48 ? 16 : 0;
+    const gap = Math.floor((w - bays * 22 - door) / (bays + 1 + (door ? 1 : 0)));
+    for (let i = 0; i < bays; i++) drawShopBay(ctx, x + gap + i * (22 + gap), foot - 25, P, seed + i);
+    if (door) drawCityDoor(ctx, x + w - gap - 16, foot - 22, P, style.door, style.trim);
+    return;
+  }
+  const small = h < 24;
+  const winY = small ? wallTop + 2 : wallTop + Math.max(4, h - 25);
+  const parts = [];
+  if (inner >= 58) parts.push('w', doorOk && !small ? 'd' : 'w', ...(inner >= 64 && !(doorOk && !small) ? [] : ['w']));
+  else if (inner >= 34) parts.push(...(doorOk && !small ? (seed & 1 ? ['d', 'w'] : ['w', 'd']) : ['w']));
+  else parts.push('w');
+  const widths = parts.map((p) => (p === 'w' ? 22 : 16));
+  const free = Math.max(0, w - 4 - widths.reduce((a, n) => a + n, 0));
+  const gap = free / (parts.length + 1);
+  let px = 2;
+  parts.forEach((part, i) => {
+    px += gap;
+    const at = x + Math.round(px);
+    if (part === 'd') drawCityDoor(ctx, at, foot - 22, P, style.door, style.trim);
+    else drawCityWindow(ctx, at + 6, winY, P, { ...style, box: style.box && !small, balcony: style.balcony && !small });
+    px += widths[i];
+  });
+}
+
+function drawCityChimney(ctx, x, y, P) {
+  const b = brush(ctx, x, y);
+  b(P.ink, 0, 0, 10, 15);
+  b(P.stucco[2], 1, 4, 8, 10);
+  b(P.stucco[3], 1, 4, 3, 10);
+  b(P.stucco[0], 7, 4, 2, 10);
+  b(P.roof[2], 1, 1, 8, 2);
+  b(P.roof[3], 1, 1, 5, 1);
+  b(P.ink, 3, 1, 1, 1);
+  b(P.ink, 6, 1, 1, 1);
+  b(P.shadow, 10, 5, 2, 11);
+}
+
+/** Side-gabled terracotta roof: a rolled ridge, pale verge tiles, a deep eave. */
+function drawGableRoof(ctx, P, { x, w, top, wallTop, seed }) {
+  const b = brush(ctx);
+  const h = wallTop - top;
+  b(P.ink, x - 2, top, w + 4, h + 2);
+  for (let y = top + 1; y < wallTop + 1; y++) {
+    for (let px = x - 1; px < x + w + 1; px++) b(pantile(px, wallTop - y, P.roof, P.ink), px, y);
+  }
+  b(P.roof[3], x - 1, top + 5, 1, h - 5);
+  b(P.roof[2], x, top + 5, 1, h - 5);
+  b(P.roof[0], x + w - 1, top + 5, 2, h - 5);
+  // Ridge cap.
+  b(P.ink, x - 2, top, w + 4, 6);
+  b(P.roof[2], x - 1, top + 1, w + 2, 4);
+  b(P.roof[3], x - 1, top + 1, w + 2, 2);
+  b(P.citrus[3], x + 3, top + 1, w >> 1, 1);
+  for (let px = x + 5; px < x + w; px += 8) b(P.roof[0], px, top + 1, 1, 4);
+  void seed;
+}
+
+/** Hipped roof in ochre or slate: the ends lean in and catch the light differently. */
+function drawHipRoof(ctx, P, { x, w, top, wallTop, seed }) {
+  const b = brush(ctx);
+  const ramp = seed % 5 < 3 ? P.roofOchre : P.roofSlate;
+  const h = wallTop - top;
+  const lean = Math.min(0.62, (w * 0.3) / h);
+  for (let y = 0; y <= h; y++) {
+    const inset = Math.round((h - y) * lean) - 2;
+    const hip = Math.min(5, y >> 1);
+    const x0 = x + inset;
+    const x1 = x + w - inset;
+    b(P.ink, x0 - 1, top + y, x1 - x0 + 2, 1);
+    for (let px = x0; px < x1; px++) {
+      const from = Math.min(px - x0, x1 - 1 - px);
+      let c;
+      if (from < hip) {
+        // End slopes: plain courses, west in the sun and east in shade.
+        const west = px - x0 < x1 - 1 - px;
+        const course = (h - y) % 5 === 0;
+        c = west ? (course ? ramp[1] : ramp[3]) : (course ? ramp[0] : ramp[1]);
+      } else if (from === hip) c = px - x0 < x1 - 1 - px ? CREAM : ramp[0];
+      else {
+        const row = (h - y) % 5;
+        const u = (px + (Math.floor((h - y) / 5) & 1) * 3) % 6;
+        c = row === 0 ? ramp[0] : u === 0 ? ramp[1] : row === 4 ? ramp[3] : ramp[2];
+      }
+      if (P.name !== 'surface' && c === CREAM) c = ramp[3];
+      b(c, px, top + y);
+    }
+  }
+  const ridge = Math.round(h * lean) - 2;
+  b(P.ink, x + ridge - 1, top, w - ridge * 2 + 2, 4);
+  b(ramp[3], x + ridge, top + 1, w - ridge * 2, 2);
+  b(ramp[1], x + ridge, top + 3, w - ridge * 2, 1);
+}
+
+/** Flat limestone roof terrace: parapet, paving, pots and a scrap of pergola. */
+function drawDeckRoof(ctx, P, { x, w, top, wallTop, seed }) {
+  const b = brush(ctx, x, top);
+  const h = wallTop - top;
+  const [s0, s1, s2, s3] = P.stone;
+  b(P.ink, -1, 0, w + 2, h + 1);
+  b(s2, 0, 1, w, h - 1);
+  // Floor, sunk behind the parapet.
+  b(P.paving[2], 4, 5, w - 8, h - 9);
+  for (let y = 5; y < h - 4; y += 7) b(P.paving[1], 4, y + 6, w - 8, 1);
+  for (let px = 12; px < w - 4; px += 9) b(P.paving[1], px, 5, 1, h - 9);
+  b(P.paving[3], 5, 10, w - 14, 1);
+  b(P.shadow, 4, 5, w - 8, 3);
+  b(P.shadow, 4, 8, 3, h - 12);
+  // Parapet: bright coping, a dark inner lip, a lit front face.
+  b(s3, 0, 1, w, 3);
+  b(s3, 0, 1, 3, h - 2);
+  b(s3, w - 3, 1, 3, h - 2);
+  b(s1, 3, 4, w - 6, 1);
+  b(s1, 3, 4, 1, h - 8);
+  b(s1, w - 4, 4, 1, h - 8);
+  b(s0, 0, h - 5, w, 1);
+  b(s3, 0, h - 4, w, 2);
+  b(s2, 0, h - 2, w, 2);
+  b(s0, 0, h, w, 1);
+  for (let px = 9; px < w; px += 13) b(s1, px, 1, 1, 3);
+  for (let px = 6; px < w; px += 13) b(s1, px, h - 4, 1, 4);
+  if (h < 14) return;
+  // Pergola over one end.
+  const left = seed & 1;
+  const bw = Math.min(30, w - 22);
+  const bx = left ? 5 : w - 5 - bw;
+  b(P.shadow, bx, 12, bw, Math.min(8, h - 18));
+  for (const y of [4, Math.min(13, h - 9)]) {
+    b(P.ink, bx - 1, y, bw + 2, 4);
+    b(P.wood[3], bx, y + 1, bw, 1);
+    b(P.wood[2], bx, y + 2, bw, 1);
+  }
+  for (let px = bx + 2; px < bx + bw - 1; px += 6) {
+    b(P.wood[0], px, 3, 3, Math.min(15, h - 7));
+    b(P.wood[3], px, 3, 1, Math.min(15, h - 7));
+  }
+  foliage(ctx, x + bx + (left ? 0 : bw - 14), top + 2, 14, 8, P, seed + 7);
+  b(P.bloom[2], bx + (left ? 5 : bw - 9), 4, 2, 2);
+  b(P.bloom[1], bx + (left ? 9 : bw - 4), 6, 2, 1);
+  // Terracotta pots along the sunny side.
+  for (let i = 0; i < Math.floor((w - bw - 10) / 9) + 1; i++) {
+    const px = (left ? bx + bw + 4 : 6) + i * 9;
+    if (px > w - 11) break;
+    const py = h - 12;
+    b(P.ink, px, py, 7, 6);
+    b(P.roof[2], px + 1, py + 1, 5, 4);
+    b(P.roof[3], px + 1, py + 1, 5, 1);
+    b(P.roof[1], px + 4, py + 2, 2, 3);
+    b(P.leaf[1], px, py - 3, 7, 3);
+    b(P.leaf[2], px + 1, py - 4, 4, 2);
+    b([P.citrus[2], P.bloom[2], P.vermilion[1]][(seed + i) % 3], px + 1 + (i % 3), py - 4, 2, 2);
+  }
+}
+
+/** Every house: a run of one facade tile, and the roof tiles stacked above it. */
+function findHouses(at) {
+  const houses = [];
+  const claimed = new Set();
+  forEachCell(at, (k, c, r) => {
+    if (!FACADES.has(k) || at(c - 1, r) === k) return;
+    let c1 = c;
+    while (at(c1 + 1, r) === k) c1++;
+    const roof = at(c, r - 1);
+    let r0 = r;
+    const covered = (row) => {
+      for (let x = c; x <= c1; x++) if (at(x, row) !== roof) return false;
+      return ROOFS.has(roof);
+    };
+    while (covered(r0 - 1)) r0--;
+    for (let y = r0; y <= r; y++) for (let x = c; x <= c1; x++) claimed.add(y * 1000 + x);
+    const h = (r - r0 + 1) * TILE;
+    const foot = (r + 1) * TILE;
+    const wallH = h <= 16 ? 16 : h <= 32 ? 22 : h <= 48 ? 28 : 31;
+    houses.push({
+      kind: k, roof, x: c * TILE, w: (c1 - c + 1) * TILE, top: r0 * TILE, foot, wallTop: foot - wallH,
+      seed: c * 7 + r * 13, doorOk: CITY_WALK.has(at((c + c1) >> 1, r + 1)),
+    });
+  });
+  return { houses, claimed };
+}
+
+const DRAW_ROOF = { town_building: drawGableRoof, roof_hip: drawHipRoof, roof_deck: drawDeckRoof };
+
+function bakeHouses(ctx, at, P, life) {
+  const { houses, claimed } = findHouses(at);
+  // A roof with no front below it (behind another house, or at the map's edge).
+  forEachCell(at, (k, c, r) => {
+    if (!ROOFS.has(k) || claimed.has(r * 1000 + c)) return;
+    const b = brush(ctx);
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 0; x < TILE; x++) b(pantile(c * TILE + x, TILE * 60 - (r * TILE + y), k === 'roof_hip' ? P.roofOchre : P.roof, P.ink), c * TILE + x, r * TILE + y);
+    }
+    if (at(c, r - 1) !== k) {
+      b(P.ink, c * TILE, r * TILE, 16, 6);
+      b(P.roof[3], c * TILE, r * TILE + 1, 16, 2);
+      b(P.roof[2], c * TILE, r * TILE + 3, 16, 2);
+    }
+    if (at(c - 1, r) !== k) b(P.ink, c * TILE - 1, r * TILE, 1, 16);
+  });
+  for (const house of houses) {
+    const { x, w, top, wallTop, foot, roof, seed } = house;
+    brush(ctx)(P.shadow, x + w, top + 6, 5, foot - top - 6);
+    drawFacade(ctx, P, house);
+    if (!ROOFS.has(roof)) continue;
+    if (wallTop > top) DRAW_ROOF[roof](ctx, P, house);
+    if (roof !== 'roof_deck' && w >= 48 && wallTop - top >= 18 && seed % 3 !== 0) {
+      const cx = x + (seed & 1 ? w - 24 : 14);
+      const cy = top + 3;
+      drawCityChimney(ctx, cx, cy, P);
+      life.chimneys.push({ x: cx + 5, y: cy });
+    }
+  }
+}
+
+// --- Gardens ---------------------------------------------------------------------
+
+const SPECIES = ['bougainvillea', 'marigold', 'rosemary'];
+
+/** Kerbed bed, planted in drifts of one flower at a time and spilling over the front. */
+function bakeFlowerbeds(ctx, at, P, life) {
+  for (const box of regions(at, 'flowerbed')) {
+    for (let r = box.r0; r <= box.r1; r++) {
+      for (let c = box.c0; c <= box.c1; c++) {
+        if (at(c, r) !== 'flowerbed') continue;
+        const bed = (cc, rr) => at(cc, rr) === 'flowerbed';
+        const b = brush(ctx, c * TILE, r * TILE);
+        const [s0, s1, s2, s3] = P.stone;
+        b(P.wood[0], 0, 0, 16, 16);
+        if (!bed(c, r - 1)) {
+          b(P.ink, 0, 0, 16, 1);
+          b(s3, 0, 1, 16, 2);
+          b(s0, 0, 3, 16, 1);
+        }
+        if (!bed(c - 1, r)) { b(P.ink, 0, 0, 1, 16); b(s3, 1, 1, 2, 15); b(s0, 3, 3, 1, 13); }
+        if (!bed(c + 1, r)) { b(s0, 12, 3, 1, 13); b(s2, 13, 1, 2, 15); b(P.ink, 15, 0, 1, 16); }
+        if (!bed(c, r + 1)) {
+          b(P.ink, 0, 10, 16, 1);
+          b(s3, 0, 11, 16, 2);
+          b(s2, 0, 13, 16, 2);
+          b(s1, 7, 11, 1, 4);
+          b(s1, 15, 11, 1, 4);
+          b(s0, 0, 15, 16, 1);
+          if (CITY_WALK.has(at(c, r + 1))) b(P.shadow, 0, 16, 16, 3);
+        }
+      }
+    }
+    // Drifts are planted after the kerbs so that they tumble over them.
+    for (let r = box.r0; r <= box.r1; r++) {
+      for (let c = box.c0; c <= box.c1; c++) {
+        if (at(c, r) !== 'flowerbed') continue;
+        plantDrift(ctx, c * TILE, r * TILE, P, SPECIES[Math.floor(hash(c >> 1, r, 871) * 3)], c * 31 + r);
+      }
+    }
+    life.flowers.push({ x: ((box.c0 + box.c1 + 1) * TILE) >> 1, y: box.r0 * TILE + 4, seed: box.c0 * 13 + box.r0 });
+  }
+}
+
+function plantDrift(ctx, x, y, P, species, seed) {
+  const b = brush(ctx, x, y);
+  const leaf = species === 'rosemary' ? P.olive : P.leaf;
+  // Mound of leaf, lit from above.
+  for (let px = 1; px < 15; px++) {
+    const top = 2 + Math.round(Math.abs(px - 7.5) * 0.25 + hash(px, seed, 872) * 2);
+    const bottom = 11 + Math.round(hash(px, seed, 873) * 3);
+    b(leaf[0], px, top, 1, bottom - top);
+    b(leaf[1], px, top, 1, 5);
+    if (hash(px, seed, 874) > 0.4) b(leaf[2], px, top, 1, 2);
+    if (hash(px, seed, 875) > 0.6) b(leaf[2], px, top + 5, 1, 1);
+  }
+  if (species === 'rosemary') {
+    for (let i = 0; i < 6; i++) {
+      const px = 2 + i * 2 + Math.floor(hash(i, seed, 876) * 2);
+      const py = Math.floor(hash(i, seed, 877) * 5);
+      b(P.lavender[1], px, py + 1, 1, 4);
+      b(P.lavender[2], px, py, 1, 3);
+      b(P.lavender[3], px, py, 1, 1);
+      b(P.lavender[2], px + 1, py + 2, 1, 1);
+    }
+    return;
+  }
+  const [d, m, l, h] = species === 'marigold' ? P.citrus : P.bloom;
+  const count = species === 'marigold' ? 6 : 9;
+  for (let i = 0; i < count; i++) {
+    const px = 1 + Math.floor(hash(i, seed, 878) * 11);
+    const py = 1 + Math.floor(hash(i, seed, 879) * (species === 'marigold' ? 8 : 10));
+    b(d, px, py + 1, 3, 2);
+    b(m, px, py, 3, 2);
+    b(l, px, py, 2, 1);
+    b(species === 'marigold' ? P.roof[1] : h, px + 1, py + (species === 'marigold' ? 1 : 0), 1, 1);
+  }
+}
+
+/** Low walls: the coping runs on, and a creeper takes hold here and there. */
+function bakeGardenWalls(ctx, atlas, at, P) {
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'garden_wall') return;
+    cell(ctx, atlas, `garden_wall${Math.floor(hash(c, r, 881) * 4)}`, c * TILE, r * TILE);
+    const b = brush(ctx, c * TILE, r * TILE);
+    if (at(c - 1, r) !== 'garden_wall') b(P.ink, 0, 1, 1, 15);
+    if (at(c + 1, r) !== 'garden_wall') b(P.ink, 15, 1, 1, 15);
+    if (hash(c, r, 882) > 0.62) drawIvy(ctx, c * TILE, r * TILE + 4, P, c * 5 + r, 9);
+  });
+}
+
+/** Olive and lemon trees on dry earth: trunks first, then overlapping crowns. */
+function bakeGroves(ctx, atlas, at, P) {
+  for (const box of regions(at, 'planting_bed')) {
     const x0 = box.c0 * TILE;
     const y0 = box.r0 * TILE;
     const w = (box.c1 - box.c0 + 1) * TILE;
+    const h = (box.r1 - box.r0 + 1) * TILE;
     const b = brush(ctx);
-    // Paint every conservatory_frame tile as wrought-iron & glass panes
     forEachCell(at, (k, c, r) => {
-      if (k !== 'conservatory_frame') return;
-      if (c < box.c0 || c > box.c1 || r < box.r0 || r > box.r1) return;
-      const tx = c * TILE;
-      const ty = r * TILE;
-      const isNorthRoof = r <= box.r0 + 2;
-      const isSouthWall = r === box.r1;
-      if (isNorthRoof) {
-        // Arched Victorian glasshouse roof panes
-        b(P.iron[0], tx, ty, 16, 16);
-        b(P.glass[1], tx + 1, ty + 1, 14, 14);
-        b(P.glass[2], tx + 2, ty + 1, 11, 11);
-        b(P.glass[3], tx + 3, ty + 2, 5, 4);
-        // Diagonal sunbeam glint across glass
-        b('#fffdf2', tx + 3, ty + 3, 2, 1);
-        b('#fffdf2', tx + 4, ty + 4, 2, 1);
-        // Wrought-iron structural ribs
-        b(P.iron[1], tx, ty, 2, 16);
-        b(P.iron[2], tx + 1, ty, 1, 16);
-        b(P.iron[0], tx, ty + 15, 16, 1);
-        if (r === box.r0) {
-          b(P.ink, tx, ty, 16, 2);
-          b(P.brass[2], tx + 6, ty + 1, 4, 2);
-        }
-      } else {
-        // Side & front iron-and-glass walls over low limestone plinth
-        b(P.iron[0], tx, ty, 16, 16);
-        b(P.glass[1], tx + 2, ty + 1, 12, 11);
-        b(P.glass[2], tx + 3, ty + 2, 9, 8);
-        b(P.glass[3], tx + 3, ty + 2, 3, 3);
-        b(P.iron[1], tx + 7, ty + 1, 2, 11);
-        b(P.stone[2], tx, ty + 12, 16, 4);
-        b(P.stone[3], tx, ty + 12, 16, 1);
-        if (isSouthWall) b(P.shadow, tx, ty + 16, 16, 3);
+      if (k !== 'planting_bed' || c < box.c0 || c > box.c1 || r < box.r0 || r > box.r1) return;
+      const [x, y] = [c * TILE, r * TILE];
+      macroTile(ctx, atlas, 'scrub', c, r, x, y);
+      // Bare dry earth where the shade keeps the grass down.
+      for (let i = 0; i < 12; i++) {
+        b(i % 3 ? P.paving[0] : P.wood[3], x + Math.floor(hash(i, c, r + 891) * 12), y + 5 + Math.floor(hash(i, c, r + 892) * 9), 4, 2);
+      }
+      for (const [dc, edge] of [[-1, 0], [1, 13]]) {
+        const side = at(c + dc, r);
+        if (!CITY_WALK.has(side) && side !== 'water') continue;
+        b(P.stone[3], x + edge, y, 3, 16);
+        b(P.stone[0], x + (dc < 0 ? 3 : 12), y, 1, 16);
+        b(P.stone[1], x + edge, y + ((r * 5) & 15), 3, 1);
+      }
+      for (let i = 0; i < 6; i++) b(P.shadow, x + Math.floor(hash(i, c, r + 893) * 12), y + 8 + Math.floor(hash(i, c, r + 894) * 7), 4, 2);
+      if (CITY_WALK.has(at(c, r + 1))) {
+        b(P.stone[3], x, y + 12, 16, 2);
+        b(P.stone[1], x, y + 14, 16, 1);
+        b(P.stone[0], x, y + 15, 16, 1);
+        b(P.shadow, x, y + 16, 16, 3);
       }
     });
-    // Keep roof panes clean in the bake so the animated conservatory_dome entity crowns them without overlap.
-    void x0;
-    void y0;
-    void w;
+    const lift = CITY_WALK.has(at(box.c0, box.r0 - 1)) || FACADES.has(at(box.c0, box.r0 - 1)) ? 0 : 6;
+    const count = Math.max(1, Math.round(w / 18));
+    const rows = Math.max(1, Math.round(h / 18));
+    for (let row = 0; row < rows; row++) {
+      for (let i = 0; i < count; i++) {
+        const tw = Math.min(24, w);
+        const seed = box.c0 * 17 + box.r0 * 5 + i * 3 + row;
+        const tx = x0 + Math.round(((w - tw) * (count > 1 ? i / (count - 1) : 0.5)));
+        const foot = Math.min(y0 + h - 2, y0 + 14 + Math.round(((h - 16) * row) / Math.max(1, rows - 1)) + (i & 1) * 2);
+        const crown = Math.max(y0 - lift, foot - 22);
+        const lemon = (seed & 3) === 0 || (count > 2 && i % 3 === 1);
+        b(P.ink, tx + (tw >> 1) - 2, foot - 8, 5, 9);
+        b(P.wood[0], tx + (tw >> 1) - 1, foot - 8, 3, 8);
+        b(P.wood[2], tx + (tw >> 1) - 1, foot - 8, 1, 8);
+        foliage(ctx, tx + 1, crown + 1, tw - 2, foot - crown - 5, { ...P, leaf: lemon ? P.leaf : P.olive }, seed, P.leaf[0]);
+        if (!lemon) continue;
+        for (let n = 0; n < 6; n++) {
+          const lx = tx + 4 + Math.floor(hash(n, seed, 895) * (tw - 10));
+          const ly = crown + 4 + Math.floor(hash(n, seed, 896) * Math.max(1, foot - crown - 13));
+          b(P.citrus[0], lx, ly + 1, 3, 2);
+          b(P.citrus[1], lx, ly, 3, 2);
+          b(P.citrus[2], lx, ly, 2, 2);
+          b(P.citrus[3], lx, ly, 1, 1);
+        }
+      }
+    }
   }
 }
 
-/** Planting beds: small kerbed flower/herb beds vs lush hillside tree groves. */
-function bakePlantingBeds(ctx, at, P) {
-  for (const box of regions(at, 'planting_bed')) {
-    const cols = box.c1 - box.c0 + 1;
-    const rows = box.r1 - box.r0 + 1;
-    const x0 = box.c0 * TILE;
-    const y0 = box.r0 * TILE;
-    const w = cols * TILE;
-    const h = rows * TILE;
-    const b = brush(ctx);
+// --- Hillside, terraces and cliffs ---------------------------------------------------
 
-    if (cols <= 3 && rows <= 3) {
-      // Stone-kerbed Mediterranean flower & rosemary planter bed
-      b(P.shadow, x0 + 1, y0 + h, w, 3);
-      b(P.ink, x0, y0, w, h);
-      b(P.stone[2], x0 + 1, y0 + 1, w - 2, h - 2);
-      b(P.stone[3], x0 + 1, y0 + 1, w - 2, 2);
-      b(P.wood[0], x0 + 3, y0 + 3, w - 6, h - 6);
-      foliage(ctx, x0 + 2, y0 - 2, w - 4, h - 2, P, box.c0 * 17 + box.r0);
-      // Geranium / lavender blossoms
-      for (let i = 0; i < cols * rows * 3; i++) {
-        const fx = x0 + 4 + Math.floor(hash(box.c0, box.r0, 700 + i) * Math.max(2, w - 8));
-        const fy = y0 + Math.floor(hash(box.c0, box.r0, 740 + i) * Math.max(2, h - 4));
-        const flower = i % 3 === 0 ? '#d94130' : i % 3 === 1 ? '#c58ad0' : '#f5c76b';
-        b(flower, fx, fy, 2, 2);
-        b('#fffbe8', fx, fy, 1, 1);
-      }
-    } else {
-      // Rich layered Mediterranean fig & olive hillside grove
-      forEachCell(at, (k, c, r) => {
-        if (k !== 'planting_bed') return;
-        if (c < box.c0 || c > box.c1 || r < box.r0 || r > box.r1) return;
-        b(P.leaf[0], c * TILE, r * TILE, 16, 16);
-        if (at(c, r + 1) !== 'planting_bed') b(P.shadow, c * TILE, (r + 1) * TILE, 16, 3);
-      });
-      // Overlapping leafy tree crowns
-      forEachCell(at, (k, c, r) => {
-        if (k !== 'planting_bed') return;
-        if (c < box.c0 || c > box.c1 || r < box.r0 || r > box.r1) return;
-        if ((c + r) % 2 !== 0 && hash(c, r, 780) < 0.45) return;
-        const jitterX = Math.floor(hash(c, r, 781) * 6) - 3;
-        const jitterY = Math.floor(hash(c, r, 782) * 6) - 3;
-        foliage(ctx, c * TILE - 4 + jitterX, r * TILE - 5 + jitterY, 24, 20, P, c * 31 + r, P.leaf[0]);
-      });
+/** Retaining walls: a dressed face where the ground drops, dry hillside behind it. */
+function bakeHillside(ctx, atlas, at, P) {
+  const hill = (k) => k === 'retaining_wall';
+  forEachCell(at, (k, c, r) => {
+    if (!hill(k)) return;
+    const x = c * TILE;
+    const y = r * TILE;
+    const south = at(c, r + 1);
+    const drops = south === null || CITY_WALK.has(south) || south === 'water';
+    if (drops) {
+      cell(ctx, atlas, `terrace_face${Math.floor(hash(c, r, 17) * 4)}`, x, y);
+      const b = brush(ctx, x, y);
+      if (south === 'water') { b(P.sea[0], 0, 13, 16, 3); b(P.leaf[1], 0, 12, 16, 1); b(P.sea[3], (c * 5) & 7, 15, 6, 1); }
+      else if (hash(c, r, 901) > 0.86) drawIvy(ctx, x, y, P, c * 3 + r, 12);
+      if (CITY_WALK.has(at(c - 1, r)) && at(c - 1, r) !== 'steps') b(P.stone[0], 0, 1, 1, 15);
+      if (CITY_WALK.has(at(c + 1, r)) && at(c + 1, r) !== 'steps') b(P.stone[0], 15, 1, 1, 15);
+      return;
     }
+    macroTile(ctx, atlas, 'scrub', c, r, x, y);
+    const b = brush(ctx, x, y);
+    const [s0, s1, , s3] = P.stone;
+    const north = at(c, r - 1);
+    if (CITY_WALK.has(north)) {
+      b(s3, 0, 0, 16, 3);
+      b(CREAM, 0, 0, 16, 1);
+      b(s1, (c * 7) & 15, 0, 1, 3);
+      b(s0, 0, 3, 16, 1);
+      b(P.shadow, 0, 4, 16, 3);
+    }
+    if (CITY_WALK.has(at(c - 1, r)) && at(c - 1, r) !== 'steps') { b(s3, 0, 0, 3, 16); b(s0, 3, 0, 1, 16); b(s1, 0, (r * 5) & 15, 3, 1); }
+    if (CITY_WALK.has(at(c + 1, r)) && at(c + 1, r) !== 'steps') { b(s0, 12, 0, 1, 16); b(s3, 13, 0, 3, 16); b(s1, 13, (r * 5) & 15, 3, 1); }
+  });
+  // Shrubs and cypresses, on hillside that has hillside all round it.
+  forEachCell(at, (k, c, r) => {
+    if (!hill(k) || !hill(at(c, r + 1))) return;
+    const n = hash(c, r, 902);
+    const roomy = hill(at(c, r - 1)) && hill(at(c - 1, r)) && hill(at(c + 1, r));
+    if (roomy && n > 0.74) drawCypress(ctx, c * TILE + 4, r * TILE - 14, 30, P, c * 9 + r);
+    else if (n > 0.5 && !CITY_WALK.has(at(c, r - 1))) {
+      const w = 9 + Math.floor(hash(c, r, 903) * 5);
+      foliage(ctx, c * TILE + 1, r * TILE + 4, w, 9, { ...P, leaf: n > 0.62 ? P.olive : P.leaf }, c * 5 + r, P.scrub[0]);
+    }
+  });
+}
+
+/** Rock between the houses, in one piece from its weathered crown to its foot. */
+function bakeCliffs(ctx, atlas, at, P) {
+  const rock = (k) => k === 'cliff_wall';
+  forEachCell(at, (k, c, r) => {
+    if (!rock(k) && !ROOFS.has(k)) return;
+    // Rock also stands behind roofs, whose corners it shows past.
+    cell(ctx, atlas, `cliff${Math.floor(hash(c, r, 911) * 6)}`, c * TILE, r * TILE);
+  });
+  forEachCell(at, (k, c, r) => {
+    if (!rock(k)) return;
+    const x = c * TILE;
+    const y = r * TILE;
+    const b = brush(ctx, x, y);
+    const [s0, s1, , s3] = P.stone;
+    if (!rock(at(c, r - 1))) {
+      b(s3, 0, 0, 16, 2);
+      b(CREAM, 2, 0, 9, 1);
+      b(s1, 0, 2, 16, 1);
+      b(P.scrub[1], 0, 0, 3, 1);
+      if (hash(c, r, 912) > 0.35) drawIvy(ctx, x, y, P, c * 7 + r, 15);
+    }
+    if (!rock(at(c, r + 1))) {
+      b(s0, 0, 15, 16, 1);
+      b(P.paving[0], 0, 13, 16, 2);
+      if (CITY_WALK.has(at(c, r + 1))) b(P.shadow, 0, 16, 16, 3);
+    }
+    if (CITY_WALK.has(at(c - 1, r))) b(s0, 0, 0, 1, 16);
+    if (CITY_WALK.has(at(c + 1, r))) b(s0, 15, 0, 1, 16);
+  });
+}
+
+/** Kerbs along the open sides of both kinds of stair. */
+function edgeStairs(ctx, at, P) {
+  const stair = (k) => k === 'steps' || k === 'steps_ew' || k === 'bridge_planks';
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'steps' && k !== 'steps_ew') return;
+    const b = brush(ctx, c * TILE, r * TILE);
+    const [s0, s1, s2, s3] = P.stone;
+    if (k === 'steps') {
+      if (!stair(at(c - 1, r))) { b(P.ink, 0, 0, 1, 16); b(s3, 1, 0, 2, 16); b(s2, 3, 0, 1, 16); b(s0, 4, 0, 1, 16); b(s1, 1, 15, 3, 1); }
+      if (!stair(at(c + 1, r))) { b(s0, 11, 0, 1, 16); b(s3, 12, 0, 2, 16); b(s2, 14, 0, 1, 16); b(P.ink, 15, 0, 1, 16); b(s1, 12, 15, 3, 1); }
+      return;
+    }
+    if (!stair(at(c, r - 1))) { b(P.ink, 0, 0, 16, 1); b(s3, 0, 1, 16, 2); b(s1, 0, 3, 16, 1); b(s0, 0, 4, 16, 1); b(s1, 15, 1, 1, 3); }
+    if (!stair(at(c, r + 1))) { b(s0, 0, 11, 16, 1); b(s3, 0, 12, 16, 2); b(s1, 0, 14, 16, 1); b(P.ink, 0, 15, 16, 1); b(s1, 15, 12, 1, 3); }
+  });
+}
+
+/** A sideways stair climbs towards whichever end has a stair or street above it. */
+function stairRises(at) {
+  const rise = new Map();
+  for (const box of regions(at, 'steps_ew')) {
+    let left = 0;
+    let right = 0;
+    for (let c = box.c0; c <= box.c1; c++) {
+      if (!CITY_WALK.has(at(c, box.r0 - 1))) continue;
+      if (c - box.c0 < box.c1 - c) left++;
+      else right++;
+    }
+    if (left === right) {
+      if (CITY_WALK.has(at(box.c0 - 1, box.r0))) left++;
+      if (at(box.c1 + 1, box.r0 - 1) === 'steps') right += 2;
+      if (at(box.c0 - 1, box.r0 - 1) === 'steps') left += 2;
+    }
+    for (let r = box.r0; r <= box.r1; r++) for (let c = box.c0; c <= box.c1; c++) rise.set(r * 1000 + c, left >= right ? 'l' : 'r');
+  }
+  return (c, r) => rise.get(r * 1000 + c) ?? 'l';
+}
+
+// --- The Glass Conservatory --------------------------------------------------------
+
+/** One tall lancet of the south front, 16 px wide, with the citrus showing through. */
+function drawLancet(ctx, x, y, h, P, seed) {
+  const b = brush(ctx, x, y);
+  const [i0, i1, i2] = P.iron;
+  const [g0, g1, g2, g3] = P.glass;
+  b(i0, 0, 0, 16, h);
+  // Spandrels above the arch are small panes too.
+  b(g1, 2, 1, 3, 3);
+  b(g1, 12, 1, 3, 3);
+  for (let r = 1; r < h - 1; r++) {
+    const cut = r < 8 ? [7, 5, 4, 3, 2, 2, 1][r - 1] ?? 0 : 0;
+    b(i1, 1 + cut, r, 14 - cut * 2, 1);
+    if (r < 2) continue;
+    const pw = 12 - cut * 2;
+    if (pw > 0) b(r < h * 0.45 ? g2 : g1, 2 + cut, r, pw, 1);
+  }
+  // Leaves crowd the lower panes.
+  for (let px = 2; px < 14; px++) {
+    const top = Math.round(h * 0.42 + Math.sin(px * 0.9 + seed) * 3 + hash(px, seed, 921) * 5);
+    b(P.leaf[0], px, top, 1, h - 1 - top);
+    if (hash(px, seed, 922) > 0.25) b(P.leaf[1], px, top, 1, 5);
+    if (hash(px, seed, 923) > 0.5) b(P.leaf[2], px, top + Math.floor(hash(px, seed, 924) * 8), 1, 2);
+  }
+  for (let i = 0; i < 3; i++) {
+    const lx = 3 + Math.floor(hash(i, seed, 925) * 9);
+    const ly = Math.round(h * 0.55) + Math.floor(hash(i, seed, 926) * h * 0.3);
+    b(P.citrus[1], lx, ly, 2, 2);
+    b(P.citrus[2], lx, ly, 1, 1);
+  }
+  // Glazing bars, then the sky sliding across the panes.
+  b(i0, 7, 2, 2, h - 3);
+  b(i2, 7, 2, 1, h - 3);
+  for (const gy of [Math.round(h * 0.36), Math.round(h * 0.68)]) { b(i0, 2, gy, 12, 1); b(i2, 2, gy - 1, 12, 1); }
+  for (let i = 0; i < 6; i++) b(g3, 3 + (i >> 1), 13 - i, 2, 1);
+  b('#ffffff', 4, 9, 1, 3);
+  for (let i = 0; i < 5; i++) b(g3, 10 + (i >> 1), h - 8 - i, 1, 1);
+  b(i2, 0, 0, 1, h);
+  b(P.ink, 15, 0, 1, h);
+  void g0;
+}
+
+/** Sloping roof glass over the north range, darker towards the gutter. */
+function drawGlassRoof(ctx, x, y, w, h, P) {
+  const b = brush(ctx, x, y);
+  const [i0, i1, i2] = P.iron;
+  const [, g1, g2, g3] = P.glass;
+  b(P.ink, 0, 0, w, h);
+  for (let r = 1; r < h - 5; r++) {
+    for (let px = 1; px < w - 1; px++) {
+      const v = 1 - r / h + (dither(px, r) - 0.5) * 0.24 + ((px + r * 0.6) % 48 < 9 ? 0.24 : 0);
+      b(v > 0.86 ? g3 : v > 0.42 ? g2 : g1, px, r);
+    }
+  }
+  for (let r = 11; r < h - 5; r += 12) { b(i1, 1, r, w - 2, 1); b(g3, 1, r + 1, w - 2, 1); }
+  for (let px = 0; px < w; px += 16) { b(i0, px, 0, 2, h - 4); b(i2, px, 0, 1, h - 4); }
+  // Ridge with a row of finials, and a lead gutter.
+  b(P.ink, 0, 0, w, 4);
+  b(P.brass[2], 1, 1, w - 2, 2);
+  b(P.brass[3], 1, 1, w - 2, 1);
+  b(i0, 0, h - 5, w, 5);
+  b(i2, 0, h - 4, w, 1);
+  b(P.shadow, 0, h, w, 5);
+}
+
+function bakeGlasshouse(ctx, at, P) {
+  const glazed = (k) => k === 'conservatory_frame' || k === 'glasshouse_front';
+  const b = brush(ctx);
+  const front = regions(at, 'glasshouse_front').sort((p, q) => p.c0 - q.c0);
+  if (!front.length) return;
+  const row = front[0].r0;
+  let top = row;
+  while (at(front[0].c0, top - 1) === 'conservatory_frame' && at(front[0].c1, top - 1) === 'conservatory_frame') top--;
+  // Side ranges, seen along their roofs.
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'conservatory_frame' || r >= top) return;
+    const x = c * TILE;
+    const y = r * TILE;
+    const [i0, , i2] = P.iron;
+    b(i0, x, y, 16, 16);
+    b(P.glass[1], x + 2, y + 1, 12, 14);
+    b(P.glass[2], x + 2, y + 1, 7, 14);
+    b(P.glass[3], x + 3, y + 2, 2, 10);
+    b(P.leaf[1], x + 10, y + 5 + (r % 3) * 2, 3, 5);
+    b(P.leaf[2], x + 10, y + 5 + (r % 3) * 2, 1, 3);
+    b(i2, x, y, 1, 16);
+    b(i2, x + 1, y, 14, 1);
+    if (!glazed(at(c + 1, r))) { b(P.stone[3], x + 14, y, 2, 16); b(P.shadow, x + 16, y, 3, 16); }
+    if (!glazed(at(c - 1, r))) { b(P.ink, x, y, 1, 16); b(P.stone[2], x + 1, y, 2, 16); }
+  });
+  // North range: the largest full block of roof at the top.
+  const frame = regions(at, 'conservatory_frame').sort((p, q) => p.r0 - q.r0)[0];
+  if (frame && frame.r0 < top) {
+    let r1 = frame.r0;
+    const full = (r) => { for (let c = frame.c0; c <= frame.c1; c++) if (at(c, r) !== 'conservatory_frame') return false; return true; };
+    while (full(r1 + 1)) r1++;
+    drawGlassRoof(ctx, frame.c0 * TILE, frame.r0 * TILE, (frame.c1 - frame.c0 + 1) * TILE, (r1 - frame.r0 + 1) * TILE, P);
+  }
+  // South front: lancets the full height of the wall, on a limestone plinth.
+  const y0 = top * TILE;
+  const h = (row - top + 1) * TILE;
+  for (const { c0, c1 } of front) {
+    const x0 = c0 * TILE;
+    const w = (c1 - c0 + 1) * TILE;
+    for (let c = c0; c <= c1; c++) drawLancet(ctx, c * TILE, y0 + 7, h - 14, P, c * 3 + 1);
+    // Cornice and cresting.
+    b(P.ink, x0, y0, w, 8);
+    b(P.iron[1], x0, y0 + 3, w, 4);
+    b(P.iron[3], x0, y0 + 3, w, 1);
+    b(P.brass[2], x0, y0 + 6, w, 1);
+    for (let px = x0 + 3; px < x0 + w - 2; px += 8) {
+      b(P.brass[3], px, y0 + 1, 2, 2);
+      b(P.iron[2], px - 2, y0 + 2, 6, 1);
+    }
+    const foot = y0 + h;
+    b(P.ink, x0, foot - 7, w, 7);
+    b(P.stone[3], x0, foot - 6, w, 2);
+    b(P.stone[2], x0, foot - 4, w, 3);
+    for (let px = x0 + 11; px < x0 + w; px += 16) b(P.stone[0], px, foot - 6, 1, 5);
+    b(P.shadow, x0, foot, w, 4);
+  }
+  // Portal: iron jambs beside the tiled way in. The fanlight is an overhead span.
+  for (const { c0, c1 } of regions(at, 'glasshouse_portal')) {
+    for (const [x, lit] of [[c0 * TILE, true], [(c1 + 1) * TILE - 5, false]]) {
+      b(P.ink, x, y0, 5, h);
+      b(P.iron[1], x + 1, y0, 3, h);
+      b(P.iron[lit ? 3 : 2], x + 1, y0, 1, h);
+      for (let y = y0 + 10; y < y0 + h - 4; y += 12) { b(P.brass[2], x + 1, y, 3, 2); b(P.brass[3], x + 1, y, 2, 1); }
+      b(P.stone[0], x, y0 + h - 6, 5, 6);
+      b(P.stone[3], x + 1, y0 + h - 6, 3, 4);
+    }
+    b(P.brass[2], c0 * TILE + 5, y0 + h - 2, (c1 - c0 + 1) * TILE - 10, 1);
+    b(P.brass[3], c0 * TILE + 5, y0 + h - 3, (c1 - c0 + 1) * TILE - 10, 1);
+  }
+}
+
+/** Arched fanlight over the conservatory's way in. */
+function paintFanlight(ctx, w, h, P) {
+  const b = brush(ctx);
+  const cx = w >> 1;
+  const R = cx - 1;
+  const base = h - 3;
+  for (let y = 4; y < base; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x + 0.5 - cx;
+      const dy = (base - y - 0.5) * (R / (base - 5));
+      const r = Math.hypot(dx, dy);
+      if (r > R) continue;
+      const a = Math.atan2(dy, dx) / Math.PI;
+      const bar = Math.abs(((a * 7) % 1) - 0.5) > 0.5 - 5 / (r + 4) * 0.28;
+      let c;
+      if (r > R - 1.2) c = P.ink;
+      else if (r > R - 3) c = dx < 0 ? P.iron[3] : P.iron[1];
+      else if (r > R - 4) c = P.brass[2];
+      else if (r < 6) c = r < 4 ? P.brass[3] : P.iron[0];
+      else if (bar || Math.abs(r - R * 0.58) < 0.8) c = P.iron[0];
+      else c = dx + dy * 0.4 < -4 ? P.glass[3] : dx < 6 ? P.glass[2] : P.glass[1];
+      b(c, x, y);
+    }
+  }
+  b(P.ink, 0, base - 1, w, 4);
+  b(P.iron[2], 1, base, w - 2, 1);
+  b(P.brass[2], 1, base + 1, w - 2, 1);
+  b(P.ink, cx - 2, 0, 4, 7);
+  b(P.brass[3], cx - 1, 1, 2, 5);
+}
+
+// --- Overhead spans ----------------------------------------------------------------
+// Each arch, pergola and bridge is its own picture with the line where it meets the
+// ground. The renderer sorts it with the actors: it covers someone underneath or
+// behind it, and never someone who has come out on its south side.
+
+/** Carved voussoir arch over a lane, springing from the walls on either side. */
+function paintStoneArch(ctx, w, h, P) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  const cx = w / 2;
+  const rx = cx - 9;
+  const spring = h;
+  const ry = h - 13;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - cx) / rx;
+      const dy = (spring - y - 0.5) / ry;
+      const r = Math.hypot(dx, dy);
+      if (r < 1) continue;
+      const ring = r < 1 + 8 / ry * 0.9;
+      const a = Math.atan2(dy, dx) / Math.PI;
+      const joint = Math.abs(((a * 11) % 1) - 0.5) > 0.44;
+      let c;
+      if (r < 1.1) c = s0;
+      else if (ring) c = joint ? s1 : a > 0.5 ? s3 : s2;
+      else if (y < 5) c = y < 1 ? P.ink : y < 3 ? s3 : y < 4 ? s2 : s0;
+      else c = (y - 5) % 5 === 4 ? s1 : (x + ((y - 5) / 5 | 0) * 5) % 11 === 0 ? s1 : s2;
+      b(c, x, y);
+    }
+  }
+  b(CREAM, 1, 1, w - 2, 1);
+  // Keystone.
+  const k = Math.round(cx);
+  b(P.ink, k - 5, 2, 10, 13);
+  b(s3, k - 4, 3, 8, 11);
+  b(CREAM, k - 4, 3, 8, 1);
+  b(s1, k + 2, 4, 2, 10);
+  b(P.brass[2], k - 1, 6, 3, 4);
+  b(P.brass[3], k - 1, 6, 1, 3);
+  b(P.ink, 0, 0, 1, h);
+  b(P.ink, w - 1, 0, 1, h);
+  drawIvy(ctx, w - 17, 1, P, w, 12);
+}
+
+/** Timber rafters under a vine in flower. Gaps let the street show through. */
+function paintPergola(ctx, w, h, P, seed) {
+  const b = brush(ctx);
+  const [w0, w1, w2, w3] = P.wood;
+  // Posts at the front corners.
+  for (const x of [1, w - 5]) {
+    b(P.ink, x, 8, 4, h - 8);
+    b(w2, x + 1, 8, 2, h - 9);
+    b(w3, x + 1, 8, 1, h - 9);
+  }
+  const deep = h - 14;
+  for (let x = 6; x < w - 6; x += 9) {
+    b(P.ink, x - 1, 1, 4, deep + 4);
+    b(w3, x, 1, 1, deep + 3);
+    b(w2, x + 1, 1, 1, deep + 3);
+  }
+  for (const y of [4, deep]) {
+    b(P.ink, 0, y, w, 5);
+    b(w3, 0, y + 1, w, 1);
+    b(w2, 0, y + 2, w, 1);
+    b(w1, 0, y + 3, w, 1);
+  }
+  b(w0, 0, deep + 5, w, 1);
+  const clumps = Math.round(w / 11);
+  for (let i = 0; i < clumps; i++) {
+    const cw = 13 + Math.floor(hash(i, seed, 931) * 6);
+    const cx = Math.min(w - cw - 1, Math.max(1, Math.round((i / Math.max(1, clumps - 1)) * (w - cw))));
+    foliage(ctx, cx, 2 + (i % 2) * Math.max(3, deep - 9), cw, 9 + Math.floor(hash(i, seed, 932) * 4), P, seed + i);
+  }
+  for (let i = 0; i < clumps * 3; i++) {
+    const x = 2 + Math.floor(hash(i, seed, 933) * (w - 7));
+    const y = 3 + Math.floor(hash(i, seed, 934) * (deep + 3));
+    b(P.bloom[0], x, y + 1, 3, 2);
+    b(P.bloom[1], x, y, 3, 2);
+    b(P.bloom[2], x, y, 2, 1);
+    if (i % 3 === 0) b(P.bloom[3], x, y, 1, 1);
+  }
+}
+
+/** Stone gallery from house to house: iron rail, flower box, arched underside. */
+function paintBalconyBridge(ctx, w, h, P) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  const deck = 10;
+  // Walkway floor glimpsed behind the rail.
+  b(P.ink, 0, 2, w, deck + 1);
+  b(P.paving[1], 1, 6, w - 2, deck - 5);
+  b(P.paving[2], 1, 8, w - 2, 2);
+  b(P.ink, 0, 2, w, 2);
+  b(P.iron[3], 1, 2, w - 2, 1);
+  for (let x = 2; x < w - 1; x += 4) { b(P.iron[0], x, 3, 1, deck - 2); b(P.iron[2], x, 5, 1, 1); }
+  // Deck edge and arched soffit.
+  b(P.ink, 0, deck, w, 1);
+  b(s3, 0, deck + 1, w, 3);
+  b(CREAM, 1, deck + 1, w - 2, 1);
+  b(s0, 0, deck + 4, w, 1);
+  const cx = w / 2;
+  for (let y = deck + 5; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = Math.abs(x + 0.5 - cx) / (cx - 5);
+      const dy = (h - y - 0.5) / (h - deck - 7);
+      const r = Math.hypot(dx, dy);
+      if (r < 1) continue;
+      b(r < 1.14 ? s0 : (x + y * 2) % 9 === 0 ? s1 : s2, x, y);
+    }
+  }
+  for (const x of [5, w - 19]) {
+    b(P.ink, x, 5, 14, 5);
+    b(P.roof[2], x + 1, 6, 12, 3);
+    b(P.roof[3], x + 1, 6, 12, 1);
+    b(P.leaf[1], x, 3, 14, 3);
+    for (let i = 0; i < 6; i++) { b(P.leaf[2], x + i * 2, 2 + (i % 2), 1, 2); b(i % 2 ? P.bloom[2] : P.citrus[2], x + 1 + i * 2, 3 + (i % 3), 2, 1); }
+  }
+  b(P.ink, 0, 2, 1, h - 2);
+  b(P.ink, w - 1, 2, 1, h - 2);
+}
+
+// kind: [painter, px over each side, px above the span]
+const SPANS = {
+  stone_arch: [paintStoneArch, 8, 12],
+  pergola: [paintPergola, 0, 6],
+  balcony_bridge: [paintBalconyBridge, 6, 10],
+};
+
+/** Pictures of the overhead spans, and soft shade on the ground below them. */
+function bakeSpans(ctx, room, at, P) {
+  const over = kindGrid(room.overhead, room.legend);
+  const spans = [];
+  const add = (x, y, w, h, paint, base = y + h) => {
+    const s = createSurface(w, h);
+    paint(s.ctx);
+    spans.push({ canvas: s.canvas, x, y, w, h, base });
+  };
+  for (const [kind, [paint, side, rise]] of Object.entries(SPANS)) {
+    for (const { c0, r0, c1, r1 } of regions(over, kind)) {
+      const x = c0 * TILE;
+      const y = r0 * TILE;
+      const w = (c1 - c0 + 1) * TILE;
+      const h = (r1 - r0 + 1) * TILE;
+      if (kind === 'pergola') drawDapple(ctx, x, y + 4, w, h, P);
+      else brush(ctx)(P.shadow, x, y + 5, w, h - 1);
+      add(x - side, y - rise, w + side * 2, h + rise, (c) => paint(c, w + side * 2, h + rise, P, c0 * 5 + r0));
+    }
+  }
+  // The fanlight belongs to the front wall, so it hides whoever is still inside.
+  for (const { c0, r0, c1, r1 } of regions(at, 'glasshouse_portal')) {
+    let top = r0;
+    while (at(c0 - 1, top - 1) === 'conservatory_frame') top--;
+    const w = (c1 - c0 + 1) * TILE;
+    add(c0 * TILE, top * TILE - 14, w, 27, (c) => paintFanlight(c, w, 27, P), (r1 + 1) * TILE);
+  }
+  return spans;
+}
+
+/** Doorway in a stone surround, as wide as its run of tiles. */
+function bakeDoorRecesses(ctx, at, P) {
+  for (const { c0, r0, c1, r1 } of regions(at, 'door_recess')) {
+    const w = (c1 - c0 + 1) * TILE;
+    const h = (r1 - r0 + 1) * TILE;
+    const b = brush(ctx, c0 * TILE, r0 * TILE);
+    const [s0, s1, s2, s3] = P.stone;
+    b(P.ink, 0, 0, w, h);
+    b(s3, 1, 0, w - 2, 4);
+    b(CREAM, 1, 0, w - 2, 1);
+    for (let x = 6; x < w - 3; x += 6) b(s1, x, 0, 1, 4);
+    b(s2, 1, 4, 3, h - 4);
+    b(s1, w - 4, 4, 3, h - 4);
+    b('#161118', 5, 5, w - 10, h - 5);
+    b(P.wood[0], 6, 6, w - 12, h - 9);
+    for (let x = 9; x < w - 7; x += 4) b(P.wood[1], x, 6, 2, h - 9);
+    b(s0, 5, h - 3, w - 10, 1);
+    b(s2, 5, h - 2, w - 10, 2);
   }
 }
 
@@ -1740,6 +2484,23 @@ const EXACT_KINDS = {
   pier_planks: 'pier_planks',
   conservatory_frame: 'conservatory_frame',
   courtyard_tile: 'courtyard_tile',
+  ochre_hipped_roof: 'roof_hip',
+  limestone_roof_terrace: 'roof_deck',
+  honey_limestone_facade: 'facade_honey',
+  ochre_stucco_facade: 'facade_ochre',
+  rose_plaster_facade: 'facade_rose',
+  blue_plaster_facade: 'facade_blue',
+  arched_shopfront_facade: 'facade_shop',
+  low_garden_wall: 'garden_wall',
+  cobbled_garden_court: 'cobble_court',
+  terraced_flowerbed: 'flowerbed',
+  stone_cliff_wall: 'cliff_wall',
+  limestone_steps_east_west: 'steps_ew',
+  conservatory_south_glazing: 'glasshouse_front',
+  conservatory_arched_glass_portal: 'glasshouse_portal',
+  vaulted_stone_arch: 'stone_arch',
+  vine_pergola: 'pergola',
+  high_balcony_bridge: 'balcony_bridge',
   harbor_silt: 'harbor_silt',
   barnacle_rock: 'barnacle_rock',
   pier_piling: 'pier_piling',
@@ -1853,8 +2614,10 @@ export function clearTileCaches() {
 }
 
 /**
- * Bake a room's still layers. Returns `{ ground, overhead, live, cols, tileRows,
- * width, height }`, where `live` marks the cells that the renderer animates.
+ * Bake a room's still layers. Returns `{ ground, overhead, spans, life, live, cols,
+ * tileRows, width, height }`. `live` marks the cells that the renderer animates,
+ * `spans` are arches and pergolas to sort with the actors by `base`, and `life` is
+ * where chimneys and flowers are.
  * Drops cached bakes of other phases for the same room so memory stays lean (E8).
  */
 export function bakeRoom(room, P = PALETTES.surface) {
@@ -1878,6 +2641,9 @@ export function bakeRoom(room, P = PALETTES.surface) {
   // 1 water, 2 west parapet, 3 east parapet, 4 outfall water, 5 iron grating, 6 deep shaft, 16+mask pipe.
   const live = new Uint8Array(at.cols * at.rows);
   const variant = (c, r, n) => Math.floor(hash(c, r, 17) * n);
+  const inCity = room.id === 'calavero.city';
+  const rises = inCity ? stairRises(at) : null;
+  const life = { chimneys: [], flowers: [] }; // where the renderer may add smoke and butterflies
   const solidWall = (k) => k === 'wall' || k === 'cottage';
   const isWalk = (k) => k === 'paving' || k === 'quay_stone' || k === 'courtyard_tile'
     || k === 'steps' || k === 'plaza_mosaic' || k === 'bridge_planks' || k === 'basalt_floor' || k === 'mezzanine_deck';
@@ -1894,14 +2660,15 @@ export function bakeRoom(room, P = PALETTES.surface) {
     } else if (k === 'outfall_water') {
       live[r * at.cols + c] = 4;
       cell(ctx, atlas, 'outfall0', x, y);
-    } else if (k === 'steps' || k === 'gate') {
+    } else if (k === 'steps' && inCity) cell(ctx, atlas, 'treads', x, y);
+    else if (k === 'steps_ew') cell(ctx, atlas, rises ? `treads_ew_${rises(c, r)}` : 'treads_ew_l', x, y);
+    else if (k === 'glasshouse_portal') macroTile(ctx, atlas, 'courtyard_tile', c, r, x, y);
+    else if (k === 'steps' || k === 'gate') {
       const ew = (isWalk(at(c - 1, r)) || at(c - 1, r) === 'steps')
         && (isWalk(at(c + 1, r)) || at(c + 1, r) === 'steps')
         && !isWalk(at(c, r - 1)) && !isWalk(at(c, r + 1))
         && (at(c, r - 1) !== 'steps' || at(c, r + 1) !== 'steps');
-      const ewForced = (at(c, r - 1) === 'town_building' || at(c, r + 1) === 'town_building')
-        && (at(c - 1, r) === 'paving' || at(c + 1, r) === 'paving');
-      if (ew || ewForced) {
+      if (ew) {
         const up = at(c, r - 1) === 'steps';
         const dn = at(c, r + 1) === 'steps';
         cell(ctx, atlas, !up ? 'steps_ew_t' : !dn ? 'steps_ew_b' : 'steps_ew_m', x, y);
@@ -1911,7 +2678,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
         cell(ctx, atlas, l && rr ? 'steps_m' : l ? 'steps_r' : rr ? 'steps_l' : 'steps_m', x, y);
       }
     } else if (k === 'quay_stone' || k === 'courtyard_tile' || k === 'pier_planks' || k === 'harbor_silt'
-      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'porch' || k === 'garden') {
+      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'porch' || k === 'garden' || k === 'cobble_court') {
       macroTile(ctx, atlas, k, c, r, x, y);
       // Pier edge stringers & sea posts over water
       if (k === 'pier_planks') {
@@ -1947,8 +2714,6 @@ export function bakeRoom(room, P = PALETTES.surface) {
       }
     } else if (k === 'plaza_mosaic') {
       cell(ctx, atlas, 'mosaic_tile', x, y);
-    } else if (k === 'door_recess') {
-      cell(ctx, atlas, 'door_recess', x, y);
     } else if (k === 'barnacle_rock' || k === 'pier_piling' || k === 'ladder_well' || k === 'door_recess_dark' || k === 'baffle_track') {
       cell(ctx, atlas, k, x, y);
     } else if (k === 'iron_grating') {
@@ -2036,12 +2801,11 @@ export function bakeRoom(room, P = PALETTES.surface) {
     }
   });
 
-  // Calavero Retaining Walls
-  forEachCell(at, (k, c, r) => {
-    if (k !== 'retaining_wall') return;
-    const lower = at(c, r + 1) !== 'retaining_wall';
-    cell(ctx, atlas, `${lower ? 'retain_bot' : 'retain_top'}${variant(c, r, 4)}`, c * TILE, r * TILE);
-  });
+  if (inCity) {
+    edgeStairs(ctx, at, P);
+    bakeHillside(ctx, atlas, at, P);
+    bakeCliffs(ctx, atlas, at, P);
+  }
 
   // Selenostat Basalt Walls
   forEachCell(at, (k, c, r) => {
@@ -2071,18 +2835,23 @@ export function bakeRoom(room, P = PALETTES.surface) {
     drawCottage(ctx, x, y, w, h, P);
   }
 
-  // Calavero Buildings, Conservatory & Planting Beds
-  bakeCityBuildings(ctx, at, room, P);
-  bakeConservatory(ctx, at, P);
-  bakePlantingBeds(ctx, at, P);
+  if (inCity) {
+    bakeGroves(ctx, atlas, at, P);
+    bakeGardenWalls(ctx, atlas, at, P);
+    bakeFlowerbeds(ctx, at, P, life);
+    bakeHouses(ctx, at, P, life);
+    bakeGlasshouse(ctx, at, P);
+    bakeDoorRecesses(ctx, at, P);
+  }
 
   decorateWalls(ctx, atlas, at, P);
   if (room.fringe) bakeSimple(ctx, atlas, kindGrid(room.fringe, room.legend));
 
+  const spans = inCity ? bakeSpans(ctx, room, at, P) : [];
   const over = createSurface(width, height);
   bakeOverhead(over.ctx, room, P);
 
-  const baked = { ground: ground.canvas, overhead: over.canvas, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
+  const baked = { ground: ground.canvas, overhead: over.canvas, spans, life, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
   roomCache.set(key, baked);
   return baked;
 }
@@ -2095,6 +2864,12 @@ function bakeSimple(ctx, atlas, at) {
   });
 }
 
+// Weeds gather at the foot of these.
+const WEEDY = new Set([
+  'wall', 'parapet', 'parapet_east', 'garden', 'porch', 'steps', 'retaining_wall',
+  'garden_wall', 'flowerbed', 'cliff_wall', 'planting_bed',
+]);
+
 /** Flat dressing for open paving: weeds in the joints, fallen leaves, a mosaic. */
 function scatterCourt(ctx, atlas, at, room, P) {
   if (/\.r00$/.test(room.id)) cell(ctx, atlas, 'rosette', 124, 178);
@@ -2103,9 +2878,7 @@ function scatterCourt(ctx, atlas, at, room, P) {
     const n = hash(c, r, 201);
     const x = c * TILE + 3 + Math.floor(hash(c, r, 202) * 8);
     const y = r * TILE + 4 + Math.floor(hash(c, r, 203) * 9);
-    const byWall = ['wall', 'parapet', 'parapet_east', 'garden', 'porch', 'steps', 'retaining_wall', 'town_building'].includes(at(c + 1, r) ?? '')
-      || ['wall', 'parapet', 'parapet_east', 'garden', 'porch', 'steps', 'retaining_wall', 'town_building'].includes(at(c - 1, r) ?? '')
-      || at(c, r + 1) === 'wall' || at(c, r + 1) === 'retaining_wall';
+    const byWall = [at(c - 1, r), at(c + 1, r), at(c, r + 1)].some((n) => WEEDY.has(n));
     if (n < (byWall ? 0.35 : 0.05)) drawTuft(ctx, x, y, P, hash(c, r, 204));
     else if (n > 0.96) {
       const b = brush(ctx, x, y);
@@ -2169,28 +2942,10 @@ export function drawTrellis(ctx, x, top, w, h, P) {
   }
 }
 
-/** Sunlit arched limestone passage spanning the Arched Lane (cols 61-65, row 34). */
-function drawAlleyArch(ctx, x, y, w, P) {
-  const b = brush(ctx, x, y);
-  b(P.ink, 0, 0, w, 14);
-  b(P.stone[2], 1, 1, w - 2, 11);
-  b(P.stone[3], 1, 1, w - 2, 3);
-  b(P.stone[0], 1, 11, w - 2, 2);
-  // Vaulted keystone & voussoirs
-  for (let px = 4; px < w - 4; px += 8) b(P.stone[1], px, 4, 1, 7);
-  b(P.ink, (w >> 1) - 4, -1, 8, 13);
-  b(P.stone[3], (w >> 1) - 3, 0, 6, 11);
-  b(P.stone[1], (w >> 1) + 2, 1, 1, 10);
-}
-
 function bakeOverhead(ctx, room, P) {
   const at = kindGrid(room.overhead, room.legend);
   for (const { c0, r0, c1, r1 } of regions(at, 'trellis')) {
     drawTrellis(ctx, c0 * TILE, r0 * TILE, (c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE, P);
-  }
-  // Overhead stone archway framing the Arched Lane into Mosaic Plaza (calavero.city)
-  if (room.id === 'calavero.city') {
-    drawAlleyArch(ctx, 61 * TILE, 33 * TILE + 8, 5 * TILE, P);
   }
 }
 

@@ -5,8 +5,8 @@
 // point drawn at an actor's (x, y): the feet of a character, or the centre of
 // the anchor tile for a prop.
 import { createSurface } from './surface.js';
-import { PALETTES } from './palette.js';
-import { brush, disc, dither, foliage, stamp } from './tiles.js';
+import { PALETTES, RAMPS } from './palette.js';
+import { brush, disc, dither, foliage, hash, stamp } from './tiles.js';
 
 const GLINT = '#fffbe8';
 
@@ -1348,7 +1348,7 @@ function paintSkiff(ctx, P, frame) {
   b(P.sea[2], 29, 11 + dy, 5, 4);
 }
 
-/** Overhead fluttering Mediterranean laundry line of arbitrary width (high: true). */
+/** Washing on a line of any width. The hems swing out and back over four frames. */
 function paintLaundryLine(ctx, P, w, frame) {
   const b = brush(ctx);
   const sag = (x) => Math.round(3 * Math.sin((x / w) * Math.PI));
@@ -1356,26 +1356,66 @@ function paintLaundryLine(ctx, P, w, frame) {
     b(P.iron[0], x, sag(x) + 1);
     b(P.iron[3], x, sag(x));
   }
-  const palette = [
-    ['#fffdf2', '#d8cbb4'],
-    [P.roof[2], P.roof[1]],
-    [P.sea[2], P.sea[1]],
-    ['#f5c76b', '#cf964c'],
+  const cloth = [
+    ['#fffdf2', '#d8cbb4', '#ffffff'],
+    [P.roof[2], P.roof[1], P.roof[3]],
+    [P.sea[2], P.sea[1], P.sea[3]],
+    [P.citrus[2], P.citrus[1], P.citrus[3]],
+    [P.rose[2], P.rose[1], P.rose[3]],
   ];
   const step = 18;
   const count = Math.max(2, Math.floor((w - 16) / step));
   const start = Math.floor((w - count * step) / 2) + 3;
   for (let i = 0; i < count; i++) {
     const ix = start + i * step;
-    const iw = 11 + (i % 3);
-    const ih = 11 + ((i * 2) % 4);
-    const [c1, c2] = palette[i % palette.length];
-    const y = sag(ix + (iw >> 1));
-    const sway = (frame + i) % 2;
-    b(P.ink, ix - 1, y, iw + 2, ih + 1);
-    b(c1, ix, y + 1, iw, ih - 2);
-    b(c2, ix + iw - 3, y + 1, 3, ih - 2);
-    b(c1, ix + sway, y + ih - 1, iw - 2, 1);
+    const kind = (i * 7 + w) % 4; // sheet, shirt, towel, stockings
+    const iw = [13, 12, 9, 10][kind];
+    const ih = [13, 12, 14, 13][kind];
+    const [c1, c2, c3] = cloth[(i * 3 + 1) % cloth.length];
+    const top = sag(ix + (iw >> 1)) + 1;
+    const swing = [0, 1, 2, 1][(frame + i) % 4];
+    for (let y = 0; y < ih; y++) {
+      const dx = Math.round((swing * y) / ih);
+      const spans = kind === 1 && y > 4 ? [[2, iw - 4]] : kind === 3 ? (y < 3 ? [[0, iw]] : [[0, 4], [6, 4]]) : [[0, iw]];
+      for (const [sx, sw] of spans) {
+        const last = y === ih - 1;
+        b(P.ink, ix + sx + dx - 1, top + y, sw + 2, 1);
+        if (last) continue;
+        b(c1, ix + sx + dx, top + y, sw, 1);
+        b(c2, ix + sx + dx + sw - (kind === 3 ? 1 : 3), top + y, kind === 3 ? 1 : 3, 1);
+        if (y < 2) b(c3, ix + sx + dx, top + y, sw - 1, 1);
+      }
+      if (kind === 0 && y === ih - 4) b(c2, ix + dx, top + y, iw, 1);
+      if (kind === 2 && y % 4 === 2 && y < ih - 1) b(c3, ix + dx, top + y, iw, 1);
+    }
+    b(P.wood[3], ix + 1, top - 2, 1, 3);
+    b(P.wood[3], ix + iw - 2, top - 2, 1, 3);
+  }
+}
+
+/** Festival flags between two poles. A ripple runs along them; the colours stay put. */
+function paintBunting(ctx, P, frame) {
+  const b = brush(ctx);
+  for (const x of [0, 81]) {
+    b(P.ink, x, 0, 3, 45);
+    b(P.wood[2], x + 1, 1, 1, 43);
+    b(P.brass[3], x, 0, 3, 2);
+    b(P.shadow, x - 1, 44, 6, 2);
+  }
+  const line = (x) => 3 + Math.round(4 * Math.sin((x / 80) * Math.PI));
+  for (let x = 0; x < 80; x++) b(P.ink, x + 2, line(x));
+  const cols = [[P.vermilion[1], P.vermilion[0]], [P.citrus[2], P.citrus[1]], [P.sea[2], P.sea[1]], ['#fffdf2', '#d8cbb4']];
+  for (let i = 0; i < 10; i++) {
+    const fx = 3 + i * 8;
+    const fy = line(fx + 1) + 1;
+    const [lit, dark] = cols[i % 4];
+    const lean = [0, 1, 0, -1][(frame + i) % 4];
+    for (let y = 0; y < 8; y++) {
+      const half = Math.ceil((8 - y) * 0.42);
+      const cx = fx + 3 + Math.round((lean * y) / 6);
+      b(lit, cx - half, fy + y, half * 2, 1);
+      b(dark, cx + half - 1, fy + y, 1, 1);
+    }
   }
 }
 
@@ -1474,50 +1514,441 @@ function paintBellTowerSprite(ctx, P) {
   ctx.clearRect(30, h - 26, 36, 26);
 }
 
-/** Towering Victorian iron-and-glass Conservatory Dome (144x92, >= 80 px tall, 4 open frames!). */
+/**
+ * The conservatory's cupola: a ribbed iron-and-glass dome on a glazed drum (144x92).
+ * Every pixel is placed on the hemisphere it belongs to, so ribs, hoops, panes and
+ * reflections all bend together. Frames 0 to 3 slide the front skylight open.
+ */
 function paintConservatoryDome(ctx, P, frame) {
   const b = brush(ctx);
   const cx = 72;
-  // Wrought-iron drum base & arched glass clerestory windows
-  b(P.ink, 10, 56, 124, 34);
-  b(P.glass[1], 12, 58, 120, 26);
-  b(P.glass[2], 14, 59, 116, 20);
-  for (let x = 10; x <= 132; x += 12) {
-    b(P.iron[0], x, 56, 3, 34);
-    b(P.iron[2], x + 1, 57, 1, 32);
+  const spring = 72; // where the dome meets its iron collar
+  const Rx = 59;
+  const Ry = 51;
+  const RIBS = 12; // around the visible half
+  const bright = P.name === 'surface' ? '#fffdf2' : P.glass[3];
+  const [g0, g1, g2, g3] = P.glass;
+  const [i0, i1, i2, i3] = P.iron;
+  const open = [0, 0.34, 0.68, 1][frame];
+
+  // Drum: arched lights between iron posts, turning away at both ends.
+  for (let y = spring - 2; y < 91; y++) {
+    for (let x = cx - Rx - 2; x < cx + Rx + 2; x++) {
+      const u = (x + 0.5 - cx) / (Rx + 2);
+      const bend = Math.round(5 * Math.sqrt(1 - u * u));
+      const v = y - bend - (spring - 3); // 0 at the collar
+      if (v < 0 || v > 15) continue;
+      const a = Math.asin(u) / Math.PI + 0.5;
+      const bay = (a * 12) % 1;
+      const off = Math.abs(bay - 0.5);
+      let c;
+      if (off > 0.4) c = off > 0.46 ? i0 : u < 0 ? i3 : i1;
+      else if (v < 4 && off > 0.4 - Math.max(0, v - 1) * 0.11) c = i1;
+      else if (v > 11) c = v === 12 ? P.stone[3] : v < 15 ? P.stone[2] : P.stone[0];
+      else c = v < 6 ? (u < 0.2 ? g3 : g2) : u < -0.3 ? g2 : u > 0.55 ? g0 : g1;
+      if (v > 11 && off > 0.44) c = P.stone[1];
+      b(c, x, y);
+    }
   }
-  b(P.stone[2], 10, 84, 124, 6);
-  b(P.stone[3], 10, 84, 124, 2);
-  // Soaring vaulted glass dome crown
-  disc(ctx, cx, 56, 62, 34, P.iron[0]);
-  disc(ctx, cx, 56, 60, 32, P.glass[1]);
-  disc(ctx, cx - 5, 52, 52, 26, P.glass[2]);
-  disc(ctx, cx - 14, 46, 32, 14, P.glass[3]);
-  // Curved wrought-iron meridian ribs
-  for (const rx of [-44, -22, 0, 22, 44]) {
-    const h = Math.round(32 * Math.sqrt(Math.max(0, 1 - (rx / 62) ** 2)));
-    b(P.iron[0], cx + rx - 1, 56 - h, 3, h + 1);
-    b(P.iron[2], cx + rx, 56 - h + 1, 1, h - 1);
+
+  // The glass itself.
+  for (let y = spring - Ry - 4; y < spring + 8; y++) {
+    for (let x = cx - Rx; x < cx + Rx; x++) {
+      const dx = x + 0.5 - cx;
+      // Seen from a little above, so hoops sag towards the viewer: solve for height.
+      let t = (spring - y) / Ry;
+      let half = 0;
+      let theta = 0;
+      for (let pass = 0; pass < 5; pass++) {
+        half = Rx * Math.sqrt(Math.max(0, 1 - Math.min(1, Math.max(0, t)) ** 2));
+        if (Math.abs(dx) >= half) break;
+        theta = Math.asin(dx / half);
+        t = (spring - y + 7 * Math.cos(theta) * (half / Rx)) / Ry;
+      }
+      if (t < 0 || t > 1 || Math.abs(dx) >= half) continue;
+      const phi = Math.asin(Math.min(1, t));
+      // Light from the upper left, a little in front.
+      const n = [Math.sin(theta) * Math.cos(phi), Math.sin(phi), Math.cos(theta) * Math.cos(phi)];
+      const lit = n[0] * -0.52 + n[1] * 0.62 + n[2] * 0.42;
+      const d = (dither(x, y) - 0.5) * 0.14;
+      let c = lit + d > 0.8 ? g3 : lit + d > 0.42 ? g2 : lit + d > 0.02 ? g1 : g0;
+
+      // Palms and lemon trees, dim behind the lower panes.
+      if (t < 0.3 + 0.1 * Math.sin(theta * 9) && hash(x >> 1, y >> 1, 961) > 0.42) c = lit > 0.35 ? P.leaf[2] : P.leaf[1];
+
+      // Curved reflections: a tall window on the west, its echo on the east.
+      const inPane = Math.abs((((theta / Math.PI + 0.5) * RIBS) % 1) - 0.5) < 0.34;
+      if (inPane && theta > -0.98 && theta < -0.42 && t > 0.36 && t < 0.86 - Math.abs(theta + 0.7) * 0.4) c = t > 0.52 ? bright : g3;
+      if (inPane && theta > 0.8 && theta < 1.1 && t > 0.24 && t < 0.62) c = g2;
+
+      // The front skylight, sliding up under the lantern.
+      if (open && Math.abs(theta) < Math.PI / 4 && t > 0.42 && t < 0.42 + 0.42 * open) {
+        const edge = 0.42 + 0.42 * open - t;
+        c = edge < 0.035 ? P.brass[3] : edge < 0.06 ? P.brass[1]
+          : Math.abs(theta) > Math.PI / 4 - 0.05 ? P.brass[2]
+            : edge < 0.15 ? P.citrus[2] : (x + y * 2) % 11 < 4 ? P.citrus[3] : '#fff3c4';
+      } else {
+        // Iron: hoops first, then the meridians, thinning as they climb.
+        const pos = (theta / Math.PI + 0.5) * RIBS;
+        const gap = Math.abs(pos - Math.round(pos)) * (Math.PI / RIBS) * half * Math.cos(theta);
+        const main = Math.round(pos) % 2 === 0;
+        const thick = (main ? 1.25 : 0.62) * (0.62 + 0.5 * (half / Rx));
+        for (const hoop of [0.4, 0.7, 0.87]) if (Math.abs(t - hoop) * Ry * Math.max(0.5, Math.cos(phi)) < 0.62) c = theta < 0.1 ? i2 : i0;
+        if (gap < thick) c = main ? (Math.round(pos) * (Math.PI / RIBS) * half > 0 && pos < Math.round(pos) && theta < 0.4 ? i2 : i0) : i1;
+        if (main && gap < 0.55 && theta < 0.55 && t < 0.9) c = i3;
+      }
+      // Silhouette.
+      if (half - Math.abs(dx) < 1.1) c = P.ink;
+      b(c, x, y);
+    }
   }
-  b(P.iron[0], 10, 55, 124, 3);
-  b(P.brass[2], 12, 56, 120, 1);
-  // Skylight shutter louvers opening progressively across frames 0..3!
-  if (frame > 0) {
-    const openW = frame * 12;
-    b('#fffdf2', cx - openW, 34, openW * 2, 16);
-    b(P.lunar[3], cx - openW + 2, 36, openW * 2 - 4, 12);
-    // Diagonal golden sunbeam shaft streaming down through opened glass!
-    b('rgba(255,244,186,0.45)', cx - openW + 4, 50, openW * 2 - 8, 34);
-    b('rgba(255,255,230,0.65)', cx - (openW >> 1), 50, openW, 34);
+
+  // Iron collar with brass bosses, wrapping round the front.
+  for (let x = cx - Rx - 4; x < cx + Rx + 4; x++) {
+    const u = (x + 0.5 - cx) / (Rx + 4);
+    const y = spring - 3 + Math.round(8 * Math.sqrt(1 - u * u));
+    b(P.ink, x, y - 1, 1, 7);
+    b(i2, x, y, 1, 1);
+    b(u < -0.1 ? i3 : i2, x, y + 1, 1, 1);
+    b(i1, x, y + 2, 1, 2);
+    b(P.brass[u < 0.2 ? 3 : 2], x, y + 4, 1, 1);
+    const pos = (Math.asin(u) / Math.PI + 0.5) * RIBS;
+    if (Math.abs(pos - Math.round(pos)) < 0.045) b(P.brass[3], x, y, 1, 3);
   }
-  // Ornate brass cupola lantern & lightning finial at apex
-  b(P.ink, cx - 12, 14, 24, 11);
-  b(P.brass[2], cx - 11, 15, 22, 9);
-  b(P.brass[3], cx - 10, 15, 16, 3);
-  b(P.glass[3], cx - 7, 18, 14, 4);
-  b(P.ink, cx - 1, 2, 3, 13);
-  b(P.brass[3], cx, 3, 1, 11);
-  disc(ctx, cx, 7, 3, 3, P.brass[2]);
+
+  // Lantern crown: a little glazed drum, its own cupola, and the finial.
+  b(P.ink, cx - 13, 21, 26, 5);
+  b(P.brass[1], cx - 12, 22, 24, 3);
+  b(P.brass[3], cx - 12, 22, 16, 1);
+  b(P.ink, cx - 10, 12, 20, 10);
+  for (let i = 0; i < 6; i++) {
+    b(i < 2 ? g3 : i < 4 ? g2 : g1, cx - 9 + i * 3, 13, 3, 8);
+    b(i2, cx - 9 + i * 3, 13, 1, 8);
+  }
+  if (frame) b(P.citrus[3], cx - 6, 15, 11, 5);
+  disc(ctx, cx, 13, 12, 6, P.ink);
+  disc(ctx, cx, 12, 11, 5, (x, y) => (x + y * 1.4 < -7 ? P.brass[3] : x + y < 2 ? P.brass[2] : P.brass[1]));
+  b(P.ink, cx - 13, 12, 26, 3);
+  b(P.brass[3], cx - 12, 13, 14, 1);
+  b(P.brass[1], cx + 2, 13, 10, 1);
+  ctx.clearRect(cx - 14, 15, 1, 6);
+  // Finial: a spike through a ball, drawn on the dome's centre line.
+  b(P.ink, cx - 2, 0, 4, 8);
+  b(P.brass[3], cx - 1, 1, 1, 7);
+  b(P.brass[1], cx, 1, 1, 7);
+  disc(ctx, cx, 5, 3, 3, P.ink);
+  disc(ctx, cx, 5, 2, 2, P.brass[2]);
+  b('#fffbe8', cx - 1, 4, 1, 1);
+}
+
+// --- Street dressing -------------------------------------------------------------
+
+/** Terracotta pot on a foot: belly shaded round, rolled rim. */
+function drawUrn(ctx, x, y, w, h, ramp, ink) {
+  const b = brush(ctx, x, y);
+  const [d, m, l, hi] = ramp;
+  for (let r = 0; r < h; r++) {
+    const t = r / (h - 1);
+    const half = r < 3 ? w / 2 : r > h - 3 ? w * 0.3 : Math.round(w * (0.36 + 0.12 * Math.sin(t * Math.PI * 0.9)));
+    const x0 = Math.round(w / 2 - half);
+    const fw = Math.round(half * 2);
+    b(ink, x0 - 1, r, fw + 2, 1);
+    if (r === h - 1) continue;
+    b(m, x0, r, fw, 1);
+    b(l, x0, r, Math.round(fw * 0.62), 1);
+    b(hi, x0 + 1, r, Math.max(1, Math.round(fw * 0.2)), 1);
+    b(d, x0 + fw - 2, r, 2, 1);
+  }
+  b(ink, 0, 3, w, 1);
+  b(hi, 0, 0, w - 3, 1);
+}
+
+function paintLemonUrn(ctx, P) {
+  drawUrn(ctx, 5, 18, 14, 14, P.roof, P.ink);
+  const b = brush(ctx);
+  b(P.wood[0], 11, 13, 2, 6);
+  foliage(ctx, 2, 2, 20, 16, P, 44);
+  for (const [x, y] of [[4, 8], [9, 4], [15, 6], [12, 11], [17, 12], [7, 13]]) {
+    b(P.ink, x - 1, y, 5, 3);
+    b(P.ink, x, y - 1, 3, 5);
+    b(P.citrus[1], x, y, 3, 3);
+    b(P.citrus[2], x, y, 2, 2);
+    b(P.citrus[3], x, y, 1, 1);
+  }
+}
+
+function paintOliveUrn(ctx, P) {
+  drawUrn(ctx, 5, 22, 14, 14, [P.stone[0], P.stone[1], P.stone[2], P.stone[3]], P.ink);
+  const b = brush(ctx);
+  // A carved swag round the belly.
+  for (const [x, y] of [[7, 28], [9, 29], [11, 30], [13, 29], [15, 28]]) b(P.stone[0], x, y, 2, 1);
+  b(P.ink, 10, 13, 4, 10);
+  b(P.wood[1], 11, 13, 2, 10);
+  b(P.wood[3], 11, 14, 1, 8);
+  const leaf = { ...P, leaf: P.olive };
+  foliage(ctx, 2, 5, 11, 10, leaf, 61);
+  foliage(ctx, 11, 6, 11, 9, leaf, 67);
+  foliage(ctx, 6, 1, 13, 10, leaf, 64);
+  for (const [x, y] of [[6, 11], [15, 11], [12, 7]]) { b(P.lavender[0], x, y, 2, 2); b(P.lavender[2], x, y, 1, 1); }
+}
+
+function paintFlowerPlanter(ctx, P) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  b(P.ink, 0, 11, 24, 12);
+  b(s2, 1, 12, 22, 10);
+  b(s3, 1, 12, 22, 2);
+  b('#fffbe8', 1, 12, 18, 1);
+  b(s1, 1, 14, 22, 1);
+  b(s1, 17, 15, 6, 7);
+  b(s0, 1, 21, 22, 1);
+  // Sunk panel.
+  b(s1, 4, 16, 12, 4);
+  b(s3, 5, 17, 11, 3);
+  b(s2, 5, 17, 10, 2);
+  foliage(ctx, 1, 2, 22, 11, P, 72);
+  const blooms = [P.bloom, P.citrus, P.lavender, [P.vermilion[0], P.vermilion[1], P.vermilion[2], '#ffe6c8']];
+  for (const [i, [x, y]] of [[2, 6], [6, 3], [10, 5], [14, 2], [18, 5], [4, 9], [12, 9], [16, 8], [20, 9], [8, 8]].entries()) {
+    const [d, m, l, h] = blooms[i % 4];
+    b(d, x - 1, y, 4, 2);
+    b(m, x, y - 1, 2, 4);
+    b(m, x - 1, y, 3, 1);
+    b(l, x, y - 1, 2, 2);
+    b(h, x, y, 1, 1);
+  }
+}
+
+function paintStoneBench(ctx, P) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  for (const x of [3, 21]) {
+    b(P.ink, x, 7, 7, 10);
+    b(s2, x + 1, 8, 5, 8);
+    b(s3, x + 1, 8, 2, 7);
+    b(s1, x + 5, 8, 1, 8);
+    b(s0, x + 1, 15, 5, 1);
+  }
+  b('#3c2c2c', 10, 9, 11, 5);
+  b(P.ink, 0, 2, 30, 8);
+  b(s3, 1, 3, 28, 4);
+  b('#fffbe8', 1, 3, 26, 1);
+  b(s2, 1, 6, 28, 1);
+  b(s1, 1, 7, 28, 2);
+  b(s0, 1, 8, 28, 1);
+  b(s1, 14, 3, 1, 5);
+  for (const x of [5, 19, 24]) b(s2, x, 4 + (x % 2), 3, 1);
+}
+
+/** Bentwood bistro chair, seen a little from the side. */
+function paintCafeChair(ctx, P) {
+  const b = brush(ctx);
+  const [i0, i1, i2, i3] = P.iron;
+  // Curled back.
+  b(i0, 3, 1, 10, 1);
+  b(i0, 2, 2, 2, 12);
+  b(i0, 12, 2, 2, 12);
+  b(i2, 4, 2, 8, 1);
+  b(i2, 3, 3, 1, 10);
+  b(i0, 6, 4, 4, 1);
+  b(i0, 5, 5, 1, 4);
+  b(i0, 10, 5, 1, 4);
+  b(i0, 6, 9, 4, 1);
+  b(P.sea[2], 6, 5, 4, 4);
+  b(P.sea[3], 6, 5, 2, 2);
+  // Cushion.
+  b(P.ink, 1, 12, 14, 5);
+  b(P.roof[2], 2, 13, 12, 2);
+  b(P.roof[3], 2, 13, 9, 1);
+  b(P.roof[1], 2, 15, 12, 1);
+  for (const x of [2, 12]) { b(P.ink, x, 17, 2, 6); b(i1, x, 17, 1, 5); }
+  b(i0, 5, 17, 1, 4);
+  b(i0, 10, 17, 1, 4);
+  b(i3, 3, 19, 9, 1);
+}
+
+/** Café parasol: a shallow cone of eight gores, scalloped, over a slim pole. */
+function paintParasol(ctx, P) {
+  const b = brush(ctx);
+  // Short in the pole, so that it shades its table without hiding it.
+  b(P.ink, 22, 16, 4, 15);
+  b(P.wood[3], 23, 16, 1, 13);
+  b(P.wood[1], 24, 16, 1, 13);
+  disc(ctx, 24, 30, 7, 3, P.ink);
+  disc(ctx, 24, 29, 6, 2, P.stone[2]);
+  b(P.stone[3], 20, 28, 5, 1);
+  b(P.wood[1], 23, 26, 2, 4);
+  const cream = P.name === 'surface' ? ['#d9c49c', '#f3e4c2', '#fffaf0'] : [P.stone[1], P.stone[2], P.stone[3]];
+  for (let y = 3; y < 24; y++) {
+    for (let x = 0; x < 48; x++) {
+      const dx = x + 0.5 - 24;
+      // The hem is an ellipse; the cone's edge runs straight up from it to the tip.
+      const k = Math.abs(dx) / 23;
+      if (k >= 1) continue;
+      const crown = 3 + 10 * k;
+      const hem = 13 + 6 * Math.sqrt(1 - k * k);
+      const a = Math.asin(Math.max(-1, Math.min(1, dx / Math.max(1.5, 23 * Math.min(1, (y - 2) / 11))))) / Math.PI + 0.5;
+      const gore = Math.min(7, Math.floor(a * 8));
+      const scallop = Math.round(2 * Math.sin(((Math.asin(dx / 23) / Math.PI + 0.5) * 8 % 1) * Math.PI));
+      if (y < crown || y > hem + scallop) continue;
+      const red = gore % 2 === 0;
+      const ramp = red ? [P.roof[1], P.roof[2], P.roof[3]] : cream;
+      let c = a < 0.42 ? ramp[y < hem - 5 ? 2 : 1] : a < 0.72 ? ramp[1] : ramp[0];
+      if (red && a < 0.42) c = y < 11 ? ramp[2] : ramp[1];
+      if (y > hem - 2) c = ramp[a < 0.42 ? 1 : 0];
+      if (y < crown + 1 || y > hem + scallop - 1) c = P.ink;
+      b(c, x, y);
+    }
+  }
+  b(P.ink, 22, 0, 4, 5);
+  b(P.brass[3], 23, 1, 2, 3);
+}
+
+/** Iron lantern on a scrolled post. The flame leans and the halo breathes. */
+function paintWallLantern(ctx, P, frame) {
+  const b = brush(ctx);
+  const [i0, , i2] = P.iron;
+  const [, , warm, core] = RAMPS.lantern;
+  const r = [9, 10, 11, 10][frame];
+  disc(ctx, 12, 11, r, r, (x, y) => {
+    const k = 1 - Math.hypot(x + 0.5, y + 0.5) / r;
+    return k > dither(x + 32, y + 32) * 0.9 ? 'rgba(255,214,120,0.34)' : 'rgba(255,214,120,0.1)';
+  });
+  // Post and foot.
+  b(P.ink, 10, 18, 4, 21);
+  b(i2, 11, 18, 1, 20);
+  b(i0, 12, 18, 1, 20);
+  b(P.ink, 8, 36, 8, 4);
+  b(i2, 9, 37, 6, 1);
+  b(P.brass[2], 10, 26, 4, 2);
+  b(P.brass[3], 10, 26, 2, 1);
+  for (const [x, y] of [[8, 20], [7, 21], [7, 22], [8, 23], [15, 20], [16, 21], [16, 22], [15, 23]]) b(i0, x, y);
+  // Cage.
+  b(P.ink, 10, 2, 4, 2);
+  b(P.brass[3], 11, 1, 2, 2);
+  b(P.ink, 8, 4, 8, 2);
+  b(P.ink, 7, 6, 10, 11);
+  b(i2, 8, 5, 7, 1);
+  b(warm, 8, 7, 8, 9);
+  b(core, 9, 8 + (frame & 1), 5, 7 - (frame & 1));
+  b('#ffffff', [11, 11, 12, 11][frame], 9 + (frame >> 1), 2, 4);
+  b(i0, 8, 7, 1, 9);
+  b(i0, 15, 7, 1, 9);
+  b(i0, 12, 7, 1, 1);
+  b(P.ink, 8, 16, 8, 2);
+  b(P.brass[2], 9, 16, 6, 1);
+}
+
+/** Compass medallion set flush in the paving, foreshortened like the ground. */
+function paintFloorMedallion(ctx, P) {
+  const [s0, s1, s2, s3] = P.sea;
+  disc(ctx, 24, 19, 24, 19, P.paving[0]);
+  disc(ctx, 24, 19, 23, 18, (x, y) => {
+    const dx = (x + 0.5) / 23;
+    const dy = (y + 0.5) / 18;
+    const r = Math.hypot(dx, dy);
+    const a = (Math.atan2(dy, dx) / Math.PI + 1) * 4; // eight points round
+    const f = Math.abs(a - Math.round(a));
+    const chip = hash((x + 40) >> 1, (y + 40) >> 1, 971);
+    if (r > 0.93) return P.stone[3];
+    if (r > 0.88) return P.stone[0];
+    if (r > 0.74) return Math.floor(a * 3) % 2 ? s1 : P.ochre[2];
+    if (r > 0.69) return P.stone[0];
+    if (r < 0.13) return P.ochre[3];
+    if (r < 0.18) return P.stone[0];
+    const cardinal = Math.round(a) % 2 === 0;
+    const reach = cardinal ? 0.68 : 0.5;
+    if (r < reach && f < (1 - r / reach) * 0.62) return a > Math.round(a) ? P.ochre[cardinal ? 1 : 2] : P.ochre[3];
+    return chip > 0.8 ? s3 : chip < 0.22 ? s1 : s2;
+  });
+  void s0;
+}
+
+/** One upright barrel, 14x17: bulged staves, two hoops, a lid seen from above. */
+function drawBarrel(ctx, x, y, P) {
+  const b = brush(ctx, x, y);
+  const [w0, w1, w2, w3] = P.wood;
+  for (let r = 2; r < 17; r++) {
+    const pinch = r < 4 || r > 14 ? 1 : 0;
+    b(P.ink, pinch, r, 14 - pinch * 2, 1);
+    if (r === 16) continue;
+    for (let i = 1 + pinch; i < 13 - pinch; i++) b(i < 3 ? w2 : i < 6 ? w3 : i < 10 ? w2 : w1, i, r);
+    b(w0, 5, r);
+    b(w0, 9, r);
+  }
+  for (const r of [6, 12]) {
+    b(P.iron[0], 1, r, 12, 2);
+    b(P.iron[2], 1, r, 8, 1);
+    b(P.iron[3], 3, r, 2, 1);
+  }
+  disc(ctx, x + 7, y + 3, 6, 3, P.ink);
+  disc(ctx, x + 7, y + 3, 5, 2, w3);
+  b(w1, 4, 3, 6, 1);
+}
+
+function paintBarrels(ctx, P) {
+  drawBarrel(ctx, 9, 1, P);
+  drawBarrel(ctx, 1, 14, P);
+  drawBarrel(ctx, 17, 15, P);
+}
+
+function drawCrate(ctx, x, y, w, h, P) {
+  const b = brush(ctx, x, y);
+  const [w0, w1, w2, w3] = P.wood;
+  b(P.ink, 0, 0, w, h);
+  b(w3, 1, 1, w - 2, 4);
+  b(P.citrus[3], 1, 1, w - 4, 1);
+  b(w1, 1, 5, w - 2, 1);
+  b(w2, 1, 6, w - 2, h - 7);
+  for (let r = 9; r < h - 1; r += 4) b(w0, 1, r, w - 2, 1);
+  b(w3, 1, 6, 2, h - 7);
+  b(w1, w - 3, 6, 2, h - 7);
+  b(P.iron[0], 2, 7);
+  b(P.iron[0], w - 3, 7);
+}
+
+/** The morning's catch: silver fish on ice in two open crates, an empty one behind. */
+function paintFishCrates(ctx, P) {
+  drawCrate(ctx, 10, 0, 17, 14, P);
+  for (const x of [1, 18]) {
+    drawCrate(ctx, x, 12, 17, 17, P);
+    const b = brush(ctx, x, 12);
+    b(P.ink, 1, 1, 15, 6);
+    b(P.sea[3], 2, 2, 13, 4);
+    b('#ffffff', 3, 5, 3, 1);
+    b('#ffffff', 10, 2, 3, 1);
+    for (const [fx, fy] of [[3, 2], [8, 4], [9, 2]]) {
+      b(P.iron[1], fx, fy + 1, 5, 1);
+      b(P.iron[3], fx, fy, 5, 1);
+      b(P.iron[2], fx + 5, fy, 1, 2);
+      b(P.ink, fx + 1, fy, 1, 1);
+    }
+  }
+}
+
+/** Crates, a lobster pot on top, and a coil of hemp at their feet. */
+function paintRopeCrates(ctx, P) {
+  const b = brush(ctx);
+  drawCrate(ctx, 1, 11, 18, 17, P);
+  drawCrate(ctx, 18, 9, 17, 16, P);
+  // Lobster pot: a net over three hoops.
+  b(P.ink, 4, 2, 13, 11);
+  b(P.ink, 6, 0, 9, 3);
+  b('#2c241f', 5, 3, 11, 8);
+  for (let y = 1; y < 11; y++) for (let x = 5; x < 16; x++) if ((x + y) % 3 === 0 && (y > 2 || (x > 6 && x < 14))) b(P.olive[2], x, y);
+  for (const x of [5, 10, 15]) b(P.wood[3], x, 2, 1, 10);
+  b(P.wood[3], 6, 1, 9, 1);
+  b(P.wood[2], 4, 11, 13, 1);
+  // Coil.
+  const [r0, r1, r2, r3] = P.stucco;
+  for (let i = 0; i < 3; i++) {
+    disc(ctx, 26, 27 - i * 2, 10, 4, P.ink);
+    disc(ctx, 26, 26 - i * 2, 9, 3, (x) => (((x + i) % 3 + 3) % 3 === 0 ? r0 : x < -2 ? r3 : r2));
+  }
+  disc(ctx, 26, 22, 5, 2, P.ink);
+  disc(ctx, 26, 22, 4, 1, P.wood[0]);
+  b(P.ink, 33, 27, 5, 3);
+  b(r2, 33, 28, 4, 1);
+  void r1;
 }
 
 // --- Underground Selenostat Machinery & Props --------------------------------
@@ -2720,23 +3151,26 @@ export const SPRITES = {
     b(P.stone[1], 4, 7, 24, 4);
     b(P.sea[3], 3 + f * 3, 12, 22, 2);
   }, 2),
-  fish_crates: prop(34, 26, 17, 18, (ctx, P) => {
-    const b = brush(ctx);
-    for (const [cx, cy] of [[1, 8], [16, 10], [8, 1]]) {
-      b(P.ink, cx, cy, 16, 14);
-      b(P.wood[2], cx + 1, cy + 1, 14, 12);
-      b(P.wood[3], cx + 1, cy + 1, 14, 2);
-      b(P.wood[0], cx + 1, cy + 6, 14, 1);
-    }
-    b(P.sea[2], 22, 14, 10, 8);
-  }),
+  fish_crates: prop(36, 30, 18, 22, paintFishCrates),
+
+  // Street dressing
+  lemon_urn: prop(24, 34, 12, 27, paintLemonUrn),
+  olive_urn: prop(24, 38, 12, 31, paintOliveUrn),
+  flower_planter: prop(24, 24, 12, 17, paintFlowerPlanter),
+  stone_bench: prop(30, 18, 15, 12, paintStoneBench),
+  cafe_chair: prop(16, 24, 8, 18, paintCafeChair),
+  striped_parasol: prop(48, 34, 24, 28, paintParasol),
+  wall_lantern: prop(24, 42, 12, 37, paintWallLantern, 4),
+  mosaic_floor_medallion: prop(48, 38, 24, 19, paintFloorMedallion),
+  harbor_barrel_stack: prop(32, 34, 16, 27, paintBarrels),
+  mooring_rope_crates: prop(38, 32, 19, 25, paintRopeCrates),
 
   // Fixed Animated Ambient City Props (centered anchors + City East/West exact aliases!)
-  laundry_line: prop(112, 26, 56, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 2),
-  laundry_line_208: prop(208, 28, 104, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 208, f), 2),
-  laundry_line_192: prop(192, 28, 96, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 192, f), 2),
-  laundry_line_64: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
-  laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
+  laundry_line: prop(112, 26, 56, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 4),
+  laundry_line_208: prop(208, 28, 104, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 208, f), 4),
+  laundry_line_192: prop(192, 28, 96, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 192, f), 4),
+  laundry_line_64: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
+  laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
   harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   pigeon: prop(16, 14, 8, 12, (ctx, P, f) => {
@@ -2814,32 +3248,8 @@ export const SPRITES = {
       b('#e6a84c', ox + 1, 7 + dy, 3, 1);
     }
   }, 2),
-  bunting: prop(80, 16, 40, 8, (ctx, P, f) => {
-    const b = brush(ctx);
-    const cols = ['#d94130', '#f5c76b', '#4ea8a8', '#fffdf2'];
-    for (let x = 0; x < 80; x++) b(P.ink, x, Math.round(3 * Math.sin((x / 80) * Math.PI)));
-    for (let i = 0; i < 10; i++) {
-      const fx = 2 + i * 8;
-      const fy = Math.round(3 * Math.sin(((fx + 3) / 80) * Math.PI)) + 1;
-      const c = cols[(i + f) % cols.length];
-      b(c, fx, fy, 6, 3);
-      b(c, fx + 1, fy + 3, 4, 2);
-      b(c, fx + 2, fy + 5, 2, 2);
-    }
-  }, 2),
-  market_bunting: prop(80, 16, 40, 8, (ctx, P, f) => {
-    const b = brush(ctx);
-    const cols = ['#d94130', '#f5c76b', '#4ea8a8', '#fffdf2'];
-    for (let x = 0; x < 80; x++) b(P.ink, x, Math.round(3 * Math.sin((x / 80) * Math.PI)));
-    for (let i = 0; i < 10; i++) {
-      const fx = 2 + i * 8;
-      const fy = Math.round(3 * Math.sin(((fx + 3) / 80) * Math.PI)) + 1;
-      const c = cols[(i + f) % cols.length];
-      b(c, fx, fy, 6, 3);
-      b(c, fx + 1, fy + 3, 4, 2);
-      b(c, fx + 2, fy + 5, 2, 2);
-    }
-  }, 2),
+  bunting: prop(84, 46, 42, 8, paintBunting, 4),
+  market_bunting: prop(84, 46, 42, 8, paintBunting, 4),
   bakery_steam: prop(16, 24, 8, 22, (ctx, P, f) => {
     const b = brush(ctx);
     const y = (f * 3) % 12;

@@ -18,6 +18,7 @@ import terrace from '../src/data/zones/terrace/rooms/r00.js';
 import cityRoom from '../src/data/zones/calavero/rooms/city.js';
 import u01Room from '../src/data/zones/selenostat/rooms/u01.js';
 import u02Room from '../src/data/zones/selenostat/rooms/u02.js';
+import { CITY_GROUND, CITY_LEGEND, CITY_OVERHEAD, CITY_TILES } from '../src/data/zones/calavero/map.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -283,7 +284,14 @@ test('E7: exact city and selenostat tile names resolve before pattern matching',
     iron_grating: 'iron_grating', mezzanine_deck: 'mezzanine_deck', catwalk_rail: 'catwalk_rail',
     ladder_well: 'ladder_well', door_recess_dark: 'door_recess_dark', deep_shaft: 'deep_shaft',
     baffle_track: 'baffle_track',
+    ochre_hipped_roof: 'roof_hip', limestone_roof_terrace: 'roof_deck', honey_limestone_facade: 'facade_honey',
+    ochre_stucco_facade: 'facade_ochre', rose_plaster_facade: 'facade_rose', blue_plaster_facade: 'facade_blue',
+    arched_shopfront_facade: 'facade_shop', low_garden_wall: 'garden_wall', cobbled_garden_court: 'cobble_court',
+    terraced_flowerbed: 'flowerbed', stone_cliff_wall: 'cliff_wall', limestone_steps_east_west: 'steps_ew',
+    conservatory_south_glazing: 'glasshouse_front', conservatory_arched_glass_portal: 'glasshouse_portal',
+    vaulted_stone_arch: 'stone_arch', vine_pergola: 'pergola', high_balcony_bridge: 'balcony_bridge',
   };
+  for (const name of Object.keys(CITY_TILES)) assert.ok(Object.hasOwn(exact, name), `${name} only has fallback art`);
   for (const [name, kind] of Object.entries(exact)) assert.equal(tileKind(name), kind, name);
 });
 
@@ -434,5 +442,158 @@ test('terrace life survives the camera at every edge, in every phase', () => {
     for (const [x, y] of [[24, 40], [424, 40], [24, 290], [424, 290]]) {
       for (const tick of [0, 77, 1234]) frame({ cityPhase, tick, cheryl: { x, y, facing: 'down', moving: false } });
     }
+  }
+});
+
+// --- Nothing hangs over Cheryl's head --------------------------------------------
+const FACADES = [...'FOPQHgcV'];
+const HEAD_ROWS = 14; // crown to shoulders
+const isWalkable = (symbol) => symbol !== undefined && !CITY_TILES[CITY_LEGEND[symbol]].solid;
+
+/** The share of Cheryl's head and shoulders that survives in a real frame. */
+function headShowing(room, x, y, patch = {}) {
+  const world = { rooms: { [room.id]: room }, items: {}, notes: {} };
+  const camera = { x: 200, y: 120 };
+  const [w, h] = [room.ground[0].length * 16, room.ground.length * 16];
+  const cam = { x: Math.max(0, Math.min(w - VIEW_W, x - camera.x)), y: Math.max(0, Math.min(h - VIEW_H, y - camera.y)) };
+  const data = frame({
+    mode: 'script', currentRoom: room.id, screen: { overlay: 'none' },
+    camera: { x: cam.x + VIEW_W / 2, y: cam.y + VIEW_H / 2 },
+    cheryl: { x, y, facing: 'down', moving: false }, ...patch,
+  }, createViewState(), world);
+  const atlas = getSpriteAtlas(paletteFor(patch.cityPhase));
+  const cell = atlas.cells.cheryl_down[0];
+  const sprite = cellPixels(atlas.canvas, cell.x, cell.y, 16, HEAD_ROWS);
+  let same = 0;
+  let total = 0;
+  for (let py = 0; py < HEAD_ROWS; py++) {
+    for (let px = 0; px < 16; px++) {
+      const s = (py * 16 + px) * 4;
+      if (!sprite[s + 3]) continue;
+      total++;
+      const d = ((y - 23 + py - cam.y) * VIEW_W + x - 8 + px - cam.x) * 4;
+      // Light beams and drifting pollen may tint her a little.
+      if ([0, 1, 2].every((c) => Math.abs(sprite[s + c] - data[d + c]) <= 40)) same++;
+    }
+  }
+  return same / total;
+}
+
+/** Calavero without the people and street furniture that may properly stand in front of her. */
+const architecture = {
+  ...cityRoom,
+  entities: cityRoom.entities.filter((e) => e.high || /\.(conservatory_dome|bell_tower|clock_wall|barber_mirror|archive_door|drain_arch|rain_culvert|market_bunting)$/.test(e.id)),
+};
+
+test('no facade, wall or overhead art covers Cheryl on any tile south of one in Calavero', () => {
+  const tested = Object.fromEntries(FACADES.map((f) => [f, 0]));
+  CITY_GROUND.forEach((row, r) => [...row].forEach((symbol, c) => {
+    if (!FACADES.includes(symbol) || !isWalkable(CITY_GROUND[r + 1]?.[c])) return;
+    // As close as her 8 px body can get, and at the middle of the tile.
+    for (const y of [(r + 1) * 16 + 4, (r + 1) * 16 + 8]) {
+      const x = c * 16 + 8;
+      const showing = headShowing(architecture, x, y);
+      assert.ok(showing > 0.95, `${symbol} at ${c},${r}: only ${Math.round(showing * 100)}% of her head shows at ${x},${y}`);
+    }
+    tested[symbol]++;
+  }));
+  assert.ok(Object.values(tested).some((n) => n > 0));
+  for (const symbol of ['g', 'c', 'V']) assert.ok(tested[symbol] > 0, `no walkable tile south of ${symbol}`);
+});
+
+test('each kind of facade stays behind Cheryl in every phase, under each kind of roof', () => {
+  for (const [i, facade] of FACADES.entries()) {
+    const roof = 'BRT'[i % 3];
+    const pad = (middle) => `##########${middle}##########`;
+    const room = {
+      id: 'calavero.city', name: 'Test street', legend: CITY_LEGEND, entities: [],
+      ground: [
+        ...Array.from({ length: 5 }, () => '#'.repeat(26)),
+        pad(`c${roof.repeat(4)}c`), pad(`c${roof.repeat(4)}c`), pad(`c${facade.repeat(4)}c`),
+        ...Array.from({ length: 8 }, () => '.'.repeat(26)),
+      ],
+    };
+    for (const cityPhase of ['normal', 'changed', 'saved']) {
+      for (const x of [184, 200, 216, 232]) {
+        const showing = headShowing(room, x, 8 * 16 + 4, { cityPhase });
+        assert.ok(showing > 0.95, `${facade} in ${cityPhase}: ${Math.round(showing * 100)}% at ${x}`);
+      }
+    }
+  }
+});
+
+test('an overhead span covers whoever is under it and nobody who has come out in front', () => {
+  const { spans, overhead, width } = bakeRoom(cityRoom);
+  const authored = CITY_OVERHEAD.join('').replaceAll(' ', '').length;
+  assert.ok(authored > 0);
+  assert.ok(!overhead.data.some((v) => v), 'city spans are sorted with the actors, never pasted over them');
+  assert.ok(width > 0);
+  const bare = { ...cityRoom, entities: [] };
+  CITY_OVERHEAD.forEach((row, r) => [...row].forEach((symbol, c) => {
+    if (symbol === ' ' || (CITY_OVERHEAD[r + 1]?.[c] ?? ' ') !== ' ') return;
+    const x = c * 16 + 8;
+    const base = (r + 1) * 16;
+    const span = spans.find((s) => x >= s.x && x < s.x + s.w && s.base === base);
+    assert.ok(span, `no art for ${symbol} at ${c},${r}`);
+    if (isWalkable(CITY_GROUND[r + 1]?.[c])) assert.ok(headShowing(bare, x, base + 4) > 0.95, `${symbol} at ${c},${r} covers her from behind`);
+  }));
+  for (const symbol of 'Avb') {
+    const r = CITY_OVERHEAD.findIndex((row) => row.includes(symbol));
+    const c = CITY_OVERHEAD[r].indexOf(symbol) + 1;
+    assert.ok(headShowing(bare, c * 16 + 8, r * 16 + 12) < 0.8, `she passes under ${symbol}`);
+  }
+});
+
+test('wall art and floor inlays never cover Cheryl', () => {
+  const entity = (slug) => cityRoom.entities.find((e) => e.id === `calavero.city.${slug}`);
+  const only = (slug) => ({ ...cityRoom, entities: [entity(slug)] });
+  for (const slug of ['cistern_inlay', 'promenade_inlay']) {
+    const { x, y } = entity(slug);
+    assert.equal(propsFor(entity(slug), makeState())[0].floor, true);
+    if (slug === 'cistern_inlay') for (const dy of [-12, 0, 12]) assert.ok(headShowing(only(slug), x, y + dy) > 0.95, slug);
+  }
+  for (const slug of ['market_puddle', 'humming_flagstone', 'p5_grate']) assert.equal(propsFor(entity(slug), makeState())[0].floor, true, slug);
+});
+
+test('the ten street props have art of their own, and it is on the map', () => {
+  const props = [
+    'lemon_urn', 'olive_urn', 'flower_planter', 'stone_bench', 'cafe_chair', 'striped_parasol', 'wall_lantern',
+    'mosaic_floor_medallion', 'harbor_barrel_stack', 'mooring_rope_crates',
+  ];
+  const state = makeState();
+  for (const sprite of props) {
+    const entity = cityRoom.entities.find((e) => e.sprite === sprite);
+    assert.ok(entity, `${sprite} is not placed`);
+    assert.equal(propsFor(entity, state)[0].name, sprite);
+  }
+  for (const entity of cityRoom.entities) {
+    for (const p of propsFor(entity, state)) assert.notEqual(p.name, 'icon_unknown', `${entity.id} draws a crate`);
+  }
+});
+
+test('Calavero moves: smoke, butterflies, laundry, bunting, lanterns and the dome', () => {
+  const { life } = bakeRoom(cityRoom);
+  assert.ok(life.chimneys.length > 4 && life.flowers.length > 10);
+  const entity = (slug) => cityRoom.entities.find((e) => e.id === `calavero.city.${slug}`);
+  const frames = (slug) => new Set(Array.from({ length: 300 }, (_, tick) => {
+    const [p] = propsFor(entity(slug), makeState({ tick }));
+    return p.frame % SPRITES[p.name].frames;
+  })).size;
+  for (const slug of ['laundry_line_west', 'laundry_line_east', 'market_bunting', 'market_lantern']) assert.equal(frames(slug), 4, slug);
+  const { canvas, cells } = getSpriteAtlas();
+  const { w, h } = SPRITES.conservatory_dome;
+  assert.equal(new Set(cells.conservatory_dome.map(({ x, y }) => cellPixels(canvas, x, y, w, h).join())).size, 4);
+
+  // The cosmetic groups, with every entity taken away.
+  const world = { rooms: { 'calavero.city': { ...cityRoom, entities: [] } }, items: {}, notes: {} };
+  const still = (x, y, tick) => frame({ currentRoom: 'calavero.city', mode: 'script', camera: { x, y }, cheryl: { x: 24, y: 24, facing: 'down', moving: false }, tick }, createViewState(), world);
+  assert.notDeepEqual(still(240, 240, 0), still(240, 240, 30));
+
+  // Drawing stays bounded however much of the city is alive.
+  for (const [x, y] of [[240, 240], [700, 300], [1300, 300], [800, 700]]) {
+    still(x, y, 60);
+    calls = 0;
+    still(x, y, 61);
+    assert.ok(calls < 1500, `${calls} canvas calls at ${x},${y}`);
   }
 });

@@ -201,7 +201,7 @@ export default {
     '~~~~~~~~',
   ],
   fringe: [ /* ... */ ],  // optional; drawn over ground, under actors; space = empty
-  overhead: [ /* ... */ ],// optional; always drawn over actors
+  overhead: [ /* ... */ ],// optional; drawn over actors who are under it (see section 8)
   spawns: { start: { x: 40, y: 24, facing: 'down' } },
   doors: [
     { id: 'harbor.quay.north', rect: [48, 0, 16, 8], to: 'harbor.lane', spawn: 'south',
@@ -313,8 +313,8 @@ All art is **generated in code**. There are no image files.
 
 1. Ground, including animated tiles (chosen by `tick`)
 2. Fringe
-3. Actors and tall objects, sorted by `y` then `id`
-4. Overhead
+3. Actors and tall objects, sorted by `y` then `id`, over anything laid flat in the street. Calavero's arches, pergolas and bridges are sorted here too, by their south edge: they cover whoever is under or behind them, and nobody who has come out in front
+4. Overhead (the R00 trellis) and props that hang over everyone
 5. Particles
 6. Lighting and Wrongness overlays
 7. UI
