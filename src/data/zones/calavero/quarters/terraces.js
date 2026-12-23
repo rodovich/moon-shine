@@ -1,6 +1,173 @@
-export const entities = [];
+// R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
+import { at, promptName, tile } from '../shared.js';
+
+export const entities = [
+  {
+    id: 'calavero.city.widow_branch', name: 'Fig branch', sprite: 'widow_branch',
+    ...at(42, 10), reach: [tile(42, 11)], solid: false, hitRect: [668, 152, 24, 24],
+    interact: 'calavero.widow_branch.look',
+    use: { 'terrace.pruning_shears': 'calavero.widow_branch.cut' },
+    useAny: 'calavero.widow_branch.look',
+  },
+  {
+    id: 'calavero.city.basket_pulley', name: 'Basket pulley', sprite: 'basket_pulley',
+    ...at(54, 10), reach: [tile(54, 11)], solid: false, hitRect: [864, 152, 16, 24],
+    interact: 'calavero.basket_pulley.look', useAny: 'calavero.basket_pulley.look',
+  },
+  {
+    id: 'calavero.city.rain_culvert', name: 'Rain culvert', sprite: 'rain_culvert',
+    ...at(49, 10), reach: [tile(49, 11)], solid: false, hitRect: [784, 156, 16, 20],
+    interact: 'calavero.rain_culvert.look', useAny: 'calavero.rain_culvert.look',
+  },
+  {
+    id: 'calavero.city.promenade_bench', name: 'Overlook bench', sprite: 'promenade_bench',
+    ...at(42, 8), reach: [tile(43, 8), tile(41, 8)], solid: true, hitRect: [670, 124, 20, 20],
+    interact: 'calavero.promenade_bench.look', useAny: 'calavero.promenade_bench.look',
+  },
+  {
+    id: 'calavero.city.laundry_post', name: 'Laundry post', sprite: 'laundry_post',
+    ...at(46, 12), reach: [tile(46, 13), tile(46, 11), tile(45, 12), tile(47, 12)], solid: true,
+    hitRect: [736, 180, 16, 28],
+    interact: 'calavero.laundry_post.look', useAny: 'calavero.laundry_post.look',
+  },
+
+  // Overhead lines: `x` is the middle of the wire and `w` its length.
+  { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 648, y: 200, w: 208, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 896, y: 216, w: 192, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 480, y: 392, w: 64, solid: false, high: true },
+
+  {
+    id: 'calavero.city.stroller_hoop', sprite: 'walker_child', ...at(35, 13), solid: false,
+    routine: [
+      { wait: 95 }, { to: tile(45, 14), speed: 1 },
+      { wait: 120 }, { to: tile(59, 13), speed: 1 },
+      { wait: 90 }, { to: tile(57, 7), speed: 1 },
+      { wait: 150 }, { to: tile(38, 6), speed: 1 },
+      { wait: 110 }, { to: tile(35, 13), speed: 1 },
+    ],
+  },
+  {
+    // Her round goes from the market by both stairs, across the terraces and the garden edge.
+    id: 'calavero.city.stroller_errand', sprite: 'walker_maid', ...at(55, 38), solid: false,
+    routine: [
+      { wait: 137 }, { to: tile(55, 20), speed: 0.75 },
+      { wait: 90 }, { to: tile(48, 14), speed: 0.75 },
+      { wait: 180 }, { to: tile(30, 13), speed: 0.75 },
+      { wait: 120 }, { to: tile(25, 20), speed: 0.75 },
+      { wait: 210 }, { to: tile(30, 29), speed: 0.75 },
+      { wait: 100 }, { to: tile(34, 37), speed: 0.75 },
+      { wait: 160 }, { to: tile(55, 38), speed: 0.75 },
+    ],
+  },
+];
+
 export const triggers = [];
-export const npcs = {};
+
+export const npcs = {
+  'calavero.widow': {
+    room: 'calavero.city', name: 'Pigeon-Hatted Widow', spriteStates: [promptName('Widow')],
+    sprite: 'npc_widow', portrait: 'widow', voice: 'widow',
+    ...at(44, 12), facing: 'down', reach: [tile(44, 13), tile(44, 11), tile(43, 12), tile(45, 12)],
+    routine: [{ wait: 210 }, { face: 'up' }, { wait: 100 }, { face: 'down' }],
+    interact: 'calavero.widow.talk', useAny: 'calavero.widow.talk',
+  },
+  'calavero.laundry_auntie': {
+    room: 'calavero.city', name: 'Gossiping Laundry-Auntie', spriteStates: [promptName('Laundry-Auntie')],
+    sprite: 'npc_laundry_auntie', portrait: 'laundry_auntie', voice: 'laundry_auntie',
+    ...at(53, 10), facing: 'down', reach: [tile(53, 11)],
+    routine: [
+      { wait: 160 }, { face: 'left' }, { wait: 70 }, { face: 'down' }, { wait: 130 }, { face: 'right' }, { wait: 70 },
+      { face: 'down' },
+    ],
+    interact: 'calavero.laundry_auntie.talk',
+    use: { 'calavero.auntie_postcard': 'calavero.laundry_auntie.deliver' },
+    useAny: 'calavero.laundry_auntie.talk',
+  },
+};
+
 export const items = {};
-export const scripts = {};
 export const notes = {};
+
+export const scripts = {
+  'calavero.widow_branch.look': [
+    { if: { flag: 'calavero.widow_branch_cut' }, then: [
+      { say: 'One less argument on the terrace.' },
+    ], else: [
+      { say: "A fig branch has the Widow's washing by the collar. My shears have views on this." },
+    ] },
+  ],
+  'calavero.widow_branch.cut': [
+    { if: { flag: 'calavero.widow_branch_cut' }, then: [
+      { run: 'calavero.widow_branch.look' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.widow_branch_cut' },
+    { sfx: 'snip' },
+    { say: 'Snip. A pillowcase sails free with real dignity.' },
+  ],
+  'calavero.widow.talk': [
+    { if: { flag: 'calavero.crumbs_given' }, then: [
+      { by: 'calavero.widow', say: 'Margo always hung heavy things on that wire. Eccentric woman. Lovely cordial.' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.widow_branch_cut' }, then: [
+      { set: 'calavero.crumbs_given' },
+      { give: 'calavero.anise_breadcrumbs' },
+      { sfx: 'pickup' },
+      { by: 'calavero.widow', say: "My linens! You've Margo's wrists, dear, and better manners." },
+      { by: 'calavero.widow', say: 'Take a jar of my anise crumbs. The pigeons are watching their figures.' },
+      { end: true },
+    ] },
+    { by: 'calavero.widow', say: 'Number Four has a tenant! I had you down for Thursday.' },
+    { by: 'calavero.widow', say: "Mind the branch, dear. That fig has had my line since Tuesday, and I can't lift my arms without upsetting Umberto." },
+    { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+    { by: 'calavero.widow', say: 'Umberto is the one on the left.' },
+  ],
+
+  'calavero.laundry_auntie.talk': [
+    { if: { flag: 'calavero.postman_delivered' }, then: [
+      { run: 'calavero.laundry_auntie.oil_tip' },
+      { by: 'calavero.laundry_auntie', say: 'Did you try the clockmaker? Finest machine oil in town, and he lends it to anyone who listens.' },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.auntie_postcard' }, then: [
+      { run: 'calavero.laundry_auntie.deliver' },
+      { end: true },
+    ] },
+    { by: 'calavero.laundry_auntie', say: "You're Margo's! You've her walk. Suspicious." },
+    { by: 'calavero.laundry_auntie', say: "The dogs won't pass the tower, the barber's scissors have gone religious, and the postman hasn't been up since Friday. You didn't hear it from me." },
+  ],
+  'calavero.laundry_auntie.deliver': [
+    { take: 'calavero.auntie_postcard' },
+    { give: 'calavero.felt_mat' },
+    { set: 'calavero.postman_delivered' },
+    { noteDone: 'calavero.note.postcard' },
+    { run: 'calavero.laundry_auntie.oil_tip' },
+    { by: 'calavero.laundry_auntie', say: "Postman's knees gone again? Send it up the line, dear!" },
+    { sfx: 'basket_pulley' },
+    { anim: 'calavero.city.basket_pulley', play: 'basket_down', ticks: 40 },
+    { anim: 'calavero.city.basket_pulley', play: 'basket_up', ticks: 40 },
+    { by: 'calavero.laundry_auntie', say: "It's my sister. She's still right about everything. Here, have this old mat. It hushed my mangle for eleven years." },
+    { sfx: 'pickup' },
+    { by: 'calavero.laundry_auntie', say: 'And if you need anything oiled, ask the clockmaker.' },
+  ],
+  'calavero.laundry_auntie.oil_tip': [
+    { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [{ note: 'calavero.note.oil' }] },
+  ],
+
+  'calavero.rain_culvert.look': [
+    { say: 'A bronze rain culvert, bone dry and humming. Little rings of dust run along the lip. It sounds like a cello thinking.' },
+  ],
+  'calavero.basket_pulley.look': [
+    { say: "A basket on a wire. Half the town's news has come down in it." },
+  ],
+  'calavero.laundry_post.look': [
+    { say: 'The line is dead level. Everything on it leans east.' },
+  ],
+  'calavero.promenade_bench.look': [
+    { camera: [880, 1000], ticks: 60 },
+    { wait: 90 },
+    { say: 'The whole town, stacked like a dresser with every drawer open. The sea at the bottom.' },
+    { camera: null, ticks: 60 },
+  ],
+};

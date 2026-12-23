@@ -1,6 +1,172 @@
-export const entities = [];
+// R06 The Glass Conservatory, PZL-102 and P5. docs/ACT-1.md sections 4.6, 7 and 9.2.
+import { at, promptName, tile } from '../shared.js';
+
+export const entities = [
+  // The glass roof, over the solid iron frame of rows 8 to 10. `y` is its base.
+  { id: 'calavero.city.conservatory_dome', sprite: 'conservatory_dome', x: 240, y: 175, solid: false },
+  {
+    id: 'calavero.city.skylight_crank', name: 'Skylight crank', verb: 'Turn', sprite: 'skylight_crank',
+    ...at(11, 12), reach: [tile(11, 13)], solid: true, hitRect: [174, 180, 20, 28],
+    interact: 'calavero.skylight_crank.turn',
+    use: {
+      'terrace.pruning_shears': 'calavero.conservatory_vines.cut',
+      'calavero.oil_can': 'calavero.skylight_crank.oil',
+    },
+    useAny: 'calavero.skylight_crank.turn',
+  },
+  {
+    // Over the gear-box of the crank, so either part takes either item.
+    id: 'calavero.city.conservatory_vines', name: 'Rosemary vines', sprite: 'conservatory_vines',
+    ...at(11, 12), reach: [tile(12, 12)], solid: false, hitRect: [178, 195, 14, 12],
+    when: { not: { flag: 'calavero.conservatory_vines_cut' } },
+    interact: 'calavero.skylight_crank.turn',
+    use: {
+      'terrace.pruning_shears': 'calavero.conservatory_vines.cut',
+      'calavero.oil_can': 'calavero.skylight_crank.oil',
+    },
+    useAny: 'calavero.skylight_crank.turn',
+  },
+  {
+    id: 'calavero.city.p5_grate', name: 'Floor grate', sprite: 'p5_grate',
+    x: 304, y: 240, footprint: [288, 224, 32, 32], hitRect: [288, 224, 32, 32],
+    reach: [tile(18, 16), tile(19, 16), tile(17, 14)], solid: true,
+    interact: 'calavero.p5_grate.use', useAny: 'calavero.p5_grate.use',
+  },
+  {
+    id: 'calavero.city.lemon_tree', name: 'Lemon tree', sprite: 'lemon_tree',
+    ...at(13, 11), reach: [tile(13, 12)], solid: true, hitRect: [206, 160, 20, 32],
+    interact: 'calavero.lemon_tree.look', useAny: 'calavero.lemon_tree.look',
+  },
+  {
+    id: 'calavero.city.sea_walk_rail', name: 'Sea rail', sprite: 'sea_walk_rail',
+    ...at(4, 14), reach: [tile(5, 14)], solid: false, hitRect: [64, 220, 16, 24],
+    interact: 'calavero.sea_walk_rail.look', useAny: 'calavero.sea_walk_rail.look',
+  },
+  {
+    id: 'calavero.city.cat_white', sprite: 'cat_white', ...at(6, 10), solid: false,
+    routine: [
+      { wait: 280 }, { to: tile(6, 20), speed: 1 },
+      { wait: 240 }, { to: tile(15, 20), speed: 1 },
+      { wait: 300 }, { to: tile(25, 10), speed: 1 },
+      { wait: 260 }, { to: tile(6, 10), speed: 1 },
+    ],
+  },
+];
+
 export const triggers = [];
-export const npcs = {};
+
+export const npcs = {
+  'calavero.vera': {
+    room: 'calavero.city', name: 'The Botanist',
+    spriteStates: [
+      { when: { flag: 'calavero.p5_conservatory_open' }, name: 'Signora Vera' },
+      promptName('Botanist'),
+    ],
+    sprite: 'npc_vera', portrait: 'vera', voice: 'vera',
+    ...at(13, 14), facing: 'left', reach: [tile(13, 15), tile(13, 13), tile(12, 14), tile(14, 14)],
+    routine: [{ wait: 230 }, { face: 'down' }, { wait: 90 }, { face: 'left' }],
+    interact: 'calavero.vera.talk', useAny: 'calavero.vera.talk',
+  },
+};
+
 export const items = {};
-export const scripts = {};
 export const notes = {};
+
+export const scripts = {
+  'calavero.skylight_crank.turn': [
+    { if: { flag: 'calavero.p5_conservatory_open' }, then: [
+      { say: 'It turns with one finger now. Good machinery only ever wanted a little attention.' },
+      { end: true },
+    ] },
+    { if: { all: [{ flag: 'calavero.conservatory_vines_cut' }, { flag: 'calavero.crank_oiled' }] }, then: [
+      { run: 'calavero.skylight_crank.open' },
+      { end: true },
+    ] },
+    { note: 'calavero.note.skylight' },
+    { if: { not: { any: [{ flag: 'calavero.crank_oiled' }, { item: 'calavero.oil_can' }] } }, then: [
+      { note: 'calavero.note.oil' },
+    ] },
+    { if: { flag: 'calavero.conservatory_vines_cut' }, then: [
+      { say: 'The leaves are off. Now it is only rust, all the way through. This wants proper oil.' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.crank_oiled' }, then: [
+      { say: 'Beautifully oiled. Also still tied up in rosemary.' },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.oil_can' }, then: [
+      { say: 'Half jungle, half rust. I have shears for one and good oil for the other.' },
+    ], else: [
+      { say: 'Half jungle, half rust. I have shears for one and nothing slippery for the other.' },
+    ] },
+  ],
+  'calavero.conservatory_vines.cut': [
+    { if: { flag: 'calavero.conservatory_vines_cut' }, then: [
+      { say: 'No more rosemary to cut. The rust is a different conversation.' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.conservatory_vines_cut' },
+    { sfx: 'snip' },
+    { say: 'Down it comes. I smell like a roast.' },
+  ],
+  'calavero.skylight_crank.oil': [
+    { if: { flag: 'calavero.crank_oiled' }, then: [
+      { say: 'It has had its two drops. Any more and the lemons will taste of clock.' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.crank_oiled' },
+    { sfx: 'oil_squirt' },
+    { say: 'One drop, then a second for the century it missed.' },
+    { if: { flag: 'calavero.conservatory_vines_cut' }, then: [{ say: 'Now it only needs turning.' }] },
+  ],
+  'calavero.skylight_crank.open': [
+    { set: 'calavero.p5_conservatory_open' },
+    { noteDone: 'calavero.note.skylight' },
+    { sfx: 'dome_crank' },
+    { anim: 'calavero.city.conservatory_dome', play: 'dome_open', ticks: 60 },
+    { sfx: 'puzzle_solve' },
+    { by: 'calavero.vera', say: "Oh! Oh, that's the sky! I'd quite forgotten it was up there." },
+    { by: 'calavero.vera_named', say: "Vera. Signora Vera, if there's post. You've saved forty lemons and one old woman's temper." },
+    { by: 'calavero.vera_named', say: 'That grate behind you is unlocked now. Do bring a sweater, dear. The root cellar goes down rather further than the blueprint claims.' },
+    { run: 'calavero.act1.check' },
+  ],
+
+  'calavero.vera.talk': [
+    { if: { flag: 'calavero.p5_conservatory_open' }, then: [
+      { by: 'calavero.vera_named', say: 'They bloom by the moon, you know. Those marvelous columns of light under the tiles. Whoever built this was simply mad about citrus.' },
+      { end: true },
+    ] },
+    { note: 'calavero.note.skylight' },
+    { by: 'calavero.vera', say: "Don't step on the seedlings! Or the labels. I can regrow the seedlings." },
+    { by: 'calavero.vera', say: "The skylight's stuck. Rosemary in the gears, rust in the spindle, and my lemons sulking in the dark." },
+    { anim: 'cheryl', play: 'hands_on_hips', ticks: 30 },
+    { by: 'calavero.vera', say: 'You look like a person who owns shears.' },
+  ],
+
+  // P5 drops one way onto the mezzanine of U01, so it asks first.
+  'calavero.p5_grate.use': [
+    { if: { not: { flag: 'calavero.p5_conservatory_open' } }, then: [
+      { say: 'Glass, and a great deal of nothing under it. Then brass catwalks, glittering. That is not a root cellar.' },
+      { end: true },
+    ] },
+    { say: 'An iron ladder that stops halfway, then a short drop to a brass deck. I would not be coming back this way.' },
+    { choice: [
+      { text: '(Climb down)', then: [
+        { fade: 1, ticks: 16 },
+        { goto: 'selenostat.u01', spawn: 'from_p5' },
+        { fade: 0, ticks: 16 },
+      ] },
+      { text: '(Not yet)', cancel: true, then: [] },
+    ] },
+  ],
+
+  'calavero.lemon_tree.look': [
+    { say: 'In full bloom on the shady side only. Nobody told it about seasons.' },
+  ],
+  'calavero.sea_walk_rail.look': [
+    { camera: [192, 1000], ticks: 60 },
+    { wait: 90 },
+    { say: "Margo's terrace is just up there. Same sea, better lemons." },
+    { camera: null, ticks: 60 },
+  ],
+};
