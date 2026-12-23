@@ -8,7 +8,7 @@ Read this before your first change. [ARCHITECTURE.md](ARCHITECTURE.md) covers ho
 2. Keep to the files your task owns (see "File ownership" in ARCHITECTURE.md). If you need a change elsewhere, make it small and mention it in your report, or file an issue.
 3. Run `node --test` and make sure it passes, then commit on your branch. Write commit subjects in the imperative: "Add ferry landing room".
 4. Do **not** push, and do not merge to `main`. Report your branch name, commit SHA and summary; the orchestrator merges to `main` and pushes.
-5. Every push to `main` deploys to GitHub Pages, so `main` must always be playable. The workflow does not run the tests, so run them before merging.
+5. Every push to `main` deploys to GitHub Pages, so `main` must always be playable. The deployment workflow also runs the tests. Run them locally before merging.
 
 The git stash is shared by all worktrees. Commit work in progress to your branch instead of stashing it.
 
@@ -48,6 +48,11 @@ The whole team posts from the client's GitHub login, so the sign-off is the only
 - Keep filenames lowercase, and match their case exactly in imports. macOS forgives a mismatch; GitHub Pages does not.
 - Two-space indent, single quotes, semicolons, named exports. `camelCase` for functions, `UPPER_CASE` for constants, `kebab-case.js` for files.
 - Comment on why, or on a constraint the reader cannot see. Do not restate the code.
+
+### Game content
+
+- Use the [runtime ID convention](ARCHITECTURE.md#7-content-srcdata) for rooms, items, flags and references.
+- Use straight quotes and apostrophes, plain hyphens and three dots in every game string. The bitmap font accepts printable ASCII.
 
 ### Simulation and presentation stay apart
 

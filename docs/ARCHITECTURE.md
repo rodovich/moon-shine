@@ -70,6 +70,7 @@ One plain JSON object. No class instances, functions, `Map`, `Set`, `undefined` 
   inventory: ['harbor.rope'],
   equippedItem: null,      // the item selected to use on the world
   flags: {},               // 'harbor.metFerryman': true. Absent means false.
+  controls: {},            // sparse scalar overrides by control id
   notebook: [],            // [{ id, done }]
   npcStates: {},           // per-entity overrides: { room, x, y, facing, anim, hidden }
   cityPhase: 'normal',     // 'normal' | 'changed' | 'saved'
@@ -169,7 +170,19 @@ src/data/
     scripts.js
 ```
 
-Each builder owns whole zone folders. All ids are prefixed with their zone (`harbor.quay`, `harbor.rope`), and flags follow the same rule. The merge throws on a duplicate id.
+Each builder owns whole zone folders. Runtime IDs consist of the owning zone followed by one or more dot-separated lowercase snake_case segments. The merge throws on duplicate IDs. The examples below use a fictional zone.
+
+| Design reference | Runtime rule | Example |
+| --- | --- | --- |
+| Room `R00` | `<zone>.<lowercase room code>` | `terrace.r00` |
+| Room entity, trigger or door endpoint | `<room id>.<local slug>` | `terrace.r00.laundry_pulley` |
+| Item or flag | `<owning zone>.<design slug>` | `terrace.pruning_shears`, `terrace.pulley_freed` |
+| Script or notebook entry | `<owning zone>.<noun>.<action or topic>` | `terrace.laundry_pulley.pull`, `terrace.note.coldbox` |
+| Track `BGM_TERRACE` | `music.<lowercase slug without BGM_>` | `music.terrace` |
+
+Zone ownership is fixed by room: `terrace` owns R00, `calavero` owns R01-R08, and `selenostat` owns U01-U07. Items and flags keep the zone of their first authored source or setter wherever they are used. For a door opened from either side, the surface endpoint owns the shared latch flag, except P3, whose U04 deadbolt owns it. For example, P1 uses `calavero.p1_bakery_open` on both sides. Use the same fully qualified ID in definitions, scripts, saves and tests. Spawns are room-local snake_case keys. P0-P6 and PZL numbers are design labels. The puzzle spec uses short slugs as shorthand for these runtime IDs.
+
+`state.cityPhase` is the only source for phase gates and variants. Use `{ phase: 'changed' }` and `{ phase: 'saved' }` for the transformation and epilogue.
 
 ### Rooms
 
@@ -207,6 +220,8 @@ export default {
 - `when` hides an entity or trigger. A door with a false `when` still exists, and runs its `blocked` script when tried.
 - `oneWay: true` states that the missing way back is intended. The validator requires every other door to have a return.
 - A phase swap must never leave Cheryl inside something solid. Do it behind a fade, and move her to a spawn.
+- For an interior release, put the latch entity on the accessible side of the lock. Its script sets the shared flag and leaves the actor at the latch. Both door endpoints read that same flag. Validate actual spawn-to-latch and latch-to-exit paths in addition to checking return IDs.
+- `reach` is an array of walkable foot positions `[x, y]`. For an explicit reach point, the keyboard prompt accepts Cheryl within 8 px of it and facing the target. A pointer path ends at the point and faces the target before dispatch. Resolve item-use and plain interaction on the same target for both input modes.
 
 ### Conditions
 
@@ -239,11 +254,12 @@ Dialog, object descriptions, item use and cutscenes are all **scripts**: arrays 
 | `choice` | Options, each with `text`, optional `when`, and `then` |
 | `if`, `then`, `else` | Branch on a condition |
 | `set`, `unset` | Change a flag |
+| `writeControls` | Atomically write a list of scalar control updates |
 | `give`, `take` | Change the inventory |
 | `note`, `noteDone` | Add or tick off a notebook entry |
 | `walk`, `to` | Move an actor to `[x, y]`; waits unless `async: true` |
 | `face`, `dir` | Turn an actor |
-| `anim`, `play` | Play a sprite animation |
+| `anim`, `play` | Play a named sprite animation on an actor or room prop |
 | `npc`, `patch` | Merge into `npcStates` |
 | `camera` | Pan to `[x, y]` over `ticks`, or `null` to return to Cheryl |
 | `wait`, `fade`, `shake`, `wrongness` | Timing and screen effects |
@@ -256,7 +272,15 @@ Dialog, object descriptions, item use and cutscenes are all **scripts**: arrays 
 - Cheryl has no spoken lines with other characters. Her choices are gestures or intentions in brackets. Narration without `by` is in her voice.
 - The interpreter keeps its position in `state.script` as a stack of `{ id, at }` frames, where `at` is a path of keys into the script (`[2, 'choice', 0, 'then', 1]`). It must stay plain JSON. Typewriter progress and choice cursor live there too.
 - `walk` in a cutscene has a time limit, after which it places the actor at the destination. A cutscene must never hang.
+- Cutscene art can use a named frame sequence activated by `anim` and rendered from the current script state and tick. An inset is a frame sequence drawn above world effects. Keep persistent appearance changes in flags or phase variants.
 - Give items and set flags **before** a long run of dialog, not after.
+- A successful item use clears the equipped selection before the next world input, even if the item stays in the bag. Failed use leaves the puzzle state unchanged except where the script explicitly applies an effect. Taking an item always clears its equipped selection. Pickups and trades must remember completion after the reward has been spent.
+
+### Puzzle controls
+
+Use entity interactions and ordinary choices for dials, mirrors, baffles and valves. The renderer selects sprites and readouts from state, and the simulation handles the same choice for a keyboard confirm or tap.
+
+Declare each control with a qualified ID, default and domain (an enumerated list of strings or an inclusive integer range). The condition `{ control: id, equals: value }` reads the current value, including the default when no override exists. A `writeControls` step takes entries of the form `{ id, value }` for a literal or `{ id, delta }` for an integer change. Evaluate all entries against the old values and commit together. A value outside its domain rejects the entire write and runs the step's optional `else` steps. Validate IDs, literals, update forms and uniqueness within a write when loading content. Render visible values and lock labels from these same control values and completion predicates. Code for these operations belongs in the interpreter and tests, shared across mechanisms.
 
 ### Items
 
@@ -310,7 +334,7 @@ Only `gfx/surface.js` creates canvases. Node scripts call `setCanvasFactory(crea
 
 ### Text and UI
 
-- `font.js` has a proportional 5x7 ASCII font: `drawText(ctx, text, x, y, color, spacing)` and `measureText(text, spacing)`. Use plain quotes, `...` and `-`. Any character outside ASCII shows as `?`, so the validator should reject it in content.
+- `font.js` has a proportional 5x7 ASCII font. Validate printable ASCII in every bitmap-rendered string, including dialogue, choices, notebook text, signs and credits. Use straight quotes and apostrophes, hyphens, three dots, and `34 DEG SW` for the declination. Split lines before passing them to the font.
 - The dialog box shows three lines beside a portrait, with the speaker's label above. Wrap whole words before the typewriter starts so they do not jump lines.
 - The first confirm completes the line and the second advances it.
 

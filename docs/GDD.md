@@ -2,7 +2,7 @@
 
 > **Working Title:** *Moonshine* (Subtitle / Tagline: *"A Coastal Mystery of Tides, Brass, and Quiet Competence"*)
 > **Genre:** SNES-Style 2.5D Top-Down Narrative Puzzle-Adventure
-> **Platform:** Modern Web Browser (HTML5 Canvas / WebAudio / Keyboard & Gamepad / Touch-Friendly)
+> **Platform:** Modern Web Browser (HTML5 Canvas / WebAudio / Keyboard / Mouse / Touch)
 > **Virtual Resolution:** `384×216` (16:9 widescreen integer-scalable pixel art, `16×16` tile grid)
 > **Target Playtime:** 2.5–4 hours (complete 4-Act arc, zero combat, zero filler, zero softlocks)
 
@@ -50,7 +50,7 @@ DISCOVER hidden passages, cross-layer payoffs & dramatic world state shifts
 - **Base Tile Size:** `16×16` px.
 - **2.5D Oblique Top-Down Projection (SNES RPG Standard):**
   - Walls show a vertical front face (`24–32 px` high) plus a walkable/cap top face, giving immediate architectural volume and clear stair elevation.
-  - **Y-Sorted Entity Rendering:** Cheryl (`16×24` sprite, `12×8` ground footprint hitbox), NPCs, potted fig trees, laundry posts, and brass machinery depth-sort cleanly by base Y coordinate, allowing Cheryl to walk *behind* awnings, balustrades, pendulum arches, and doorways.
+  - **Y-Sorted Entity Rendering:** Cheryl (`16×24` sprite, `8×8` ground footprint hitbox), NPCs, potted fig trees, laundry posts, and brass machinery depth-sort cleanly by base Y coordinate, allowing Cheryl to walk *behind* awnings, balustrades, pendulum arches, and doorways.
   - **Smooth Camera Follow:** Rooms span `28×20` to `38×26` tiles (`448×320` to `608×416` px), giving gentle camera scrolling clamped to room edges without bloated empty walks.
   - **Layer Stack (Back to Front):**
     1. Parallax Backdrop (distant bay horizon / subterranean abyss)
@@ -146,7 +146,7 @@ In **1898**, a harbor warehouse fire destroyed the Commission's surface records,
 ### 3.4 What Is Wrong Now & Oblivious Symptoms
 After a century without maintenance, three faults have compounded into **Resonant Drift**:
 - **Optical Obstruction:** A café shade-awning over Mosaic Plaza, salt crust, and a bumped belfry mirror have blinded the optical comparators. The Selenostat thinks the Moon is in the wrong quadrant.
-- **Counterweight & Sluice Seizure:** A missing 1 kg brass trim-weight (now sitting on an olive-seller's market scale!) and barnacle-jammed intake gears have thrown the counter-tide pistons **in phase** with the ocean—*amplifying* stress on the hollow arch instead of canceling it.
+- **Counterweight & Sluice Seizure:** A missing 1 kg brass trim-weight with a steel calibration insert (now sitting on an olive-seller's market scale!) and barnacle-jammed intake gears have thrown the counter-tide pistons **in phase** with the ocean—*amplifying* stress on the hollow arch instead of canceling it.
 - **Impending Catastrophe:** Tonight's **Perigee King Tide** will push the out-of-phase resonance past structural failure, collapsing Calavero into the bay.
 
 Meanwhile, locals notice bizarre, concrete symptoms and rationalize every single one:
@@ -186,62 +186,40 @@ Meanwhile, locals notice bizarre, concrete symptoms and rationalize every single
 
 | Passage | Endpoints | Direction | Unlock Condition | Great City Change Status | Design / Narrative Purpose |
 |---|---|---|---|---|---|
-| **`P0`** *(Non-walkable)* | `R00` Cold-Box → `U01` Manifold | One-Way Tube | Act 0 Climax | Stays pressurized until Act 3 Finale | Swallows Aunt Margo's 1974 Moonshine in Act 0; returns it chilled in Epilogue! |
-| **`P1`** | `R02` Bakery Cellar ↔ `U01` Relay Hall | **Bidirectional** | Tommaso's Cellar Key (`PZL-101`) *OR* pushed open from inside `U01` via crash-bar latch | **REMAINS OPEN** | Primary central town-to-underground hub; guarantees escape from any one-way drop |
+| **`P0`** *(Non-walkable)* | `R00` Cold-Box and `U01` Manifold | Reversible dispatch tube | Act 0 Climax | Stays pressurized until Act 3 Finale | Draws the bottle down in Act 0. Restored pressure drives the carrier back up in the epilogue. |
+| **`P1`** | `R02` Bakery Cellar ↔ `U01` Relay Hall | **Bidirectional** | Tommaso's Cellar Key (`PZL-101`) *OR* pushed open from inside `U01` via crash-bar latch | Retains latch state | Primary central town-to-underground hub; guarantees escape from any one-way drop |
 | **`P2`** | `R04` Bell-Tower Base → `U02` Dampener Gallery | **ONE-WAY** *(Surface → Underground)* | Clear terriers & help Nina (`PZL-103`) | **REMAINS OPEN** *(still one-way)* | Steep tallow-greased brass weight chute; drops Cheryl behind `U02`'s locked bulkhead so she can unlatch `U02`↔`U01` & reach `U04` |
-| **`P3`** | `U04` Control Shaft ↔ `R05` Clockmaker's Lane | **Bidirectional** | Unbolt deadbolt from *inside* `U04` (`PZL-203`) | **REMAINS OPEN** | Classic Metroidvania shortcut linking deep underground to western surface town & Aldo's shop |
+| **`P3`** | `U04` Control Shaft ↔ `R05` Clockmaker's Lane | **Bidirectional** | Unbolt deadbolt from *inside* `U04` (`PZL-203`) | Retains latch state | Shortcut linking deep underground to western surface town and Aldo's shop |
 | **`P4`** | `R03` Mosaic Plinth ↔ `U03` Prism Vault | **Bidirectional** | **Auto-opens** during Great City Change | **NEWLY OPENED** | Fast Act 3 vertical shortcut directly between the elevated Mosaic Plaza and Optical Prism Vault |
 | **`P5`** | `R06` Conservatory Grate → `U01` Upper Mezzanine | **ONE-WAY** *(Surface → Underground)* | Prune & oil Conservatory crank (`PZL-102`) | **SEALED SHUT** *(vacuum lockdown)* | Drops Cheryl onto `U01`'s isolated Mezzanine to grab `telemetry_card` (prerequisite for Act 2 Climax) & kick down the permanent interior ladder |
 | **`P6`** | `R08` Exposed Sea-Bed ↔ `U05` Intake Siphon | **Bidirectional** | **Auto-opens** when harbor drains during Great City Change | **NEWLY OPENED** | Dramatic Act 3 entrance through the newly uncovered submarine sluice arch into `U05` & `U06` |
 
-### 4.3 World Connectivity Graphs
+### 4.3 Traversable Edges
 
-#### Pre-Change Topology (Acts 1 & 2)
-```
-SURFACE (CALAVERO)                                      UNDERGROUND (SELENOSTAT)
-                                                        
-        [R00 No.4 Terrace] ──(P0 tube)──────────────────────────────┐
-                │ (gate opens post-Act 0)                           ▼
-        [R01 Upper Terraces] ─────────────────┐         [U01 Relay Hall] ◄──(P5 1-WAY)── [R06]
-          │           │                       │           ▲    │    ▲
-          │           ▼                       ▼           │    │    │ (bulkhead opened from U02)
-   [R06 Conservatory]─┼─►[R02 Market Sq]──[R04 Tower]     │    │  [U02 Dampeners] ◄──(P2 1-WAY)── [R04]
-          │           │    │   │   ▲          │           │    │         │
-          │    (P1)───┼────┘   │   │          ▼           │    ▼         ▼
-          ▼    ◄──────┼───────►│   └──────[R03 Plaza]     │  [U03 Vault]─┼─►[U04 Control Shaft]
-   [R05 Clockmaker]◄──┘        │              │           │    (U04 unlatches U03 & P3!)
-          │     ▲              │ (East        │ (South    │                    │
-          │     │(P3 shortcut) │  Bridge)     │  Steps)   └────(P1 bi-dir)─────┘ (P3 bi-dir to R05)
-          ▼     └──────────────┼──────────────┼───────────► (to U04)
-   [R07 Harbor Quay] ◄─────────┴──────────────┘
-          ╳ (R08 Submerged / Blocked)                     (U05 Flooded; U06 & U07 Locked)
-```
+Every edge in the table is bidirectional unless marked with an arrow. A room code may include a subarea. P0 carries the bottle only.
 
-#### Post-Change Topology (Act 3 — Fully Strongly Connected!)
-```
-SURFACE (TRANSFORMED CALAVERO)                          UNDERGROUND (DRY-DOCK MODE)
+| Edge | Normal | Changed |
+|---|---|---|
+| R00-R01 | After the terrace gate opens | Open |
+| R01-R02, R01-R04, R01-R05, R01-R06, R02-R03, R02-R04, R02-R05, R02-R06, R03-R04, R05-R06, R05-R07 | Open | Open |
+| R02-R07 East Footbridge, R03-R07 South Steps | Open | Blocked in both directions |
+| R07-R08 | Submerged | Open |
+| P1, R02-U01 main floor | Cellar key or U01 crash bar | Same latch, retains progress |
+| P2, R04 vestibule -> U02 east alcove | After Nina opens the vestibule | Same latch, retains progress |
+| P3, U04-R05 | U04 deadbolt | Open after deadbolt is released |
+| P4, R03-U03 | Shut | Open |
+| P5, R06 -> U01 mezzanine | Conservatory crank and Vera's grate | Sealed |
+| P6, R08-U05 | Submerged | Open |
+| U01 mezzanine-U01 main floor | Ladder release at P5 landing | Ladder stays down |
+| U02 east alcove-U02 gallery, U01-U02 gallery | U02 east alcove bulkhead lever | Open |
+| U02 gallery-U04 | Bulkhead open and M3 content available | Open |
+| U01-U03 | Manual wheel on U01 side | Same latch, retains progress |
+| U04-U03 | Manual hatch on U04 side | Same latch, retains progress |
+| U04-U05 | Shut | Open |
+| U05-U06 | Shut | After the intake gear is freed |
+| U03-U07 | Shut | After all three master alignments lock |
 
-        [R00 No.4 Terrace]
-                │
-        [R01 Upper Terraces] ─────────────────┐
-          │           │                       ▼
-   [R06 Conservatory]─┼─►[R02 Market Sq]──[R04 Tower (Belfry OPEN!)]
-   (P5 SEALED ╳)      │    │   ╳ (Bridge      │          │
-          │           │  (P1)   BLOCKED)      ▼       (P2 1-WAY)
-          ▼           │    │             [R03 Plaza]     │
-   [R05 Clockmaker]◄──┘    │             (Plinth UP!     ▼
-          │     ▲          │              Steps ╳)    [U02 Dampeners]
-          │     │          ▼                │            ▲    │
-          │     │       [U01 Relay]◄────────┼────────────┘    │
-          │     │          │                ▼ (P4 NEW!)       ▼
-          │     │          ▼             [U03 Vault]◄───►[U04 Control]◄──(P3)──► [R05]
-          │     │      (Iris Door)          │                 │
-          ▼     └───────────────────────────┼─────────────────┼──────────────┐
-   [R07 Harbor Quay]                        ▼                 ▼              │
-          │ (NEW!)                     [U07 CORE]◄──────►[U06 Arch Vault]    │
-          ▼                                                   ▲              │
-   [R08 Exposed Sea-Bed] ◄───────(P6 NEW! bi-dir)───────►[U05 Siphon]◄───────┘
-```
+The terriers gate the tower vestibule only. Surface through routes and exit spawns always remain clear. When Cheryl saves Calavero, the finale script takes her directly to a safe R02 spawn behind a fade. The curtain call keeps R02-R01-R00 and the other original surface streets available. The restored harbor covers R08 and surface service entrances close for the epilogue.
 
 ---
 
@@ -263,7 +241,7 @@ SURFACE (TRANSFORMED CALAVERO)                          UNDERGROUND (DRY-DOCK MO
   - **Thread 1A (Market & Bakery):** Trade favors across the Widow (`R01`), Damp Fisherman (`R07`), Argumentative Olive-Seller (`R02`), and **Tommaso** (`R02`) to earn the **Bakery Cellar Key** (`P1`) and keep the mysteriously magnetic **1866 Meridian Brass Weight**.
   - **Thread 1B (Conservatory):** Help **Signora Vera** (`R06`) prune and oil her jammed skylight crank (borrowing **Aldo's** oil can from `R05`) to unlock **One-Way Passage `P5`** onto `U01`'s Upper Mezzanine.
   - **Thread 1C (Bell-Tower Alley):** Deliver a postcard for the Stiff-Necked Postman (`R02`) → earn a damp-proof felt mat from the Laundry-Auntie (`R01`) to quiet the humming flagstone for the Dog-Walker → trade the Magnetic Barber's copper coil (`R05`) to **Nina** (`R04`) to open the Bell-Tower base & **One-Way Passage `P2`** into `U02`.
-- **The First Descent:** Whichever passage (`P1`, `P5`, or `P2`) Cheryl enters first, the sudden sensory snap—from warm sunlit terracotta and mandolin music to cold basalt, glowing cyan beams, ticking 7/8 clockwork, and seeing Aunt Margo's trapped bottle inside `U01`'s glass manifold—delivers the game's signature *"Whoa!"* moment.
+- **The First Descent:** Whichever passage (`P1`, `P5`, or `P2`) Cheryl enters first, the sudden sensory snap—from warm sunlit terracotta and mandolin music to cold basalt, glowing cyan beams, ticking 7/8 clockwork, and later seeing Aunt Margo's trapped bottle inside `U01`'s glass manifold—delivers the game's signature *"Whoa!"* moment.
 
 ### Act 2 — Deep Underground, Back-and-Forth & The Great City Change: *"Unplugging the Mediterranean"* (Milestone 3)
 - **Locations:** Interweaving Surface (`R01`–`R07`) ↔ Deep Underground (`U01`–`U04`).
@@ -278,8 +256,9 @@ SURFACE (TRANSFORMED CALAVERO)                          UNDERGROUND (DRY-DOCK MO
   - The central **Mosaic Plaza** rises 3 feet on a hydraulic plinth (opening `P4`, cracking the South Steps).
   - The **Bell-Tower Oculus Shutter** grinds open; `P5` Conservatory Grate vacuum-seals shut.
   - Cold subterranean mist billows from every street grate, turning the sunlit coastal afternoon into an eerie copper-violet dusk while the town music shifts into a haunting minor-key dirge.
+  - The sequence starts underground with the pressure surge. The first return to any surface room completes the reveal with a harbor vista insert, then returns the camera to a clear arrival spawn.
   - Inspector Bellini ropes off the East Footbridge (`R02`↔`R07`) and blames Cheryl for *"tampering with civic masonry."* Locals react with absurd panic and misplaced theories.
-  - Cheryl stares out over the tilted, mud-stranded fishing boats and whispers to herself: *"Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean."*
+  - Cheryl stares out over the tilted, mud-stranded fishing boats and thinks: *"Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean."*
 
 ### Act 3 — Endgame, Saving Calavero & Unexpected Resolution: *"Last Call at High Tide"* (Milestone 4)
 - **Locations:** All 16 rooms (including newly exposed **`R08` Sea-Bed**, **`U05` Tidal Intake**, **`U06` Limestone Arch Vault**, and **`U07` Selenostat Core**).
@@ -290,7 +269,7 @@ SURFACE (TRANSFORMED CALAVERO)                          UNDERGROUND (DRY-DOCK MO
 - **Climax (`U07` — The Selenostat Core, `PZL-304`):**
   The grand bronze Iris Door opens into the spherical Core as the King Tide roars outside. Beneath the converging triple moonlight beams, Cheryl aligns the three concentric Vernier phase rings to match the live lunar readout and pulls the **Master Phase-Lock Lever**.
   - The 40-foot Foucault-Tidal Pendulum snaps into silent, majestic orbit.
-  - Across Calavero, the harbor gently refills, the Mosaic Plinth settles flush into the stone, and the copper fog parts into a crisp, star-filled silver moonlit night.
+  - Across Calavero, the harbor gently refills, the Mosaic Plinth settles flush into the stone, and the copper fog parts into a crisp, star-filled silver moonlit night. The King Tide is staged by the finale. Exploration and retries have no countdown.
 - **Oblivious Aftermath & The Act 0 Twist Payoff:**
   - Cheryl rides the quiet maintenance lift up into a peacefully chattering nighttime Calavero (playable curtain-call stroll through `R02` → `R01` → `R00`).
   - Nobody has any idea she just saved their lives! Inspector Bellini boasts to the gazette about *"routine municipal tide-flushing"*; Tommaso credits Cheryl's *"calming aura"* for fixing his sourdough; Nina whispers that *"the mechanical whale went back to sleep"*; the Sunburnt Tourist calls it *"the best municipal dinner-theater in Europe."*
@@ -304,20 +283,22 @@ SURFACE (TRANSFORMED CALAVERO)                          UNDERGROUND (DRY-DOCK MO
 
 ## 6. Milestone Breakdown (Iterative Shippable Roadmap)
 
+The [Act 0 build sheet](ACT-0.md) defines the Milestone 1 room, interactions and cutscene.
+
 Every milestone delivers a **complete, polished, playable, deployable build** on the web with clear boundaries for engineering, art, and QA.
 
 | Milestone | Scope & Playable Experience | Rooms Built | Puzzles & Systems Shipped | Quality Bar / Exit Criteria |
 |---|---|---|---|---|
-| **Milestone 1 — Vertical Slice (Act 0)** | Complete playable **No. 4 Terrace** opening from title screen through the Cold-Box drop & gate reveal, ending on a polished *"To Be Continued in Calavero..."* teaser card (removed in M2). | `R00` (1 room) | Core `384×216` 2.5D engine, Y-sorting, smooth camera, tile collisions, Interact/Examine/Inventory/Notebook UI, SPC700 WebAudio synth (`BGM_TERRACE`), `PZL-001` to `PZL-003`, Act 0 tremor cutscene & shader/particle fx. | Plays smoothly at 60fps in desktop & mobile browsers; full keyboard/gamepad/click support; zero console errors; passes automated Act 0 walkthrough test. |
-| **Milestone 2 — Surface City & First Descent (Act 1)** | Full sunlit **Calavero** surface exploration (`R01`–`R07`), full cast of 5 named + 12 unnamed NPCs, all three nonlinear Act 1 threads, and the dramatic **First Descent** into `U01` & `U02` via `P1`, `P2`, or `P5`. | `R00`–`R07`, `U01`, `U02` (10 rooms) | Multi-room transitions & persistent world state, save/load (`localStorage`), full dialog system (silent Cheryl reactions), `BGM_CALAVERO`, `BGM_HARBOR`, `BGM_SELENOSTAT`, `PZL-101` to `PZL-103`, Passages `P1`, `P2` (1-way), `P5` (1-way). | All 3 Act 1 threads completable in any order; entering `U01` via `P5` or `U02` via `P2` before `P1` verified softlock-free via automated tests. |
-| **Milestone 3 — Deep Underground & The Great City Change (Act 2)** | Complete Act 2 back-and-forth exploration across `U01`–`U04`, Municipal Archive, Harbor Capstan, Awning showdown with Inspector Bellini, and the **Great City Change** world-overhaul event! | Adds `U03`, `U04`, `R08` (previewed) (13 rooms + full Post-Change palette/map variants for `R00`–`R07`) | Dynamic world-state layer swap (`city_changed`), Post-Change minor-key music variants, copper-dusk mist shader, route blocking (`R02`↔`R07`, `R03`↔`R07`, `P5` seal) & route opening (`P3`, `P4`, `P6` preview), `PZL-201` to `PZL-204`, Post-Change NPC dialog set. | Triggering the Great City Change transforms every surface room cleanly with zero visual glitches; post-Change topology reachability verified 100% connected. |
-| **Milestone 4 — Endgame, Finale & Polish (Act 3)** | Complete game from Start to Credits! Exposed Sea-Bed (`R08`), Tidal Intake (`U05`), Limestone Arch Vault (`U06`), Selenostat Core (`U07`), Epilogue curtain-call, and Aunt Margo's Moonshine payoff. | Adds `R08`, `U05`, `U06`, `U07` (All **16 rooms**) | `BGM_SEABED`, `BGM_DEEP_ARCH`, `BGM_CORE`, `BGM_MOONLIT_FINALE`, `PZL-301` to `PZL-304`, Phase-Lock climax sequence, Post-Ending NPC dialog & Epilogue stroll, Credits & Play-Again / Chapter Select. | Full end-to-end automated QA walkthrough (Start → Credits) passes; zero softlocks across all permutation tests; accessibility visual cues verified with audio muted. |
+| **Milestone 1 — Vertical Slice (Act 0)** | Complete playable **No. 4 Terrace** opening from title screen through the Cold-Box drop & gate reveal, ending on a polished *"To Be Continued in Calavero..."* teaser card (removed in M2). | `R00` (1 room) | Core `384×216` 2.5D engine, Y-sorting, smooth camera, tile collisions, Interact/Examine/Inventory/Notebook UI, SPC700 WebAudio synth (`BGM_TERRACE`), `PZL-001` to `PZL-003`, Act 0 tremor cutscene & pixel overlays and particles. | Plays smoothly at 60fps in desktop & mobile browsers; full keyboard and click/tap support; zero console errors; passes automated Act 0 walkthrough test. |
+| **Milestone 2 — Surface City & First Descent (Act 1)** | Full sunlit **Calavero** surface exploration (`R01`–`R07`), surface cast and available Act 1 interactions, all three nonlinear Act 1 threads, and the dramatic **First Descent** into `U01` & `U02` via `P1`, `P2`, or `P5`. | `R00`–`R07`, `U01`, `U02` (10 rooms) | Multi-room transitions & persistent world state, save/load (`localStorage`), full dialog system (silent Cheryl reactions), `BGM_CALAVERO`, `BGM_HARBOR`, `BGM_SELENOSTAT`, `PZL-101` to `PZL-103`, Passages `P1`, `P2` (1-way), `P5` (1-way). | All 3 Act 1 threads completable in any order; entering `U01` via `P5` or `U02` via `P2` before `P1` verified softlock-free via automated tests. |
+| **Milestone 3 — Deep Underground & The Great City Change (Act 2)** | Complete Act 2 back-and-forth exploration across `U01`–`U04`, Municipal Archive, Harbor Capstan, Awning showdown with Inspector Bellini, and the **Great City Change** world-overhaul event! | Adds `U03`, `U04`, `R08` (previewed) (12 playable rooms + full Post-Change palette/map variants for `R00`–`R07`) | Dynamic world-state layer swap (`cityPhase: changed`), Post-Change minor-key music variants, copper-dusk mist overlay, route blocking (`R02`↔`R07`, `R03`↔`R07`, `P5` seal) & route opening (`P3`, `P4`, `P6` preview), `PZL-201` to `PZL-204`, Post-Change NPC dialog set. | Triggering the Great City Change transforms every surface room cleanly with zero visual glitches; post-Change surface detours and open underground exits verified in the M3 slice. |
+| **Milestone 4 — Endgame, Finale & Polish (Act 3)** | Complete game from Start to Credits! Exposed Sea-Bed (`R08`), Tidal Intake (`U05`), Limestone Arch Vault (`U06`), Selenostat Core (`U07`), Epilogue curtain-call, and Aunt Margo's Moonshine payoff. | Makes `R08` playable and adds `U05`, `U06`, `U07` (All **16 rooms**) | `BGM_SEABED`, `BGM_DEEP_ARCH`, `BGM_CORE`, `BGM_MOONLIT_FINALE`, `PZL-301` to `PZL-304`, Phase-Lock climax sequence, Post-Ending NPC dialog & Epilogue stroll, Credits & Play-Again / Chapter Select. | Full end-to-end automated QA walkthrough (Start → Credits) passes; zero softlocks across all permutation tests; accessibility visual cues verified with audio muted. |
 
 ---
 
 ## 7. Engineering & UX Quick-Reference Contracts
 
-- **Controls:** `WASD` / Arrow Keys / D-Pad to move (8-directional with smooth corner nudging on `16×16` tiles); `Space`/`E`/`Enter`/`A` to Interact/Examine/Talk; `I`/`Tab`/`X` to open Satchel/Inventory; `N`/`J`/`Y` to open Cheryl's Field Notebook; `Esc` for Pause/Save/Settings. Optional click-to-walk / tap-to-interact support for web accessibility.
-- **Interaction Paradigm:** Context-sensitive single-button prompt (`[E] Examine`, `[E] Talk`, `[E] Pull`, `[E] Use <Equipped Item>`) shown cleanly above Cheryl's head or in the bottom corner—never forcing pixel-hunting.
-- **Cheryl's Field Notebook:** Automatically records (1) **Active Leads** (non-hand-holdy observations in Cheryl's voice), (2) **Sketches & Diagrams** (the 1866 Selenostat Map, the Post-Change Harmonic Chord rings, the 40/40/40 Bar Pillar Schematic), and (3) **Dr. Helena Vane's Collected Logs**.
-- **Save System:** Instant auto-save on every room transition and puzzle flag change + 3 manual save slots stored in `localStorage` as clean, versioned JSON snapshots of `{ currentRoom, playerPos, inventory[], flags{}, notebookEntries[], act }`.
+- **Controls:** Arrows or WASD to move, Z to interact or confirm, and X for inventory. Click or tap routes to ground, entities and doors through pathfinding. Notebook and other secondary controls follow [Architecture](ARCHITECTURE.md#6-input-engineinputjs).
+- **Interaction Paradigm:** Context-sensitive prompts identify the target and action. Equipped items use the same interaction input.
+- **Cheryl's Field Notebook:** Automatically records active leads, sketches and diagrams, and Dr. Helena Vane's collected logs.
+- **Save System:** Follow the versioned GameState and single autosave contract in [Architecture](ARCHITECTURE.md#3-gamestate-enginestatejs).

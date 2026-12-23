@@ -4,6 +4,8 @@
 
 ---
 
+Cheryl is the sole playable character. Nina and Vera recognize individual mechanisms and Bellini recognizes a maintenance exemption. Their local knowledge stops short of the hidden history, the collapse risk, and Cheryl's role in preventing it. Convert player-facing excerpts to the [bitmap font's printable ASCII](ARCHITECTURE.md#text-and-ui) as they are authored.
+
 ## 1. Protagonist: CHERYL (Age 58)
 
 ### 1.1 Overview & Subtle Backstory
@@ -47,7 +49,7 @@ We never hand the player a biography screen. Instead, Cheryl's past leaks out th
 7. **Magnetic Barber's Shaking Scissors (`R05`):**
    > *"Every pair of shears on the counter is pointing east with religious conviction. Good thing I wasn't planning on a trim."*
 8. **Aldo's Wall of Clocks (`R05`):**
-   > *"Forty-two meticulously maintained timepieces, all agreeing it is 3:14 when my wristwatch insists it's 3:18. Either every mainspring in the room went on strike together, or gravity is having a mood."*
+   > *"Forty-two meticulously maintained timepieces, all agreeing it is 3:14 when my wristwatch reads 3:18:12. Either every mainspring in the room went on strike together, or gravity is having a mood."*
 9. **Iron Tide-Pier Capstan (`R07`):**
    > *"Painted charming harbor-blue over three inches of marine-grade cast bronze. Nobody builds a mooring cleat with a vernier clutch unless they're parking a submarine—or a peninsula."*
 10. **Pneumatic Dispatch Manifold — Hatch #0 (`U01`):**
@@ -231,9 +233,9 @@ Internal monologues appear **sparingly**—only at major emotional or comedic tu
 >
 > *[CHERYL gives a single, calm, grounded nod.]*
 >
-> **INSPECTOR BELLINI:** *(clears throat loudly, turns 90 degrees to stare intently at a fog-shrouded lamppost, and opens his fingers—CLANG!—dropping the Municipal Tuning Spanner directly onto the cobblestones beside Cheryl's boots)* "My goodness! What a remarkably interesting lamppost! I shall examine it closely for the next forty-five seconds! If anyone were to pick up a stray municipal spanner behind my back, I certainly wouldn't see a thing!"
+> **INSPECTOR BELLINI:** *(clears throat loudly, turns 90 degrees to stare intently at a fog-shrouded lamppost, and opens his fingers—CLANG!—dropping the Municipal Tuning Spanner directly onto the cobblestones beside Cheryl's boots)* "My goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it! If anyone were to pick up a stray municipal spanner behind my back, I certainly wouldn't see a thing!"
 
 ### Snippet 5 — The Blissfully Oblivious Epilogue (`R02` → `R00`, Post-Ending)
 > **SUNBURNT TOURIST:** "Excuse me, ma'am—weren't you at the plaza earlier? Did you SEE that?! The fog vanished, the tiles sank right back flush, AND they refilled the entire ocean right on schedule! Best municipal dinner-theater in Europe! I'm leaving five stars!"
 >
-> *[CHERYL pauses, glances across the peaceful moonlit square where Inspector Bellini is proudly straightening his tie, Tommaso is humming over fresh bread, and Nina is giving her a secret two-finger salute from the steps. Cheryl smiles quietly and walks up the hill toward No. 4 Terrace.]*
+> *[CHERYL pauses, glances across the peaceful moonlit square where Inspector Bellini is proudly straightening his tie and Tommaso is humming over fresh bread. Nina gives Cheryl a two-finger salute if she takes the optional tower detour. Cheryl smiles quietly and walks up the hill toward No. 4 Terrace.]*
