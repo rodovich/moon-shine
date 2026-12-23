@@ -159,6 +159,13 @@ export const npcs = {
 
 export const items = {};
 
+/** His first words to her after the Change, whether she talks to him or leads with the stamp. */
+const outrage = [
+  { set: 'calavero.bellini_blamed_her' },
+  { by: 'calavero.bellini_named', say: 'YOU! Twelve feet of harbor, gone! My plaza, on a pedestal! I turn my back for one coffee!' },
+  { anim: 'cheryl', play: 'hands_on_hips', ticks: 30 },
+];
+
 export const scripts = {
   'calavero.bellini.talk': [
     afterSaved(
@@ -244,8 +251,12 @@ export const scripts = {
       { run: 'calavero.bellini.lamppost' },
       { end: true, success: false },
     ] },
-    { set: 'calavero.bellini_blamed_her' },
-    { by: 'calavero.bellini_named', say: 'Aha! The zoning menace returns! I confiscated this heavy bronze spanner right off the cistern grate, and I am NOT releasing municipal evidence!' },
+    { if: { flag: 'calavero.bellini_blamed_her' }, then: [
+      { by: 'calavero.bellini_named', say: 'Aha! The zoning menace returns! I confiscated this heavy bronze spanner right off the cistern grate, and I am NOT releasing municipal evidence!' },
+    ], else: [
+      ...outrage,
+      { by: 'calavero.bellini_named', say: 'This is tampering with civic masonry, madam! I have a bronze spanner off the cistern grate, and I am NOT releasing municipal evidence!' },
+    ] },
     { anim: 'cheryl', play: 'hold_up', ticks: 36 },
     { by: 'calavero.bellini_named', say: "...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...Ah. That is only how they wrote 'routine drain clearance' in 1866." },
     { by: 'calavero.bellini_named', say: 'The bylaw is perfectly clear, madam. For drains, the inspector stands aside, and sets down any drain tools on the cobbles. Neatly.' },
@@ -276,9 +287,7 @@ export const scripts = {
       { by: 'calavero.bellini_named', say: "The footbridge stays shut. Take Clockmaker's Stairs, like everybody else, and hold the rail." },
       { by: 'calavero.bellini_named', say: 'And the spanner stays confiscated! I release evidence for a qualified person with a stamped exemption, madam, and there has not been one since 1866.' },
     ], else: [
-      { set: 'calavero.bellini_blamed_her' },
-      { by: 'calavero.bellini_named', say: 'YOU! Twelve feet of harbor, gone! My plaza, on a pedestal! I turn my back for one coffee!' },
-      { anim: 'cheryl', play: 'hands_on_hips', ticks: 30 },
+      ...outrage,
       { by: 'calavero.bellini_named', say: 'This is tampering with civic masonry, madam! And that is an Unauthorized Fog! I have written six tickets and I cannot find anybody to hand them to!' },
       { by: 'calavero.bellini_named', say: 'I have closed the footbridge. I have confiscated a bronze spanner off the cistern grate. I am in complete control of the situation.' },
     ] },

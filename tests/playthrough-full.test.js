@@ -39,8 +39,13 @@ for (const [input, order] of [
     d.tick = (intents) => {
       const events = tick(intents);
       mostCarried = Math.max(mostCarried, d.state.inventory.length);
+      const dialog = d.state.script?.dialog;
+      if (dialog && dialog.lines !== lastLines) said.push(dialog.lines.join(' '));
+      lastLines = dialog?.lines;
       return events;
     };
+    const said = [];
+    let lastLines;
 
     assert.equal(d.state.mode, 'title');
     finishTerrace(d);
@@ -76,6 +81,14 @@ for (const [input, order] of [
     assert.match(finale, /CLUNK\. HISS\. DING\..*1974 Bottle of Moonshine.*downstairs a tug.*To quiet competence.*MOONSHINE --/);
     assert.equal(d.state.screen.overlay, 'credits_roll');
     assert.deepEqual(openLeads(d), [], 'nothing is left to do');
+
+    // The story's main beats come to a player who reads none of the optional plaques and logs.
+    const story = said.join(' ');
+    for (const optional of [/PERIGEE KING TIDE/, /KING TIDE GAUGE\. Perigee/, /19 October 1898/]) assert.doesNotMatch(story, optional);
+    assert.match(story, /LOCKDOWN ACTIVE\. NEXT KING TIDE WILL BUCKLE THE HOLLOW SEA-ARCH.*Mediterranean\. When the next King Tide.*hammers on the outer sea-gates.*Hold together, Calavero/);
+    assert.match(story, /Forty, forty, forty\..*stops being a home\. Tell nobody\. \.\.\.Right, Doctor\. Not a word\./);
+    assert.match(story, /Twelve feet of harbor, gone! My plaza, on a pedestal!.*Clause Twelve-G.*remarkably interesting lamppost/);
+    assert.match(story, /So this is where Margo got it\..*Definitely Margo\. To Margo, who hung the key.*To quiet competence/);
 
     d.choose('(Return to Title)');
     d.idle();

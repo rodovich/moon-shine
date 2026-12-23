@@ -286,7 +286,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 | --- | --- | --- | --- | --- |
 | Spawn | `from_u03` | `(17, 4)` `[280, 72]` | `down` | Clear `.` south of grand Iris Door |
 | Door | `selenostat.u07.north_door` | `16-19, 2` `[256, 32, 64, 16]` | `selenostat.u03` `from_u07` | `name: 'Prism Vault'`, `reach: [[264, 56], [280, 56], [296, 56]]` |
-| Trigger | `selenostat.u07.enter_core` | `[224, 48, 128, 64]` | `selenostat.u07.arrival` | `when: { not: { flag: 'selenostat.u07_entered' } }`. Brief pan to 40-ft Foucault pendulum |
+| Trigger | `selenostat.u07.enter_core` | `[224, 48, 128, 64]` | `selenostat.u07.arrival` | `when: { not: { flag: 'selenostat.u07_entered' } }`. Brief pan to 40-ft Foucault pendulum, then the King Tide hammers on the outer gates and pins its gauge (story only, no timer) |
 
 #### Entities (`selenostat.u07.<slug>`)
 
@@ -370,6 +370,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 2. **Out-Bureaucrat Inspector Bellini (`R02` Market Square):**
    - Present `calavero.safety_exemption` (1866 Safety Exemption Stamp from `R05` Archive) to `calavero.bellini` at `(57, 38)` in `changed` phase (`calavero.bellini.exemption` in `quarters/plaza.js`):
      * If `calavero.bellini_outsmarted` is already true: Bellini clears his throat and inspects the lamppost even more intently (`end: true, success: false`).
+     * If `calavero.bellini_blamed_her` is not set, his first outburst ("Twelve feet of harbor, gone!") comes before the seal.
      * Otherwise plays `CHARACTERS.md` Snippet 4 verbatim (printable ASCII):
        - Cheryl holds up the embossed seal (`anim: 'cheryl', play: 'hold_up', ticks: 36`).
        - Bellini (`calavero.bellini_named`): `"...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...You really are trying to fix it, aren't you?"`
@@ -431,6 +432,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
    - **Completion (`selenostat.act3.check_hydraulic`):**
      * Checks `pillar_a === 40` AND `pillar_b === 40` AND `pillar_c === 40` AND `not selenostat.act3_hydraulic_locked`.
      * Sets `selenostat.pillars_equalized`, `selenostat.act3_hydraulic_locked`, ticks off `calavero.note.seabed` and `selenostat.note.sluice`, plays `hydraulic_equalize` + `puzzle_solve`, cools the ceiling stress-fractures to calm blue-gray, latches all 3 valves & the reset chain, and runs `selenostat.act3.check_iris`!
+     * Just before `check_iris`, Cheryl catches the heart of Vane's last log ("...stops being a home. Tell nobody."). If `selenostat.vane_log_4_read` is set by the lectern, she answers it in one line instead.
 
 ---
 
@@ -528,10 +530,10 @@ Add `export const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [.
   5. `overlay: 'moonshine_payoff'`, `wait: 40` (custom SNES close-up inset of the frost-beaded emerald bottle, brass tag, and taped waterproof postscript!).
   6. `say: "Taped neatly to the bottom of the bottle is a tiny waterproofed note in Margo's handwriting."`
   7. `by: 'terrace.margo', say: 'P.S. If the floor swallows it, give the big brass lever downstairs a tug. Love, M.'`
-  8. `overlay: null`, `sfx: 'cork_pop'`, `wait: 16`, `sfx: 'water_pour'`, `wait: 24`.
+  8. `overlay: null`, `sfx: 'cork_pop'`, `wait: 16`, `sfx: 'water_pour'`, `wait: 24`, `say: 'Quince and rosemary, with the faintest suggestion of turpentine. Yep. Definitely Margo.'` (her porch note's scent).
   9. `walk: 'cheryl', to: [32, 120], dir: 'left'` (Cheryl carries her glowing amber glass to the west sea parapet overlooking sleeping moonlit Calavero).
   10. `camera: [48, 120], ticks: 30`, `overlay: 'moonlit_toast'`, `wait: 45`.
-  11. `say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.'`
+  11. `say: "To Margo, who hung the key where the gulls couldn't swallow it."`, then `say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.'`
   12. `set: 'terrace.epilogue_moonshine_claimed'`, `noteDone: 'selenostat.note.bottle'`, `noteDone: 'calavero.note.epilogue'`.
   13. **SNES Credits Roll (`overlay: 'credits_roll'`):**
       - `overlay: 'credits_roll'`
@@ -595,7 +597,7 @@ Defined in `src/data/zones/calavero/shared.js`:
 ### 5.3 New Act 3 & Epilogue flags
 
 - **Surface (`calavero.`):** `cracked_prism_taken`, `prism_repaired`, `beam_a_locked`, `beam_b_locked`, `sextant_lent`, `beam_c_locked`, `chord_observed`, `bellini_outsmarted`, `spanner_taken`, `sluice_pin_taken`
-- **Underground (`selenostat.`):** `act3_optical_locked`, `act3_acoustic_locked`, `sluice_gear_oiled`, `sluice_pin_fitted`, `sluice_gear_freed`, `u06_entered`, `pillars_equalized`, `act3_hydraulic_locked`, `core_iris_open`, `u07_entered`, `vernier_aligned`, `act3_complete`
+- **Underground (`selenostat.`):** `act3_optical_locked`, `act3_acoustic_locked`, `sluice_gear_oiled`, `sluice_pin_fitted`, `sluice_gear_freed`, `u06_entered`, `pillars_equalized`, `act3_hydraulic_locked`, `vane_log_4_read`, `core_iris_open`, `u07_entered`, `vernier_aligned`, `act3_complete`
 - **Terrace (`terrace.`):** `epilogue_moonshine_claimed`
 
 ### 5.4 New Notebook entries

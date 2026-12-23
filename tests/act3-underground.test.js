@@ -460,7 +460,9 @@ for (const input of ['keyboard', 'pointer']) {
         assert.equal(d.state.flags[HYDRAULIC], undefined);
       }
       d.events.length = 0;
-      assert.match(pull(d, order[2]), /Pillar A: 40 BAR\. Pillar B: 40 BAR\. Pillar C: 40 BAR/);
+      const text = pull(d, order[2]);
+      assert.match(text, /Pillar A: 40 BAR\. Pillar B: 40 BAR\. Pillar C: 40 BAR/);
+      assert.match(text, /A town that fears the stone beneath its feet stops being a home\. Tell nobody\. \.\.\.Right, Doctor\. Not a word\./);
       assert.deepEqual(pressures(d), [40, 40, 40]);
       assert.equal(d.state.flags[S + 'pillars_equalized'], true);
       assert.equal(d.state.flags[HYDRAULIC], true);
@@ -504,6 +506,20 @@ test("Dr. Vane's last log is there to be read", () => {
   const text = walkThrough(inVault(), U06 + '.vane_log_4');
   assert.match(text, /19 October 1898/);
   assert.match(text, /trust the Moon, and tell nobody\. -- H\. Vane\./);
+});
+
+test("Dr. Vane's last log is not repeated to someone who has read it, and stays whole for someone who has not", () => {
+  const reader = inVault();
+  walkThrough(reader, U06 + '.vane_log_4');
+  pull(reader, 'L');
+  pull(reader, 'L');
+  const answer = pull(reader, 'R');
+  assert.match(answer, /Forty bar, Doctor, just as you asked\. And not a word to anybody\./);
+  assert.doesNotMatch(answer, /stops being a home/);
+
+  const latecomer = inVault();
+  for (const letter of 'LLR') pull(latecomer, letter);
+  assert.match(walkThrough(latecomer, U06 + '.vane_log_4'), /19 October 1898.*stops being a home.*tell nobody/);
 });
 
 // --- The Iris Door ---
@@ -583,7 +599,8 @@ for (const input of ['keyboard', 'pointer']) {
   test(`PZL-304: from the Iris Door to a saved Calavero, by ${input}`, () => {
     const d = begin(U03, { input, flags: DONE.filter((flag) => flag !== S + 'u07_entered') });
     d.state.notebook.push({ id: S + 'note.dry_dock', done: false }, { id: S + 'note.core', done: false });
-    assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum/);
+    assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum.*outer sea-gates.*red stop.*King Tide, at the outer gates/);
+    assert.ok(sounds(d).includes('wrongness_thrum'));
     assert.equal(d.state.currentRoom, U07);
     assert.match(walkThrough(d, U07 + '.vernier_console'), /Master Vernier Console/);
     for (const [slug, label, , target] of RINGS) {
