@@ -260,3 +260,28 @@ test('clicking a passer-by standing in front of a prop or under an awning trigge
   assert.equal(s2.path, null);
   assert.equal(s2.npcStates[coupleId]?.emote?.kind, 'busy');
 });
+
+test('a walker blocking a sideways corner nudge is pushed aside so Cheryl gets past', () => {
+  for (const [wx, wy] of [[628, 555], [620, 555]]) {
+    const state = town();
+    const id = `${CITY}.market_child`;
+    for (const other of walkersIn(state)) {
+      state.npcStates[other.id] = other.id === id ? { x: wx, y: wy, routineWait: 9999 } : { hidden: true };
+    }
+    place(state, 628, 546.75, 'left');
+    let pushed = false;
+    let passed = false;
+    for (let ticks = 0; ticks < 120; ticks++) {
+      step(state, world, { move: { x: -1, y: 0 } });
+      if (state.push?.id === id) pushed = true;
+      const walker = findEntity(state, world, id);
+      assert.ok(!bodiesTouch(walker, state.cheryl), `walker at ${wx},${wy} must not overlap Cheryl`);
+      if (state.cheryl.x < 616) {
+        passed = true;
+        break;
+      }
+    }
+    assert.ok(pushed, `walker at ${wx},${wy} is counted by updatePush during corner nudge`);
+    assert.ok(passed, `Cheryl gets past corner past walker from ${wx},${wy} within 2 seconds`);
+  }
+});

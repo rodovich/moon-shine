@@ -8,6 +8,7 @@ import { PALETTES, paletteFor } from '../src/gfx/palette.js';
 import { bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
 import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
 import { CREDITS, configureRenderer, createViewState, drawOverlay, propsFor, render } from '../src/gfx/renderer.js';
+import { bannerTitle, visitedUndergroundRooms } from '../src/gfx/ui.js';
 import { measureText } from '../src/gfx/font.js';
 import { createState } from '../src/engine/state.js';
 import * as worldModule from '../src/engine/world.js';
@@ -604,7 +605,7 @@ test('after the Change the map drains the bay and crosses out the two ways that 
   }
 });
 
-test('the pin follows Cheryl to scale, waits at No. 4 and the tower, and is absent underground', () => {
+test('the pin follows Cheryl to scale, waits at No. 4 and the tower, and marks her room on the underground schematic', () => {
   const PIN = [29, 154, 158];
   const pinned = (room, x, y, options) => assert.deepEqual(at(notebook(room, { phase: 'normal', flags: on('calavero.arrival_seen'), ...options }), x, y), PIN, room);
   for (const [x, y] of [[744, 584], [264, 232], [1300, 700], [1024, 1060]]) {
@@ -612,11 +613,7 @@ test('the pin follows Cheryl to scale, waits at No. 4 and the tower, and is abse
   }
   pinned('terrace.r00', 136, 8);
   pinned('calavero.belfry', 247, 9);
-  const below = notebook('selenostat.u04', { phase: 'normal' });
-  for (let i = 0; i < below.length; i += 4) {
-    const py = Math.floor(i / 4 / VIEW_W);
-    if (py > MAP.y && PIN.every((v, c) => below[i + c] === v)) assert.fail('a pin underground');
-  }
+  pinned('selenostat.u04', 171, 62);
 });
 
 test('the notebook shows no tabs before Calavero, and leads and map as two pages after it', () => {
@@ -879,25 +876,39 @@ test('the repeater does not mistake the reset chain or a new room for a valve', 
   assert.deepEqual(look(PRESSURES(60, 30, 30), 304).arrows, [1, 1, 0]);
 });
 
-test('the underground notebook map keeps the entire Sea-Bed uncovered and names the room in the footer', () => {
+test('Issue #32: underground arrival banners prefix U01-U07 and Map tab draws the visited Selenostat schematic', () => {
+  // Banner title prefixes underground rooms without altering surface rooms or room.name.
+  assert.equal(bannerTitle({ currentRoom: 'selenostat.u01' }, 'Pneumatic Relay Hall'), 'U01 Pneumatic Relay Hall');
+  assert.equal(bannerTitle({ currentRoom: 'selenostat.u03' }, 'Optical Prism Vault'), 'U03 Optical Prism Vault');
+  assert.equal(bannerTitle({ currentRoom: 'selenostat.u07' }, 'The Selenostat Core'), 'U07 The Selenostat Core');
+  assert.equal(bannerTitle({ currentRoom: 'calavero.city' }, 'Market Square'), 'Market Square');
+  assert.equal(REAL.rooms['selenostat.u03'].name, 'Optical Prism Vault');
+
+  // Legacy saves without visitedRooms infer visited rooms from entry/progress flags + currentRoom.
+  const inferred = visitedUndergroundRooms({
+    currentRoom: 'selenostat.u04',
+    visitedRooms: [],
+    flags: { 'calavero.first_descent_seen': true, 'selenostat.u03_door_open': true },
+  });
+  assert.deepEqual([...inferred].sort(), ['selenostat.u01', 'selenostat.u02', 'selenostat.u03', 'selenostat.u04']);
+
+  // Underground Map tab replaces the surface city map with the Selenostat schematic and grows as rooms are visited.
   const surface = notebook('calavero.city', { phase: 'changed', x: 744, y: 584 });
-  const below = notebook('selenostat.u04', { phase: 'changed' });
-  // Bottom Sea-Bed strip inside the map frame must match the surface map identically (no banner over it).
-  let seaDiff = 0;
-  for (let y = MAP.y + 106; y < MAP.y + MAP.h; y++) {
-    for (let x = MAP.x + 190; x < MAP.x + MAP.w - 4; x++) {
-      const i = (y * VIEW_W + x) * 4;
-      if (surface[i] !== below[i] || surface[i + 1] !== below[i + 1] || surface[i + 2] !== below[i + 2]) seaDiff++;
-    }
-  }
-  assert.equal(seaDiff, 0, 'Sea-Bed label must remain unobstructed underground');
-  // Underground room label renders in the footer beside Close (y = 188..202).
+  const early = notebook('selenostat.u01', { phase: 'normal', visitedRooms: ['selenostat.u01'] });
+  const late = notebook('selenostat.u03', {
+    phase: 'changed',
+    visitedRooms: ['selenostat.u01', 'selenostat.u02', 'selenostat.u03', 'selenostat.u04', 'selenostat.u05', 'selenostat.u06', 'selenostat.u07'],
+  });
+  assert.notDeepEqual(early, surface, 'underground map replaces the surface city map');
+  assert.notDeepEqual(late, early, 'visiting more rooms adds boxes and corridors to the schematic');
+
+  // Clean unclipped footer legend matches the surface map legend (no clipped "Below: Pneumatic R..." text).
   let footerDiff = 0;
-  for (let y = 186; y < 204; y++) {
-    for (let x = 230; x < 340; x++) {
+  for (let y = 188; y < 200; y++) {
+    for (let x = 232; x < 316; x++) {
       const i = (y * VIEW_W + x) * 4;
-      if (surface[i] !== below[i] || surface[i + 1] !== below[i + 1] || surface[i + 2] !== below[i + 2]) footerDiff++;
+      if (surface[i] !== late[i] || surface[i + 1] !== late[i + 1] || surface[i + 2] !== late[i + 2]) footerDiff++;
     }
   }
-  assert.ok(footerDiff > 40, 'underground room label appears in footer');
+  assert.equal(footerDiff, 0, 'underground footer reuses the clean unclipped "You are here" pin legend');
 });

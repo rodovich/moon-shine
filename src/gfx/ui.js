@@ -66,10 +66,18 @@ function fallbackChoiceRects(state) {
   return state.script.choice.options.map((_, i) => rect(x, bottom - (n - i) * rowH, w, rowH));
 }
 
+function fallbackPromptRect(text) {
+  const area = layout.ui.prompt;
+  const label = fitText(text, area.w - 30);
+  const w = measureText(label) + 30;
+  return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+}
+
 const layout = {
   ui: FALLBACK_LAYOUT,
   titleButtons: fallbackTitleButtons,
   choiceRects: fallbackChoiceRects,
+  promptRect: fallbackPromptRect,
   notebookLines: null,
   hasCalaveroMap: (state) => Boolean(state.flags?.['calavero.arrival_seen']) || state.currentRoom !== 'terrace.r00',
   evaluateCondition: null,
@@ -78,11 +86,12 @@ const layout = {
 /** Rectangles in use, for drawing that lives outside this module. */
 export const uiLayout = () => layout.ui;
 
-/** Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `notebookLines`, `hasCalaveroMap`. */
-export function configureUI({ UI_LAYOUT, titleButtons, choiceRects, notebookLines, hasCalaveroMap, evaluateCondition } = {}) {
+/** Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `promptRect`, `notebookLines`, `hasCalaveroMap`. */
+export function configureUI({ UI_LAYOUT, titleButtons, choiceRects, promptRect, notebookLines, hasCalaveroMap, evaluateCondition } = {}) {
   if (UI_LAYOUT) layout.ui = UI_LAYOUT;
   if (titleButtons) layout.titleButtons = titleButtons;
   if (choiceRects) layout.choiceRects = choiceRects;
+  if (promptRect) layout.promptRect = promptRect;
   if (notebookLines) layout.notebookLines = notebookLines;
   if (hasCalaveroMap) layout.hasCalaveroMap = hasCalaveroMap;
   if (evaluateCondition) layout.evaluateCondition = evaluateCondition;
@@ -240,16 +249,26 @@ function drawHud(ctx, state, world) {
 
 const BANNER_TICKS = 230;
 
+/** Prefix underground room banners with their U01..U07 code while keeping room.name intact. */
+export function bannerTitle(state, name) {
+  if (!name) return name;
+  const match = /^selenostat\.(u\d+)$/i.exec(state.currentRoom ?? '');
+  if (!match) return name;
+  const code = match[1].toUpperCase();
+  return name.startsWith(`${code} `) ? name : `${code} ${name}`;
+}
+
 /** Room name, top left. It slides in, rests, and fades. */
 function drawBanner(ctx, state, view) {
   const age = state.tick - (view.bannerTick ?? 0);
-  if (!view.roomName || age < 0 || age > BANNER_TICKS) return;
+  const title = bannerTitle(state, view.roomName);
+  if (!title || age < 0 || age > BANNER_TICKS) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, age / 24, (BANNER_TICKS - age) / 40);
-  const w = measureText(view.roomName) + 34;
+  const w = measureText(title) + 34;
   const r = rect(6 - Math.max(0, 12 - age), 5, w, 20);
   drawPanel(ctx, r);
-  shadowText(ctx, view.roomName, r.x + 23, r.y + 6, UI.text);
+  shadowText(ctx, title, r.x + 23, r.y + 6, UI.text);
   // A crescent, the town's favourite nonsense.
   disc(ctx, r.x + 12, r.y + 10, 5, 5, UI.accent);
   disc(ctx, r.x + 14, r.y + 9, 4, 4, UI.panel);
@@ -259,10 +278,8 @@ function drawBanner(ctx, state, view) {
 function drawPrompt(ctx, state) {
   const text = state.ui?.prompt;
   if (!text) return;
-  const area = layout.ui.prompt;
-  const label = fitText(text, area.w - 30);
-  const w = measureText(label) + 30;
-  const r = rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+  const r = layout.promptRect(text);
+  const label = fitText(text, layout.ui.prompt.w - 30);
   drawPanel(ctx, r);
   drawKey(ctx, 'Z', r.x + 7, r.y + 4);
   shadowText(ctx, label, r.x + 22, r.y + 5, UI.text);
@@ -411,7 +428,9 @@ function fallbackNotebookLines(state, world) {
     if (rows.length) rows.push({ kind: 'blank', text: '' });
     rows.push({ kind: 'heading', text: heading });
     for (const n of notes) {
-      const text = world.notes?.[n.id]?.text ?? n.id;
+      const note = world.notes?.[n.id];
+      const match = note?.states?.find((s) => holds(s.when, state, world));
+      const text = match?.text ?? note?.text ?? n.id;
       wrapText(text, at.list.w - at.indent).forEach((line, i) => rows.push({ kind: 'note', text: line, done, first: i === 0 }));
     }
   }
@@ -692,7 +711,174 @@ function drawPin(ctx, x, y, tick) {
   brush(ctx)('#c4fbff', x - 1, y - 2, 2, 2);
 }
 
+// --- Underground schematic map ---------------------------------------------------------
+const SCHEMATIC_ROOMS = [
+  { id: 'selenostat.u01', code: 'U01', label: 'Relay Hall', x: 12, y: 17, w: 72, h: 24 },
+  { id: 'selenostat.u02', code: 'U02', label: 'Dampener', x: 108, y: 17, w: 72, h: 24 },
+  { id: 'selenostat.u03', code: 'U03', label: 'Prism Vault', x: 12, y: 55, w: 72, h: 24 },
+  { id: 'selenostat.u04', code: 'U04', label: 'Shaft', x: 108, y: 55, w: 72, h: 24 },
+  { id: 'selenostat.u07', code: 'U07', label: 'Core', x: 12, y: 89, w: 72, h: 24 },
+  { id: 'selenostat.u05', code: 'U05', label: 'Tidal Siphon', x: 108, y: 89, w: 72, h: 24 },
+  { id: 'selenostat.u06', code: 'U06', label: 'Arch Vault', x: 194, y: 89, w: 68, h: 24 },
+];
+const SCHEMATIC_BY_ID = Object.fromEntries(SCHEMATIC_ROOMS.map((r) => [r.id, r]));
+
+// [fromId, toId, axis, coord]: cardinal corridors between adjacent rooms.
+const SCHEMATIC_LINKS = [
+  ['selenostat.u01', 'selenostat.u02', 'h', 29],
+  ['selenostat.u01', 'selenostat.u03', 'v', 34],
+  ['selenostat.u02', 'selenostat.u04', 'v', 144],
+  ['selenostat.u03', 'selenostat.u04', 'h', 62],
+  ['selenostat.u03', 'selenostat.u07', 'v', 48],
+  ['selenostat.u04', 'selenostat.u05', 'v', 144],
+  ['selenostat.u05', 'selenostat.u06', 'h', 101],
+];
+
+// Surface hatches attached to their underground room: [label, roomId, x, y, stemX, stemY, stemW, stemH].
+const SCHEMATIC_HATCHES = [
+  ['P1', 'selenostat.u01', 19, 4, 27, 15, 2, 2],
+  ['P5', 'selenostat.u01', 57, 4, 65, 15, 2, 2],
+  ['P2', 'selenostat.u02', 157, 4, 165, 15, 2, 2],
+  ['P4', 'selenostat.u03', 57, 42, 65, 53, 2, 2],
+  ['P3', 'selenostat.u04', 87, 68, 104, 73, 4, 2],
+  ['P6', 'selenostat.u05', 135, 115, 143, 113, 2, 2],
+];
+
+// Fallback inference for older saves that predate state.visitedRooms.
+const SCHEMATIC_FLAGS = {
+  'selenostat.u01': ['calavero.p1_bakery_open', 'calavero.u01_mezzanine_ladder_down', 'selenostat.gear_tooth_taken', 'selenostat.telemetry_card_taken', 'selenostat.u03_door_open'],
+  'selenostat.u02': ['calavero.first_descent_seen', 'calavero.u02_bulkhead_open', 'selenostat.act3_acoustic_locked'],
+  'selenostat.u03': ['selenostat.u03_door_open', 'selenostat.u04_u03_hatch_open', 'selenostat.act2_aux_power_on', 'selenostat.act3_optical_locked', 'selenostat.core_iris_open'],
+  'selenostat.u04': ['selenostat.u04_u03_hatch_open', 'selenostat.p3_pipefitter_open', 'selenostat.trim_weight_placed', 'selenostat.act2_telemetry_on', 'selenostat.act2_ballast_ready', 'selenostat.act2_complete'],
+  'selenostat.u05': ['selenostat.sluice_gear_oiled', 'selenostat.sluice_pin_fitted', 'selenostat.sluice_gear_freed'],
+  'selenostat.u06': ['selenostat.u06_entered', 'selenostat.vane_log_4_read', 'selenostat.pillars_equalized', 'selenostat.act3_hydraulic_locked'],
+  'selenostat.u07': ['selenostat.u07_entered', 'selenostat.vernier_aligned', 'selenostat.act3_complete'],
+};
+
+/** Underground rooms Cheryl has visited, with flag-based fallback for saves without visitedRooms. */
+export function visitedUndergroundRooms(state) {
+  const visited = new Set();
+  const recorded = (state.visitedRooms ?? []).filter((id) => Object.hasOwn(SCHEMATIC_BY_ID, id));
+  for (const id of recorded) visited.add(id);
+  if (Object.hasOwn(SCHEMATIC_BY_ID, state.currentRoom)) visited.add(state.currentRoom);
+  if (recorded.length === 0) {
+    const flags = state.flags ?? {};
+    for (const [id, keys] of Object.entries(SCHEMATIC_FLAGS)) {
+      if (keys.some((k) => Boolean(flags[k]))) visited.add(id);
+    }
+  }
+  return visited;
+}
+
+function paintSchematic(ctx, w, h, visited, currentRoom) {
+  const b = brush(ctx);
+  // Deep basalt blueprint sheet with faint architectural grid lines.
+  b('#131c2b', 0, 0, w, h);
+  for (let x = 8; x < w; x += 12) b('#1a273c', x, 2, 1, h - 4);
+  for (let y = 8; y < h; y += 12) b('#1a273c', 2, y, w - 4, 1);
+
+  // Blueprint header and legend in the open upper-right quadrant (clear of U02/U04/U06).
+  drawText(ctx, 'SELENOSTAT', 197, 8, UI.accent);
+  b(UI.brassDark, 197, 17, 62, 1);
+  drawText(ctx, 'UNDERGROUND', 197, 21, '#7ea2be');
+  b('#0d131f', 195, 34, 67, 45);
+  b('#1c2a40', 196, 35, 65, 43);
+  b('#304764', 196, 35, 65, 1);
+  // Legend row 1: hatch tag
+  b(UI.outline, 200, 39, 13, 11);
+  b('#ebd096', 201, 40, 11, 9);
+  b('#fff6dc', 201, 40, 11, 1);
+  drawText(ctx, 'P', 204, 41, UI.paperInk);
+  drawText(ctx, 'Hatch', 218, 41, '#c8d9e8');
+  // Legend row 2: corridor link
+  b(UI.outline, 200, 56, 13, 4);
+  b(UI.brassLight, 201, 57, 11, 2);
+  drawText(ctx, 'Door', 218, 55, '#c8d9e8');
+  // Legend row 3: compass North
+  for (let i = 0; i < 4; i++) b('#d94130', 206 - i, 68 + i, 1 + i * 2, 1);
+  b('#c8d9e8', 206, 72, 1, 3);
+  drawText(ctx, 'North', 218, 68, '#c8d9e8');
+
+  // Connecting corridors between visited rooms, plus short stubs toward unvisited neighbors.
+  for (const [aId, bId, axis, coord] of SCHEMATIC_LINKS) {
+    const hasA = visited.has(aId);
+    const hasB = visited.has(bId);
+    if (!hasA && !hasB) continue;
+    const ra = SCHEMATIC_BY_ID[aId];
+    const rb = SCHEMATIC_BY_ID[bId];
+    if (axis === 'h') {
+      const x0 = ra.x + ra.w;
+      const x1 = rb.x;
+      if (hasA && hasB) {
+        b(UI.outline, x0, coord - 2, x1 - x0, 5);
+        b(UI.brass, x0, coord - 1, x1 - x0, 3);
+        b(UI.brassLight, x0, coord - 1, x1 - x0, 1);
+      } else {
+        const sx = hasA ? x0 : x1 - 5;
+        b(UI.outline, sx, coord - 1, 5, 3);
+        b('#4a6482', sx, coord, 5, 1);
+      }
+    } else {
+      const y0 = ra.y + ra.h;
+      const y1 = rb.y;
+      if (hasA && hasB) {
+        b(UI.outline, coord - 2, y0, 5, y1 - y0);
+        b(UI.brass, coord - 1, y0, 3, y1 - y0);
+        b(UI.brassLight, coord - 1, y0, 1, y1 - y0);
+      } else {
+        const sy = hasA ? y0 : y1 - 4;
+        b(UI.outline, coord - 1, sy, 3, 4);
+        b('#4a6482', coord, sy, 1, 4);
+      }
+    }
+  }
+
+  // Surface hatch badges attached to visited rooms.
+  for (const [label, roomId, hx, hy, sx, sy, sw, sh] of SCHEMATIC_HATCHES) {
+    if (!visited.has(roomId)) continue;
+    b(UI.outline, sx - 1, sy, sw + 2, sh);
+    b(UI.brass, sx, sy, sw, sh);
+    const bw = 17;
+    b(UI.outline, hx, hy, bw, 11);
+    b('#ebd096', hx + 1, hy + 1, bw - 2, 9);
+    b('#fff6dc', hx + 1, hy + 1, bw - 2, 1);
+    drawText(ctx, label, hx + ((bw - measureText(label)) >> 1), hy + 2, UI.paperInk);
+  }
+
+  // Visited room boxes with crisp room code and short name.
+  for (const r of SCHEMATIC_ROOMS) {
+    if (!visited.has(r.id)) continue;
+    const here = r.id === currentRoom;
+    b(UI.outline, r.x, r.y, r.w, r.h);
+    b(here ? '#4ed8e6' : UI.brass, r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    b(here ? '#23445e' : '#1f3149', r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+    b(here ? '#2d5776' : '#2a415f', r.x + 2, r.y + 2, r.w - 4, 9);
+    drawText(ctx, r.code, r.x + 5, r.y + 3, here ? '#c4fbff' : UI.accent);
+    drawText(ctx, r.label, r.x + 5, r.y + 13, UI.text);
+  }
+
+  // Ruled border matching the surface map frame.
+  for (const [color, d] of [[UI.paperInk, 0], [UI.brass, 1]]) {
+    b(color, d, d, w - d * 2, 1);
+    b(color, d, h - 1 - d, w - d * 2, 1);
+    b(color, d, d, 1, h - d * 2);
+    b(color, w - 1 - d, d, 1, h - d * 2);
+  }
+}
+
 function drawMap(ctx, state, world, at) {
+  if (state.currentRoom.startsWith('selenostat.')) {
+    const visited = visitedUndergroundRooms(state);
+    const key = `schematic|${state.currentRoom}|${[...visited].sort().join(',')}`;
+    drawCached(ctx, key, at, (to, w, h) => paintSchematic(to, w, h, visited, state.currentRoom));
+    const room = SCHEMATIC_BY_ID[state.currentRoom];
+    if (room) drawPin(ctx, at.x + room.x + room.w - 9, at.y + room.y + 7, state.tick);
+    drawCached(ctx, 'map|legend', rect(232, 188, 84, 12), (to) => {
+      drawPin(to, 6, 6, 0);
+      drawText(to, 'You are here', 14, 2, UI.paperInk);
+    });
+    return;
+  }
   const phase = Object.hasOwn(MAP_COLORS, state.cityPhase ?? '') ? state.cityPhase : 'normal';
   drawCached(ctx, `map|${phase}`, at, (to, w, h) => paintMap(to, w, h, phase));
   const pin = mapPin(state, at);
@@ -702,9 +888,6 @@ function drawMap(ctx, state, world, at) {
       drawPin(to, 6, 6, 0);
       drawText(to, 'You are here', 14, 2, UI.paperInk);
     });
-  } else if (state.currentRoom.startsWith('selenostat.')) {
-    const text = fitText(`Below: ${world.rooms?.[state.currentRoom]?.name ?? 'Selenostat'}`, 106);
-    drawText(ctx, text, 232, 190, UI.paperInk);
   }
 }
 

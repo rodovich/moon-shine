@@ -14,7 +14,7 @@ import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
 } from '../src/engine/input.js';
 import {
-  END_CARD, UI_LAYOUT, choiceRects, hitTestUI, inventorySlotRect, maxNoteScroll, notebookLines, titleButtons, wrapText,
+  END_CARD, UI_LAYOUT, choiceRects, hitTestUI, inventorySlotRect, maxNoteScroll, noteText, notebookLines, promptRect, titleButtons, wrapText,
 } from '../src/engine/ui-layout.js';
 import { measureText } from '../src/gfx/font.js';
 import { attachInput, toVirtual } from '../src/browser/input-dom.js';
@@ -1580,4 +1580,128 @@ test('saving and reloading between any two ticks changes nothing', () => {
     step(state, world, intents);
   }
   assert.equal(serialize(state), serialize(d.state));
+});
+
+test('Issue #35: tapping the visible interaction prompt interacts instead of walking, while taps outside still walk', () => {
+  const world = createWorld(CONTENT);
+  const state = playState(world, { room: 'terrace.r00' });
+  // Cheryl starts beside Margo's note at (104, 104) facing up; move her to its reach point (104, 88).
+  place(state, 104, 88, 'up');
+  step(state, world, {});
+  assert.equal(state.ui.prompt, "Read Margo's note");
+  const pill = promptRect(state.ui.prompt);
+  assert.deepEqual(hitTestUI(192, 201, state, world), { area: 'prompt', rect: pill });
+  assert.equal(hitTestUI(pill.x - 4, 201, state, world), null);
+
+  // Tapping the middle of the prompt (192, 201) opens the note and does not start a walk south.
+  step(state, world, { click: { x: 192, y: 201 } });
+  assert.equal(state.mode, 'script');
+  assert.equal(state.path, null);
+  assert.equal(state.cheryl.y, 88);
+
+  // Tapping outside the prompt pill still walks Cheryl normally.
+  const s2 = playState(world, { room: 'terrace.r00' });
+  place(s2, 104, 88, 'up');
+  step(s2, world, {});
+  assert.equal(s2.ui.prompt, "Read Margo's note");
+  step(s2, world, { click: { x: pill.x - 20, y: 201 } });
+  assert.equal(s2.mode, 'play');
+  assert.ok(s2.path && s2.path.points.length > 0, 'tap outside prompt pill starts a walk');
+});
+
+test('Issue #36: unlatched cold-box is tappable across its drawn lid and front, and from the stairs prompt', () => {
+  const world = createWorld(CONTENT);
+  const unlatched = () => {
+    const state = playState(world, { room: 'terrace.r00' });
+    Object.assign(state.flags, {
+      'terrace.got_stopper': true, 'terrace.got_can': true, 'terrace.got_shears': true,
+      'terrace.got_key': true, 'terrace.pulley_freed': true, 'terrace.coldbox_padlock_open': true,
+      'terrace.basin_plugged': true, 'terrace.basin_filled': true, 'terrace.coldbox_unlatched': true,
+    });
+    return state;
+  };
+
+  // Standing on the stairs (camera clamped at 64, 104): drawn lid is y=97..106, front is y=107..121.
+  for (const [sx, sy] of [[288, 97], [288, 102], [288, 114], [287, 121]]) {
+    const state = unlatched();
+    place(state, 340, 232, 'up');
+    step(state, world, {});
+    assert.equal(state.ui.prompt, 'Lift Garden cold-box');
+    step(state, world, { click: { x: sx, y: sy } });
+    assert.equal(state.path?.target, 'terrace.r00.garden_coldbox', `tap (${sx},${sy}) targets cold-box`);
+    for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
+    assert.equal(state.mode, 'script', `tap (${sx},${sy}) reaches and triggers lift`);
+  }
+
+  // When Cheryl is north of the box (cam.y=70), tapping the lid & front at (288,131..139) lifts it.
+  for (const [sx, sy] of [[288, 131], [288, 136], [287, 139]]) {
+    const state = unlatched();
+    place(state, 340, 178, 'down');
+    step(state, world, {});
+    step(state, world, { click: { x: sx, y: sy } });
+    assert.equal(state.path?.target, 'terrace.r00.garden_coldbox', `north view tap (${sx},${sy}) targets cold-box`);
+    for (let i = 0; i < 120 && state.mode === 'play'; i++) step(state, world, {});
+    assert.equal(state.mode, 'script', `north view tap (${sx},${sy}) triggers lift`);
+  }
+
+  // Standing on the stairs, tapping the visible Lift prompt pill also lifts immediately.
+  const viaPrompt = unlatched();
+  place(viaPrompt, 340, 232, 'up');
+  step(viaPrompt, world, {});
+  assert.equal(viaPrompt.ui.prompt, 'Lift Garden cold-box');
+  step(viaPrompt, world, { click: { x: 192, y: 201 } });
+  assert.equal(viaPrompt.mode, 'script');
+
+  // When still locked, the padlock body (y=201..221) resolves to coldbox_padlock while the left half hits garden_coldbox.
+  const locked = playState(world, { room: 'terrace.r00' });
+  assert.equal(targetAt(locked, world, 360, 218)?.id, 'terrace.r00.coldbox_padlock');
+  assert.equal(targetAt(locked, world, 340, 204)?.id, 'terrace.r00.garden_coldbox');
+});
+
+test('Issue #33: notebookLines supports dynamic note.states while preserving plain notes', () => {
+  const world = makeWorld((c) => {
+    c.notes['lab.dynamic'] = {
+      text: 'Base lead text.',
+      states: [
+        { when: { flag: 'lab.stage2' }, text: 'Stage two lead text.' },
+        { when: { flag: 'lab.stage1' }, text: 'Stage one lead text.' },
+      ],
+    };
+    c.notes['lab.plain'] = { text: 'Plain lead text.' };
+  });
+  const state = playState(world);
+  state.notebook = [{ id: 'lab.plain', done: false }, { id: 'lab.dynamic', done: false }];
+
+  assert.equal(noteText(world.notes['lab.dynamic'], state, world), 'Base lead text.');
+  assert.ok(notebookLines(state, world).some((r) => r.text === 'Base lead text.'));
+  assert.ok(notebookLines(state, world).some((r) => r.text === 'Plain lead text.'));
+
+  state.flags['lab.stage1'] = true;
+  assert.equal(noteText(world.notes['lab.dynamic'], state, world), 'Stage one lead text.');
+  assert.ok(notebookLines(state, world).some((r) => r.text === 'Stage one lead text.'));
+
+  // First matching state wins when multiple conditions hold.
+  state.flags['lab.stage2'] = true;
+  assert.equal(noteText(world.notes['lab.dynamic'], state, world), 'Stage two lead text.');
+  assert.ok(notebookLines(state, world).some((r) => r.text === 'Stage two lead text.'));
+});
+
+test('Issue #32: visitedRooms tracks room changes and stays save-compatible with legacy saves', () => {
+  const world = createWorld(CONTENT);
+  const state = playState(world, { room: 'selenostat.u01' });
+  assert.deepEqual(state.visitedRooms, ['selenostat.u01']);
+  changeRoom({ state, world, events: [] }, 'selenostat.u02', 'from_u01');
+  changeRoom({ state, world, events: [] }, 'selenostat.u01', 'from_u02');
+  assert.deepEqual(state.visitedRooms, ['selenostat.u01', 'selenostat.u02']);
+
+  // Persists across serialize/deserialize.
+  const reloaded = deserialize(serialize(state), world);
+  assert.deepEqual(reloaded.visitedRooms, ['selenostat.u01', 'selenostat.u02']);
+
+  // Legacy saves without visitedRooms still load cleanly.
+  const raw = JSON.parse(serialize(state));
+  delete raw.visitedRooms;
+  const legacy = deserialize(JSON.stringify(raw), world);
+  assert.ok(legacy);
+  assert.deepEqual(legacy.visitedRooms, []);
 });
