@@ -73,6 +73,7 @@ export const scripts = {
   ],
   'terrace.terrace_tap.fill': [
     { set: 'terrace.watering_can_full' },
+    { equip: 'terrace.watering_can' },
     { sfx: 'water_fill' },
     { say: 'Full to the seam. The tap gives one last drip for good measure.' },
   ],
