@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CONTENT } from '../src/data/index.js';
+
+const { rooms, npcs, items, scripts, notes, tilesets } = CONTENT;
+const idPattern = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const facings = ['up', 'down', 'left', 'right'];
+
+function reference(registry, id, context) {
+  assert.ok(Object.hasOwn(registry, id), `${context}: unknown reference ${id}`);
+  return registry[id];
+}
+
+function condition(when, context) {
+  if (when === undefined || when === null) return;
+  assert.ok(when && typeof when === 'object' && !Array.isArray(when), context);
+  const keys = Object.keys(when).filter(key => key !== 'equals');
+  assert.equal(keys.length, 1, context);
+  const [key] = keys;
+  const value = when[key];
+  if (Object.hasOwn(when, 'equals')) assert.ok(['flag', 'control'].includes(key), context);
+  switch (key) {
+    case 'all':
+    case 'any':
+      assert.ok(Array.isArray(value), context);
+      for (const child of value) condition(child, context);
+      break;
+    case 'not':
+      condition(value, context);
+      break;
+    case 'item':
+      reference(items, value, context);
+      break;
+    case 'room':
+      reference(rooms, value, context);
+      break;
+    case 'control':
+      reference(CONTENT.controls ?? {}, value, context);
+      assert.ok(Object.hasOwn(when, 'equals'), context);
+      break;
+    case 'phase':
+      assert.ok(['normal', 'changed', 'saved'].includes(value), context);
+      break;
+    case 'flag':
+      assert.match(value, idPattern, context);
+      break;
+    default:
+      assert.fail(`${context}: unknown condition ${key}`);
+  }
+}
+
+function roomFor(id, phase) {
+  const room = reference(rooms, id, 'room');
+  return { ...room, ...room.variants?.[phase] };
+}
+
+function overlaps([x, y, w, h], [left, top, width, height]) {
+  return x < left + width && x + w > left && y < top + height && y + h > top;
+}
+
+function solidRect(entity) {
+  const { x, y, w = 16, h = 16 } = entity;
+  return entity.footprint ?? [x - w / 2, y - h / 2, w, h];
+}
+
+function walkable(room, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const body = [x - 4, y - 4, 8, 8];
+  for (let row = Math.floor((y - 4) / 8); row < (y + 4) / 8; row++) {
+    for (let col = Math.floor((x - 4) / 8); col < (x + 4) / 8; col++) {
+      const ty = Math.floor(row / 2);
+      const tx = Math.floor(col / 2);
+      const ground = room.ground[ty]?.[tx];
+      if (!ground) return false;
+      const fringe = room.fringe?.[ty]?.[tx];
+      const quadrant = (row % 2) * 2 + col % 2;
+      for (const tile of [ground, fringe]) {
+        if (!tile || tile === ' ') continue;
+        const { solid } = tilesets[room.tileset][room.legend[tile]];
+        if (solid === true || (typeof solid === 'string' && solid[quadrant] === '1')) return false;
+      }
+    }
+  }
+  return !(room.entities ?? []).some(entity => entity.solid && !entity.when && overlaps(body, solidRect(entity)));
+}
+
+function validateRoom(room, phase) {
+  const context = `${room.id} (${phase})`;
+  const tileDefinitions = reference(tilesets, room.tileset, context);
+  const height = room.ground.length;
+  const width = room.ground[0]?.length;
+  assert.ok(width && height, `${context}: empty ground`);
+  for (const id of Object.values(room.legend)) {
+    const { solid } = reference(tileDefinitions, id, context);
+    assert.ok(typeof solid === 'boolean' || /^[01]{4}$/.test(solid), `${context}: ${id} solidity`);
+  }
+  for (const layer of ['ground', 'fringe', 'overhead']) {
+    if (layer !== 'ground' && room[layer] === undefined) continue;
+    assert.equal(room[layer].length, height, `${context}: ${layer} height`);
+    for (const [row, line] of room[layer].entries()) {
+      assert.equal(typeof line, 'string', `${context}: ${layer} row ${row}`);
+      assert.equal(line.length, width, `${context}: ${layer} row ${row} width`);
+      for (const symbol of line) {
+        if (symbol === ' ' && layer !== 'ground') continue;
+        reference(room.legend, symbol, `${context}: ${layer} row ${row}`);
+      }
+    }
+  }
+  for (const [id, spawn] of Object.entries(room.spawns)) {
+    assert.ok(walkable(room, spawn.x, spawn.y), `${context}: blocked spawn ${id}`);
+    assert.ok(facings.includes(spawn.facing), `${context}: spawn ${id} facing`);
+  }
+
+  const localIds = new Set();
+  for (const object of [...(room.entities ?? []), ...(room.doors ?? []), ...(room.triggers ?? [])]) {
+    assert.match(object.id, idPattern, context);
+    assert.ok(object.id.startsWith(`${room.id}.`), `Wrong room namespace: ${object.id}`);
+    assert.ok(!localIds.has(object.id), `Duplicate room object: ${object.id}`);
+    localIds.add(object.id);
+    condition(object.when, object.id);
+    for (const point of object.reach ?? []) {
+      assert.ok(walkable(room, ...point), `${context}: blocked reach ${object.id} at ${point}`);
+    }
+    for (const key of ['interact', 'useAny', 'blocked', 'run']) {
+      if (object[key] !== undefined) reference(scripts, object[key], object.id);
+    }
+    for (const [id, script] of Object.entries(object.use ?? {})) {
+      reference(items, id, object.id);
+      reference(scripts, script, object.id);
+    }
+    for (const variant of object.spriteStates ?? []) condition(variant.when, object.id);
+  }
+  for (const door of room.doors ?? []) {
+    const destination = roomFor(door.to, phase);
+    reference(destination.spawns, door.spawn, door.id);
+    if (door.oneWay === true) continue;
+    assert.ok(destination.doors?.some(other => other.to === room.id && other.oneWay !== true),
+      `${door.id}: missing return door in ${phase}`);
+  }
+}
+
+const operations = [
+  'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'note', 'noteDone',
+  'walk', 'face', 'anim', 'npc', 'camera', 'wait', 'fade', 'shake', 'wrongness', 'overlay',
+  'sfx', 'music', 'phase', 'goto', 'run', 'end',
+];
+
+function validateSteps(steps, context) {
+  assert.ok(Array.isArray(steps), `${context}: missing steps`);
+  for (const [index, step] of steps.entries()) {
+    const at = `${context}[${index}]`;
+    const keys = operations.filter(key => Object.hasOwn(step, key));
+    assert.equal(keys.length, 1, `${at}: expected one script operation`);
+    const [key] = keys;
+    const value = step[key];
+    switch (key) {
+      case 'say':
+        assert.equal(typeof value, 'string', at);
+        if (step.by !== undefined && step.by !== 'cheryl') reference(npcs, step.by, at);
+        break;
+      case 'choice':
+        assert.ok(Array.isArray(value) && value.length > 0, at);
+        for (const option of value) {
+          assert.equal(typeof option.text, 'string', at);
+          condition(option.when, at);
+          validateSteps(option.then, at);
+        }
+        break;
+      case 'if':
+        condition(value, at);
+        validateSteps(step.then, at);
+        break;
+      case 'give':
+      case 'take':
+        reference(items, value, at);
+        break;
+      case 'note':
+      case 'noteDone':
+        reference(notes, value, at);
+        break;
+      case 'run':
+        reference(scripts, value, at);
+        break;
+      case 'goto':
+        reference(reference(rooms, value, at).spawns, step.spawn, at);
+        break;
+    }
+    if (step.else !== undefined) validateSteps(step.else, at);
+  }
+}
+
+test('content contains only plain data and printable ASCII strings', () => {
+  function visit(value, path) {
+    if (typeof value === 'string') {
+      assert.match(value, /^[\x20-\x7e]*$/, path);
+    } else if (Array.isArray(value)) {
+      for (const [index, child] of value.entries()) visit(child, `${path}[${index}]`);
+    } else if (value !== null && typeof value === 'object') {
+      assert.equal(Object.getPrototypeOf(value), Object.prototype, path);
+      for (const [key, child] of Object.entries(value)) {
+        assert.match(key, /^[\x20-\x7e]+$/, path);
+        visit(child, `${path}.${key}`);
+      }
+    } else {
+      assert.ok(value === null || typeof value === 'boolean' || Number.isFinite(value), path);
+    }
+  }
+  visit(CONTENT, 'CONTENT');
+});
+
+test('room layers, spawns, reach points and room references are valid in every phase', () => {
+  for (const [id, room] of Object.entries(rooms)) {
+    assert.equal(room.id, id);
+    assert.match(id, idPattern);
+    for (const phase of ['normal', 'changed', 'saved']) validateRoom(roomFor(id, phase), phase);
+  }
+  const start = reference(rooms, CONTENT.start.room, 'start room');
+  reference(start.spawns, CONTENT.start.spawn, 'start spawn');
+  if (CONTENT.start.script !== undefined) reference(scripts, CONTENT.start.script, 'start script');
+});
+
+test('script, item and notebook references resolve', () => {
+  for (const registry of [items, notes, npcs, scripts]) {
+    for (const id of Object.keys(registry)) assert.match(id, idPattern);
+  }
+  for (const [id, steps] of Object.entries(scripts)) validateSteps(steps, id);
+  for (const [id, item] of Object.entries(items)) {
+    assert.equal(typeof item.name, 'string', id);
+    assert.equal(typeof item.look, 'string', id);
+    assert.equal(typeof item.icon, 'string', id);
+    for (const variant of item.states ?? []) condition(variant.when, id);
+  }
+  for (const [id, note] of Object.entries(notes)) assert.equal(typeof note.text, 'string', id);
+  for (const id of CONTENT.start.notebook) reference(notes, id, 'initial notebook');
+  for (const { a, b, run } of CONTENT.combinations) {
+    reference(items, a, 'item combination');
+    reference(items, b, 'item combination');
+    reference(scripts, run, 'item combination');
+  }
+});
+
+test('No. 4 Terrace has a route from the start to every authored reach point', () => {
+  const room = rooms['terrace.r00'];
+  assert.equal(room.ground.length, 20);
+  assert.equal(room.ground[0].length, 28);
+  assert.deepEqual(room.spawns.start, { x: 104, y: 104, facing: 'up' });
+  assert.deepEqual(room.spawns.from_r01, { x: 328, y: 280, facing: 'up' });
+  const queue = [[104, 104]];
+  const reached = new Set([queue[0].join(',')]);
+  for (const [x, y] of queue) {
+    for (const [dx, dy] of [[16, 0], [-16, 0], [0, 16], [0, -16]]) {
+      const next = [x + dx, y + dy];
+      const key = next.join(',');
+      if (reached.has(key) || !walkable(room, x + dx / 2, y + dy / 2) || !walkable(room, ...next)) continue;
+      reached.add(key);
+      queue.push(next);
+    }
+  }
+  for (const entity of room.entities) {
+    assert.ok(entity.reach.length > 0, entity.id);
+    for (const point of entity.reach) assert.ok(reached.has(point.join(',')), `${entity.id}: ${point}`);
+  }
+});
+
+test('shared terrace props have separate hit regions and accept the same puzzle items', () => {
+  const { entities } = rooms['terrace.r00'];
+  for (const [body, component, itemIds] of [
+    ['catch_basin', 'basin_drain', ['terrace.rubber_stopper', 'terrace.watering_can']],
+    ['garden_coldbox', 'coldbox_padlock', ['terrace.coldbox_key']],
+  ]) {
+    const main = entities.find(entity => entity.id === `terrace.r00.${body}`);
+    const part = entities.find(entity => entity.id === `terrace.r00.${component}`);
+    assert.ok(!overlaps(main.hitRect, part.hitRect), `${body} overlaps ${component}`);
+    for (const object of [main, part]) {
+      for (const [x, y] of object.reach) {
+        const ground = [x, y, 1, 1];
+        assert.ok(!overlaps(ground, main.hitRect) && !overlaps(ground, part.hitRect));
+      }
+    }
+    for (const item of itemIds) {
+      assert.ok(main.use[item]);
+      assert.equal(main.use[item], part.use[item]);
+    }
+  }
+});
+
+test('the Act 0 climax covers the authored beats in 390 ticks', () => {
+  const steps = scripts['terrace.act0.climax'];
+  let tick = 0;
+  for (const step of steps.slice(steps.findIndex(step => step.camera))) {
+    if (step.overlay === 'bottle_reveal') assert.equal(tick, 0);
+    if (step.sfx === 'wrongness_thrum') assert.equal(tick, 60);
+    if (step.overlay === 'shaft_view') assert.equal(tick, 120);
+    if (step.sfx === 'shutter_slam') assert.equal(tick, 300);
+    if (step.set === 'terrace.terrace_gate_open') assert.equal(tick, 330);
+    if (step.set === 'terrace.act0_complete') assert.equal(tick, 390);
+    assert.ok(!Object.hasOwn(step, 'goto'), 'The shaft is a view inside R00');
+    tick += step.wait ?? (step.async ? 0 : step.ticks ?? 0);
+  }
+  assert.equal(tick, 390);
+});
