@@ -224,7 +224,7 @@ export default {
 - `oneWay: true` states that the missing way back is intended. The validator requires every other door to have a return.
 - A phase swap must never leave Cheryl inside something solid. Do it behind a fade, and move her to a spawn.
 - For an interior release, put the latch entity on the accessible side of the lock. Its script sets the shared flag and leaves the actor at the latch. Both door endpoints read that same flag. Validate actual spawn-to-latch and latch-to-exit paths in addition to checking return IDs.
-- `reach` is an array of walkable foot positions `[x, y]`. For an explicit reach point, the keyboard prompt accepts Cheryl within 8 px of it and facing the target. A pointer path ends at the point and faces the target before dispatch. Resolve item-use and plain interaction on the same target for both input modes.
+- `reach` is an array of walkable foot positions `[x, y]`. The keyboard prompt accepts Cheryl within 8 px of a reach point and facing the target, and also from any other side when the footprint is within 14 px in front of her body. Where parts share a footprint, the one with the nearest reach point wins. A pointer path ends at the point and faces the target before dispatch. Resolve item-use and plain interaction on the same target for both input modes.
 
 ### Conditions
 
@@ -306,7 +306,7 @@ All art is **generated in code**. There are no image files.
 
 - `palette.js` has named ramps of 4 to 6 colours. Sprites use at most 15 colours plus transparent. Changed-city and underground looks swap ramps rather than tinting whenever possible.
 - `tiles.js`, `sprites.js` and `portraits.js` export builders that draw into a surface from `createSurface()` once. The renderer then only copies from these atlases. Never plot pixels one at a time each frame.
-- Characters are 16x24 px, in four facings with a three-frame walk (`right` may mirror `left`). Portraits are 48x48 px.
+- Characters are 16x24 px, in four facings with a three-frame walk (`right` may mirror `left`). Cheryl has eight: `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left` and `down-right`. Portraits are 48x48 px.
 
 ### Draw order
 

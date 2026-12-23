@@ -1,5 +1,6 @@
 // A* over the 8x8 collision grid. Everything is integer or exact arithmetic with
 // ties broken by insertion order, so the same request always gives the same path.
+import { CARDINALS, DIRECTIONS, FACINGS } from './state.js';
 import { BODY, CELL, isBodyFree, isSolidCell } from './world.js';
 
 // Octile step costs, scaled to integers.
@@ -206,30 +207,31 @@ export function findPath(grid, from, to, options) {
   return found && finish(grid, from, found, options);
 }
 
-/** The direction from one point that best faces another. */
-export function facingToward(from, to) {
-  const dx = to[0] - from[0];
-  const dy = to[1] - from[1];
-  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'left' : 'right';
-  return dy < 0 ? 'up' : 'down';
-}
+/** How far a step of (dx, dy) goes in the direction of `facing`. */
+const along = (facing, dx, dy) => DIRECTIONS[facing][0] * dx + DIRECTIONS[facing][1] * dy;
+
+const nearestFacing = (facings, dx, dy) =>
+  facings.reduce((best, facing) => (along(facing, dx, dy) > along(best, dx, dy) ? facing : best));
+
+/** The one of the eight directions from one point that best faces another. */
+export const facingToward = (from, to) => nearestFacing(FACINGS, to[0] - from[0], to[1] - from[1]);
+
+// Cosines a little past the halfway angle between neighbouring facings. A walk keeps its
+// facing inside these, or the sprite would flicker between two.
+const KEEP_FACING = { 4: 0.62, 8: 0.87 };
 
 /**
  * One tick of walking toward `target`: `{ x, y, facing, arrived }`. Positions are kept to
  * sixteenths of a pixel, which are exact in binary and never round across a cell edge.
+ * Pass CARDINALS as `facings` for an actor drawn in only four directions.
  */
-export function walkToward({ x, y, facing }, target, speed) {
+export function walkToward({ x, y, facing }, target, speed, facings = FACINGS) {
   const dx = target[0] - x;
   const dy = target[1] - y;
   const distance = Math.sqrt(dx * dx + dy * dy);
   let turn = facing;
-  if (distance > 0) {
-    const ax = Math.abs(dx);
-    const ay = Math.abs(dy);
-    const sideways = facing === 'left' || facing === 'right';
-    // Near 45 degrees keep the current axis, or the sprite would flicker between two.
-    const horizontal = ax > ay * 1.25 || (ay <= ax * 1.25 && sideways);
-    turn = horizontal ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+  if (distance > 0 && !(facings.includes(facing) && along(facing, dx, dy) > distance * KEEP_FACING[facings.length])) {
+    turn = nearestFacing(facings, dx, dy);
   }
   if (distance <= speed) return { x: target[0], y: target[1], facing: turn, arrived: true };
   const snap = (v) => Math.round(v * 16) / 16;
@@ -284,7 +286,7 @@ export function findPathToEntity(grid, from, entity, options) {
   const points = finish(grid, from, found, options);
   const end = points.at(-1) ?? from;
   // Beside a wide object, face it squarely rather than toward its middle.
-  const target = authored.length > 0 ? center : [clampTo(end[0], x, w), clampTo(end[1], y, h)];
+  const target = [clampTo(end[0], x, w), clampTo(end[1], y, h)];
   return { points, facing: facingToward(end, target), reached: found.reached };
 }
 

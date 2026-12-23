@@ -1,10 +1,10 @@
 // step(): one 60 Hz tick of the whole game. See docs/ARCHITECTURE.md section 4.
-import { createState, random } from './state.js';
+import { DIRECTIONS, createState, random } from './state.js';
 import {
   BODY, CELL, REFUSALS, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint, getItem,
   getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidCell, rectCenter, targetAt,
 } from './world.js';
-import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
+import { findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
 import {
   WALK_SPEED, changeRoom, markStanding, markWalking, setLevel, sfx, startScript, startWalk, updateMovers,
   updateScript, updateTweens,
@@ -15,7 +15,11 @@ import { normalizeIntents } from './input.js';
 const DIAGONAL_SPEED = 1; // on each axis
 const NUDGE = 4; // how far Cheryl slips sideways around a corner
 const REACH_RADIUS = 8; // from an authored reach point
-const TOUCH_RANGE = 12; // from the footprint, when no reach point is authored
+const TOUCH_RANGE = 14; // from her body to a footprint in front of her
+const TOUCH_SLACK = 3; // how far to one side of her body still counts as in front
+const PROBE = 8; // from her feet to the spot she is attending to
+const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that count as facing something
+const TURN_DELAY = 6; // ticks in which two keys count as released together
 const MAX_REPATHS = 3;
 const DOOR_FADE_TICKS = 16;
 const NAV_DELAY = 24; // ticks before a held direction repeats in menus
@@ -362,6 +366,7 @@ function stepPlay(ctx, intents) {
   } else if (state.path) {
     arrived = walkPath(ctx, grid);
   } else {
+    state.cheryl.turnDelay = 0;
     markStanding(state.cheryl);
   }
 
@@ -385,12 +390,7 @@ function walkByKeys(ctx, grid, move) {
   const { cheryl } = ctx.state;
   const speed = move.x !== 0 && move.y !== 0 ? DIAGONAL_SPEED : WALK_SPEED;
   const { x, y } = cheryl;
-  // Keep facing along either held axis, so diagonals do not flip the sprite about.
-  const facingX = move.x < 0 ? 'left' : 'right';
-  const facingY = move.y < 0 ? 'up' : 'down';
-  if (move.y === 0) cheryl.facing = facingX;
-  else if (move.x === 0) cheryl.facing = facingY;
-  else if (cheryl.facing !== facingX && cheryl.facing !== facingY) cheryl.facing = facingY;
+  turnByKeys(cheryl, move);
 
   cheryl.x = slide(grid, cheryl.x, move.x * speed, (at) => [at, cheryl.y]);
   cheryl.y = slide(grid, cheryl.y, move.y * speed, (at) => [cheryl.x, at]);
@@ -400,6 +400,21 @@ function walkByKeys(ctx, grid, move) {
   }
   if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx);
   else markStanding(cheryl);
+}
+
+/** Face the held direction. Nobody lifts two keys on the same tick, so a diagonal lingers briefly. */
+function turnByKeys(cheryl, move) {
+  const vertical = move.y < 0 ? 'up' : move.y > 0 ? 'down' : '';
+  const horizontal = move.x < 0 ? 'left' : move.x > 0 ? 'right' : '';
+  if (vertical && horizontal) {
+    cheryl.facing = `${vertical}-${horizontal}`;
+    cheryl.turnDelay = TURN_DELAY;
+  } else if (cheryl.turnDelay > 0 && cheryl.facing.split('-').includes(vertical || horizontal)) {
+    cheryl.turnDelay--;
+  } else {
+    cheryl.facing = vertical || horizontal;
+    cheryl.turnDelay = 0;
+  }
 }
 
 /** Whether moving a body from one place to another enters a solid cell it was not already in. */
@@ -559,42 +574,77 @@ function checkTriggers(ctx) {
 
 // Interaction ----------------------------------------------------------------------------------
 
-/** What the interact key would act on: the nearest thing in range that Cheryl faces. */
+// Not Math.hypot, whose rounding differs between browsers.
+const lengthOf = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
+
+const distanceTo = ([x, y, w, h], [px, py]) =>
+  lengthOf(Math.max(x - px, 0, px - x - w), Math.max(y - py, 0, py - y - h));
+
+const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+
+/** Whether a body at `at` would meet `rect` within TOUCH_RANGE if it slid along `dir`. */
+function isInFront(at, dir, rect) {
+  let enter = -Infinity;
+  let exit = TOUCH_RANGE;
+  let grazes = false; // only within the slack to one side
+  for (const axis of [0, 1]) {
+    const lo = rect[axis] - BODY - at[axis];
+    const hi = rect[axis] + rect[axis + 2] + BODY - at[axis];
+    if (dir[axis] === 0) {
+      if (lo >= TOUCH_SLACK || hi <= -TOUCH_SLACK) return false;
+      grazes = lo >= 0 || hi <= 0;
+      continue;
+    }
+    enter = Math.max(enter, Math.min(lo / dir[axis], hi / dir[axis]));
+    exit = Math.min(exit, Math.max(lo / dir[axis], hi / dir[axis]));
+  }
+  // The slack is for things still ahead, not for a wall she is walking along.
+  return exit > Math.max(enter, 0) && !(grazes && enter < 0);
+}
+
+/**
+ * What the interact key would act on. A thing is in range from its reach points, or from any
+ * side when it is in front of Cheryl. The one nearest the spot she is attending to wins, and
+ * between parts of one object, such as a basin and its drain, the one whose reach is nearest.
+ */
 export function nearbyTarget(state, world) {
   const { cheryl } = state;
   const room = currentRoom(state, world);
   const at = [cheryl.x, cheryl.y];
-  let best = null;
-  let bestDistance = Infinity;
+  const dir = DIRECTIONS[cheryl.facing];
+  const probe = [at[0] + dir[0] * PROBE, at[1] + dir[1] * PROBE];
+  /** Cosine of the angle between her facing and the way from one point to another. */
+  const aim = (from, to) => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    return (dir[0] * dx + dir[1] * dy) / (lengthOf(dx, dy) || 1);
+  };
+
   const consider = (target, thing, rect) => {
     const points = reachPoints(thing);
-    let distance = Infinity;
-    if (points.length > 0) {
-      const center = rectCenter(rect);
-      for (const point of points) {
-        const d = Math.sqrt((point[0] - at[0]) ** 2 + (point[1] - at[1]) ** 2);
-        // Facing as from the reach point also counts, as she may stand a little to one side.
-        const faces = cheryl.facing === facingToward(point, center) || cheryl.facing === facingToward(at, center);
-        if (d <= REACH_RADIUS && faces) distance = Math.min(distance, d);
-      }
-    } else {
-      const [x, y, w, h] = rect;
-      const closest = [Math.min(Math.max(at[0], x), x + w), Math.min(Math.max(at[1], y), y + h)];
-      const d = Math.sqrt((closest[0] - at[0]) ** 2 + (closest[1] - at[1]) ** 2);
-      if (d === 0 || (d <= TOUCH_RANGE && cheryl.facing === facingToward(at, closest))) distance = d;
-    }
-    if (distance < bestDistance) {
-      best = target;
-      bestDistance = distance;
-    }
+    const reach = points.length > 0
+      ? Math.min(...points.map((p) => lengthOf(p[0] - at[0], p[1] - at[1])))
+      : distanceTo(rect, at);
+    // Facing as from the reach point also counts, as she may stand a little to one side.
+    const center = rectCenter(rect);
+    const aims = points.filter((p) => lengthOf(p[0] - at[0], p[1] - at[1]) <= REACH_RADIUS)
+      .map((p) => Math.max(aim(p, center), aim(at, center)));
+    const best = Math.max(-1, ...aims);
+    // An authored spot beats whatever is nearer, so that things can be reached across a counter.
+    if (best > HALF_TURN + 1e-6) return { target, rect, reach, ahead: 0 };
+    if (best < HALF_TURN - 1e-6 && !isInFront(at, dir, rect)) return null;
+    return { target, rect, reach, ahead: distanceTo(rect, probe) };
   };
-  for (const entity of getVisibleEntities(room, state, world)) {
-    if (isInteractive(entity)) consider({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world));
-  }
+  const pick = (found) => {
+    const inRange = found.filter(Boolean);
+    if (inRange.length === 0) return null;
+    const front = inRange.reduce((a, b) => (b.ahead < a.ahead || (b.ahead === a.ahead && b.reach < a.reach) ? b : a));
+    return inRange.filter((c) => overlap(c.rect, front.rect)).reduce((a, b) => (b.reach < a.reach ? b : a)).target;
+  };
+
   // An object in front of a door, such as a gate's chain, is the thing to look at first.
-  if (best) return best;
-  for (const door of room.doors ?? []) consider({ kind: 'door', id: door.id, door }, door, door.rect);
-  return best;
+  return pick(getVisibleEntities(room, state, world).filter(isInteractive)
+    .map((entity) => consider({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world)))) ??
+    pick((room.doors ?? []).map((door) => consider({ kind: 'door', id: door.id, door }, door, door.rect)));
 }
 
 /** Use the selected item on a target, or examine it empty-handed. */

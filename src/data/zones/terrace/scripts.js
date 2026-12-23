@@ -201,8 +201,9 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.act0.climax': [
-    // Keyboard confirmation can occur a few pixels from the lid's reach point.
-    { npc: 'cheryl', patch: { x: 344, y: 200, facing: 'down' } },
+    // The keyboard can lift the lid from any side. She walks round to the front behind the
+    // close-up, and arrives before the reach at tick 60.
+    { walk: 'cheryl', to: [344, 200], dir: 'down', async: true, ticks: 55 },
     // Each wait is the span from this beat to the next.
     { camera: [344, 216], ticks: 30, async: true },
     { anim: 'terrace.r00.garden_coldbox', play: 'lid_lift' },

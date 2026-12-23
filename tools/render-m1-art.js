@@ -64,9 +64,10 @@ const VIEWS = {
     const atlas = getTileAtlas(PALETTES.surface);
     return backed(atlas.canvas.width, atlas.canvas.height, '#5b5470', (ctx) => ctx.drawImage(atlas.canvas, 0, 0));
   }],
-  cheryl: [6, () => backed(6 * 20 + 4, 4 * 28 + 4, '#d8bd8c', (ctx) => {
+  'cheryl-8dir': [6, () => backed(6 * 20 + 4, 8 * 28 + 4, '#d8bd8c', (ctx) => {
     const atlas = getSpriteAtlas();
-    ['down', 'up', 'left', 'right'].forEach((facing, row) => {
+    // Clockwise, so that each facing sits between its neighbours.
+    ['down', 'down-left', 'left', 'up-left', 'up', 'up-right', 'right', 'down-right'].forEach((facing, row) => {
       for (let f = 0; f < 6; f++) {
         drawSprite(ctx, atlas, 'shadow_small', 12 + f * 20, 27 + row * 28);
         drawSprite(ctx, atlas, `cheryl_${facing}`, 12 + f * 20, 27 + row * 28, f);

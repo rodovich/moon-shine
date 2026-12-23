@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CONTENT } from '../src/data/index.js';
+import { FACINGS } from '../src/engine/state.js';
 
 const { rooms, npcs, items, scripts, notes, tilesets } = CONTENT;
 const idPattern = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
-const facings = ['up', 'down', 'left', 'right'];
 
 function reference(registry, id, context) {
   assert.ok(Object.hasOwn(registry, id), `${context}: unknown reference ${id}`);
@@ -81,7 +81,7 @@ function walkable(room, x, y) {
       }
     }
   }
-  return !(room.entities ?? []).some(entity => entity.solid && !entity.when && overlaps(body, solidRect(entity)));
+  return !(room.entities ?? []).some(entity => entity.solid && overlaps(body, solidRect(entity)));
 }
 
 function validateObjectReferences(object, id) {
@@ -120,7 +120,7 @@ function validateRoom(room, phase) {
   }
   for (const [id, spawn] of Object.entries(room.spawns)) {
     assert.ok(walkable(room, spawn.x, spawn.y), `${context}: blocked spawn ${id}`);
-    assert.ok(facings.includes(spawn.facing), `${context}: spawn ${id} facing`);
+    assert.ok(FACINGS.includes(spawn.facing), `${context}: spawn ${id} facing`);
   }
 
   const localIds = new Set();

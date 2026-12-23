@@ -88,7 +88,7 @@ export default {
     },
     {
       id: 'terrace.r00.watering_can', name: 'Tin watering can', verb: 'Pick up',
-      x: 312, y: 104, reach: [[312, 120]], solid: false,
+      x: 312, y: 104, reach: [[312, 120]], solid: true, // blocks its whole tile, spout included
       sprite: 'watering_can', when: { not: { flag: 'terrace.got_can' } },
       interact: 'terrace.watering_can.pickup', useAny: 'terrace.use.refuse',
     },

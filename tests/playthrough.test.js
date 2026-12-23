@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
-import { buildCollisionGrid, createWorld, getItem, getRoom, getVisibleEntities, targetAt } from '../src/engine/world.js';
+import { buildCollisionGrid, createWorld, getItem, getRoom, getVisibleEntities, isBodyFree, targetAt } from '../src/engine/world.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
 import { step } from '../src/engine/simulation.js';
 import { findPathToEntity } from '../src/engine/pathfinding.js';
@@ -148,4 +148,116 @@ test('notes fit the notebook without scrolling, and replays are identical', () =
   const state = createState(world, { seed: 74 });
   for (const intents of d.log) step(state, world, intents);
   assert.equal(serialize(state), serialize(d.state));
+});
+
+// --- Client issues 1 and 2 -------------------------------------------------------
+
+/** Walk to a point, then hold a direction until she stops moving. */
+function approach(d, from, x, y) {
+  d.walkTo(from);
+  for (let i = 0; i < 40; i++) d.tick({ move: { x, y } });
+  d.tick();
+}
+
+test('the tap can be inspected and used from the left, from below and diagonally', () => {
+  for (const [from, x, y, facing] of [
+    [[396, 136], 1, 0, 'right'], [[424, 172], 0, -1, 'up'], [[396, 164], 1, -1, 'up-right'],
+  ]) {
+    const { d } = begin('keyboard');
+    if (facing !== 'up-right') approach(d, from, x, y);
+    else {
+      d.walkTo(from);
+      for (let i = 0; i < 16; i++) d.tick({ move: { x, y } });
+      d.tick();
+    }
+    assert.equal(d.state.cheryl.facing, facing);
+    assert.equal(d.state.ui.focusTarget, `${T}terrace_tap`, facing);
+    assert.equal(d.state.ui.prompt, 'Examine Terrace tap');
+    d.press('interact');
+    assert.match(d.read().join(' '), /working tap/);
+  }
+
+  const { d, look, has } = begin('keyboard');
+  look('watering_can');
+  d.equip('terrace.watering_can');
+  approach(d, [424, 172], 0, -1);
+  d.press('interact');
+  d.read();
+  assert.ok(has('watering_can_full'), 'items work from below too');
+});
+
+test('the watering can blocks Cheryl and can be picked up from every side', () => {
+  for (const [from, x, y, stop] of [
+    [[336, 104], -1, 0, 324], [[312, 128], 0, -1, 116], [[312, 76], 0, 1, 92], [[296, 104], 1, 0, 300],
+    [[328, 120], -1, -1, null], [[300, 120], 1, -1, null], [[328, 88], -1, 1, null],
+  ]) {
+    const { d, has } = begin('keyboard');
+    d.walkTo(from);
+    const where = `from ${from} by ${x},${y}`;
+    // On a diagonal she would slide on past it, so stop where a player would: when it is offered.
+    for (let i = 0; i < 40 && (stop || d.state.ui.focusTarget !== `${T}watering_can`); i++) {
+      d.tick({ move: { x, y } });
+      const { cheryl } = d.state;
+      assert.ok(Math.abs(cheryl.x - 312) >= 12 || Math.abs(cheryl.y - 104) >= 12, `${where} is inside it`);
+    }
+    d.tick();
+    if (stop) assert.equal(x ? d.state.cheryl.x : d.state.cheryl.y, stop, where);
+    assert.equal(d.state.ui.prompt, 'Pick up Tin watering can', where);
+    d.press('interact');
+    d.read();
+    assert.ok(has('got_can'), where);
+    // Once taken it is out of the way.
+    d.walkTo([312, 104]);
+    assert.ok(Math.abs(d.state.cheryl.x - 312) <= 1 && Math.abs(d.state.cheryl.y - 104) <= 1, where);
+  }
+});
+
+test('the other pickups rest on things she cannot walk through', () => {
+  const state = createState(world, { startMode: 'play' });
+  const grid = buildCollisionGrid(getRoom(world, 'terrace.r00'), state, world);
+  for (const slug of [
+    'porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears', 'laundry_pulley', 'terrace_tap',
+    'catch_basin', 'garden_coldbox', 'terrace_gate', 'fig_planter', 'sea_parapet', 'cottage_door',
+  ]) {
+    const { x, y } = getRoom(world, 'terrace.r00').entities.find((e) => e.id === T + slug);
+    assert.equal(isBodyFree(grid, x, y), false, slug);
+  }
+});
+
+test('the basin and the cold-box offer the part nearest to her', () => {
+  const state = createState(world, { startMode: 'play' });
+  for (const [x, y, facing, slug] of [
+    [232, 164, 'up', 'basin_drain'], [220, 152, 'right', 'catch_basin'], [232, 140, 'down', 'catch_basin'],
+    [344, 204, 'down', 'garden_coldbox'], [360, 204, 'down', 'coldbox_padlock'], [332, 216, 'right', 'garden_coldbox'],
+    [296, 100, 'up', 'pruning_shears'], [288, 100, 'up', 'pruning_shears'], [308, 88, 'left', 'fig_planter'],
+    [300, 104, 'up-right', 'watering_can'], [308, 92, 'down', 'watering_can'],
+  ]) {
+    Object.assign(state.cheryl, { x, y, facing });
+    step(state, world, {});
+    assert.equal(state.ui.focusTarget, T + slug, `${x},${y} ${facing}`);
+  }
+});
+
+test('lifting the lid from the far side walks Cheryl round, never through the box', () => {
+  const { d, look, use } = begin('keyboard');
+  for (const slug of ['watering_can', 'rubber_stopper', 'pruning_shears']) look(slug);
+  use('rubber_stopper', 'basin_drain');
+  use('watering_can', 'terrace_tap');
+  use('watering_can', 'basin_drain');
+  use('pruning_shears', 'trellis_vine');
+  look('laundry_pulley');
+  use('coldbox_key', 'coldbox_padlock');
+  approach(d, [352, 244], 0, -1);
+  assert.equal(d.state.ui.focusTarget, `${T}garden_coldbox`);
+  d.press('interact');
+  let last = { ...d.state.cheryl };
+  for (let i = 0; i < 57; i++) {
+    d.tick();
+    const { x, y } = d.state.cheryl;
+    assert.ok(Math.abs(x - last.x) <= 1.5 && Math.abs(y - last.y) <= 1.5, `jumped at tick ${i}`);
+    last = { x, y };
+  }
+  assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [344, 200, 'down']);
+  d.read();
+  assert.equal(d.state.screen.overlay, END_CARD);
 });

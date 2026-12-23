@@ -1,6 +1,6 @@
 // Plays the game the way a person does: by intents only. It reads state to decide what
 // to press but never writes to it, so whatever it cannot do, a player cannot do either.
-import { createState, deserialize, serialize } from '../../src/engine/state.js';
+import { DIRECTIONS, createState, deserialize, serialize } from '../../src/engine/state.js';
 import { step } from '../../src/engine/simulation.js';
 import {
   buildCollisionGrid, cameraFor, currentRoom, findEntity, getFootprint, getHitRect, isDoorOpen, rectCenter, targetAt,
@@ -242,7 +242,7 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
     if (!reached) throw new Error(`Cannot reach ${id} at ${describe()}`);
     followByKeys(points);
     if (isDoorway || driver.state.mode !== 'play') return; // walking in was enough, or a trigger fired
-    const turn = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[facing];
+    const turn = DIRECTIONS[facing].map(Math.sign);
     if (driver.state.cheryl.facing !== facing) driver.tap(...turn);
     if (driver.state.mode !== 'play') return; // walked into a shut door
     if (driver.state.ui.focusTarget !== id) {

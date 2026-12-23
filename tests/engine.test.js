@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createState, deserialize, random, serialize } from '../src/engine/state.js';
+import { FACINGS, createState, deserialize, random, serialize } from '../src/engine/state.js';
 import {
   buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
   isSolidCell, targetAt,
@@ -514,6 +514,75 @@ test('Cheryl walks at the documented speeds', () => {
   assert.equal(steps, 2);
 });
 
+const DIAGONALS = { 'up-left': [-1, -1], 'up-right': [1, -1], 'down-left': [-1, 1], 'down-right': [1, 1] };
+
+test('she faces the way she walks in all eight directions, by keys and along paths', () => {
+  const world = makeWorld();
+  const ways = { ...DIAGONALS, up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  for (const [facing, [x, y]] of Object.entries(ways)) {
+    const state = playState(world);
+    place(state, 300, 130, facing === 'down' ? 'up' : 'down');
+    run(state, world, move(x, y), 10);
+    assert.equal(state.cheryl.facing, facing);
+    run(state, world, {}, 30);
+    assert.equal(state.cheryl.facing, facing, 'kept when she stops');
+
+    place(state, 300, 130, facing === 'down' ? 'up' : 'down');
+    const camera = cameraFor(state, world);
+    step(state, world, { click: { x: 300 + x * 30 - camera.x, y: 130 + y * 30 - camera.y } });
+    for (let i = 0; state.path; i++) {
+      assert.ok(i < 100);
+      assert.equal(state.cheryl.facing, facing, `along a path, tick ${i}`);
+      step(state, world, {});
+    }
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.facing], [300 + x * 30, 130 + y * 30, facing]);
+  }
+});
+
+test('letting go of two keys a moment apart keeps the diagonal; holding one turns her', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  place(state, 300, 130);
+  run(state, world, move(1, -1), 10);
+  run(state, world, move(1, 0), 4);
+  step(state, world, {});
+  assert.equal(state.cheryl.facing, 'up-right');
+  step(state, world, move(1, 0));
+  assert.equal(state.cheryl.facing, 'right', 'a fresh press turns her at once');
+  run(state, world, move(1, -1), 10);
+  run(state, world, move(0, -1), 10);
+  assert.equal(state.cheryl.facing, 'up');
+  run(state, world, move(1, -1), 2);
+  step(state, world, move(-1, 0));
+  assert.equal(state.cheryl.facing, 'left', 'so does a new direction');
+});
+
+test('saves and spawns accept all eight facings and nothing else', () => {
+  assert.equal(FACINGS.length, 8);
+  for (const facing of FACINGS) {
+    const world = makeWorld((c) => { c.rooms['lab.yard'].spawns.start.facing = facing; });
+    const state = playState(world);
+    assert.equal(state.cheryl.facing, facing);
+    assert.deepEqual(deserialize(serialize(state), world), state);
+  }
+  const state = playState(makeWorld());
+  for (const facing of ['north', 'right-up', '', null, 'toString']) {
+    assert.equal(deserialize(JSON.stringify({ ...state, cheryl: { ...state.cheryl, facing } })), null, String(facing));
+  }
+});
+
+test('NPCs walk diagonally but keep to four facings', () => {
+  const world = makeWorld((c) => { c.npcs['lab.pat'].routine = [{ to: [90, 56] }, { to: [40, 24] }]; });
+  const state = playState(world, { room: 'lab.hall', spawn: 'south' });
+  place(state, 140, 56);
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    step(state, world, {});
+    if (state.npcStates['lab.pat'].facing) seen.add(state.npcStates['lab.pat'].facing);
+  }
+  assert.ok(seen.size > 0 && [...seen].every((f) => ['up', 'down', 'left', 'right'].includes(f)), [...seen].join());
+});
+
 test('she stops flush against walls and slides along them', () => {
   const world = makeWorld();
   const state = playState(world);
@@ -609,6 +678,40 @@ test('the prompt follows what is in reach and faced, and what is selected', () =
   const { x, y } = cameraFor(state, world);
   step(state, world, { hover: { x: 136 - x, y: 200 - y } });
   assert.deepEqual([state.ui.focusTarget, state.ui.hoverTarget], [null, 'lab.yard.plug']);
+});
+
+test('a solid thing is in reach from every side she faces it from, reach point or not', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const focus = (x, y, facing) => {
+    place(state, x, y, facing);
+    step(state, world, {});
+    return state.ui.focusTarget;
+  };
+  // The tap fills x 432-448, y 144-160 and its only reach point is to the west.
+  for (const [x, y, facing] of [
+    [428, 152, 'right'], [440, 164, 'up'], [440, 140, 'down'], [452, 152, 'left'],
+    [428, 164, 'up-right'], [452, 164, 'up-left'], [428, 140, 'down-right'], [452, 140, 'down-left'],
+    [440, 164, 'up-right'], [428, 152, 'up-right'], [440, 177, 'up'],
+  ]) assert.equal(focus(x, y, facing), 'lab.yard.tap', `${x},${y} ${facing}`);
+  for (const [x, y, facing] of [
+    [440, 164, 'down'], [440, 164, 'left'], [440, 164, 'down-right'], [440, 180, 'up'], [420, 172, 'up'],
+  ]) assert.equal(focus(x, y, facing), null, `${x},${y} ${facing}`);
+});
+
+test('between parts of one object, the keyboard takes the one whose reach is nearest', () => {
+  const world = makeWorld();
+  const state = playState(world);
+  const focus = (x, y, facing) => {
+    place(state, x, y, facing);
+    step(state, world, {});
+    return state.ui.focusTarget;
+  };
+  assert.equal(focus(232, 180, 'up'), 'lab.yard.drain');
+  assert.equal(focus(220, 168, 'right'), 'lab.yard.basin');
+  assert.equal(focus(220, 164, 'down-right'), 'lab.yard.basin');
+  assert.equal(focus(344, 188, 'down'), 'lab.yard.box');
+  assert.equal(focus(360, 188, 'down'), 'lab.yard.lock');
 });
 
 test('overlapping parts resolve to the one clicked, and nearby ground stays ground', () => {

@@ -16,7 +16,7 @@ Runtime room `terrace.r00`, module `src/data/zones/terrace/rooms/r00.js`, music 
 | 15-21, 9-10, then 21, 11-12 | Copper pipe on paving, walkable. Runs from the basin's east side toward the latch and can be followed on screen. |
 | 20-21, 14-18 | Broad limestone steps and inset threshold, walkable to the gate. |
 
-Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) facing up. Keep the central court and approach points clear of set dressing. The table lists object anchor and explicit reach tiles. Solid props block their anchor tile (both tiles where given as a range) and sort by their feet. Pickups and small visible components have no independent collision. Register all slugs below under `terrace.r00`. Inventory rewards use `terrace.<item slug>`.
+Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) facing up. Keep the central court and approach points clear of set dressing. The table lists object anchor and explicit reach tiles. Solid props block their anchor tile (both tiles where given as a range) and sort by their feet. The watering can stands on the floor, so it is solid until taken. Other pickups and small visible components rest on something solid and have no collision of their own. Register all slugs below under `terrace.r00`. Inventory rewards use `terrace.<item slug>`.
 
 | Entity slug | Anchor tile | Reach tile | Art and interaction |
 | --- | --- | --- | --- |

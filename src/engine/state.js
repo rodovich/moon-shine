@@ -4,10 +4,19 @@ export const STATE_VERSION = 1;
 
 const MODES = ['title', 'play', 'script', 'inventory', 'notebook', 'help'];
 const PHASES = ['normal', 'changed', 'saved'];
-const FACINGS = ['up', 'down', 'left', 'right'];
+
+const D = Math.SQRT1_2;
+/** Unit vectors by facing, the four cardinals first. Only Cheryl uses the diagonals. */
+export const DIRECTIONS = {
+  down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0],
+  'down-left': [-D, D], 'down-right': [D, D], 'up-left': [-D, -D], 'up-right': [D, -D],
+};
+export const FACINGS = Object.keys(DIRECTIONS);
+export const CARDINALS = FACINGS.slice(0, 4);
 
 const defaultCheryl = () => ({
   x: 0, y: 0, facing: 'down', moving: false, moveTicks: 0, anim: null, animTick: 0,
+  turnDelay: 0, // ticks a diagonal facing may still outlast the release of one of its keys
 });
 const defaultScreen = () => ({ fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
 const defaultUi = () => ({

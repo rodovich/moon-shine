@@ -112,24 +112,95 @@ const LEGS_LEFT = [
   ['.....kppppk.....', '....kppkppk.....', '...kyyykkyyk....', '...kkkkk.kkkk...'],
 ];
 
+const HEAD_DOWN_LEFT = [
+  '........kkkk....',
+  '.....kkkGhhk....',
+  '....khhkgHHkky..',
+  '...khGghkkkhhk..',
+  '..khGghhhghhHk..',
+  '..kgGhhhhhghhHk.',
+  '..kgLLLshhhghHk.',
+  '..kLLssssshhhHk.',
+  '..kLksskssShhHk.',
+  '..kskssksSSshHk.',
+  '..kLsssssSSkHk..',
+  '...kkbbsSSkkk...',
+];
+const BODY_DOWN_LEFT = [
+  '...kkcssTTkk....',
+  '..kubccctttTk...',
+  '..kutbccttuttTk.',
+  '..kutcbcttuttTk.',
+  '..kutccbctuttTk.',
+  '..kuTcccbtuttTk.',
+  '..kLkcccTtsbbbk.',
+  '...kTTcTTTbybHk.',
+];
+const LEGS_DOWN_LEFT = [
+  ['....kppkkpppk...', '....kppkkpppk...', '...kyyykkyyypk..', '...kyyyykyyyyk..'],
+  ['...kpppkkpppk...', '..kpppk.kkpppk..', '.kyyypk...kyypk.', '.kyyyyk...kkkk..'],
+  ['....kpppkppk....', '....kkppkpppk...', '.....kkkyyypk...', '.......kyyyyk...'],
+];
+
+const HEAD_UP_LEFT = [
+  '......kkkkk.....',
+  '....kkhghhhkk...',
+  '...khGghkkkkhk..',
+  '..khGhkhGghkhyk.',
+  '..kgGhkgGhHkyhk.',
+  '..kghhkhghHkhhk.',
+  '..khhhHkHHkhhHk.',
+  '..ksLhhhkkhghHk.',
+  '..kssShhghhghHk.',
+  '..kssSShhghhHk..',
+  '...ksSkHhhhHkk..',
+  '....kkSSssSkk...',
+];
+const BODY_UP_LEFT = [
+  '....kkcccctkk...',
+  '...kuttttttbtk..',
+  '..kutTutttbttTk.',
+  '..kutTttttbttTk.',
+  '..kutTtttbtttTk.',
+  '..kutTttbttttTk.',
+  '..kLsbbbbtttTTk.',
+  '...kkHybHTTTTkk.',
+];
+const LEGS_UP_LEFT = [
+  ['....kpppkkppk...', '....kpppkkppk...', '...kyyypkyyypk..', '....kkkkkyyyyk..'],
+  ['...kpppkkpppk...', '..kyypkk.kpppk..', '..kyyyk...kyypk.', '...kkk....kyyyk.'],
+  ['....kppkpppk....', '....kppkkppk....', '...kyypk.kkk....', '...kyyyk........'],
+];
+
+// The four facings to the right mirror those to the left. `eyes` are the columns that blink.
+const LEFT = { head: HEAD_LEFT, body: BODY_LEFT, legs: LEGS_LEFT, eyes: [4] };
+const DOWN_LEFT = { head: HEAD_DOWN_LEFT, body: BODY_DOWN_LEFT, legs: LEGS_DOWN_LEFT, eyes: [4, 7] };
+const UP_LEFT = { head: HEAD_UP_LEFT, body: BODY_UP_LEFT, legs: LEGS_UP_LEFT, eyes: [] };
+const POSES = {
+  down: { head: HEAD_DOWN, body: BODY_DOWN, reach: REACH_DOWN, legs: LEGS_DOWN, eyes: [5, 10] },
+  up: { head: HEAD_UP, body: BODY_UP, legs: LEGS_DOWN, eyes: [] },
+  left: LEFT,
+  right: { ...LEFT, flip: true },
+  'down-left': DOWN_LEFT,
+  'down-right': { ...DOWN_LEFT, flip: true },
+  'up-left': UP_LEFT,
+  'up-right': { ...UP_LEFT, flip: true },
+};
+
 /** Frame order for every facing: stand, step, other step, breathe, blink, reach. */
 export const CHERYL_FRAMES = 6;
 
-function paintCheryl(facing) {
-  const side = facing === 'left' || facing === 'right';
-  const head = facing === 'down' ? HEAD_DOWN : facing === 'up' ? HEAD_UP : HEAD_LEFT;
-  const body = facing === 'down' ? BODY_DOWN : facing === 'up' ? BODY_UP : BODY_LEFT;
-  const legs = side ? LEGS_LEFT : LEGS_DOWN;
+function paintCheryl({ head, body, reach = body, legs, eyes, flip = false }) {
   return (ctx, P, frame) => {
-    const flip = facing === 'right';
     const step = frame === 1 || frame === 2;
     const sink = step ? 1 : 0;
     stamp(ctx, legs[step ? frame : 0], CHERYL, 0, 20, flip);
-    stamp(ctx, frame === 5 && facing === 'down' ? REACH_DOWN : body, CHERYL, 0, 12 + sink, flip);
+    stamp(ctx, frame === 5 ? reach : body, CHERYL, 0, 12 + sink, flip);
     stamp(ctx, head, CHERYL, 0, sink + (frame === 3 || frame === 5 ? 1 : 0), flip);
-    if (frame === 4 && facing !== 'up') {
+    if (frame === 4) {
       const b = brush(ctx);
-      for (const x of facing === 'down' ? [5, 10] : [flip ? 11 : 4]) {
+      for (const eye of eyes) {
+        const x = flip ? 15 - eye : eye;
         b(CHERYL.s, x, 8);
         b(CHERYL.S, x, 9);
       }
@@ -892,7 +963,7 @@ const HUD_ICONS = {
 const prop = (w, h, ax, ay, paint, frames = 1) => ({ w, h, ax, ay, paint, frames });
 
 export const SPRITES = {
-  ...Object.fromEntries(['down', 'up', 'left', 'right'].map((f) => [`cheryl_${f}`, prop(16, 24, 8, 23, paintCheryl(f), CHERYL_FRAMES)])),
+  ...Object.fromEntries(Object.entries(POSES).map(([f, pose]) => [`cheryl_${f}`, prop(16, 24, 8, 23, paintCheryl(pose), CHERYL_FRAMES)])),
   shadow_small: prop(16, 6, 8, 3, (ctx, P) => { disc(ctx, 8, 3, 7, 3, P.shadow); }),
   shadow_large: prop(34, 8, 17, 4, (ctx, P) => { disc(ctx, 17, 4, 17, 4, P.shadow); }),
 

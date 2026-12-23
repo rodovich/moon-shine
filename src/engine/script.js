@@ -11,6 +11,7 @@ import {
   getRoom, inRect, isNpc, isSolidEntity, BODY,
 } from './world.js';
 import { findPath, walkToward } from './pathfinding.js';
+import { CARDINALS, FACINGS } from './state.js';
 import { UI_LAYOUT, choiceColumns, hitTestUI, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
@@ -114,7 +115,7 @@ export function updateMovers(ctx) {
       finishWalk(state, id);
       continue;
     }
-    const next = walkToward({ facing: 'down', ...actor }, mover.points[0], mover.speed);
+    const next = walkToward({ facing: 'down', ...actor }, mover.points[0], mover.speed, id === 'cheryl' ? FACINGS : CARDINALS);
     // NPCs give way to Cheryl. During play that has no time limit, so none can land on her.
     const obstructed = (at) => id !== 'cheryl' && isSolidEntity(actor, world) && bodiesTouch(at, state.cheryl);
     const timedOut = --mover.left <= 0;

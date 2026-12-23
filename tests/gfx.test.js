@@ -13,6 +13,7 @@ import { FALLBACK_LAYOUT, titleMenu, wrapText } from '../src/gfx/ui.js';
 import { createViewState, propsFor, render } from '../src/gfx/renderer.js';
 import { drawTitle } from '../src/gfx/title.js';
 import { measureText } from '../src/gfx/font.js';
+import { FACINGS } from '../src/engine/state.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -79,7 +80,7 @@ test('every tile and sprite cell has pixels in every palette', () => {
 
 test('Cheryl is 16x24, uses at most 15 colours, and every frame differs', () => {
   const { canvas, cells } = getSpriteAtlas();
-  for (const facing of ['down', 'up', 'left', 'right']) {
+  for (const facing of FACINGS) {
     const s = SPRITES[`cheryl_${facing}`];
     assert.deepEqual([s.w, s.h, s.frames], [16, 24, CHERYL_FRAMES]);
     const colours = new Set();
