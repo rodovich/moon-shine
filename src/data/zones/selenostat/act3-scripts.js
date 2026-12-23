@@ -214,6 +214,8 @@ export const act3Scripts = {
       not(flag(ACOUSTIC)),
     ), then: [
       { set: ACOUSTIC },
+      { take: 'calavero.tuning_spanner' },
+      { say: 'I leave the spanner hanging on the latched baffle rack.' },
       { noteDone: 'calavero.note.chord' },
       { noteDone: 'calavero.note.chord_sketch' },
       { sfx: 'chord_resolve' },
@@ -357,7 +359,7 @@ export const act3Scripts = {
     { sfx: 'bulkhead_open' },
     { shake: 0.25, ticks: 20 },
     { sfx: 'puzzle_solve' },
-    { say: 'The gear groans, sheds a hundred years of barnacles, and turns. The great paddles swing round into neutral, and the Arch Bulkhead to the east slides open.' },
+    { say: 'The gear groans, sheds a hundred years of barnacles, and turns. The great paddles swing round into neutral, and the eastern Arch Bulkhead slides open.' },
   ],
   'selenostat.u05.east_bulkhead.look': [
     { say: 'ARCH VAULT U06. The bulkhead is held shut by the intake interlock. It will not open while the turbine is jammed.' },

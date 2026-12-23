@@ -140,14 +140,14 @@ export const scripts = {
       { say: 'SEA-MARK III, engraved on the brass sill, and the mirror squarely in line with it. The Moon could not miss if she tried.' },
       { end: true },
     ] },
-    { say: 'An iron shutter, folded back to the bare horizon. There is a sight-line cut in the brass sill: SEA-MARK III. Three strokes, very deep. Somebody was tired of being asked.' },
+    { say: 'An iron shutter, folded back to the bare horizon. Cut into the brass sill: SEA-MARK III. Three deep strokes. Somebody was tired of being asked.' },
   ],
   'calavero.shaft_b_well.look': [
     { if: { flag: 'calavero.beam_b_locked' }, then: [
       { say: 'The beam goes in at the top and does not touch the sides. All that way down to U03, and dead straight. I could watch it for an hour.' },
       { end: true },
     ] },
-    { say: 'OPTICAL SHAFT B. A glazed well, polished like a gun barrel, going down through the tower and a good deal farther. It is dark, for want of a mirror pointed at the sea.' },
+    { say: 'OPTICAL SHAFT B. A glazed well, polished like a gun barrel, going down past the tower. Dark, for want of a mirror pointed at the sea.' },
   ],
   'calavero.harbor_bell_frame.look': [
     { say: "MERIDIAN 1871. A warning bell, with 'RING ONLY IF CERTAIN' cast round the rim. I have never been that certain of anything." },

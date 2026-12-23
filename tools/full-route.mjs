@@ -73,7 +73,7 @@ export const CHAPTERS = [
   {
     name: 'Act 1 conservatory',
     async play({ door, drop, look, use, check }) {
-      await look(N + 'aldo');
+      await use(S + 'gear_tooth', N + 'aldo');
       await look(N + 'barber');
       await use(I + 'pruning_shears', C + 'conservatory_vines');
       await use(N + 'oil_can', C + 'skylight_crank');

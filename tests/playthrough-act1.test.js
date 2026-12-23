@@ -147,13 +147,13 @@ test('oil works before trimming the vines, and repeated successful uses preserve
   assert.ok(d.state.inventory.includes(N + 'oil_can'));
   use(d, 'terrace.pruning_shears', C + 'conservatory_vines');
   walkThrough(d, C + 'skylight_crank');
+  assert.ok(d.state.inventory.includes('terrace.pruning_shears'));
   threads.P1(d);
+  assert.ok(!d.state.inventory.includes('terrace.pruning_shears'));
   const flags = { ...d.state.flags };
   const inventory = [...d.state.inventory];
   for (const [item, entity, text] of [
     [N + 'oil_can', C + 'skylight_crank', /had its two drops/],
-    ['terrace.pruning_shears', C + 'skylight_crank', /No more rosemary/],
-    ['terrace.pruning_shears', C + 'widow_branch', /One less argument/],
     [N + 'meridian_brass_weight', N + 'tommaso', /Rising like a cathedral/],
   ]) {
     assert.match(use(d, item, entity), text);

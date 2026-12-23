@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
+import { UI_LAYOUT, wrapText } from '../src/engine/ui-layout.js';
 import { FACINGS, createState } from '../src/engine/state.js';
 import { buildCollisionGrid, createWorld, currentRoom, evaluateCondition, isBodyFree } from '../src/engine/world.js';
 
@@ -233,8 +234,8 @@ function validateRoom(room, phase) {
   }
 }
 
-const operations = [
-  'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'note', 'noteDone',
+const ALLOWED_OPS = [
+  'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'equip', 'note', 'noteDone',
   'walk', 'face', 'anim', 'npc', 'camera', 'wait', 'fade', 'shake', 'wrongness', 'overlay',
   'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title',
 ];
@@ -243,15 +244,21 @@ function validateSteps(steps, context) {
   assert.ok(Array.isArray(steps), `${context}: missing steps`);
   for (const [index, step] of steps.entries()) {
     const at = `${context}[${index}]`;
-    const keys = operations.filter(key => Object.hasOwn(step, key));
+    const keys = ALLOWED_OPS.filter(key => Object.hasOwn(step, key));
     assert.equal(keys.length, 1, `${at}: expected one script operation`);
     const [key] = keys;
     const value = step[key];
     switch (key) {
-      case 'say':
+      case 'say': {
         assert.equal(typeof value, 'string', at);
+        const { text, lines: perPage } = UI_LAYOUT.dialog;
+        const lines = wrapText(value, text.w);
+        const lastPage = lines.slice(Math.floor((lines.length - 1) / perPage) * perPage);
+        assert.ok(lines.length <= perPage || (lastPage.join(' ').match(/\S+/g) ?? []).length > 3,
+          `${at}: orphan dialogue page: ${lastPage.join(' ')}`);
         if (step.by !== undefined && step.by !== 'cheryl') reference(npcs, step.by, at);
         break;
+      }
       case 'choice':
         assert.ok(Array.isArray(value) && value.length > 0, at);
         for (const option of value) {
@@ -266,6 +273,7 @@ function validateSteps(steps, context) {
         break;
       case 'give':
       case 'take':
+      case 'equip':
         reference(items, value, at);
         break;
       case 'note':

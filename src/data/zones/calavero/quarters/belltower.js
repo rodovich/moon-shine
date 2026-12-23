@@ -1,7 +1,7 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -182,15 +182,23 @@ export const scripts = {
       { by: 'calavero.nina_named', say: "Don't wake the whale, lady. Just poke its ribs gently." },
       { end: true },
     ] },
-    { if: { item: 'calavero.copper_coil' }, then: [
-      { run: 'calavero.nina.coil' },
+    { if: { flag: 'calavero.met_nina' }, then: [
+      { by: 'calavero.nina', say: "I'm still listening. Have you found a copper coil?" },
     ], else: [
+      { run: 'calavero.nina.introduce' },
+    ] },
+    offerItem('calavero.copper_coil', '(Hold up copper coil)', 'calavero.nina.coil'),
+  ],
+  'calavero.nina.introduce': [
+    { if: { not: { flag: 'calavero.met_nina' } }, then: [
+      { set: 'calavero.met_nina' },
       { note: 'calavero.note.coil' },
       { by: 'calavero.nina', say: "Hey! Watch where you put your sensible shoes! You're on my acoustic perimeter!" },
       { by: 'calavero.nina', say: "This is a sea-monster listening post. Nobody goes in, not without a proper copper coil. The barber's got one in his radio and he HATES it." },
     ] },
   ],
   'calavero.nina.coil': [
+    { run: 'calavero.nina.introduce' },
     { take: 'calavero.copper_coil' },
     { set: 'calavero.p2_tower_chute_open' },
     { noteDone: 'calavero.note.coil' },

@@ -1,7 +1,7 @@
 // R03 Mosaic Sun-Dial Plaza: docs/ACT-1.md sections 4.3, 7, 9.4 and 9.5.
 // The named speaker calavero.bellini_named lives in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -169,7 +169,7 @@ const outrage = [
 export const scripts = {
   'calavero.bellini.talk': [
     afterSaved(
-      { by: 'calavero.bellini_named', say: 'And as you can see, citizens, my scheduled municipal tide-flushing protocol concluded right on time! Purely routine! Calavero retains its Historic Coastal Pearl rating!' },
+      { by: 'calavero.bellini_named', say: 'As you can see, citizens, my municipal tide-flushing protocol concluded right on time! Purely routine! Calavero retains its Historic Coastal Pearl rating!' },
       { face: 'calavero.bellini', dir: 'down' },
       { wait: 24 },
       { by: 'calavero.bellini_named', say: 'Every drop back in place, precisely as I scheduled it. I have issued myself a commendation.' },
@@ -184,16 +184,12 @@ export const scripts = {
       { end: true },
     ] },
     { if: { flag: 'calavero.bellini_named' }, then: [
-      { if: { item: 'calavero.sunlight_covenant' }, then: [
-        { run: 'calavero.bellini.covenant' },
-        { end: true },
-      ] },
       { note: 'calavero.note.awning' },
       { by: 'calavero.bellini_named', say: 'I see you looking at that crank, madam. The crank sees you too.' },
     ], else: [
       { run: 'calavero.bellini.introduce' },
-      { if: { item: 'calavero.sunlight_covenant' }, then: [{ run: 'calavero.bellini.covenant' }] },
     ] },
+    offerItem('calavero.sunlight_covenant', '(Show sunlight covenant)', 'calavero.bellini.covenant'),
   ],
   'calavero.bellini.introduce': [
     { set: 'calavero.bellini_named' },
@@ -285,7 +281,7 @@ export const scripts = {
   'calavero.bellini.on_guard': [
     { if: { flag: 'calavero.bellini_blamed_her' }, then: [
       { by: 'calavero.bellini_named', say: "The footbridge stays shut. Take Clockmaker's Stairs, like everybody else, and hold the rail." },
-      { by: 'calavero.bellini_named', say: 'And the spanner stays confiscated! I release evidence for a qualified person with a stamped exemption, madam, and there has not been one since 1866.' },
+      { by: 'calavero.bellini_named', say: 'And the spanner stays confiscated! Only a person with a stamped exemption can claim evidence, madam. The last one was in 1866.' },
     ], else: [
       ...outrage,
       { by: 'calavero.bellini_named', say: 'This is tampering with civic masonry, madam! And that is an Unauthorized Fog! I have written six tickets and I cannot find anybody to hand them to!' },
@@ -342,7 +338,7 @@ export const scripts = {
     { give: 'calavero.photo_map' },
     { note: 'calavero.note.tourist' },
     { sfx: 'pickup' },
-    { by: 'calavero.tile_polisher', say: 'And that tourist has had sandals on my south-west border since Monday. Here: the best sea view in town, marked on a map. It is up a great many stairs. Do pass it on.' },
+    { by: 'calavero.tile_polisher', say: 'And that tourist has had sandals on my south-west border since Monday. Here: the best sea view in town, marked on a map. It is up many stairs. Pass it on.' },
   ],
   'calavero.tourist.talk': [
     afterSaved(
@@ -359,17 +355,25 @@ export const scripts = {
       { by: 'calavero.tourist', say: 'You were right! Best view in town! I have taken ninety pictures and my thumb is only in some of them!' },
       { end: true },
     ] },
-    { if: { item: 'calavero.photo_map' }, then: [
-      { run: 'calavero.tourist.give_map' },
-      { end: true },
+    { if: { flag: 'calavero.met_tourist' }, then: [
+      { by: 'calavero.tourist', say: 'Still waiting for the Sidewalk Hum. Is there a better view from somewhere?' },
+    ], else: [
+      { run: 'calavero.tourist.introduce' },
     ] },
-    { by: 'calavero.tourist', say: "Excuse me, when does the famous Sidewalk Hum start? My guidebook doesn't list hours!" },
-    { anim: 'cheryl', play: 'nod', ticks: 30 },
-    { by: 'calavero.tourist', say: 'Wonderful. So authentic!' },
+    offerItem('calavero.photo_map', '(Show photo map)', 'calavero.tourist.give_map'),
+  ],
+  'calavero.tourist.introduce': [
+    { if: { not: { flag: 'calavero.met_tourist' } }, then: [
+      { set: 'calavero.met_tourist' },
+      { by: 'calavero.tourist', say: "Excuse me, when does the famous Sidewalk Hum start? My guidebook doesn't list hours!" },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.tourist', say: 'Wonderful. So authentic!' },
+    ] },
   ],
   // Out of sight along the north side of the plaza, then straight to the overlook. The last
   // patch matches the tourist's sprite state, so a save made at any time agrees with it.
   'calavero.tourist.give_map': [
+    { run: 'calavero.tourist.introduce' },
     { take: 'calavero.photo_map' },
     { sfx: 'pickup' },
     { by: 'calavero.tourist', say: "Three stars! And it's upside down, so it must be a local secret!" },

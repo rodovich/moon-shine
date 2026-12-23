@@ -1,6 +1,6 @@
 // R07 Harbor Quay and the tide-pier, and R08, the sea-bed the Change uncovers. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, promptName, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -198,17 +198,25 @@ export const scripts = {
       { by: 'calavero.fisherman', say: 'One nibble so far. It might be my own boot. I had two when I started.' },
       { end: true },
     ] },
-    { if: { item: 'calavero.anise_breadcrumbs' }, then: [
-      { run: 'calavero.fisherman.trade' },
-      { end: true },
+    { if: { flag: 'calavero.met_fisherman' }, then: [
+      { by: 'calavero.fisherman', say: 'The bream are still holding out for anise crumbs.' },
+    ], else: [
+      { run: 'calavero.fisherman.introduce' },
     ] },
-    { note: 'calavero.note.anise' },
-    { by: 'calavero.fisherman', say: "Tide's forty minutes late. Pure disrespect." },
-    { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
-    { by: 'calavero.fisherman', say: "Three years I've been after my tackle-box down there. Now the bream won't bite either. They only take anise crumbs, the ones that Widow up on the terraces makes." },
-    { by: 'calavero.fisherman', say: "I'd trade my best lead sinker for a jar. A kilo, dead weight, never moved on its own in its life." },
+    offerItem('calavero.anise_breadcrumbs', '(Hold up anise crumbs)', 'calavero.fisherman.trade', '(Keep walking)'),
+  ],
+  'calavero.fisherman.introduce': [
+    { if: { not: { flag: 'calavero.met_fisherman' } }, then: [
+      { set: 'calavero.met_fisherman' },
+      { note: 'calavero.note.anise' },
+      { by: 'calavero.fisherman', say: "Tide's forty minutes late. Pure disrespect." },
+      { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+      { by: 'calavero.fisherman', say: "Three years after my tackle-box. Now the bream won't bite. They only take the anise crumbs the Widow makes up on the terraces." },
+      { by: 'calavero.fisherman', say: "I'd trade my best lead sinker for a jar. A kilo, dead weight, never moved on its own in its life." },
+    ] },
   ],
   'calavero.fisherman.trade': [
+    { run: 'calavero.fisherman.introduce' },
     { take: 'calavero.anise_breadcrumbs' },
     { give: 'calavero.lead_sinker' },
     { set: 'calavero.sinker_traded' },
@@ -229,22 +237,24 @@ export const scripts = {
       { by: 'calavero.tavern_keeper', say: 'Not a scrape all afternoon! I polished a glass and it stayed where I put it. I nearly wept.' },
       { end: true },
     ] },
-    { if: { item: 'calavero.cork_pads' }, then: [
-      { run: 'calavero.tavern_keeper.pads' },
-      { end: true },
-    ] },
-    { note: 'calavero.note.stools' },
     { if: { flag: 'calavero.met_tavern_keeper' }, then: [
-      { by: 'calavero.tavern_keeper', say: "What rod? There's no rod behind the bar. It's a... decorative rod." },
-      { end: true },
+      { by: 'calavero.tavern_keeper', say: "The stools are still walking. What rod? It's a... decorative rod." },
+    ], else: [
+      { run: 'calavero.tavern_keeper.introduce' },
     ] },
-    { set: 'calavero.met_tavern_keeper' },
-    { by: 'calavero.tavern_keeper', say: "Did you see that? The stools moved. Three inches seaward, every afternoon. It's those mainland disco ferries." },
-    { by: 'calavero.tavern_keeper', say: "Peace and quiet, that's all I want. I'd do anything. I HAVE done things. Forget I said that." },
+    offerItem('calavero.cork_pads', '(Offer cork pads)', 'calavero.tavern_keeper.pads'),
+  ],
+  'calavero.tavern_keeper.introduce': [
+    { if: { not: { flag: 'calavero.met_tavern_keeper' } }, then: [
+      { set: 'calavero.met_tavern_keeper' },
+      { note: 'calavero.note.stools' },
+      { by: 'calavero.tavern_keeper', say: "Did you see that? The stools moved. Three inches seaward, every afternoon. It's those mainland disco ferries." },
+      { by: 'calavero.tavern_keeper', say: "Peace and quiet, that's all I want. I'd do anything. I HAVE done things. Forget I said that." },
+    ] },
   ],
   'calavero.tavern_keeper.pads': [
+    { run: 'calavero.tavern_keeper.introduce' },
     { take: 'calavero.cork_pads' },
-    { set: 'calavero.met_tavern_keeper' },
     { set: 'calavero.clapper_given' },
     { give: 'calavero.bell_clapper' },
     { noteDone: 'calavero.note.stools' },

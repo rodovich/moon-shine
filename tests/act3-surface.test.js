@@ -155,7 +155,11 @@ for (const input of INPUTS) {
       assert.match(walkThrough(d, C + 'mosaic_plinth'), /sheared clean in two/);
       assert.ok(has(d, 'cracked_prism') && note(d, 'plinth'));
       assert.match(walkThrough(d, C + 'mosaic_plinth'), /cradle is empty/);
-      const mended = holding ? use(d, N + 'cracked_prism', N + 'aldo') : walkThrough(d, N + 'aldo');
+      if (!holding) {
+        walkThrough(d, N + 'aldo');
+        d.choose('(Offer cracked prism)');
+      }
+      const mended = holding ? use(d, N + 'cracked_prism', N + 'aldo') : d.read().join(' ');
       assert.match(mended, /true the collar on grandfather's lathe.*Put it back in the square/);
       assert.match(mended, /Meridian Lens Lift.*1866.*counterweight is humming/);
       assert.ok(!has(d, 'cracked_prism') && has(d, 'repaired_prism') && flag(d, 'prism_repaired'));
@@ -194,7 +198,7 @@ for (const input of INPUTS) {
     d.read();
     assert.equal(d.state.mode, 'play');
     assert.equal(d.state.controls['calavero.conservatory_mirror'], '34 DEG SW');
-    assert.ok(flag(d, 'beam_c_locked') && has(d, 'botanical_sextant') && note(d, 'sextant').done);
+    assert.ok(flag(d, 'beam_c_locked') && !has(d, 'botanical_sextant') && note(d, 'sextant').done);
     assert.match(walkThrough(d, C + 'zenith_mirror'), /Locked at 34 DEG SW/);
     assert.equal(d.state.mode, 'play');
   });

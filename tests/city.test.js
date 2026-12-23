@@ -723,7 +723,7 @@ test('every lead names the district of whoever or whatever it is about, and stil
   assert.deepEqual(new Set(banners), new Set([TERRACES, MARKET, PLAZA, ALLEY, LANE, GLASS, QUAY, SEA_BED]));
   const leads = {
     bakery: [MARKET], plain_lead: [MARKET, QUAY], anise: [QUAY, TERRACES], skylight: [GLASS], oil: [LANE], terriers: [ALLEY],
-    postcard: [TERRACES], coil: [ALLEY, LANE], archive: [LANE], awning: [PLAZA], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
+    postcard: [TERRACES], postman_favor: [MARKET], coil: [ALLEY, LANE], archive: [LANE], awning: [PLAZA], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
     plinth: [PLAZA, LANE], belfry: [ALLEY, GLASS], chord: [TERRACES, MARKET], seabed: [QUAY, SEA_BED], sextant: [GLASS],
     chord_sketch: [TERRACES, MARKET], epilogue: [TERRACES],
   };

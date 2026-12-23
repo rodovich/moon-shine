@@ -321,11 +321,9 @@ for (const input of ['keyboard', 'pointer']) {
     assert.deepEqual(sounds(d).filter((id) => ['baffle_slide', 'chord_resolve', 'puzzle_solve'].includes(id)),
       ['baffle_slide', 'chord_resolve', 'puzzle_solve']);
     for (const slug of ['chord', 'chord_sketch']) assert.equal(noteOf(d, 'calavero.note.' + slug).done, true);
-    assert.ok(d.state.inventory.includes(SPANNER));
+    assert.ok(!d.state.inventory.includes(SPANNER));
 
-    // Latched, whether or not the spanner is offered.
     assert.match(walkThrough(d, U02 + '.baffle_low'), /latched/);
-    assert.match(use(d, SPANNER, U02 + '.baffle_low'), /latched/);
   });
 }
 

@@ -1,7 +1,7 @@
 // R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
 // Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -186,19 +186,21 @@ export const scripts = {
       { by: 'calavero.tommaso', say: 'Rising like a cathedral! And the badgers downstairs are very punctual today.' },
       { end: true },
     ] },
-    { if: { item: 'calavero.meridian_brass_weight' }, then: [
-      { run: 'calavero.tommaso.weigh' },
+    { if: { flag: 'calavero.met_tommaso' }, then: [
+      { by: 'calavero.tommaso', say: 'Still one kilo short. That loudmouth across the square has a brass one. Bring earplugs.' },
     ], else: [
-      { if: { flag: 'calavero.met_tommaso' }, then: [
-        { by: 'calavero.tommaso', say: 'Still one kilo short. That loudmouth across the square has a brass one. Bring earplugs.' },
-      ], else: [
-        { set: 'calavero.met_tommaso' },
-        { note: 'calavero.note.bakery' },
-        { by: 'calavero.tommaso', say: 'Ah! The new lady from Number Four! Welcome to Calavero. Mind the puddle, it does the little geometric ripples. Probably a very polite eel.' },
-        { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
-        { by: 'calavero.tommaso', say: "Oh, don't look at me like that! Grandfather's sourdough rises twice as fast on the shelf over the cellar. You can't argue with ancestral yeast!" },
-        { by: 'calavero.tommaso', say: 'But my one-kilo weight has walked off, and the cellar stays shut till this batch is portioned. The olive-seller across the square has a heavy antique one, if you fancy hearing a man argue with a caper.' },
-      ] },
+      { run: 'calavero.tommaso.introduce' },
+    ] },
+    offerItem('calavero.meridian_brass_weight', '(Hold up brass weight)', 'calavero.tommaso.weigh'),
+  ],
+  'calavero.tommaso.introduce': [
+    { if: { not: { flag: 'calavero.met_tommaso' } }, then: [
+      { set: 'calavero.met_tommaso' },
+      { note: 'calavero.note.bakery' },
+      { by: 'calavero.tommaso', say: 'Ah! The new lady from Number Four! Welcome to Calavero. Mind the puddle, it does the little geometric ripples. Probably a very polite eel.' },
+      { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+      { by: 'calavero.tommaso', say: "Oh, don't look at me like that! Grandfather's sourdough rises twice as fast on the shelf over the cellar. You can't argue with ancestral yeast!" },
+      { by: 'calavero.tommaso', say: 'But my one-kilo weight has walked off, and the cellar stays shut till this batch is portioned. The olive-seller across the square has a heavy antique one, if you fancy hearing a man argue with a caper.' },
     ] },
   ],
   // Never uses `end`: the talk goes on afterwards.
@@ -214,6 +216,7 @@ export const scripts = {
   ],
   // The trade completes even if P1 was opened from below; only the key is skipped.
   'calavero.tommaso.weigh': [
+    { run: 'calavero.tommaso.introduce' },
     { if: { flag: 'calavero.scale_settled' }, then: [
       { by: 'calavero.tommaso', say: 'Rising like a cathedral! And the badgers downstairs are very punctual today.' },
       { end: true, success: false },
@@ -234,6 +237,7 @@ export const scripts = {
   ],
   'calavero.cellar_door.unlock': [
     { set: 'calavero.p1_bakery_open' },
+    { take: 'calavero.bakery_cellar_key' },
     { sfx: 'padlock_open' },
     { sfx: 'puzzle_solve' },
     { say: 'The key turns. Behind the flour sacks there is an iron service grate, and below that a ladder nobody has mentioned.' },
@@ -252,9 +256,16 @@ export const scripts = {
       { by: 'calavero.olive_seller', say: "Plain lead! Sits still! That's all I ever asked of a weight, and people call me difficult!" },
       { end: true },
     ] },
-    { if: { item: 'calavero.lead_sinker' }, then: [
-      { run: 'calavero.olive_seller.trade' },
+    { if: { flag: 'calavero.met_olive_seller' }, then: [
+      { by: 'calavero.olive_seller', say: 'Still haunted! Give me plain dead lead any day!' },
     ], else: [
+      { run: 'calavero.olive_seller.introduce' },
+    ] },
+    offerItem('calavero.lead_sinker', '(Offer lead sinker)', 'calavero.olive_seller.trade'),
+  ],
+  'calavero.olive_seller.introduce': [
+    { if: { not: { flag: 'calavero.met_olive_seller' } }, then: [
+      { set: 'calavero.met_olive_seller' },
       { note: 'calavero.note.plain_lead' },
       { by: 'calavero.olive_seller', say: "Don't tell me these olives are salty! They're SUPPOSED to be salty!" },
       { anim: 'cheryl', play: 'nod', ticks: 30 },
@@ -263,6 +274,7 @@ export const scripts = {
     ] },
   ],
   'calavero.olive_seller.trade': [
+    { run: 'calavero.olive_seller.introduce' },
     { if: { flag: 'calavero.weight_traded' }, then: [
       { run: 'calavero.olive_seller.talk' },
       { end: true },
@@ -301,6 +313,7 @@ export const scripts = {
     { if: { flag: 'calavero.postman_delivered' }, then: [
       { set: 'calavero.envelope_given' },
       { give: 'calavero.meridian_envelope' },
+      { noteDone: 'calavero.note.postman_favor' },
       { note: 'calavero.note.envelope' },
       { sfx: 'pickup' },
       { by: 'calavero.postman', say: 'You did the stairs? All of them?' },
@@ -338,14 +351,14 @@ export const scripts = {
       { run: 'calavero.chord.observe' },
     ),
     { sfx: 'cistern_burp' },
-    { say: "A bronze dolphin spitting lukewarm water and faint ozone. The locals toss coins in for luck; judging by the air pressure, it's mostly returning pennies to orbit." },
+    { say: "A bronze dolphin spitting lukewarm water and faint ozone. The locals toss coins in for luck; by the pressure, it's returning pennies to orbit." },
   ],
   'calavero.market_puddle.look': [
     afterSaved({ say: 'Not a ring on it. I give it a full fourteen seconds, twice, to be fair. It is a puddle.' }),
     afterChange(
       { say: 'No rings at all. It has gone flat and copper, like a coin somebody dropped and thought better of.' },
     ),
-    { say: "Perfect concentric rings every fourteen seconds, dead calm wind. Either there's a metronomic goldfish in the storm drain or the town is sitting on a giant subwoofer." },
+    { say: "Concentric rings every fourteen seconds, dead calm wind. Either there's a metronomic goldfish in the storm drain or the town is on a subwoofer." },
   ],
   'calavero.olive_stall.look': [
     { say: 'Nine kinds of olive and one kind of customer service.' },

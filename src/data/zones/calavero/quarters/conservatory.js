@@ -120,10 +120,12 @@ export const scripts = {
       { text: '34 DEG SW', then: [
         { writeControls: [{ id: 'calavero.conservatory_mirror', value: '34 DEG SW' }] },
         { set: 'calavero.beam_c_locked' },
+        { take: 'calavero.botanical_sextant' },
         { noteDone: 'calavero.note.sextant' },
         { sfx: 'beam_lock' },
         { sfx: 'puzzle_solve' },
         { say: 'Thirty-four, on the hair. The whole dome catches at once, and one clean cyan shaft drops down the floor well without touching the sides.' },
+        { say: 'I set the sextant on the mirror bracket.' },
         { run: 'calavero.act3.check_optical' },
       ] },
       misses('40 DEG SW', 'A faint cyan shaft swings over the floor well and out the other side. Too steep. It has lit up a watering can very nicely.'),
@@ -166,6 +168,17 @@ export const scripts = {
     { set: 'calavero.conservatory_vines_cut' },
     { sfx: 'snip' },
     { say: 'Down it comes. I smell like a roast.' },
+    { run: 'calavero.shears.return' },
+  ],
+  'calavero.shears.return': [
+    { if: { all: [
+      { flag: 'calavero.conservatory_vines_cut' },
+      { flag: 'calavero.widow_branch_cut' },
+      { item: 'terrace.pruning_shears' },
+    ] }, then: [
+      { take: 'terrace.pruning_shears' },
+      { say: "That was the last of the pruning. I'll leave the shears in Vera's garden basket." },
+    ] },
   ],
   'calavero.skylight_crank.oil': [
     { if: { flag: 'calavero.crank_oiled' }, then: [
