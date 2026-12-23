@@ -11,6 +11,8 @@
 //   D4/2        a note            F#3+A3/6    a chord
 //   ./4         a rest            _/12        hold the previous note
 //   D4/2!       accented          D4/2?       soft
+// beatsPerBar may be fractional if a bar is still a whole number of steps: 7/8 counted in quarters
+// is 3.5 beats of 4 steps.
 // loopFrom is a step. The track plays from step 0, then repeats from loopFrom to the end.
 
 const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -84,8 +86,10 @@ export function validateTrack(track, instruments = null) {
   const errors = [];
   if (!/^music\.[a-z0-9_]+$/.test(track.id ?? '')) errors.push(`bad id: ${track.id}`);
   if (!(track.bpm >= 30 && track.bpm <= 300)) errors.push(`bad bpm: ${track.bpm}`);
-  for (const key of ['beatsPerBar', 'stepsPerBeat']) {
-    if (!(Number.isInteger(track[key]) && track[key] > 0)) errors.push(`bad ${key}: ${track[key]}`);
+  if (!(Number.isInteger(track.stepsPerBeat) && track.stepsPerBeat > 0)) {
+    errors.push(`bad stepsPerBeat: ${track.stepsPerBeat}`);
+  } else if (!(track.beatsPerBar > 0 && Number.isInteger(stepsPerBar(track)))) {
+    errors.push(`bad beatsPerBar: ${track.beatsPerBar}`);
   }
   if (!Array.isArray(track.channels) || track.channels.length === 0) errors.push('no channels');
   if (errors.length) return errors;

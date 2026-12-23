@@ -180,25 +180,150 @@ test('every track is valid, keyed by its id, and plain data', () => {
   }
 });
 
+/** What the GDD asks of each track. `bar` is a bar in seconds, worked out by hand. */
+const TRACK_SPECS = {
+  'music.title': { bpm: 84, beatsPerBar: 3, bar: 3 * 60 / 84, lead: 'celesta', uses: ['nylon_guitar'] },
+  'music.terrace': { bpm: 92, beatsPerBar: 2, bar: 2 * 60 / 92, lead: 'marimba', uses: ['nylon_guitar', 'upright_bass', 'surf_pad'] },
+  'music.calavero': { bpm: 112, beatsPerBar: 3, bar: 3 * 60 / 112, lead: 'accordion', uses: ['mandolin', 'upright_bass', 'woodblock'] },
+  'music.harbor': { bpm: 104, beatsPerBar: 4, bar: 4 * 60 / 104, lead: 'concertina', uses: ['muted_trumpet', 'brushed_snare', 'surf_pad'] },
+  'music.selenostat': { bpm: 96, beatsPerBar: 3.5, bar: 7 * 30 / 96, lead: 'celesta', uses: ['clockwork_tick', 'contrabass_pad', 'pneumatic_hiss'] },
+};
+
+test('tempo, metre and instruments are what the GDD asks for', () => {
+  assert.deepEqual(Object.keys(TRACK_SPECS).sort(), Object.keys(MUSIC_TRACKS).sort());
+  for (const [id, spec] of Object.entries(TRACK_SPECS)) {
+    const track = MUSIC_TRACKS[id];
+    assert.deepEqual([track.bpm, track.beatsPerBar], [spec.bpm, spec.beatsPerBar], id);
+    near(stepsPerBar(track) * stepSeconds(track), spec.bar);
+    const used = track.channels.map((c) => c.instrument);
+    for (const name of [spec.lead, ...spec.uses]) assert.ok(used.includes(name), `${id} uses ${name}`);
+  }
+});
+
+test('the relay hall is in seven, accented 2 + 2 + 3', () => {
+  const track = MUSIC_TRACKS['music.selenostat'];
+  assert.equal(stepsPerBar(track), 14);
+  assert.deepEqual(validateTrack({ ...track, beatsPerBar: 3.3 }, instrumentNames), ['bad beatsPerBar: 3.3']);
+  const ticks = parseNotes(track.channels.find((c) => c.instrument === 'clockwork_tick').notes, 14).events;
+  const accents = ticks.filter((e) => e.step < 14 && e.velocity === 1).map((e) => e.step / 2);
+  assert.deepEqual(accents, [0, 4]);
+  const eighths = new Set(ticks.filter((e) => e.step < 14).map((e) => e.step / 2));
+  assert.deepEqual([...eighths], [0, 1, 2, 3, 4, 5, 6]);
+});
+
+/** The lowest and highest note each instrument sounds like itself on. */
+const RANGES = {
+  accordion: ['B3', 'A5'],
+  brass_drone: ['E2', 'E4'],
+  brushed_snare: ['C4', 'C5'],
+  celesta: ['F4', 'C7'],
+  clockwork_tick: ['C5', 'C7'],
+  concertina: ['F#4', 'C6'],
+  contrabass_pad: ['E1', 'D3'],
+  mandolin: ['G3', 'E6'],
+  marimba: ['C3', 'C6'],
+  muted_trumpet: ['D4', 'C6'],
+  nylon_guitar: ['E2', 'B5'],
+  pneumatic_hiss: ['C4', 'C6'],
+  surf_pad: ['C4', 'C5'],
+  upright_bass: ['E1', 'G3'],
+  woodblock: ['C4', 'C6'],
+};
+
+test('every written note is in range for its instrument', () => {
+  assert.deepEqual(Object.keys(RANGES).sort(), [...instrumentNames].sort());
+  for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
+    for (const { instrument, notes } of track.channels) {
+      const [low, high] = RANGES[instrument].map(noteToMidi);
+      for (const note of parseNotes(notes, stepsPerBar(track)).events.flatMap((e) => e.notes)) {
+        const midi = noteToMidi(note);
+        assert.ok(midi >= low && midi <= high, `${id}: ${instrument} cannot play ${note}`);
+      }
+    }
+  }
+});
+
+test('no track writes more than the eight voices of an SPC700 at once', () => {
+  for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
+    const voices = Array(compileTrack(track).length).fill(0);
+    for (const { notes } of track.channels) {
+      for (const event of parseNotes(notes, stepsPerBar(track)).events) {
+        for (let i = 0; i < event.steps; i += 1) voices[event.step + i] += event.notes.length;
+      }
+    }
+    assert.ok(Math.max(...voices) <= 8, `${id} writes ${Math.max(...voices)} voices`);
+  }
+});
+
+test('every track loops for ten minutes without drifting, skipping or doubling a step', () => {
+  for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
+    const song = compileTrack(track);
+    const seconds = song.stepSeconds;
+    const loop = song.length - song.loopFrom;
+    let next = 0;
+    let expected = 0;
+    for (let now = 0; now < 600; now += 0.025) {
+      const result = dueSteps({ startTime: 0.05, seconds, next, now });
+      for (const { count, time } of result.due) {
+        assert.equal(count, expected, id);
+        near(time, 0.05 + count * seconds);
+        if (count >= song.length) {
+          assert.equal(patternStep(count, song.length, song.loopFrom), patternStep(count - loop, song.length, song.loopFrom), id);
+        }
+        expected += 1;
+      }
+      next = result.next;
+    }
+    assert.ok(expected > song.length + 5 * loop, `${id} went round several times`);
+    near(loop * seconds / TRACK_SPECS[id].bar, Math.round(loop / stepsPerBar(track)), 1e-9);
+  }
+});
+
+test('one whole turn of every track plays through the real synth and cleans up', () => {
+  for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
+    const ctx = createFakeContext();
+    const synth = createSynth(ctx);
+    const sequencer = createSequencer({ ctx, synth, tracks: MUSIC_TRACKS });
+    const song = compileTrack(track);
+    const turn = (song.length + stepsPerBar(track)) * song.stepSeconds;
+    sequencer.play(id);
+    let most = 0;
+    let live = [];
+    let seen = 0;
+    while (ctx.currentTime < turn) {
+      ctx.currentTime += 0.05;
+      sequencer.pump();
+      live.push(...ctx.sources.slice(seen));
+      seen = ctx.sources.length;
+      live = live.filter((source) => {
+        if (source.stopsAt > ctx.currentTime) return true;
+        source.onended();
+        return false;
+      });
+      most = Math.max(most, live.length);
+    }
+    live.forEach((source) => source.onended());
+    assert.ok(ctx.sources.every((s) => !s.connected), `${id} disconnects`);
+    assert.ok(most < 100, `${id} keeps ${most} sources going`);
+    sequencer.play(null);
+    ctx.currentTime += 2;
+    sequencer.pump();
+    assert.equal(sequencer.deckCount, 0, id);
+  }
+});
+
 test('tracks have a real melody and a loop long enough not to grate', () => {
-  for (const [id, lead] of [['music.terrace', 'marimba'], ['music.title', 'celesta']]) {
+  for (const [id, { lead }] of Object.entries(TRACK_SPECS)) {
     const track = MUSIC_TRACKS[id];
     const song = compileTrack(track);
-    assert.ok((song.length - song.loopFrom) * song.stepSeconds > 45, id);
+    const loopSeconds = (song.length - song.loopFrom) * song.stepSeconds;
+    assert.ok(loopSeconds > 45 && loopSeconds < 90, `${id} loops after ${loopSeconds} s`);
     const melody = parseNotes(track.channels.find((c) => c.instrument === lead).notes, stepsPerBar(track)).events;
     assert.ok(melody.length > 50, `${id} has ${melody.length} melody notes`);
     assert.ok(new Set(melody.flatMap((e) => e.notes)).size >= 8, id);
     const pitches = melody.map((e) => noteToMidi(e.notes[0]));
     pitches.slice(1).forEach((p, i) => assert.ok(Math.abs(p - pitches[i]) <= 12, `${id} leaps at note ${i}`));
   }
-});
-
-test('the terrace is in 6/8 at 92 with the instruments the GDD asks for', () => {
-  const track = MUSIC_TRACKS['music.terrace'];
-  near(stepSeconds(track) * 6, 60 / 92);
-  assert.equal(stepsPerBar(track), 12);
-  const used = track.channels.map((c) => c.instrument);
-  for (const name of ['nylon_guitar', 'marimba', 'upright_bass', 'surf_pad']) assert.ok(used.includes(name), name);
 });
 
 // --- Scheduling arithmetic -------------------------------------------------------------------
@@ -310,8 +435,9 @@ test('asking for the current track does nothing; a new one crossfades', () => {
 // --- Synth -----------------------------------------------------------------------------------
 
 test('every instrument builds a legal graph, reaches the bus and cleans up', () => {
-  assert.deepEqual(instrumentNames.sort(), [
-    'accordion', 'brass_drone', 'celesta', 'clockwork_tick', 'marimba', 'nylon_guitar', 'surf_pad', 'upright_bass',
+  assert.deepEqual([...instrumentNames].sort(), [
+    'accordion', 'brass_drone', 'brushed_snare', 'celesta', 'clockwork_tick', 'concertina', 'contrabass_pad',
+    'mandolin', 'marimba', 'muted_trumpet', 'nylon_guitar', 'pneumatic_hiss', 'surf_pad', 'upright_bass', 'woodblock',
   ]);
   for (const name of instrumentNames) {
     const ctx = createFakeContext();
@@ -334,8 +460,11 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'step_stone', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
     'pulley_creak', 'pulley_slide', 'padlock_open', 'water_fill', 'water_pour', 'water_spill', 'lever_latch',
     'wrongness_thrum', 'magnetic_clack', 'shaft_drop', 'shutter_slam', 'chain_snap',
+    'oil_squirt', 'dome_crank', 'mat_thud', 'whale_thump', 'chute_slide', 'ladder_drop', 'bulkhead_open',
+    'basket_pulley', 'cistern_burp', 'stone_hum',
   ];
-  for (const id of required) assert.ok(SFX[id], id);
+  assert.equal(required.length, 31);
+  assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();
     const synth = createSynth(ctx);
@@ -375,6 +504,57 @@ test('voices resolve from names, partial specs and nonsense', () => {
   const bad = resolveVoice({ wave: 'kazoo', pitch: NaN, speed: 0 });
   assert.deepEqual([bad.wave, bad.pitch, bad.speed], ['triangle', VOICES.warm.pitch, 1]);
   assert.ok(VOICES.cheryl.gain < resolveVoice('warm').gain, 'Cheryl thinks quietly');
+});
+
+/** The cast table in docs/ACT-1.md, section 7, plus Dr. Vane, who is only ever read. */
+const CAST = {
+  widow: ['reed', 392, 0.9],
+  laundry_auntie: ['sine', 494, 1.35],
+  tommaso: ['triangle', 220, 1.05],
+  olive_seller: ['pulse', 196, 1.25],
+  postman: ['reed', 233, 0.8],
+  bellini: ['pulse', 262, 1.15],
+  waiter: ['sine', 415, 1.3],
+  tile_polisher: ['triangle', 247, 0.95],
+  tourist: ['sine', 523, 1.2],
+  dog_walker: ['reed', 440, 1.05],
+  nina: ['sine', 659, 1.4],
+  aldo: ['triangle', 175, 0.75],
+  barber: ['pulse', 330, 1.1],
+  vera: ['reed', 294, 0.95],
+  fisherman: ['triangle', 147, 0.85],
+  tavern_keeper: ['sine', 349, 1.45],
+  ferryman: ['triangle', 131, 0.6],
+  vane: ['reed', 330, 0.75],
+};
+
+test('everyone in the cast has a voice of their own, as the build sheet lists it', () => {
+  for (const [name, [wave, pitch, speed]] of Object.entries(CAST)) {
+    const voice = resolveVoice(name);
+    assert.deepEqual([voice.wave, voice.pitch, voice.speed], [wave, pitch, speed], name);
+  }
+  assert.deepEqual(Object.keys(VOICES).sort(), [...Object.keys(CAST), 'cheryl', 'warm', 'low', 'high', 'reedy'].sort());
+  const all = Object.keys(VOICES).map((name) => [name, resolveVoice(name)]);
+  all.forEach(([a, va], i) => all.slice(i + 1).forEach(([b, vb]) => {
+    const semitones = Math.abs(12 * Math.log2(va.pitch / vb.pitch));
+    assert.ok(va.wave !== vb.wave || semitones > 0.9, `${a} and ${b} sound alike`);
+  }));
+});
+
+test('every voice blips quietly through the effects bus and cleans up', () => {
+  for (const name of Object.keys(VOICES)) {
+    const ctx = createFakeContext();
+    const synth = createSynth(ctx);
+    assert.equal(synth.playBlip(name), true, name);
+    const [source] = ctx.sources;
+    assert.equal(ctx.sources.length, 1);
+    assert.ok(leadsTo(source, ctx.destination), name);
+    assert.ok(!leadsTo(source, synth.musicBus), name);
+    assert.ok(source.stopsAt - source.startedAt < 0.12, `${name} is short`);
+    assert.ok(resolveVoice(name).gain <= 0.18, `${name} is quiet`);
+    source.onended();
+    assert.equal(source.connected, false, `${name} disconnects`);
+  }
 });
 
 test('blips are rate limited so fast text does not buzz', () => {

@@ -9,6 +9,10 @@ export const WAVETABLES = {
   // 25% pulse, truncated so it stays as soft as a small looped sample.
   pulse: Array.from({ length: 12 }, (_, i) => (2 / ((i + 1) * Math.PI)) * Math.sin(((i + 1) * Math.PI) / 4)),
   reed: [1, 0.5, 0.62, 0.28, 0.34, 0.14, 0.16, 0.07, 0.06],
+  // Strongest above the fundamental, which is what a mute does to a trumpet.
+  brass: [0.55, 0.85, 0.7, 0.5, 0.3, 0.2, 0.12, 0.06],
+  // Odd harmonics only: a stopped pipe, or a very large empty room.
+  hollow: [1, 0, 0.42, 0, 0.2, 0, 0.1, 0, 0.05],
 };
 
 /**
@@ -95,6 +99,72 @@ export const INSTRUMENTS = {
     ],
     filter: { type: 'lowpass', base: 180, track: 2, q: 0.8 },
     env: { attack: 0.35, decay: 0.6, sustain: 0.75, release: 0.5 },
+  },
+
+  mandolin: {
+    gain: 0.3,
+    layers: [
+      // Paired strings, never quite in tune with each other.
+      { wave: 'pulse', ratio: 1, gain: 0.5, detune: -6 },
+      { wave: 'pulse', ratio: 1, gain: 0.5, detune: 6 },
+      { wave: 'triangle', ratio: 2, gain: 0.2, decay: 0.25 },
+      { wave: 'noise', ratio: 1, gain: 0.14, decay: 0.02 },
+    ],
+    filter: { type: 'lowpass', base: 1100, track: 2.4, env: 2600, envTime: 0.09, q: 0.6 },
+    env: { attack: 0.002, decay: 0.75, sustain: 0, release: 0 },
+  },
+  woodblock: {
+    gain: 0.4,
+    layers: [
+      { wave: 'sine', ratio: 1, gain: 0.8 },
+      { wave: 'sine', ratio: 2.42, gain: 0.3, decay: 0.04 },
+      { wave: 'noise', ratio: 1, gain: 0.25, decay: 0.012 },
+    ],
+    filter: { type: 'lowpass', base: 4200, track: 1, q: 0.4 },
+    env: { attack: 0.001, decay: 0.11, sustain: 0, release: 0 },
+  },
+  concertina: {
+    gain: 0.17,
+    layers: [
+      { wave: 'reed', ratio: 1, gain: 0.8, detune: -2 },
+      { wave: 'triangle', ratio: 2, gain: 0.22, detune: 5 },
+    ],
+    filter: { type: 'lowpass', base: 1300, track: 1.8, q: 0.5 },
+    env: { attack: 0.035, decay: 0.25, sustain: 0.75, release: 0.12 },
+  },
+  muted_trumpet: {
+    gain: 0.3,
+    layers: [
+      { wave: 'brass', ratio: 1, gain: 0.8 },
+      { wave: 'triangle', ratio: 1, gain: 0.3, detune: 4 },
+    ],
+    filter: { type: 'bandpass', base: 500, track: 1.6, q: 0.7 },
+    env: { swell: true, attack: 0.35, decay: 0, sustain: 0, release: 0 },
+  },
+  brushed_snare: {
+    gain: 0.24,
+    layers: [
+      { wave: 'noise', ratio: 1, gain: 1 },
+      { wave: 'triangle', ratio: 0.6, gain: 0.2, decay: 0.05 },
+    ],
+    filter: { type: 'bandpass', base: 1700, track: 2.5, q: 0.5 },
+    env: { attack: 0.012, decay: 0.2, sustain: 0, release: 0 },
+  },
+  contrabass_pad: {
+    gain: 0.26,
+    layers: [
+      { wave: 'hollow', ratio: 1, gain: 0.5, detune: -5 },
+      { wave: 'hollow', ratio: 1, gain: 0.5, detune: 5 },
+      { wave: 'triangle', ratio: 2, gain: 0.22 }, // audible on small speakers
+    ],
+    filter: { type: 'lowpass', base: 260, track: 2.2, q: 0.7 },
+    env: { attack: 0.45, decay: 1, sustain: 0.8, release: 0.8 },
+  },
+  pneumatic_hiss: {
+    gain: 0.22,
+    layers: [{ wave: 'noise', ratio: 1, gain: 1 }],
+    filter: { type: 'bandpass', base: 1600, track: 1.5, env: 2800, envTime: 0.22, q: 0.7 },
+    env: { attack: 0.02, decay: 0.85, sustain: 0, release: 0 },
   },
 };
 
@@ -264,6 +334,116 @@ export const SFX = {
       thud(0.44, 150, 0.12, 0.22),
     ],
   },
+
+  oil_squirt: {
+    parts: [
+      ...[[0, 0.15], [0.24, 0.18]].flatMap(([at, gain]) => [
+        hiss(at, 0.13, gain, 'bandpass', 2600, 900, 1.8, 0.015),
+        { at, wave: 'sine', freq: 780, to: 290, dur: 0.12, gain: 0.1 },
+      ]),
+      drop(0.5, 620, 0.1),
+    ],
+  },
+  dome_crank: {
+    echo: 0.3,
+    parts: [
+      // The ratchet quickens as the rust gives way.
+      ...[0, 0.24, 0.45, 0.63, 0.79, 0.93, 1.06].flatMap((at, i) => [
+        hiss(at, 0.035, 0.17, 'bandpass', 1900 + i * 130, 1700, 3),
+        { at, wave: 'pulse', freq: 300 + i * 22, dur: 0.05, gain: 0.07 },
+      ]),
+      { wave: 'sawtooth', freq: 110, to: 220, dur: 1.3, gain: 0.12, attack: 0.25, filter: { type: 'lowpass', freq: 450, to: 1100, q: 2 } },
+      hiss(0.7, 1, 0.08, 'bandpass', 900, 2600, 1, 0.4), // panes sliding, air coming in
+      ...chime(1.25, 'A5', 0.6, 0.08), ...chime(1.37, 'D6', 0.9, 0.09),
+    ],
+  },
+  mat_thud: {
+    parts: [
+      thud(0, 125, 0.24, 0.5),
+      hiss(0, 0.16, 0.24, 'lowpass', 750, 220, 0.6, 0.006),
+      { wave: 'triangle', freq: 220, to: 196, dur: 0.5, gain: 0.07, attack: 0.01 }, // the hum going out
+    ],
+  },
+  whale_thump: {
+    echo: 0.5,
+    parts: [
+      ...[0, 0.42].flatMap((at) => [
+        thud(at, 92, 0.32, 0.55),
+        { at, wave: 'triangle', freq: 185, to: 92, dur: 0.2, gain: 0.16 }, // for small speakers
+        hiss(at, 0.06, 0.12, 'lowpass', 600, 250),
+      ]),
+      hiss(0.86, 0.9, 0.17, 'bandpass', 3600, 1300, 0.8, 0.03),
+      { at: 0.95, wave: 'sine', freq: 247, to: 165, dur: 0.9, gain: 0.09, attack: 0.25 },
+    ],
+  },
+  chute_slide: {
+    echo: 0.45,
+    parts: [
+      hiss(0, 1.5, 0.2, 'bandpass', 2800, 480, 1.2, 0.1),
+      { wave: 'triangle', freq: 988, to: 185, dur: 1.45, gain: 0.09, attack: 0.08 },
+      { at: 0.35, wave: 'pulse', freq: 330, to: 300, dur: 0.07, gain: 0.05 }, // seams going by
+      { at: 0.68, wave: 'pulse', freq: 290, to: 262, dur: 0.07, gain: 0.05 },
+      { at: 0.96, wave: 'pulse', freq: 250, to: 228, dur: 0.07, gain: 0.05 },
+      thud(1.48, 120, 0.25, 0.4),
+      hiss(1.48, 0.1, 0.16, 'lowpass', 900, 300),
+    ],
+  },
+  ladder_drop: {
+    echo: 0.4,
+    parts: [
+      thud(0, 190, 0.08, 0.25),
+      ...[0.1, 0.24, 0.36, 0.46, 0.54, 0.61].flatMap((at, i) => [
+        hiss(at, 0.03, 0.17, 'bandpass', 2700 - i * 220, 1500, 3),
+        { at, wave: 'pulse', freq: 620 - i * 62, dur: 0.06, gain: 0.08 },
+      ]),
+      thud(0.7, 100, 0.4, 0.55),
+      hiss(0.7, 0.12, 0.28, 'lowpass', 1800, 350),
+      { at: 0.7, wave: 'sine', freq: 440, to: 434, dur: 0.6, gain: 0.06 },
+    ],
+  },
+  bulkhead_open: {
+    echo: 0.5,
+    parts: [
+      hiss(0, 0.04, 0.22, 'bandpass', 2000),
+      thud(0, 135, 0.18, 0.4),
+      hiss(0.12, 0.7, 0.18, 'bandpass', 3400, 1500, 0.8, 0.03),
+      { at: 0.35, wave: 'sawtooth', freq: 62, to: 82, dur: 1.2, gain: 0.24, attack: 0.25, filter: { type: 'lowpass', freq: 260, to: 520, q: 3 } },
+      hiss(0.35, 1.2, 0.12, 'lowpass', 500, 800, 1, 0.3),
+      thud(1.5, 95, 0.4, 0.55),
+      { at: 1.5, wave: 'sine', freq: 294, to: 290, dur: 0.6, gain: 0.08 },
+      thud(2.05, 80, 0.4, 0.22), // the second door, farther off
+      { at: 2.05, wave: 'sine', freq: 220, to: 217, dur: 0.6, gain: 0.04 },
+    ],
+  },
+  basket_pulley: {
+    parts: [
+      hiss(0, 0.95, 0.06, 'bandpass', 1500, 2300, 2, 0.15),
+      ...[0, 0.23, 0.46, 0.69].map((at, i) => (
+        { at, wave: 'triangle', freq: i % 2 ? 990 : 1180, to: i % 2 ? 1180 : 960, dur: 0.15, gain: 0.07, attack: 0.03 })),
+      hiss(0.95, 0.07, 0.14, 'bandpass', 700, 500), // wicker on the rail
+      thud(0.95, 200, 0.09, 0.16),
+    ],
+  },
+  cistern_burp: {
+    echo: 0.35,
+    parts: [
+      { wave: 'sawtooth', freq: 82, to: 131, dur: 0.42, gain: 0.2, attack: 0.05, filter: { type: 'lowpass', freq: 300, to: 750, q: 4 } },
+      { at: 0.05, wave: 'sine', freq: 120, to: 310, dur: 0.38, gain: 0.26, attack: 0.05 },
+      drop(0.46, 330, 0.17), drop(0.57, 480, 0.12), drop(0.71, 410, 0.09), drop(0.8, 640, 0.07),
+      hiss(0.42, 0.5, 0.08, 'bandpass', 1300, 700, 1, 0.05),
+    ],
+  },
+  stone_hum: {
+    echo: 0.4,
+    parts: [
+      // A fifth on A, each half a hertz or so out, so the stone seems to breathe.
+      { wave: 'triangle', freq: 110, dur: 2.4, gain: 0.2, attack: 0.7 },
+      { wave: 'triangle', freq: 111.4, dur: 2.4, gain: 0.2, attack: 0.7 },
+      { at: 0.15, wave: 'triangle', freq: 165, to: 165.8, dur: 2.2, gain: 0.12, attack: 0.8 },
+      { at: 0.4, wave: 'sine', freq: 440, to: 443, dur: 1.8, gain: 0.04, attack: 0.7 },
+      hiss(0.2, 1.9, 0.05, 'bandpass', 2400, 2000, 3, 0.8), // gravel on the move
+    ],
+  },
 };
 
 /**
@@ -276,6 +456,28 @@ export const VOICES = {
   low: { wave: 'triangle', pitch: 165, speed: 0.8, gain: 0.17 },
   high: { wave: 'sine', pitch: 587, speed: 1.25 },
   reedy: { wave: 'reed', pitch: 349, speed: 1.05, gain: 0.07 },
+
+  // Named characters. Names, waves, pitches and speeds follow the cast table in docs/ACT-1.md.
+  aldo: { wave: 'triangle', pitch: 175, speed: 0.75, gain: 0.16 },
+  bellini: { wave: 'pulse', pitch: 262, speed: 1.15 },
+  nina: { wave: 'sine', pitch: 659, speed: 1.4, gain: 0.09 },
+  tommaso: { wave: 'triangle', pitch: 220, speed: 1.05, gain: 0.14 },
+  vane: { wave: 'reed', pitch: 330, speed: 0.75, gain: 0.055 }, // heard only through her logs
+  vera: { wave: 'reed', pitch: 294, speed: 0.95 },
+
+  // Townspeople.
+  barber: { wave: 'pulse', pitch: 330, speed: 1.1 },
+  dog_walker: { wave: 'reed', pitch: 440, speed: 1.05, gain: 0.06 },
+  ferryman: { wave: 'triangle', pitch: 131, speed: 0.6, gain: 0.18 },
+  fisherman: { wave: 'triangle', pitch: 147, speed: 0.85, gain: 0.18 },
+  laundry_auntie: { wave: 'sine', pitch: 494, speed: 1.35 },
+  olive_seller: { wave: 'pulse', pitch: 196, speed: 1.25, gain: 0.09 },
+  postman: { wave: 'reed', pitch: 233, speed: 0.8, gain: 0.08 },
+  tavern_keeper: { wave: 'sine', pitch: 349, speed: 1.45, gain: 0.13 },
+  tile_polisher: { wave: 'triangle', pitch: 247, speed: 0.95, gain: 0.13 },
+  tourist: { wave: 'sine', pitch: 523, speed: 1.2 },
+  waiter: { wave: 'sine', pitch: 415, speed: 1.3, gain: 0.12 },
+  widow: { wave: 'reed', pitch: 392, speed: 0.9, gain: 0.06 },
 };
 
 const BLIP_LILT = [1, 1.06, 0.95, 1.12, 1, 0.9]; // speech-like, and repeatable
@@ -289,11 +491,13 @@ export function resolveVoice(voice) {
     : voice ?? VOICES.cheryl;
   const positive = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
   const known = ['sine', 'triangle', 'square', 'sawtooth', 'noise', ...Object.keys(WAVETABLES)];
+  const wave = known.includes(spec.wave) ? spec.wave : 'triangle';
   return {
-    wave: known.includes(spec.wave) ? spec.wave : 'triangle',
+    wave,
     pitch: positive(spec.pitch, VOICES.warm.pitch),
     speed: positive(spec.speed, 1),
-    gain: positive(spec.gain, 0.11),
+    // Waves rich in harmonics sound louder, so they start lower.
+    gain: positive(spec.gain, wave === 'sine' || wave === 'triangle' ? 0.11 : 0.07),
   };
 }
 
