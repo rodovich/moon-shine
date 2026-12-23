@@ -1,6 +1,6 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, promptName, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -116,6 +116,7 @@ export const scripts = {
     { set: 'calavero.widow_branch_cut' },
     { sfx: 'snip' },
     { say: 'Snip. A pillowcase sails free with real dignity.' },
+    { run: 'calavero.shears.return' },
   ],
   'calavero.widow.talk': [
     afterSaved(
@@ -156,18 +157,27 @@ export const scripts = {
       { by: 'calavero.laundry_auntie', say: 'Did you try the clockmaker? Finest machine oil in town, and he lends it to anyone who listens.' },
       { end: true },
     ] },
-    { if: { item: 'calavero.auntie_postcard' }, then: [
-      { run: 'calavero.laundry_auntie.deliver' },
-      { end: true },
+    { if: { flag: 'calavero.met_laundry_auntie' }, then: [
+      { by: 'calavero.laundry_auntie', say: 'Any news from my sister? The postman has not been up since Friday.' },
+    ], else: [
+      { run: 'calavero.laundry_auntie.introduce' },
     ] },
-    { by: 'calavero.laundry_auntie', say: "You're Margo's! You've her walk. Suspicious." },
-    { by: 'calavero.laundry_auntie', say: "The dogs won't pass the tower, the barber's scissors have gone religious, and the postman hasn't been up since Friday. You didn't hear it from me." },
+    offerItem('calavero.auntie_postcard', '(Hold up postcard)', 'calavero.laundry_auntie.deliver'),
+  ],
+  'calavero.laundry_auntie.introduce': [
+    { if: { not: { flag: 'calavero.met_laundry_auntie' } }, then: [
+      { set: 'calavero.met_laundry_auntie' },
+      { by: 'calavero.laundry_auntie', say: "You're Margo's! You've her walk. Suspicious." },
+      { by: 'calavero.laundry_auntie', say: "The dogs won't pass the tower, the barber's scissors have gone religious, and the postman hasn't been up since Friday. You didn't hear it from me." },
+    ] },
   ],
   'calavero.laundry_auntie.deliver': [
+    { run: 'calavero.laundry_auntie.introduce' },
     { take: 'calavero.auntie_postcard' },
     { give: 'calavero.felt_mat' },
     { set: 'calavero.postman_delivered' },
     { noteDone: 'calavero.note.postcard' },
+    { note: 'calavero.note.postman_favor' },
     { run: 'calavero.laundry_auntie.oil_tip' },
     { by: 'calavero.laundry_auntie', say: "Postman's knees gone again? Send it up the line, dear!" },
     { sfx: 'basket_pulley' },

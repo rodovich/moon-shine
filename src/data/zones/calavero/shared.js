@@ -184,6 +184,9 @@ export const notes = {
   'calavero.note.coil': {
     text: "The girl in Bell-Tower Alley wants a copper coil. The barber in Clockmaker's Lane has one in his radio.",
   },
+  'calavero.note.postman_favor': {
+    text: 'Postcard delivered. Check back with the Postman in Market Square about the favor he owes me.',
+  },
   'calavero.note.envelope': {
     text: 'A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6.',
   },
@@ -231,10 +234,18 @@ export const notes = {
   },
 };
 
+export function offerItem(item, text, script, cancel = '(Not now)') {
+  return { if: { item }, then: [{ choice: [
+    { text, then: [{ run: script }] },
+    { text: cancel, cancel: true, then: [{ end: true }] },
+  ] }] };
+}
+
 export const scripts = {
   // Follow the terraces into the cistern court, then continue over the bridge to the pier.
   'calavero.arrival': [
     { set: 'calavero.arrival_seen' },
+    { take: 'terrace.watering_can' },
     { wait: 20 },
     { camera: [864, 304], ticks: 54 },
     { camera: [752, 536], ticks: 58 },

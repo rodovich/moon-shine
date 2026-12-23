@@ -158,7 +158,7 @@ export const scripts = {
   'terrace.garden_coldbox.look': [
     afterSaved({ say: 'Hatch Number 0, flush with the patio. A wine cooler with a peninsula attached. Margo never did read a manual out loud.' }),
     { if: { flag: 'terrace.act0_complete' }, then: [
-      { say: 'There used to be a bottle of spiced quince cordial in here. Now there is an iron trapdoor and a slight breeze smelling of 1885. I am having a wonderful vacation.' },
+      { say: 'There used to be a bottle of spiced quince cordial in here. Now there is an iron trapdoor and a breeze smelling of 1885. I am having a wonderful vacation.' },
     ], else: [
       { if: { not: { flag: 'terrace.coldbox_padlock_open' } }, then: [
         { run: 'terrace.coldbox_padlock.look' },

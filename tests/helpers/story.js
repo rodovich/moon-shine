@@ -46,6 +46,7 @@ export function enterCity(d) {
   walkThrough(d, T + 'city_door');
   assert.equal(d.state.currentRoom, CITY);
   assert.equal(d.state.flags[N + 'arrival_seen'], true);
+  assert.ok(!d.state.inventory.includes('terrace.watering_can'));
   assert.equal(d.state.camera, null);
 }
 
@@ -67,13 +68,16 @@ export const threads = {
     use(d, N + 'meridian_brass_weight', N + 'tommaso');
     if (!d.state.flags[N + 'p1_bakery_open']) {
       use(d, N + 'bakery_cellar_key', C + 'cellar_door');
-    } else {
-      assert.ok(!d.state.inventory.includes(N + 'bakery_cellar_key'));
     }
+    assert.ok(!d.state.inventory.includes(N + 'bakery_cellar_key'));
     assert.equal(d.state.flags[N + 'scale_settled'], true);
   },
   P5(d) {
     walkThrough(d, N + 'aldo');
+    if (d.state.script?.choice) {
+      d.choose('(Not now)');
+      d.read();
+    }
     walkThrough(d, N + 'barber');
     use(d, 'terrace.pruning_shears', C + 'conservatory_vines');
     use(d, N + 'oil_can', C + 'skylight_crank');
@@ -161,7 +165,7 @@ export function travel(d, to) {
 }
 
 export function openCabinet(d) {
-  if (!d.state.flags[N + 'aldo_named']) walkThrough(d, N + 'aldo');
+  if (!d.state.flags[N + 'aldo_named']) use(d, N + 'meridian_envelope', N + 'aldo');
   use(d, N + 'archive_key', C + 'archive_door');
   walkThrough(d, C + 'archive_cabinet');
   for (const digit of ['1', '8', '6']) d.choose(digit);

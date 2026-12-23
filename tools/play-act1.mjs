@@ -117,7 +117,7 @@ try {
   await look(U01 + '.gear_tooth');
   await door(U01 + '.p1_ladder', 'calavero.city');
 
-  await look(N + 'aldo');
+  await use('selenostat.gear_tooth', N + 'aldo');
   await look(N + 'barber');
   await use(I + 'pruning_shears', C + 'conservatory_vines');
   await use(N + 'oil_can', C + 'skylight_crank');

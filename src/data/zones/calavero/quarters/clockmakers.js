@@ -1,5 +1,5 @@
 // R05 Clockmaker's Lane. docs/ACT-1.md sections 4.5, 7, 9.2, 9.3 and 9.5.
-import { afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
+import { afterChange, afterSaved, at, promptName, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -85,23 +85,27 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
-// Any one of these proves the point. The weight may already be on its pan in U04, but the
-// envelope is Cheryl's to keep.
-const HAS_PROOF = { any: [
-  { item: 'calavero.meridian_brass_weight' }, { item: 'selenostat.gear_tooth' }, { item: 'calavero.meridian_envelope' },
-] };
+const PROOFS = [
+  ['calavero.meridian_envelope', '(Show Meridian envelope)'],
+  ['calavero.meridian_brass_weight', '(Show brass weight)'],
+  ['selenostat.gear_tooth', '(Show gear tooth)'],
+];
 // Before the first descent the stamp means nothing to anybody.
 const MAY_RECOGNIZE = { all: [
-  HAS_PROOF, { flag: 'calavero.first_descent_seen' }, { not: { flag: 'calavero.aldo_named' } },
+  { any: PROOFS.map(([item]) => ({ item })) },
+  { flag: 'calavero.first_descent_seen' }, { not: { flag: 'calavero.aldo_named' } },
 ] };
 const WANTS_PADS = { all: [{ flag: 'calavero.met_tavern_keeper' }, { not: { flag: 'calavero.cork_pads_taken' } }] };
 
 const MISDIALED = 'calavero.cabinet_misdialed';
 /** One number dial of the cabinet. Every digit goes on to the next, so a wrong code is only told at the end. */
 const dial = (right) => ({
-  choice: Array.from({ length: 10 }, (_, digit) => ({
-    text: String(digit), then: digit === right ? [] : [{ set: MISDIALED }],
-  })),
+  choice: [
+    ...Array.from({ length: 10 }, (_, digit) => ({
+      text: String(digit), then: digit === right ? [] : [{ set: MISDIALED }],
+    })),
+    { text: '(Step back)', cancel: true, then: [{ unset: MISDIALED }, { end: true }] },
+  ],
 });
 
 export const scripts = {
@@ -111,11 +115,12 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
     ),
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
-      { run: 'calavero.aldo.repair_prism' },
+      { by: 'calavero.aldo_named', say: 'Anything broken up in the square, signora? I still have his lathe.' },
+      offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism'),
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_a_locked' }] }, then: [
-      { by: 'calavero.aldo_named', say: 'It is in? It is catching the light? Then that is a Ferretti repair in a Ferretti mount. He would have found fault with it, signora. He would have been so pleased.' },
+      { by: 'calavero.aldo_named', say: 'It is in? Catching the light? Then that is a Ferretti repair in a Ferretti mount. He would have found fault with it, signora. He would have been pleased.' },
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] }, then: [
@@ -130,27 +135,24 @@ export const scripts = {
     ),
     { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [
       { run: 'calavero.aldo.lend_oil' },
-      { if: MAY_RECOGNIZE, then: [{ run: 'calavero.aldo.recognize' }] },
-      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
-      { end: true },
+    ], else: [
+      { if: { flag: 'calavero.aldo_named' }, then: [
+        { by: 'calavero.aldo_named', say: 'Four minutes and twelve seconds. My great-grandfather would have known why. He would not have told us, but he would have known.' },
+      ], else: [
+        { by: 'calavero.aldo', say: 'Four minutes and twelve seconds, all of them. My gears are not wrong, signora. The tide is running behind.' },
+      ] },
     ] },
     { if: MAY_RECOGNIZE, then: [
-      { run: 'calavero.aldo.recognize' },
-      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
-      { end: true },
+      { choice: [
+        ...PROOFS.map(([item, text]) => ({ text, when: { item }, then: [{ run: 'calavero.aldo.recognize' }] })),
+        { text: '(Not now)', cancel: true, then: [{ end: true }] },
+      ] },
     ] },
-    { if: WANTS_PADS, then: [
-      { run: 'calavero.aldo.offer_pads' },
-      { end: true },
-    ] },
-    { if: { flag: 'calavero.aldo_named' }, then: [
-      { by: 'calavero.aldo_named', say: 'Four minutes and twelve seconds. My great-grandfather would have known why. He would not have told us, but he would have known.' },
-    ], else: [
-      { by: 'calavero.aldo', say: 'Four minutes and twelve seconds, all of them. My gears are not wrong, signora. The tide is running behind.' },
-    ] },
+    { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
   ],
   // PZL-301, beam A.
   'calavero.aldo.repair_prism': [
+    { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [{ run: 'calavero.aldo.lend_oil' }] },
     { take: 'calavero.cracked_prism' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
     { by: 'calavero.aldo_named', say: "Ground quartz in a Meridian collar! Let me true the collar on grandfather's lathe..." },
@@ -222,8 +224,10 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: 'Keep it with you, signora. I like to think of it being used.' },
       { end: true, success: false },
     ] },
+    { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [{ run: 'calavero.aldo.lend_oil' }] },
     { if: { flag: 'calavero.first_descent_seen' }, then: [
-      { run: 'calavero.aldo.talk' },
+      { run: 'calavero.aldo.recognize' },
+      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
       { end: true },
     ] },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
@@ -284,6 +288,7 @@ export const scripts = {
   ],
   'calavero.archive_door.unlock': [
     { set: 'calavero.archive_open' },
+    { take: 'calavero.archive_key' },
     { sfx: 'archive_unlock' },
     { sfx: 'puzzle_solve' },
     { say: 'The key turns as if it had been waiting for the question. Inside, one deep shelf of dust and one steel blueprint cabinet.' },
@@ -314,6 +319,7 @@ export const scripts = {
       { end: true, success: false },
     ] },
     { set: 'calavero.archive_cabinet_open' },
+    { take: 'calavero.meridian_envelope' },
     { sfx: 'archive_unlock' },
     { sfx: 'puzzle_solve' },
     { noteDone: 'calavero.note.archive' },
@@ -323,7 +329,7 @@ export const scripts = {
     { note: 'calavero.note.blueprint' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
     { say: "Dr. Helena Vane's drawings. The town is standing on a hollow arch, and there is a machine down there keeping the tide from shaking it to bits. Presently it is doing the opposite." },
-    { say: 'Under those, a Civic Sunlight Covenant and a Safety Exemption stamp, both still in force. She drew the machine, and then she did the paperwork. I think I love her.' },
+    { say: 'A Civic Sunlight Covenant and a Safety Exemption stamp, both in force. She drew the machine, then did the paperwork. I think I love her.' },
   ],
   'calavero.drain_arch.look': [
     afterSaved({ say: 'Bolted quiet for the night. Whatever hums down there has earned its sleep.' }),

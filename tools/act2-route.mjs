@@ -45,7 +45,7 @@ export const SEGMENTS = {
   archive: {
     about: 'Aldo, the cork, the archive gate and its three dials', seed: 'underground-done',
     async play({ state, look, use, choose, read, check, shot }) {
-      if (!(await state()).flags[N + 'aldo_named']) await look(N + 'aldo');
+      if (!(await state()).flags[N + 'aldo_named']) await use(N + 'meridian_envelope', N + 'aldo');
       await look(C + 'clock_bench');
       await use(N + 'archive_key', C + 'archive_door');
       await look(C + 'archive_cabinet');

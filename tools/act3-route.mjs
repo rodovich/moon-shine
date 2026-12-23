@@ -70,7 +70,7 @@ export const SEGMENTS = {
       await shot('dome-choice');
       await choose('34 DEG SW');
       s = await read();
-      check(s.flags[N + 'beam_c_locked'], 'beam C locked');
+      check(s.flags[N + 'beam_c_locked'] && !s.inv.includes(N + 'botanical_sextant'), 'beam C locked and the sextant is stowed');
       await shot('dome-locked');
     },
   },
@@ -139,7 +139,7 @@ export const SEGMENTS = {
       await pick(player, U02 + '.baffle_low', 'Notch III');
       await pick(player, U02 + '.baffle_mid', 'Notch I');
       s = await pick(player, U02 + '.baffle_high', 'Notch IV');
-      check(s.flags[S + 'act3_acoustic_locked'], 'ACOUSTIC is green');
+      check(s.flags[S + 'act3_acoustic_locked'] && !s.inv.includes(N + 'tuning_spanner'), 'ACOUSTIC is green and the spanner is stowed');
       await shot('baffles-locked');
     },
   },

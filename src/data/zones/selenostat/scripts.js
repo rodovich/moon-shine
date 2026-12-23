@@ -37,6 +37,7 @@ export const scripts = {
   // --- Releases. These are the ways out of the one-way drops, so they must never gain a condition. ---
   'selenostat.crash_bar.push': [
     { set: 'calavero.p1_bakery_open' },
+    { take: 'calavero.bakery_cellar_key' },
     { sfx: 'lever_latch' },
     { wait: 10 },
     { sfx: 'padlock_open' },
@@ -226,7 +227,7 @@ export const scripts = {
             { say: 'Bright skylight pours down Shaft A, catches the brass mirror, and strikes the selenium relay dead-on. A heavy breaker thumps home: AUX POWER is green.' },
           ], else: [
             { note: 'selenostat.note.aux_power' },
-            { say: 'The gimbal clicks into the AUXILIARY RELAY stop, pointing straight at the selenium cell. Only problem: Shaft A is dark. Something up on Mosaic Plaza is blocking the sky.' },
+            { say: 'The gimbal clicks into the AUXILIARY RELAY stop, aimed at the selenium cell. But Shaft A is dark. Something on Mosaic Plaza is blocking the sky.' },
             { run: 'selenostat.u03.mirror_a.choose', tail: true },
           ] },
         ],
@@ -310,7 +311,7 @@ export const scripts = {
       { say: 'The 1866 Meridian brass weight clicks flush into its ring. With the pier clutch already free, the BALLAST lamp on the Control Gallery snaps to green.' },
     ], else: [
       { note: 'selenostat.note.ballast' },
-      { say: 'The 1866 Meridian brass weight settles into the engraved ring with a crisp click. The beam levels out, though the clutch gauge beside it still reads ENGAGED.' },
+      { say: 'The 1866 Meridian brass weight settles into the engraved ring with a crisp click. The beam levels, though the clutch gauge still reads ENGAGED.' },
     ] },
     { say: 'So this is where Margo got it. Same brass arm, same BALLAST, and hers only ever had to guard one bottle at No. 4.' },
   ],
@@ -329,7 +330,7 @@ export const scripts = {
   ],
   'selenostat.u04.interlock_console.look': [
     { if: { phase: 'changed' }, then: [
-      { say: 'Sub-Harbor Control Gallery. All three Act 2 interlocks stand latched under DRY-DOCK CALIBRATION LOCKDOWN. Dr. Vane would approve of the tidy brass card slot.' },
+      { say: 'Sub-Harbor Control Gallery. Three interlocks are latched under DRY-DOCK CALIBRATION LOCKDOWN. Dr. Vane would approve of the tidy brass card slot.' },
       { end: true },
     ] },
     { say: 'Sub-Harbor Control Gallery. Three interlock lamps guard the Emergency Lever, beside a narrow slot marked TELEMETRY CARD.' },
