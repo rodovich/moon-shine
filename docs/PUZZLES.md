@@ -1,12 +1,12 @@
 # MOONSHINE — Complete Puzzle Architecture, Dependency DAG & Softlock Proof
 
-> This document specifies the puzzles across Acts 0–3, their items and progression flags, dependencies, reachability requirements, room and cast roles, and the 41-step QA walkthrough from Start to Credits.
+> This document specifies the puzzles across Acts 0–3, their items and progression flags, dependencies, reachability requirements, location and cast roles, and the 41-step QA walkthrough from Start to Credits.
 
 ---
 
 ## 1. Master State Flag & Item Registries
 
-Room codes and short slugs below resolve using the [runtime ID rules](ARCHITECTURE.md#7-content-srcdata). The [Act 0 build sheet](ACT-0.md) supplies the initial room and state changes. The [traversable edge table](GDD.md#43-traversable-edges) specifies door direction and access.
+`R01` to `R08` are quarters of one continuous map, `calavero.city`. "Go to `R05`" means walk there, with no transition. Only `R00`, the belfry and the `U` chambers are separate maps. The [Act 1 build sheet](ACT-1.md) has every position. Location codes and short slugs below resolve using the [runtime ID rules](ARCHITECTURE.md#7-content-srcdata). The [Act 0](ACT-0.md) and [Act 1](ACT-1.md) build sheets supply those acts' positions, scripts and state changes. The [traversable edge table](GDD.md#43-traversable-edges) specifies door direction and access.
 
 ### 1.1 Inventory Items (26 Total — Every Item Has a Concrete Use)
 
@@ -43,7 +43,7 @@ Room codes and short slugs below resolve using the [runtime ID rules](ARCHITECTU
 
 ### 1.2 Global Progression Flags
 - **Act 0:** `margo_note_read`, `pulley_freed`, `watering_can_full`, `coldbox_padlock_open`, `basin_plugged`, `basin_filled`, `coldbox_unlatched`, `act0_complete`, `terrace_gate_open`
-- **Act 1:** `widow_branch_cut`, `p1_bakery_open`, `p5_conservatory_open`, `u01_mezzanine_ladder_down`, `p2_tower_chute_open`, `u02_bulkhead_open`, `first_descent_seen`
+- **Act 1:** `widow_branch_cut`, `p1_bakery_open`, `p5_conservatory_open`, `u01_mezzanine_ladder_down`, `p2_tower_chute_open`, `u02_bulkhead_open`, `first_descent_seen`, `scale_settled`, `act1_complete`, plus the one-time reward flags in [ACT-1 section 8.2](ACT-1.md#82-flags)
 - **Act 2:** `postman_delivered`, `aldo_named`, `archive_open`, `archive_cabinet_open`, `tourist_moved`, `awning_retracted`, `u03_door_open`, `act2_aux_power_on`, `act2_telemetry_on`, `p3_pipefitter_open`, `u04_u03_hatch_open`, `ferryman_awake`, `harbor_capstan_pulled`, `trim_weight_placed`, `act2_ballast_ready`
 - **Act 3:** `beam_a_locked`, `beam_b_locked`, `beam_c_locked`, `act3_optical_locked`, `chord_observed`, `bellini_outsmarted`, `act3_acoustic_locked`, `sluice_gear_freed`, `pillars_equalized`, `act3_hydraulic_locked`, `core_iris_open`, `vernier_aligned`, `epilogue_moonshine_claimed`
 
@@ -109,7 +109,8 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
   7. Present `meridian_brass_weight` to **Tommaso** (`R02`): as he clears the counter to weigh his dough, he spots his *own* original weight tucked under the flour bin! Laughing, he hands Cheryl `bakery_cellar_key` to check the noisy cellar grate AND tells her to keep the weirdly stamped `meridian_brass_weight`.
   8. Unlock the Bakery Cellar door (`R02`) and lift the bolted service grate → **Passage `P1` OPENS** into `U01` (**The Pneumatic Relay Hall**)!
 - **Clues / Signposting:** Tommaso points across the square toward the Olive-Seller; the Olive-Seller grouses about needing "plain dead lead like a fisherman uses"; the Fisherman pines aloud for "that Widow on Upper Terraces' anise crumbs."
-- **Flags Checked / Set:** Checks `terrace_gate_open` → Sets `widow_branch_cut`, `p1_bakery_open`, `first_descent_seen` (on the first underground arrival, including U02).
+- **Flags Checked / Set:** Checks `terrace_gate_open` → Sets `widow_branch_cut`, `scale_settled`, `p1_bakery_open`, `first_descent_seen` (on the first underground arrival, including U02).
+- **If P1 was already opened from below:** the trade still runs and still ends in `scale_settled`. Tommaso skips the key, which would open nothing.
 
 #### `PZL-102` — Signora Vera's Jammed Conservatory Skylight *(Thread 1B → Opens One-Way `P5`)*
 - **Trigger / Goal:** Free the rusted skylight crank in `R06` Glass Conservatory to reveal and access **One-Way Passage `P5`** onto `U01`'s isolated Upper Mezzanine.
@@ -128,10 +129,10 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Trigger / Goal:** Get past the Suspicious Dog-Walker's terriers and earn **Nina's** trust in `R04` Bell-Tower Alley to access **One-Way Passage `P2`** (Counterweight Chute) into `U02`.
 - **Locations / NPCs / Items:** `R01` (Gossiping Laundry-Auntie), `R02` (Stiff-Necked Postman), `R04` (Suspicious Dog-Walker, Nina), `R05` (Magnetic Barber) · `auntie_postcard`, `felt_mat`, `meridian_envelope`, `copper_coil`.
 - **Multi-Step Solution:**
-  1. Attempt to climb `R04` Bell-Tower Alley: the **Suspicious Dog-Walker's** three terriers refuse to step over a visibly vibrating flagstone, blocking the narrow steps.
+  1. Cross the `R04` piazza toward the tower: the **Suspicious Dog-Walker's** three terriers refuse to step over a visibly vibrating flagstone, blocking the narrow steps up to the tower forecourt. The piazza and the long alley down to the market and plaza stay open.
   2. Talk to **Stiff-Necked Postman** (`R02`): his back hurts from climbing the Upper Terraces stairs; he asks Cheryl to drop off `auntie_postcard` to the **Gossiping Laundry-Auntie** (`R01`).
   3. Deliver `auntie_postcard` to **Gossiping Laundry-Auntie** (`R01`) → she sends down a thick damp-proof `felt_mat` on her pulley line in thanks. *(Returning to the Postman also earns `meridian_envelope`, used in `PZL-201`!)*
-  4. Lay `felt_mat` over the vibrating flagstone in `R04` → vibration dampens → the three terriers trot happily down the alley, clearing the steps!
+  4. Lay `felt_mat` over the vibrating flagstone in `R04` → vibration dampens → the three terriers trot off to lie in the sun, clearing the steps!
   5. Talk to "The Bell-Tower Girl" (**Nina**) guarding the tower vestibule door: she won't let anyone near her "sea-monster listening post" unless Cheryl brings a real copper resonator coil.
   6. Visit **Magnetic Barber** (`R05`): his old wall radio/clipper coil keeps yanking his scissors sideways; he happily hands Cheryl `copper_coil` just to be rid of it.
   7. Give `copper_coil` to **Nina** (`R04`) → her tin-can detector locks onto a booming subterranean mechanical rhythm! Delighted, she introduces herself as **Nina** and unlocks the Bell-Tower base vestibule, revealing **ONE-WAY Passage `P2` (The Counterweight Chute)** (`p2_tower_chute_open = true`)!
@@ -199,6 +200,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
   3. **Great City Change Sequence (`cityPhase = changed`):**
      - Counterweights plunge; water roars out of Calavero Harbor, draining it 12 feet (`R08` Exposed Sea-Bed & `P6` Sluice Gate OPEN!).
      - `R03` Mosaic Plinth rises 3 ft (`P4` Plinth Crawl-Hatch OPENS; `R03`↔`R07` South Steps crack & CLOSE).
+     - All of this happens on the one city map: rows 58–71 swap from bay to sea-bed, and two solid blockers fill their streets from wall to wall.
      - `R04` Upper Belfry Shutter cranks open; `R02`↔`R07` East Footbridge barricaded by Inspector Bellini; `P5` Conservatory Grate vacuum-seals SHUT.
      - `U04`→`U05` lower ladder unlocks; `U04` printer spits out the **Dry-Dock Calibration Checklist** explaining the three Act 3 alignments needed before King Tide.
      - Surface sky/palette shifts to copper-violet dusk; mist rises from grates; music switches to minor-key Post-Change variants; all 17 NPCs switch to dramatic Post-Change states!
@@ -216,7 +218,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Locations / NPCs / Items:** `R03` (Mosaic Plinth), `R04` (Upper Belfry, Nina), `R05` (Aldo Ferretti), `R06` (Signora Vera, Conservatory Dome), `U03` (via `P4`) · `cracked_prism`, `repaired_prism`, `botanical_sextant`.
 - **Multi-Step Solution:**
   1. **Beam A (`R03` + `R05`):** Inspect the newly raised Mosaic Plinth (`R03`) and remove `cracked_prism` (sheared during elevation). Bring `cracked_prism` to **Aldo Ferretti** (`R05`) → Aldo lovingly re-brazes the mount on his grandfather's lathe and returns `repaired_prism`. Install `repaired_prism` in `R03` Plinth → **Beam A locks sharp cyan (`beam_a_locked = true`)!**
-  2. **Beam B (`R04`):** Climb the newly opened **Bell-Tower Belfry** (`R04`). Rotate the Azimuth Collimator Mirror while **Nina** shouts directions from the alley below (*"Two clicks seaward! Hold it—bullseye!"*) — visually reinforced by a bright cyan targeting crosshair aligning over the harbor horizon → **Beam B locks sharp cyan (`beam_b_locked = true`)!**
+  2. **Beam B (`R04`):** Climb the newly opened **Bell-Tower Belfry** (a small lantern room reached from the `R04` vestibule, beside the P2 chute). Rotate the Azimuth Collimator Mirror while **Nina** shouts directions from the alley below (*"Two clicks seaward! Hold it—bullseye!"*) — visually reinforced by a bright cyan targeting crosshair aligning over the harbor horizon → **Beam B locks sharp cyan (`beam_b_locked = true`)!**
   3. **Beam C (`R06`):** Speak with **Signora Vera** in the misty Glass Conservatory (`R06`). She lends Cheryl her `botanical_sextant` and reports tonight's lunar declination: **`34° SW`** (recorded in Notebook). Set the Conservatory zenith mirror dial to `34° SW` → **Beam C locks sharp cyan (`beam_c_locked = true`)!**
   4. **Converge in `U03`:** Drop through newly opened **Passage `P4`** (`R03` Plinth Hatch) into `U03`. Rotate floor gimbal reflectors B and C so all three vivid cyan beams intersect dead-center on the **Selenium Phase Comparator** → **OPTICAL LOCK GREEN (`act3_optical_locked = true`)!**
 - **Clues / Signposting:** `U03` Comparator explicitly shows 3 indicator lamps (`A: PLAZA`, `B: BEACON`, `C: DOME`) turning green one by one as each surface shaft locks.
@@ -375,16 +377,26 @@ ACT 3 — 3 PARALLEL INDEPENDENT MASTER ALIGNMENT THREADS (Milestone 4)
 
 ## 4. Reachability and State Invariants
 
-The [edge table](GDD.md#43-traversable-edges) and the requirements below establish reachability in the design. Runtime geometry, collision and save/load still need intent-driven verification.
+The [edge table](GDD.md#43-traversable-edges) and the requirements below establish reachability in the design. The surface, U01 and U02 layouts have also been run through the game's own collision and pathfinding code, with the results in [ACT-1 section 13](ACT-1.md#13-reachability). Built content and save/load still need intent-driven verification.
+
+**Topology of the continuous town.** Joining the quarters removes seven maps' worth of doors, so these rules now carry the proof:
+
+1. In the normal phase the town is one connected area with several loops. Only the tower forecourt is closed off, by the terriers.
+2. Three streets reach the waterfront. The Change shuts the footbridge and the South Steps completely. The Clockmaker Stairs never close, so the quay and sea-bed always connect to the rest.
+3. The bay is solid until the Change and only the seawall steps lead into it. Pilings stop Cheryl stepping between the pier deck and the mud.
+4. Every surface arrival (R00, P1, P3, P4, P6 and the finale) is in that same connected area in every phase where it is open.
+5. The Change fires in U04, so Cheryl is never standing on a tile that turns solid.
+6. Ambient walkers are not solid and NPCs with lines stand still, so no crowd can pen her in.
 
 | Case | Required path and invariant |
 |---|---|
 | P2 with P1 locked | Spawn in the U02 east alcove. A permanent floor arrow and sign point to the manual lever inside the alcove. Its interaction has no item, flag or phase requirement and opens both the alcove bulkhead and the U02-U01 door. Walk to U01 main floor, push P1's crash bar, then climb into R02. |
 | P5 with P1 locked | Spawn on the U01 mezzanine, with the ladder release and card both reachable from the landing. The release has no prerequisites. It makes the ladder traversable in both directions for the rest of the game. Descend to the main floor, push P1's crash bar, then climb into R02. |
 | Either drop with P1 already open | Follow the same path and use the open ladder exit. Repeated releases preserve the open state. |
+| Leaving R00 | The gate stays open for good once the Act 0 cutscene ends. An M1 save made at the end card is migrated so that it resumes with a free camera. |
 | P1 crash bar | The U01 approach and interaction point are outside the locked door collision. The bar mechanically releases both the cellar door and service grate in one interaction, sets `p1_bakery_open`, and needs no key, NPC permission, alternate latch or phase check. The R02 arrival spawns on the public side. Opening from below leaves Tommaso's scale trade available. |
 | Change and P5 | The lever requires installed telemetry. The card is available only from the mezzanine and using it in U04 requires leaving that landing, so the ladder must already be down. Dr. Vane's log stays reachable by the ladder. P5 closes in the changed variant and the ladder flag persists. |
-| Change and surface detours | R07 and R08 remain reachable along R02-R05-R07-R08 after both direct quay routes close. Bellini stands beside the barricade on the public R02 side. U04-U02-U01 remains usable. P4 reaches U03 even if an optional internal hatch is still closed, and P6 reaches U05. U06 joins the reachable component when the intake clears, and U07 joins after the three locks. |
+| Change and surface detours | R07 and R08 remain reachable along R02-Cistern Stair-R05-Clockmaker Stairs-R07-seawall steps-R08 after both direct quay routes close. Bellini stands beside the barricade on the public R02 side. U04-U02-U01 remains usable. P4 reaches U03 even if an optional internal hatch is still closed, and P6 reaches U05. U06 joins the reachable component when the intake clears, and U07 joins after the three locks. |
 | Post-Change inventory | The required oil can persists. Opening the cabinet grants the exemption stamp and blueprint together with the covenant. Archive, NPCs, mirror surfaces and the acquired clues remain reachable through the surviving routes. No endgame source uses the sealed P5 entrance. |
 | Finale | The phase change, lift arrival and save boundary complete within one script. The saved-phase spawn is on the R02-R01-R00 component. The cold-box interaction replays the curtain-call ending if the epilogue has already been claimed. |
 
@@ -397,9 +409,9 @@ The first-descent presentation runs on the first underground arrival (U01 main, 
 - Try the Change lever with each interlock absent in turn. After it fires, check every accessible room against the edge table and finish the three Act 3 threads in all six orders. Cover the post-Change return to the mezzanine and a run with closed optional hatches. After saving, walk the epilogue route with audio muted.
 - Try premature uses and wrong choices, including pouring without a stopper, handling the crank with only one repair, entering a wrong cabinet code, attempting to pull blocked levers and resetting an unsolved pressure arrangement. Confirm that consumables stay available until a valid use, and that retries, saves and revisits preserve progress.
 
-## 5. Room & Cast Utilization Matrix (Proving Zero Filler)
+## 5. Location & Cast Utilization Matrix (Proving Zero Filler)
 
-| Room | Primary Puzzles & Role | NPCs Stationed |
+| Location | Primary Puzzles & Role | NPCs Stationed |
 |---|---|---|
 | `R00` | `PZL-001`, `PZL-002`, `PZL-003` (Act 0), Epilogue Payoff | *(Solo Cheryl space)* |
 | `R01` | `PZL-101` (Widow branch), `PZL-103` (Laundry-Auntie), `PZL-302` (Culvert chord) | Pigeon-Hatted Widow, Gossiping Laundry-Auntie *(+ Tourist post-PZL-201)* |
@@ -418,11 +430,13 @@ The first-descent presentation runs on the first underground arrival (U01 main, 
 | `U06` | `PZL-303` (40/40/40 Pressure Pillars), Emotional heart (fig roots + Dr. Vane's Final Log) | *(Dr. Vane Final Log)* |
 | `U07` | `PZL-304` (Selenostat Core Foucault Pendulum, Vernier Phase-Lock, Finale Lift) | *(Climax Finale)* |
 
-Every single one of the **16 rooms**, **5 named NPCs**, **12 unnamed NPCs**, and **26 items** has a gameplay role, a clue, or a story payoff.
+Every single one of the **16 locations**, **5 named NPCs**, **12 unnamed NPCs**, and **26 items** has a gameplay role, a clue, or a story payoff.
 
 ---
 
 ## 6. QA Automation Walkthrough Table (Start → Credits)
+
+Arrows between `R01` and `R08` are walks across the city map. They cause no room event, no fade and no autosave of their own; scripts and map changes save.
 
 Designed so automated end-to-end test scripts (e.g., `node --test`) can execute the exact canonical golden path and verify every state flag and milestone boundary.
 
@@ -435,19 +449,19 @@ Designed so automated end-to-end test scripts (e.g., `node --test`) can execute 
 | 05 | M1 (Act 0) | `R00` | `PICKUP rubber_stopper` (sill) → `PICKUP watering_can` (fig tree) | Inventory += `rubber_stopper`, `watering_can` |
 | 06 | M1 (Act 0) | `R00` | `USE watering_can ON terrace_tap` → `USE rubber_stopper ON basin_drain` → `USE watering_can ON catch_basin` | Basin plugged and filled, latch released, can empty and retained, stopper installed |
 | 07 | M1 (Act 0) | `R00` | `INTERACT garden_coldbox` | Bottle swallowed, gate revealed, `act0_complete` and `terrace_gate_open` set. M1 shows its end card. Continue step 08 in M2 or later. |
-| 08 | M2 (Act 1) | `R00→R01` | Walk south through open terrace gate into `R01` | Enter Calavero Surface (`BGM_CALAVERO`) |
+| 08 | M2 (Act 1) | `R00→R01` | Walk south through open terrace gate into `R01` | Enter `calavero.city` (`BGM_CALAVERO`); arrival pan over the town, once |
 | 09 | M2 (Act 1) | `R01` | `USE pruning_shears ON widow_branch` → `TALK widow` | `widow_branch_cut = true`; Inventory += `anise_breadcrumbs` |
 | 10 | M2 (Act 1) | `R01→R02` | `TALK tommaso` → `TALK olive_seller` → `TALK postman` | Learn scale problem; Inventory += `auntie_postcard` |
 | 11 | M2 (Act 1) | `R02→R01` | `USE auntie_postcard ON laundry_auntie` | `postman_delivered = true`; Inventory += `felt_mat` |
 | 12 | M2 (Act 1) | `R01→R02` | `TALK postman` | Inventory += `meridian_envelope` (code `1-8-6`) |
-| 13 | M2 (Act 1) | `R02→R07` | Walk south via East Footbridge; `USE anise_breadcrumbs ON damp_fisherman` | Inventory += `lead_sinker` |
+| 13 | M2 (Act 1) | `R02→R07` | Walk south via East Footbridge; `USE anise_breadcrumbs ON damp_fisherman` | Inventory += `lead_sinker`; music zone changes to `BGM_HARBOR` |
 | 14 | M2 (Act 1) | `R07→R02` | `USE lead_sinker ON olive_seller` → `USE meridian_brass_weight ON tommaso` | Inventory += `meridian_brass_weight`, `bakery_cellar_key` |
 | 15 | M2 (Act 1) | `R02→U01` | `USE bakery_cellar_key ON cellar_door` → descend `P1` into `U01` → `PICKUP meridian_gear_tooth` (desk) | `p1_bakery_open = true`, `first_descent_seen = true` (`BGM_SELENOSTAT`); Inventory += `meridian_gear_tooth` |
 | 16 | M2 (Act 1) | `U01→R02→R05` | Climb `P1` to `R02` → west to `R05`; `TALK aldo` (inspect clocks) → `TALK magnetic_barber` | Inventory += `oil_can`, `copper_coil` |
 | 17 | M2 (Act 1) | `R05→R06` | `USE pruning_shears ON conservatory_vines` → `USE oil_can ON skylight_crank` → `INTERACT skylight_crank` | `p5_conservatory_open = true`; Signora Vera named |
 | 18 | M2 (Act 1) | `R06→U01` | Drop down **One-Way `P5`** onto `U01` Mezzanine; `PICKUP telemetry_card` → `INTERACT mezzanine_ladder` | Inventory += `telemetry_card`; `u01_mezzanine_ladder_down = true` |
-| 19 | M2 (Act 1) | `U01→R02→R04` | Exit `P1` → go to `R04`; `USE felt_mat ON humming_flagstone` → `USE copper_coil ON nina` | Terriers clear; Nina named; `p2_tower_chute_open = true` |
-| 20 | M2 (Act 1) | `R04→U02` | Slide down **One-Way `P2`** into `U02` East Alcove; `INTERACT bulkhead_lever` | `u02_bulkhead_open = true`; U01 return path open |
+| 19 | M2 (Act 1) | `U01→R02→R04` | Exit `P1` → go to `R04`; `USE felt_mat ON humming_flagstone` → `USE copper_coil ON nina` | Terriers clear; Nina named; `p2_tower_chute_open = true`; all three threads done, so `act1_complete = true` |
+| 20 | M2 (Act 1) | `R04→U02` | Slide down **One-Way `P2`** into `U02` East Alcove; `INTERACT bulkhead_lever` | `u02_bulkhead_open = true`; U01 return path open. The M2 build ends here with the town still open. |
 | 21 | M3 (Act 2) | `U02→U04` | Enter `U04`; `INTERACT p3_deadbolt` → `INTERACT u03_hatch` → `USE telemetry_card ON control_slot` → `USE meridian_brass_weight ON trim_pan` | `p3_pipefitter_open`, `u04_u03_hatch_open`, `act2_telemetry_on`, `trim_weight_placed = true` |
 | 22 | M3 (Act 2) | `U04→R05` | Exit **Passage `P3`** to `R05`; `USE meridian_gear_tooth ON aldo` → `PICKUP cork_pads` from available bench stock | `aldo_named = true`; Inventory += `archive_key`, `cork_pads` |
 | 23 | M3 (Act 2) | `R05` | `USE archive_key ON archive_door` → `USE meridian_envelope ON blueprint_cabinet` (enter `1-8-6`) | `archive_open`, `archive_cabinet_open = true`; Inventory += `sunlight_covenant`, `exemption_stamp`; Notebook += Selenostat Map |
