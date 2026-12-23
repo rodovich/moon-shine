@@ -1,0 +1,337 @@
+// Act 3 art: tiles, machinery, the saved town and the four finale overlays.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PixelContext, createPixelCanvas } from '../tools/pixel-canvas.js';
+import { CITY_STAND_INS, STAND_INS, act3World } from '../tools/render-m4-art.js';
+import { setCanvasFactory, createSurface, VIEW_W, VIEW_H } from '../src/gfx/surface.js';
+import { PALETTES, paletteFor } from '../src/gfx/palette.js';
+import { bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
+import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
+import { CREDITS, configureRenderer, createViewState, drawOverlay, propsFor, render } from '../src/gfx/renderer.js';
+import { createState } from '../src/engine/state.js';
+import * as worldModule from '../src/engine/world.js';
+import * as layout from '../src/engine/ui-layout.js';
+import { CONTENT } from '../src/data/index.js';
+
+setCanvasFactory(createPixelCanvas);
+configureRenderer({ ...worldModule, layout });
+
+// A browser blurs what the software canvas would round, so every coordinate must be whole.
+let calls = 0;
+for (const name of ['fillRect', 'drawImage', 'translate']) {
+  const draw = PixelContext.prototype[name];
+  PixelContext.prototype[name] = function checked(...args) {
+    calls++;
+    for (const n of args) if (typeof n === 'number' && !Number.isInteger(n)) throw new Error(`${name} got ${n}`);
+    return draw.apply(this, args);
+  };
+}
+
+const WORLD = act3World();
+const REAL = worldModule.createWorld(CONTENT);
+const on = (...names) => Object.fromEntries(names.map((n) => [n, true]));
+const BUDGET = 1500;
+
+function stateIn(room, { phase = 'changed', flags = {}, controls = {}, x = 200, y = 200, ...patch } = {}) {
+  const state = createState(REAL, { startMode: 'play' });
+  Object.assign(state, { currentRoom: room, cityPhase: phase, tick: 300, ...patch });
+  Object.assign(state.flags, flags);
+  Object.assign(state.controls, controls);
+  Object.assign(state.cheryl, { x, y });
+  return state;
+}
+
+function frame(room, options, view = createViewState()) {
+  const s = createSurface(VIEW_W, VIEW_H);
+  const state = stateIn(room, options);
+  const before = JSON.stringify(state);
+  render(s.ctx, state, WORLD, view);
+  assert.equal(JSON.stringify(state), before, 'rendering must not change the state');
+  assertOpaque(s.canvas.data, room);
+  return s.canvas.data;
+}
+
+function assertOpaque(data, what) {
+  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) assert.fail(`${what} has a hole`);
+}
+
+function differing(a, b) {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
+  return n;
+}
+
+const cell = (name, f = 0, P = PALETTES.changed) => {
+  const atlas = getSpriteAtlas(P);
+  const { x, y } = atlas.cells[name][f];
+  const { w, h } = SPRITES[name];
+  return Buffer.from(atlas.canvas.getContext('2d').getImageData(x, y, w, h).data).toString('base64');
+};
+
+const standIn = (roomId, slug) => {
+  const entity = STAND_INS.find((r) => r.id === roomId).entities.find((e) => e.id === `${roomId}.${slug}`);
+  assert.ok(entity, `${roomId}.${slug}`);
+  return entity;
+};
+const props = (entity, options) => propsFor(entity, stateIn('selenostat.u03', options));
+const names = (entity, options) => props(entity, options).map((p) => p.name);
+const U02 = (which) => ({ id: `selenostat.u02.baffle_${which}`, sprite: `baffle_${which}`, x: 0, y: 72 });
+const U03 = (slug, sprite = slug) => ({ id: `selenostat.u03.${slug}`, sprite, x: 272, y: 200 });
+
+test('the four Act 3 tiles have kinds and art of their own in every palette', () => {
+  const tiles = ['kelp_silt', 'cavern_wall', 'arch_stone', 'core_compass'];
+  for (const name of tiles) assert.equal(tileKind(name), name);
+  for (const P of Object.values(PALETTES)) {
+    const room = (fill) => ({
+      id: `test.${fill}.${P.name}`, tileset: 'selenostat', legend: { x: fill },
+      ground: Array.from({ length: 6 }, () => 'xxxxxx'), entities: [], doors: [],
+    });
+    const seen = new Set(tiles.concat('basalt_floor').map((name) => {
+      const baked = bakeRoom(room(name), P);
+      return Buffer.from(baked.ground.getContext('2d').getImageData(16, 16, 64, 64).data).toString('base64');
+    }));
+    assert.equal(seen.size, 5, P.name);
+    assert.ok(getTileAtlas(P));
+  }
+});
+
+test('every Act 3 sprite and icon in the contract exists and is unlike the others', () => {
+  const contract = [
+    'azimuth_mirror', 'speaking_tube', 'belfry_oculus', 'optical_shaft_well', 'belfry_bell', 'zenith_mirror', 'dropped_spanner', 'sluice_pin_pickup',
+    'iris_door_open', 'intake_turbine', 'intake_gear', 'siphon_log', 'kelp_drift', 'pressure_pillar', 'pressure_valve', 'reset_chain', 'arch_gauge_board',
+    'vane_log_4', 'arch_fig_roots', 'arch_fractures', 'foucault_pendulum', 'lunar_ephemeris', 'vernier_console', 'phaselock_lever', 'epilogue_lift',
+  ];
+  const icons = ['cracked_prism', 'repaired_prism', 'botanical_sextant', 'tuning_spanner', 'sluice_pin'].map((n) => `icon_${n}`);
+  for (const name of [...contract, ...icons]) assert.ok(SPRITES[name], name);
+  for (const name of icons) assert.deepEqual([SPRITES[name].w, SPRITES[name].h], [16, 16], name);
+  assert.equal(new Set([...contract, ...icons].map((n) => cell(n))).size, contract.length + icons.length);
+});
+
+test('nothing in the Act 3 rooms draws a crate or a missing sprite', () => {
+  for (const room of STAND_INS) {
+    for (const entity of [...room.entities, ...CITY_STAND_INS]) {
+      for (const { name } of propsFor(entity, stateIn(room.id))) {
+        assert.ok(SPRITES[name], `${entity.id} wants ${name}`);
+        assert.notEqual(name, 'crate', entity.id);
+      }
+    }
+  }
+});
+
+test('the belfry mirror has four angles, then carries the beam', () => {
+  const mirror = standIn('calavero.belfry', 'azimuth_mirror');
+  const frames = ['1', '2', '3', '4'].map((stop) => props(mirror, { controls: { 'calavero.belfry_mirror': stop } })[0].frame);
+  assert.deepEqual(frames, [0, 1, 2, 3]);
+  assert.equal(new Set(frames.map((f) => cell('azimuth_mirror', f))).size, 4);
+  assert.deepEqual(names(mirror, { flags: on('calavero.beam_b_locked') }), ['azimuth_mirror_lit']);
+  const lit = frame('calavero.belfry', { flags: on('calavero.beam_b_locked') });
+  assert.ok(differing(frame('calavero.belfry', {}), lit) > 1500, 'the beam crosses the room');
+});
+
+test('the zenith mirror tilts to its three stops, then stands in a beam', () => {
+  const [mirror] = CITY_STAND_INS;
+  const stops = ['28 DEG SW', '34 DEG SW', '40 DEG SW'].map((stop) => props(mirror, { controls: { 'calavero.conservatory_mirror': stop } })[0].frame);
+  assert.deepEqual(stops, [0, 1, 2]);
+  assert.equal(new Set(stops.map((f) => cell('zenith_mirror', f))).size, 3);
+  assert.deepEqual(names(mirror, { flags: on('calavero.beam_c_locked') }), ['zenith_mirror_lit']);
+  const at = { x: 264, y: 232 };
+  assert.ok(differing(frame('calavero.city', at), frame('calavero.city', { ...at, flags: on('calavero.beam_c_locked') })) > 1000);
+});
+
+test('the surface chord can be read with the sound off: LO III, MID I, HI IV, after the Change only', () => {
+  for (const slug of ['rain_culvert', 'whispering_cistern']) {
+    const entity = { id: `calavero.city.${slug}`, sprite: slug, x: 300, y: 300 };
+    for (const phase of ['normal', 'saved']) assert.ok(!names(entity, { phase }).some((n) => n.startsWith('chord')), `${slug} ${phase}`);
+    const lit = [];
+    for (let tick = 0; tick < 400; tick++) {
+      const all = props(entity, { tick });
+      const tags = all.filter((p) => p.name.startsWith('chord_tag'));
+      assert.deepEqual(tags.map((p) => p.frame), [0, 1, 2], 'all three plaques are always up');
+      const now = tags.find((p) => p.name === 'chord_tag_lit')?.frame;
+      if (now !== undefined && now !== lit.at(-1)) lit.push(now);
+      if (now === undefined) assert.ok(!all.some((p) => p.name === 'chord_ring'), 'no ring without its plaque');
+    }
+    assert.match(lit.join(''), /012012/, `${slug} plays in order`);
+  }
+  assert.equal(new Set([0, 1, 2].map((f) => cell('chord_tag', f))).size, 3);
+});
+
+test('each baffle slides over the notch its control names, and calms when the chord locks', () => {
+  for (const [which, left] of [['low', 40], ['mid', 168], ['high', 296]]) {
+    ['I', 'II', 'III', 'IV'].forEach((notch, i) => {
+      const all = props(U02(which), { controls: { [`selenostat.baffle_${which}`]: notch } });
+      for (const p of all) assert.equal(p.x, left + 32 * i, `${which} ${notch}`);
+      assert.equal(all.find((p) => p.name === 'baffle_notch').frame, i);
+    });
+    const calm = names(U02(which), { flags: on('selenostat.act3_acoustic_locked') });
+    assert.ok(calm.includes(`baffle_${which}_calm`));
+    assert.ok(!calm.includes(`baffle_${which}`));
+    assert.notEqual(cell(`baffle_${which}_calm`), cell(`baffle_${which}`));
+  }
+  assert.equal(new Set([0, 1, 2, 3].map((f) => cell('baffle_notch', f))).size, 4);
+});
+
+test('a baffle glides to a new notch and arrives; a fresh view shows it already there', () => {
+  const view = createViewState();
+  const at = (tick, notch, v = view) => frame('selenostat.u02', { tick, x: 232, y: 184, controls: { 'selenostat.baffle_mid': notch } }, v);
+  at(300, 'I');
+  const moving = at(303, 'IV');
+  assert.ok(differing(moving, at(303, 'IV', createViewState())) > 100, 'still on its way');
+  for (let t = 304; t < 420; t++) at(t, 'IV');
+  const settled = createViewState();
+  at(300, 'IV', settled);
+  assert.equal(differing(at(420, 'IV'), at(420, 'IV', settled)), 0);
+});
+
+test('the comparator counts the beams home, and the iris opens', () => {
+  const lamps = (options) => {
+    const all = names(U03('phase_comparator'), options);
+    return [all.filter((n) => n === 'comparator_lamp_green').length, all.length];
+  };
+  const locked = on('calavero.beam_a_locked', 'calavero.beam_b_locked', 'calavero.beam_c_locked');
+  const both = { 'selenostat.mirror_a': 'lunar', 'selenostat.mirror_b': 'center', 'selenostat.mirror_c': 'center' };
+  assert.equal(lamps({})[0], 0);
+  assert.equal(lamps({ flags: locked, controls: { ...both, 'selenostat.mirror_b': 'left' } })[0], 2);
+  assert.equal(lamps({ flags: locked, controls: both })[0], 3);
+  assert.deepEqual(names(U03('iris_door'), {}), ['iris_door_locked']);
+  assert.deepEqual(names(U03('iris_door'), { flags: on('selenostat.core_iris_open') }), ['iris_door_open']);
+});
+
+test('the intake turns only when freed, and its gear shows the oil and the pin', () => {
+  const turbine = standIn('selenostat.u05', 'turbine_paddles');
+  const spin = (flags) => new Set(Array.from({ length: 60 }, (_, tick) => { const [p] = props(turbine, { tick, flags }); return `${p.name}${p.frame ?? 0}`; })).size;
+  assert.equal(spin({}), 1);
+  assert.equal(spin(on('selenostat.sluice_gear_freed')), 6);
+  const gear = standIn('selenostat.u05', 'intake_gear');
+  const looks = [[], ['sluice_gear_oiled'], ['sluice_pin_fitted'], ['sluice_gear_oiled', 'sluice_pin_fitted'], ['sluice_gear_oiled', 'sluice_pin_fitted', 'sluice_gear_freed']]
+    .map((f) => names(gear, { flags: on(...f.map((n) => `selenostat.${n}`)) })[0]);
+  assert.equal(new Set(looks.map((n) => cell(n))).size, 5, looks.join());
+});
+
+test('pressure pillars read 70/10/40 to begin with and follow their controls', () => {
+  const read = (which, options) => {
+    const all = props(standIn('selenostat.u06', `pillar_${which}`), options);
+    const digits = all.filter((p) => p.name.startsWith('pillar_digit'));
+    return { value: digits.map((p) => p.frame).join(''), good: digits.every((p) => p.name.endsWith('_true')), bar: all.find((p) => p.name.startsWith('pillar_bar')).frame };
+  };
+  assert.deepEqual(['a', 'b', 'c'].map((w) => read(w, {}).value), ['70', '10', '40']);
+  let last = -1;
+  for (let bar = 0; bar <= 120; bar += 10) {
+    const got = read('b', { controls: { 'selenostat.pillar_b': bar } });
+    assert.equal(got.value, String(bar));
+    assert.equal(got.good, bar === 40);
+    assert.ok(got.bar > last, `the column rises at ${bar}`);
+    last = got.bar;
+  }
+  const board = (controls) => props(standIn('selenostat.u06', 'arch_gauge_board'), { controls }).filter((p) => p.name === 'board_bar').map((p) => p.frame);
+  assert.deepEqual(board({}), [7, 1, 4]);
+  assert.deepEqual(board({ 'selenostat.pillar_a': 40, 'selenostat.pillar_b': 40 }), [4, 4, 4]);
+  const done = { flags: on('selenostat.act3_hydraulic_locked') };
+  assert.deepEqual(names(standIn('selenostat.u06', 'arch_fractures'), done), ['arch_fractures_calm']);
+  assert.ok(names(standIn('selenostat.u06', 'valve_l'), done).includes('pressure_valve_latched'));
+});
+
+test('the core pendulum swings, and aligning the vernier puts a crosshair on it', () => {
+  const pendulum = standIn('selenostat.u07', 'foucault_pendulum');
+  const bob = (tick) => { const p = props(pendulum, { tick }).find((q) => q.name === 'foucault_pendulum'); return `${p.x},${p.y}`; };
+  assert.ok(new Set([0, 20, 40, 60, 80].map(bob)).size > 3);
+  const aligned = { flags: on('selenostat.vernier_aligned') };
+  assert.ok(!names(pendulum, {}).includes('core_crosshair'));
+  assert.ok(names(pendulum, aligned).includes('core_crosshair'));
+  // No gap anywhere along the rod, at any angle.
+  for (let tick = 0; tick < 480; tick += 7) {
+    const rod = props(pendulum, { tick }).filter((p) => p.name === 'pendulum_rod');
+    for (let i = 1; i < rod.length; i++) {
+      assert.ok(Math.abs(rod[i].x - rod[i - 1].x) <= 2 && rod[i].y - rod[i - 1].y <= SPRITES.pendulum_rod.h, `tick ${tick}`);
+    }
+  }
+});
+
+test('the Act 3 rooms draw whole frames from every corner, in every state, within budget', () => {
+  const flags = [{}, on('calavero.beam_a_locked', 'calavero.beam_b_locked', 'calavero.beam_c_locked', 'selenostat.act3_optical_locked', 'selenostat.act3_acoustic_locked',
+    'selenostat.act3_hydraulic_locked', 'selenostat.sluice_gear_freed', 'selenostat.core_iris_open', 'selenostat.vernier_aligned', 'selenostat.act3_complete')];
+  for (const { id, ground } of STAND_INS) {
+    const [w, h] = [ground[0].length * 16, ground.length * 16];
+    for (const f of flags) {
+      for (const [x, y] of [[8, 8], [w - 8, 8], [w >> 1, h >> 1], [8, h - 8], [w - 8, h - 8]]) {
+        frame(id, { x, y, flags: f });
+        calls = 0;
+        frame(id, { x, y, flags: f, tick: 301 });
+        assert.ok(calls < BUDGET, `${id} at ${x},${y}: ${calls} calls`);
+      }
+    }
+  }
+});
+
+test('the saved town is lit gold and silver with no copper mist, and the bay twinkles', () => {
+  const lights = (data, test) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (test(data[i], data[i + 1], data[i + 2])) n++; return n; };
+  const golden = (r, g, b) => r > 220 && g > 150 && b < 150 && r - b > 90;
+  const street = { x: 744, y: 584 };
+  assert.ok(lights(frame('calavero.city', { ...street, phase: 'saved' }), golden) > 150, 'windows glow');
+  const mean = (data) => { let [r, b] = [0, 0]; for (let i = 0; i < data.length; i += 4) { r += data[i]; b += data[i + 2]; } return r - b; };
+  assert.ok(mean(frame('calavero.city', { ...street, phase: 'saved' })) < 0, 'saved is blue overall');
+  assert.ok(mean(frame('calavero.city', { ...street, phase: 'changed' })) > 0, 'changed is copper overall');
+  const bay = (tick) => frame('calavero.city', { x: 856, y: 936, phase: 'saved', tick });
+  assert.ok(differing(bay(900), bay(920)) > 200, 'the moonlight moves');
+  assert.notEqual(paletteFor('saved', 'city'), paletteFor('changed', 'city'));
+  for (const [x, y] of [[744, 584], [856, 936], [264, 232], [680, 216]]) {
+    frame('calavero.city', { x, y, phase: 'saved' });
+    calls = 0;
+    frame('calavero.city', { x, y, phase: 'saved', tick: 301 });
+    assert.ok(calls < BUDGET, `${x},${y}: ${calls} calls`);
+  }
+});
+
+const FINALE = ['phaselock_orbit', 'moonshine_payoff', 'moonlit_toast', 'credits_roll'];
+
+function overlay(name, tick) {
+  const s = createSurface(VIEW_W, VIEW_H);
+  s.ctx.fillStyle = '#000000';
+  s.ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  drawOverlay(s.ctx, name, tick);
+  assertOpaque(s.canvas.data, `${name} at ${tick}`);
+  return s.canvas.data;
+}
+
+test('the finale overlays draw at every tick, within budget, and leave the canvas as they found it', () => {
+  const s = createSurface(VIEW_W, VIEW_H);
+  for (const name of FINALE) {
+    drawOverlay(s.ctx, name, 0);
+    for (let tick = 0; tick < 200; tick++) {
+      // The moment the last plates are painted is a one-off; every other frame must be cheap.
+      drawOverlay(s.ctx, name, tick);
+      calls = 0;
+      drawOverlay(s.ctx, name, tick);
+      assert.ok(calls < BUDGET, `${name} at ${tick}: ${calls} calls`);
+      assert.equal(s.ctx.globalAlpha, 1);
+      assert.equal(s.ctx.globalCompositeOperation, 'source-over');
+    }
+  }
+});
+
+test('the finale overlays are four different, moving, repeatable pictures', () => {
+  const stills = FINALE.map((name) => overlay(name, 100));
+  for (const [i, name] of FINALE.entries()) {
+    assert.equal(differing(stills[i], overlay(name, 100)), 0, `${name} is a function of its tick`);
+    assert.ok(differing(stills[i], overlay(name, 127)) > 20, `${name} moves`);
+    for (let j = 0; j < i; j++) assert.ok(differing(stills[i], stills[j]) > VIEW_W * VIEW_H * 0.6, `${name} and ${FINALE[j]}`);
+  }
+});
+
+test('phase-lock goes from amber to silver-cyan', () => {
+  const warmth = (data) => { let n = 0; for (let i = 0; i < data.length; i += 4) n += data[i] - data[i + 2]; return n / (data.length / 4); };
+  assert.ok(warmth(overlay('phaselock_orbit', 30)) > warmth(overlay('phaselock_orbit', 120)) + 15);
+});
+
+test('the credits thank everyone in printable ASCII, scroll a whole pixel at a time, and loop', () => {
+  const roll = CREDITS.map(([, s]) => s).join(' ');
+  assert.match(roll, /^[\x20-\x7e]*$/);
+  for (const who of ['MOONSHINE', 'A Coastal Mystery of Tides, Brass, and Quiet Competence', 'CHERYL Quiet Competence', 'Tommaso', 'Inspector Corrado Bellini', 'Signora Vera',
+    'Aldo Ferretti', 'Nina', 'Dr. Helena Vane', 'Great-Aunt Margo', 'The 12 Oblivious Citizens', 'The 1866 Meridian Tidal Commission', 'Umberto the Pigeon', 'Thank you for playing.']) {
+    assert.ok(roll.includes(who), who);
+  }
+  const citizens = CREDITS.filter(([style]) => style === 'line').map(([, s]) => s);
+  assert.equal(citizens.length, 12);
+  assert.equal(new Set(citizens).size, 12);
+  for (const tick of [400, 1000, 2000, 5000]) overlay('credits_roll', tick);
+});
