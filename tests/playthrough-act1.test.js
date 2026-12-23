@@ -287,6 +287,15 @@ test('oil works before trimming the vines, and repeated successful uses preserve
   }
 });
 
+test('offering the wrong item to a trade NPC does not consume a different carried trade item', () => {
+  const d = createDriver(world, { room: CITY, spawn: 'from_p1', startMode: 'play' });
+  d.state.inventory.push('terrace.pruning_shears', N + 'lead_sinker');
+  use(d, 'terrace.pruning_shears', N + 'olive_seller');
+  assert.equal(d.state.equippedItem, 'terrace.pruning_shears');
+  assert.ok(d.state.inventory.includes(N + 'lead_sinker'));
+  assert.ok(!d.state.flags[N + 'weight_traded']);
+});
+
 test('all 13 Act 1 items stay equipped when offered to an unrelated NPC early or late', () => {
   const items = Object.keys(world.items)
     .filter((id) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));

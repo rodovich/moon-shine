@@ -81,7 +81,6 @@ export const npcs = {
     ],
     interact: 'calavero.laundry_auntie.talk',
     use: { 'calavero.auntie_postcard': 'calavero.laundry_auntie.deliver' },
-    useAny: 'calavero.laundry_auntie.talk',
   },
 };
 

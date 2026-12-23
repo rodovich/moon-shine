@@ -97,7 +97,6 @@ export const npcs = {
     room: 'calavero.city', x: 632, y: 440, facing: 'down', solid: true, sprite: 'npc_tommaso',
     interact: 'calavero.tommaso.talk',
     use: { 'calavero.meridian_brass_weight': 'calavero.tommaso.weigh' },
-    useAny: 'calavero.tommaso.talk',
     routine: [{ wait: 200 }, { face: 'right' }, { wait: 70 }, { face: 'down' }],
   },
   'calavero.olive_seller': {
@@ -107,7 +106,6 @@ export const npcs = {
     spriteStates: [{ when: ALWAYS, name: 'Olive-Seller' }],
     interact: 'calavero.olive_seller.talk',
     use: { 'calavero.lead_sinker': 'calavero.olive_seller.trade' },
-    useAny: 'calavero.olive_seller.talk',
     routine: [{ face: 'left' }, { wait: 80 }, { face: 'right' }, { wait: 80 }, { face: 'down' }, { wait: 140 }],
   },
   // No routine: he cannot turn his head.

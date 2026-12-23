@@ -86,7 +86,6 @@ export const npcs = {
     ],
     interact: 'calavero.nina.talk',
     use: { 'calavero.copper_coil': 'calavero.nina.coil' },
-    useAny: 'calavero.nina.talk',
     routine: [{ face: 'down' }, { wait: 180 }, { face: 'left' }, { wait: 80 }, { face: 'right' }, { wait: 80 }],
   },
 };

@@ -74,7 +74,6 @@ export const npcs = {
     routine: [{ wait: 270 }, { face: 'left' }, { wait: 60 }, { face: 'down' }],
     interact: 'calavero.fisherman.talk',
     use: { 'calavero.anise_breadcrumbs': 'calavero.fisherman.trade' },
-    useAny: 'calavero.fisherman.talk',
   },
   'calavero.tavern_keeper': {
     room: 'calavero.city', name: 'Nervous Tavern-Keeper', spriteStates: [promptName('Tavern-Keeper')],
