@@ -383,7 +383,7 @@ test('shared terrace props have distinct hit targets and accept the same puzzle 
   }
 });
 
-test('the Act 0 climax covers the authored beats in 390 ticks', () => {
+test('the Act 0 climax covers the authored beats in 390 ticks, then waits for the player to read her line', () => {
   const steps = scripts['terrace.act0.climax'];
   let tick = 0;
   for (const step of steps.slice(steps.findIndex(step => step.camera))) {
@@ -392,6 +392,8 @@ test('the Act 0 climax covers the authored beats in 390 ticks', () => {
     if (step.overlay === 'shaft_view') assert.equal(tick, 120);
     if (step.sfx === 'shutter_slam') assert.equal(tick, 300);
     if (step.set === 'terrace.terrace_gate_open') assert.equal(tick, 330);
+    if (step.say) assert.deepEqual([tick, step.ticks], [390, undefined]);
+    if (step.camera === null) assert.ok(steps.indexOf(step) > steps.findIndex(({ say }) => say), 'the camera stays for the line');
     if (step.set === 'terrace.act0_complete') assert.equal(tick, 390);
     assert.ok(!Object.hasOwn(step, 'goto'), 'The shaft is a view inside R00');
     tick += step.wait ?? (step.async ? 0 : step.ticks ?? 0);
