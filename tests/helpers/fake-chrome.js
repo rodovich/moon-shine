@@ -10,12 +10,12 @@ import { createState, deserialize, serialize } from '../../src/engine/state.js';
 import { createWorld } from '../../src/engine/world.js';
 
 const TICK_MS = 1000 / 60;
-const ASK_MS = 4; // a round trip to the page
 const SHOT_MS = 150;
 const LOAD_MS = 1500;
 const BOX = { x: 0, y: 0, left: 0, top: 0, width: 768, height: 432 };
 
-export function createFakeChrome() {
+/** `askMs` is a round trip to the page. A slow machine takes longer over each. */
+export function createFakeChrome({ askMs = 4 } = {}) {
   const world = createWorld(CONTENT);
   const store = new Map();
   const saved = {};
@@ -59,7 +59,7 @@ export function createFakeChrome() {
     },
     async waitForFunction(fn) { if (!fn()) throw new Error('the page never became ready'); },
     async evaluate(what, arg) {
-      pass(ASK_MS);
+      pass(askMs);
       const result = await (typeof what === 'string' ? (0, eval)(what) : what(arg));
       return result === undefined ? undefined : structuredClone(result);
     },
@@ -73,7 +73,7 @@ export function createFakeChrome() {
     touchscreen: {
       async tap(clientX, clientY) {
         for (const type of ['pointerdown', 'pointerup']) send(type, { clientX, clientY, pointerType: 'touch' });
-        pass(ASK_MS);
+        pass(askMs);
       },
     },
   };

@@ -21,7 +21,7 @@ const KINDS = {
   errand: { name: 'Errand Girl', voice: VOICES.girl, offer: 'It is not on my list, and Mama checks the list.' },
   porter: { name: 'Harbor Porter', voice: VOICES.porter, offer: 'Not one thing more, signora. I am at my limit and so is my back.' },
   // Animals do not talk; Cheryl speaks for them.
-  cat: { name: 'Busy Cat', verb: 'Pet', offer: 'Sniffed, considered, declined. The cat has a full afternoon.' },
+  cat: { name: 'Busy Cat', verb: 'Pet', offer: 'Sniffed, considered, declined. The cat has a full schedule.' },
   pigeons: { name: 'Busy Pigeons', verb: 'Greet', offer: 'Not a crumb. They have lost interest in me entirely.' },
 };
 

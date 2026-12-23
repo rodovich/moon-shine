@@ -45,8 +45,7 @@ for (const mode of ['keyboard', 'touch']) {
       });
       try {
         await player.load();
-        await player.start('continue');
-        await player.until((s) => s.mode === 'play', 'the save loads');
+        await player.enter('continue', (s) => s.mode === 'play');
         await play(player);
       } catch (error) {
         await player.fail(error);

@@ -24,10 +24,24 @@ export async function createPlayer({
   await mkdir(output, { recursive: true });
   const started = now();
   const log = (...a) => print(label, `${((now() - started) / 1000).toFixed(1)}s`, ...a);
-  const timer = setTimeout(() => { log('TIMED OUT'); process.exit(2); }, limit);
+  // Each part of starting up is named as it begins and timed as it ends, so that a stall says where
+  // it is. Playwright gives evaluate() and tap() no time limit of their own.
+  let doing = 'nothing yet';
+  let last = 'nothing yet';
+  async function stage(name, work) {
+    doing = name;
+    log('....', name);
+    const from = now();
+    const result = await work();
+    log('step', `${name}: done in ${((now() - from) / 1000).toFixed(1)}s`);
+    doing = `between steps, after: ${name}`;
+    return result;
+  }
+  const timer = setTimeout(() => { log('TIMED OUT', `while: ${doing}; last passed: ${last}`); process.exit(2); }, limit);
   timer.unref();
 
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await stage('launch browser', () => chromium.launch({ channel: 'chrome', headless: true }));
+  doing = 'open page';
   const ctx = await browser.newContext(touch
     ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }
     : { viewport: { width: 1280, height: 800 } });
@@ -65,19 +79,23 @@ export async function createPlayer({
   });
 
   if (save) {
+    log('step', `seed save ready to inject (${save.length} characters)`);
     // Only an empty store gets the seed, so a reload goes on from the game's own save.
     await page.addInitScript(([key, text]) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, text);
     }, [SAVE_KEY, save]);
+  } else {
+    log('step', 'no seed save: starting with an empty store');
   }
+  log('step', 'page opened');
 
   async function load() {
-    await page.goto(url, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__g);
-    await page.evaluate(async () => {
+    await stage(`load page ${url}`, () => page.goto(url, { waitUntil: 'load' }));
+    await stage('wait for the game to boot', () => page.waitForFunction(() => window.__g));
+    await stage('import engine helpers', () => page.evaluate(async () => {
       const at = p => import(new URL(p, document.baseURI).href);
       window.__e = { ...(await at('src/engine/world.js')), ...(await at('src/engine/pathfinding.js')), ...(await at('src/engine/ui-layout.js')) };
-    });
+    }));
   }
   const S = () => page.evaluate(() => {
     const s = window.__g.state;
@@ -252,15 +270,29 @@ export async function createPlayer({
     }
     return look(id, ms);
   }
-  const check = (ok, what, extra = '') => { if (!ok) problems++; log(ok ? 'ok  ' : 'FAIL', what, extra); };
+  const check = (ok, what, extra = '') => { if (!ok) problems++; last = what; log(ok ? 'ok  ' : 'FAIL', what, extra); };
   const shot = name => page.screenshot({ path: `${output}/${mode}-${name}.png` });
   const peak = ms => page.evaluate(ms => window.__peak(ms), ms);
+  /** Press a title button. Use `enter` to wait for the game as well. */
   async function start(id) {
-    const index = await rect(`e.titleButtons(s).findIndex(b => b.id === '${id}')`);
-    if (index < 0) throw new Error(`title option ${id} is missing`);
-    if (touch) return tapRect(`e.titleButtons(s)[${index}].rect`);
-    while ((await S()).titleCursor !== index) await press('ArrowRight');
-    await press('Enter');
+    await stage(`press title button ${id}`, async () => {
+      const index = await rect(`e.titleButtons(s).findIndex(b => b.id === '${id}')`);
+      if (index < 0) throw new Error(`title option ${id} is missing`);
+      if (touch) return tapRect(`e.titleButtons(s)[${index}].rect`);
+      for (let n = 0; (await S()).titleCursor !== index; n++) {
+        if (n > 12) throw new Error(`the title cursor never reached ${id}`);
+        await press('ArrowRight');
+      }
+      return press('Enter');
+    });
+  }
+  /** Leave the title by a button. A save made during a script resumes in it, so any mode but the title will do. */
+  async function enter(id, ready = (s) => s.mode !== 'title') {
+    await start(id);
+    const s = await stage(id === 'continue' ? 'resume the save' : 'begin a new game',
+      () => until(ready, id === 'continue' ? 'the save loads' : 'the game starts'));
+    log('step', `gameplay entered: ${s.mode} mode in ${s.room}, ${s.phase} phase`);
+    return s;
   }
   const mute = () => touch ? tapRect('e.UI_LAYOUT.hud.mute') : press('KeyM');
 
@@ -290,15 +322,16 @@ export async function createPlayer({
   }
   /** Close the browser and report. Returns the number of problems. */
   async function finish() {
-    clearTimeout(timer);
+    doing = 'close browser';
     await browser.close();
+    clearTimeout(timer);
     check(browserErrors === 0, 'zero console or page errors', String(browserErrors));
     log(problems ? `${problems} problem(s)` : 'all passed');
     return problems;
   }
 
   return {
-    page, log, load, start, state: S, sleep, until, read, look, use, choose, door, drop,
+    page, log, load, start, enter, state: S, sleep, until, read, look, use, choose, door, drop,
     interact, press, rect, check, shot, peak, mute, fail, finish,
   };
 }

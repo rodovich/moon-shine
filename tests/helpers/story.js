@@ -1,4 +1,4 @@
-// The jobs of Acts 0 to 2 as steps for a driver from ./driver.js. Everything here goes
+// The jobs of the whole game as steps for a driver from ./driver.js. Everything here goes
 // through the player's own input.
 import assert from 'node:assert/strict';
 import { getRoom, isDoorOpen } from '../../src/engine/world.js';
@@ -221,4 +221,73 @@ export function pullLever(d) {
   travel(d, U04);
   walkThrough(d, U04 + '.emergency_lever');
   assert.equal(d.state.cityPhase, 'changed');
+}
+
+// --- Act 3 ---
+
+export const U05 = 'selenostat.u05';
+export const U06 = 'selenostat.u06';
+export const U07 = 'selenostat.u07';
+
+/** Interact, then pick options in turn. Returns everything said. */
+export function pick(d, target, ...options) {
+  const lines = [walkThrough(d, target)];
+  for (const option of options) {
+    d.choose(option);
+    lines.push(d.read().join(' '));
+  }
+  return lines.join(' ');
+}
+
+/** The three master locks, surface halves included, from wherever Cheryl happens to be. */
+export const masterLocks = {
+  optical(d) {
+    travel(d, CITY);
+    walkThrough(d, N + 'vera');
+    pick(d, C + 'zenith_mirror', '34 DEG SW');
+    walkThrough(d, C + 'mosaic_plinth');
+    use(d, N + 'cracked_prism', N + 'aldo');
+    use(d, N + 'repaired_prism', C + 'mosaic_plinth');
+    pick(d, C + 'p2_chute', '(Climb belfry stairs)');
+    pick(d, 'calavero.belfry.azimuth_mirror', 'Detent 3 (Harbor Horizon)');
+    walkThrough(d, 'calavero.belfry.stair_down');
+    travel(d, U03);
+    pick(d, U03 + '.mirror_b', 'Center');
+    pick(d, U03 + '.mirror_c', 'Center');
+    assert.equal(d.state.flags['selenostat.act3_optical_locked'], true);
+  },
+  acoustic(d) {
+    travel(d, CITY);
+    use(d, N + 'safety_exemption', N + 'bellini');
+    walkThrough(d, C + 'dropped_spanner');
+    walkThrough(d, C + 'rain_culvert');
+    travel(d, U02);
+    for (const [slug, notch] of [['low', 'III'], ['mid', 'I'], ['high', 'IV']]) pick(d, `${U02}.baffle_${slug}`, `Notch ${notch}`);
+    assert.equal(d.state.flags['selenostat.act3_acoustic_locked'], true);
+  },
+  hydraulic(d, { pinFirst = false } = {}) {
+    travel(d, CITY);
+    walkThrough(d, C + 'sluice_pin');
+    travel(d, U05);
+    const parts = [N + 'oil_can', N + 'sluice_pin'];
+    for (const item of pinFirst ? parts.reverse() : parts) use(d, item, U05 + '.intake_gear');
+    walkThrough(d, U05 + '.intake_gear');
+    assert.equal(d.state.flags['selenostat.sluice_gear_freed'], true);
+    travel(d, U06);
+    for (const letter of ['l', 'l', 'r']) walkThrough(d, `${U06}.valve_${letter}`);
+    assert.equal(d.state.flags['selenostat.act3_hydraulic_locked'], true);
+  },
+};
+
+export const RINGS = [
+  ['Outer Ring (Optical)', '34 DEG SW'], ['Middle Ring (Acoustic)', 'III-I-IV'], ['Inner Ring (Hydraulic)', '40 BAR'],
+];
+
+/** Through the open iris, round the rings and down with the lever. Returns what is said after it. */
+export function phaseLock(d) {
+  travel(d, U07);
+  for (const [ring, stop] of RINGS) pick(d, U07 + '.vernier_console', ring, stop);
+  const text = walkThrough(d, U07 + '.phaselock_lever');
+  assert.deepEqual([d.state.cityPhase, d.state.currentRoom, d.state.mode], ['saved', CITY, 'play']);
+  return text;
 }
