@@ -59,6 +59,7 @@ test('deserialize returns null for anything unusable', () => {
     broken({ cheryl: 'gone' }), broken({ inventory: [3] }), broken({ inventory: 'x' }), broken({ flags: [] }),
     broken({ equippedItem: 'lab.key' }), broken({ mode: 'script' }), broken({ notebook: [null] }), broken({ rng: 'x' }),
     broken({ path: 4 }), broken({ tweens: null }), broken({ cityPhase: 'odd' }),
+    broken({ mode: 'script', script: { stack: [null] } }),
   ];
   for (const text of bad) assert.equal(deserialize(text), null, String(text));
   assert.ok(deserialize(broken({ currentRoom: 'lab.demolished' })), 'fine without a world to check');
@@ -261,7 +262,11 @@ test('DOM events map to virtual pixels and detach cleanly', () => {
   });
   const input = createInput();
   const calls = [];
-  const detach = attachInput(input, { canvas, win, onMute: () => calls.push('mute'), onGesture: () => calls.push('gesture') });
+  let muteVisible = true;
+  const detach = attachInput(input, {
+    canvas, win, onMute: () => calls.push('mute'), onGesture: () => calls.push('gesture'),
+    isMuteVisible: () => muteVisible,
+  });
   assert.deepEqual(toVirtual(canvas, 100, 50), { x: 0, y: 0 });
   assert.deepEqual(toVirtual(canvas, 867, 481), { x: 383, y: 215 });
   assert.equal(toVirtual(canvas, 868, 60), null);
@@ -279,6 +284,24 @@ test('DOM events map to virtual pixels and detach cleanly', () => {
   win.fire('keydown', { code: 'KeyM' });
   assert.deepEqual(calls, ['gesture', 'gesture', 'gesture', 'mute', 'gesture', 'mute']);
   assert.equal(takeIntents(input).click, null);
+
+  calls.length = 0;
+  for (const pointerType of ['touch', 'pen']) {
+    const event = { clientX: 300, clientY: 250, pointerType, button: 0, isPrimary: true };
+    canvas.fire('pointerdown', event);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(takeIntents(input).click, { x: 100, y: 100 });
+    canvas.fire('pointerup', { ...event, isPrimary: false });
+    assert.deepEqual(calls, []);
+    canvas.fire('pointerup', event);
+    assert.deepEqual(calls.splice(0), ['gesture']);
+    assert.equal(takeIntents(input).click, null);
+  }
+
+  muteVisible = false;
+  canvas.fire('pointerdown', { clientX: 100 + (mute.x + 5) * 2, clientY: 50 + (mute.y + 5) * 2, button: 0 });
+  assert.deepEqual(calls, ['gesture']);
+  assert.deepEqual(takeIntents(input).click, { x: mute.x + 5, y: mute.y + 5 });
 
   canvas.fire('pointermove', { clientX: 300, clientY: 250, pointerType: 'mouse' });
   win.fire('keydown', { code: 'KeyD' });

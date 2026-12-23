@@ -21,7 +21,7 @@ export function isAct0Tremor(state) {
 
 /** The track a state calls for, or null for silence. No state means the title screen. */
 export function musicForState(state, world) {
-  if (!state || state.mode === 'title') return TITLE_TRACK;
+  if (!state || state.mode === 'title' || (state.mode === 'help' && state.ui?.returnMode === 'title')) return TITLE_TRACK;
   if (isAct0Tremor(state)) return null;
   const room = lookupRoom(world, state.currentRoom);
   const variant = room?.variants?.[state.cityPhase];

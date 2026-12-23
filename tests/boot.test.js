@@ -16,11 +16,15 @@ test('index.html uses relative URLs that exist, so it works under /moon-shine/',
   }
 });
 
-test('main.js boots, scales by whole device pixels, renders title, and starts Act 0', async () => {
+test('main.js boots with a stale save, scales by whole device pixels, and starts Act 0', async () => {
   const frames = [];
   const winListeners = {};
   const canvasListeners = {};
   const docListeners = {};
+  const stored = new Map([['moonshine.save', JSON.stringify({
+    version: 1, mode: 'play', currentRoom: 'terrace.r00', inventory: ['removed.item'],
+  })]]);
+  let removedSave = false;
   let sized = null;
   const pixels = createPixelCanvas(384, 216);
   const canvas = {
@@ -50,6 +54,11 @@ test('main.js boots, scales by whole device pixels, renders title, and starts Ac
     innerWidth: 1000,
     innerHeight: 700,
     devicePixelRatio: 2,
+    localStorage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+      removeItem: (key) => { removedSave = stored.delete(key); },
+    },
     addEventListener: (type, fn) => { winListeners[type] = fn; },
     removeEventListener: (type) => { delete winListeners[type]; },
   };
@@ -75,4 +84,6 @@ test('main.js boots, scales by whole device pixels, renders title, and starts Ac
   frames.shift()(1020);
   assert.equal(frames.length, 1);
   assert.notEqual(Buffer.compare(titleSnapshot, Buffer.from(pixels.data)), 0, 'pressing Enter transitions from title to gameplay');
+  assert.equal(removedSave, false);
+  assert.deepEqual(JSON.parse(stored.get('moonshine.save')).inventory, []);
 });

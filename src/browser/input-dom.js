@@ -13,11 +13,13 @@ export function toVirtual(canvas, clientX, clientY) {
 
 /**
  * Listen for keys on `win` and pointers on `canvas`. Both callbacks are optional:
- * `onMute` runs for the mute key and speaker button, and `onGesture` runs on every key or
- * pointer press, inside the browser's user activation, so audio can be unlocked there.
+ * `onMute` runs for the mute key and visible speaker button. `onGesture` runs on a
+ * handled key or mouse press, or on touch/pen release, so audio can unlock there.
  * Returns a function that removes the listeners.
  */
-export function attachInput(input, { canvas, win = window, onMute = () => {}, onGesture = () => {} }) {
+export function attachInput(input, {
+  canvas, win = window, onMute = () => {}, onGesture = () => {}, isMuteVisible = () => true,
+}) {
   const listeners = [
     [win, 'keydown', (e) => {
       const { handled, mute } = keyDown(input, e);
@@ -33,11 +35,14 @@ export function attachInput(input, { canvas, win = window, onMute = () => {}, on
     [canvas, 'pointerdown', (e) => {
       if (e.isPrimary === false || e.button > 0) return;
       e.preventDefault();
-      onGesture();
+      if (!e.pointerType || e.pointerType === 'mouse') onGesture();
       const at = toVirtual(canvas, e.clientX, e.clientY);
       if (!at) return;
-      if (contains(UI_LAYOUT.hud.mute, at.x, at.y)) onMute();
+      if (isMuteVisible() && contains(UI_LAYOUT.hud.mute, at.x, at.y)) onMute();
       else pointerDown(input, at.x, at.y);
+    }],
+    [canvas, 'pointerup', (e) => {
+      if (e.isPrimary !== false && (e.pointerType === 'touch' || e.pointerType === 'pen')) onGesture();
     }],
     [canvas, 'pointermove', (e) => {
       const at = e.pointerType === 'touch' ? null : toVirtual(canvas, e.clientX, e.clientY);

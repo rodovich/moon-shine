@@ -158,8 +158,7 @@ const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode
  */
 export function hitTestUI(x, y, state, world) {
   const { hud } = UI_LAYOUT;
-  // The speaker button works everywhere, so the glue can ask without special cases.
-  if (contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
+  if (!state.screen.overlay && contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
 
   if (state.mode === 'title') {
     const index = titleButtons(state).findIndex((b) => contains(b.rect, x, y));

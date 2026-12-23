@@ -409,6 +409,8 @@ const tremor = (screen = { shake: 0.5 }) => play({ mode: 'script', script: { sta
 test('music follows from state', () => {
   assert.equal(musicForState(null, world), 'music.title');
   assert.equal(musicForState({ mode: 'title' }, world), 'music.title');
+  assert.equal(musicForState(play({ mode: 'help', ui: { returnMode: 'title' } }), world), 'music.title');
+  assert.equal(musicForState(play({ mode: 'help', ui: { returnMode: 'play' } }), world), 'music.terrace');
   assert.equal(musicForState(play(), world), 'music.terrace');
   assert.equal(musicForState(play(), { rooms: new Map(Object.entries(world.rooms)) }), 'music.terrace');
   assert.equal(musicForState(play({ cityPhase: 'saved' }), world), 'music.title');

@@ -37,7 +37,8 @@ configureRenderer({ getRoom, getVisibleEntities, cameraFor, evaluateCondition, l
 
 const storage = createStorage();
 const settings = storage.loadSettings();
-const savedOnBoot = deserialize(storage.loadSave());
+const loadSavedGame = () => deserialize(storage.loadSave(), world);
+const savedOnBoot = loadSavedGame();
 let state = createState(world, {
   seed: ((Date.now() & 0xffffffff) >>> 0) || 1,
   hasSave: Boolean(savedOnBoot),
@@ -57,6 +58,7 @@ const input = createInput();
 attachInput(input, {
   canvas,
   win: window,
+  isMuteVisible: () => !state.screen.overlay,
   onGesture: () => audio.unlock(),
   onMute: () => {
     const nextMuted = !audio.isMuted();
@@ -80,8 +82,8 @@ function handleEvents(events) {
       storage.writeSave(serialize(state));
       state.ui.hasSave = true;
     } else if (ev.type === 'load') {
-      const loaded = deserialize(storage.loadSave());
-      if (loaded && world.rooms[loaded.currentRoom]) {
+      const loaded = loadSavedGame();
+      if (loaded) {
         state = loaded;
         state.ui.hasSave = true;
       } else {
@@ -90,7 +92,7 @@ function handleEvents(events) {
       }
       audio.syncMusic(state, world);
     } else if (ev.type === 'title') {
-      state.ui.hasSave = Boolean(deserialize(storage.loadSave()));
+      state.ui.hasSave = Boolean(loadSavedGame());
       audio.syncMusic(state, world);
     }
   }

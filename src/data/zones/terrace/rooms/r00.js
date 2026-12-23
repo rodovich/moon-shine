@@ -72,6 +72,7 @@ export default {
     {
       id: 'terrace.r00.porch_table_note', name: "Margo's note", verb: 'Read',
       x: 104, y: 72, reach: [[104, 88]], solid: true,
+      hitRect: [90, 50, 28, 21], // tabletop and note
       sprite: 'porch_table_note',
       spriteStates: [{ when: { flag: 'terrace.margo_note_read' }, sprite: 'porch_table_note_read' }],
       interact: 'terrace.porch_table_note.read', useAny: 'terrace.use.refuse',

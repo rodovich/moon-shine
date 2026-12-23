@@ -74,7 +74,7 @@ for (const input of ['keyboard', 'pointer']) {
     // The end card survives a reload and leads back to the title.
     d.idle(40);
     if (input === 'keyboard') d.press('interact');
-    else d.clickRect(UI_LAYOUT.endCard.button);
+    else d.clickRect(UI_LAYOUT.hud.mute); // the speaker is hidden, and the whole card responds to taps
     d.resume();
     d.idle(40);
     assert.equal(d.state.screen.overlay, END_CARD);
@@ -131,6 +131,13 @@ test('every terrace entity can be reached and clicked from the start', () => {
       const prompt = `Use ${item} on ${name}`;
       assert.ok(measureText(prompt) <= UI_LAYOUT.prompt.w - 12, `${measureText(prompt)}px: ${prompt}`);
     }
+  }
+});
+
+test('the porch note can be clicked across the tabletop', () => {
+  const state = createState(world, { startMode: 'play' });
+  for (const x of [92, 104, 116]) {
+    assert.equal(targetAt(state, world, x, 63)?.id, T + 'porch_table_note');
   }
 });
 

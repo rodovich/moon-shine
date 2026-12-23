@@ -133,7 +133,9 @@ function isUsable(s) {
     isObject(s.ui.nav) &&
     (s.path === null || (isObject(s.path) && Array.isArray(s.path.points))) &&
     (s.camera === null || (isObject(s.camera) && Number.isFinite(s.camera.x) && Number.isFinite(s.camera.y))) &&
-    (s.script === null ? s.mode !== 'script' : isObject(s.script) && Array.isArray(s.script.stack));
+    (s.script === null ? s.mode !== 'script' :
+      isObject(s.script) && Array.isArray(s.script.stack) &&
+      s.script.stack.every((frame) => isObject(frame) && typeof frame.id === 'string'));
 }
 
 function isKnownTo(s, world) {
