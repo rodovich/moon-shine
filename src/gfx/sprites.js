@@ -7,6 +7,7 @@
 import { createSurface } from './surface.js';
 import { PALETTES, RAMPS } from './palette.js';
 import { brush, disc, dither, foliage, hash, stamp } from './tiles.js';
+import { drawText, measureText } from './font.js';
 
 const GLINT = '#fffbe8';
 
@@ -650,6 +651,7 @@ const MICRO = {
   '6': ['###', '#..', '###', '#.#', '###'], '7': ['###', '..#', '.#.', '.#.', '.#.'],
   '8': ['###', '#.#', '###', '#.#', '###'], '.': ['...', '...', '...', '...', '.#.'],
   D: ['##.', '#.#', '#.#', '#.#', '##.'], R: ['##.', '#.#', '##.', '#.#', '#.#'],
+  '2': ['##.', '..#', '.#.', '#..', '###'], M: ['#.#', '###', '###', '#.#', '#.#'],
   '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
 };
 
@@ -2080,7 +2082,8 @@ function paintMaintenanceDesk(ctx, P) {
 function paintBaffle(ctx, P, idx, frame) {
   const b = brush(ctx);
   const [b0, b1, b2, b3] = P.brass;
-  const vib = (frame + idx) % 2 === 0 ? 1 : -1;
+  const still = frame === null;
+  const vib = still ? 0 : (frame + idx) % 2 === 0 ? 1 : -1;
   // Heavy riveted brass rail carriage base
   b(P.ink, 3, 42, 26, 12);
   b(P.basalt[2], 4, 43, 24, 10);
@@ -2102,17 +2105,13 @@ function paintBaffle(ctx, P, idx, frame) {
     b(b3, tx + 1, 5, 1, 24);
     b('#fff0c0', tx + 1, 6, 1, 5);
   }
+  if (still) return;
   // Out-of-phase crimson/amber harmonic vibration arcs (visible with sound OFF!)
   const arcCol = frame % 2 === 0 ? P.vermilion[1] : P.vermilion[2];
   b(arcCol, 1, 10, 2, 14);
   b(arcCol, 29, 10, 2, 14);
   b(P.vermilion[3], 2, 13, 1, 8);
   b(P.vermilion[3], 29, 13, 1, 8);
-  // Engraved Roman numeral plate (I, II, or III) on carriage!
-  const label = ['I', 'II', 'III'][idx];
-  b(P.ink, 10, 45, 12, 7);
-  b('#090e18', 11, 46, 10, 5);
-  micro(ctx, label, 16 - label.length * 2, 46, P.vermilion[3]);
 }
 
 /** Massive circular riveted bronze bulkhead wheel door (U03) & bulkhead (U04). */
@@ -2199,7 +2198,7 @@ const GLASS_DARK = ['#1a2b3d', '#28425a', '#3d617c', '#6f97ad'];
 const GLASS_MOON = ['#1d7a91', '#3ab2c6', '#7fe6ee', '#e4ffff'];
 const GLASS_SUN = ['#b88a3e', '#f2c45c', '#ffe9a0', '#fffdf0'];
 // How the inner ring and mirror sit at each stop: [squash, turn].
-const GIMBAL_POSE = { off: [0.24, 0], aux: [0.55, -Math.PI / 4], lunar: [0.86, 0] };
+const GIMBAL_POSE = { off: [0.24, 0], aux: [0.55, -Math.PI / 4], lunar: [0.86, 0], left: [0.5, 0.75], right: [0.5, -0.75] };
 
 /** Brass gimbal reflector on a graduated pedestal. */
 function paintGimbal(ctx, P, { w, h, r, pose, glass }) {
@@ -2961,7 +2960,7 @@ function paintBarricade(ctx, P) {
  * The middle of the sun-dial, three feet up on brass rams. The disc matches the lens baked into
  * the mosaic, slid 20 px north, so every column below it is the side of a true cylinder.
  */
-function paintPlinth(ctx, P, frame) {
+function paintPlinth(ctx, P, frame, quartz = 'cracked') {
   const b = brush(ctx);
   const cx = 32;
   const top = 36;
@@ -3036,23 +3035,37 @@ function paintPlinth(ctx, P, frame) {
   disc(ctx, cx, top + 4, 10, 4, P.brass[2]);
   disc(ctx, cx, top + 3, 9, 3, P.brass[0]);
   const lit = [P.lunar[2], P.lunar[3], '#ffffff', P.lunar[3]][frame];
-  for (let y = 0; y < 32; y++) {
+  const whole = quartz === 'whole';
+  for (let y = 0; y < 32 && quartz !== 'empty'; y++) {
     const half = y < 10 ? 1 + Math.floor(y * 0.7) : y < 26 ? 8 : 8 - Math.floor((y - 25) / 2);
-    const chipped = y < 9 ? 2 : 0; // the east shoulder has broken away
+    const chipped = y < 9 && !whole ? 2 : 0; // the east shoulder has broken away
     b(P.ink, cx - half - 1, top - 26 + y, half * 2 + 2 - chipped);
     b(P.lunar[3], cx - half, top - 26 + y, Math.ceil(half * 0.7));
     b(P.lunar[2], cx - half + Math.ceil(half * 0.7), top - 26 + y, Math.ceil(half * 0.7));
     b(P.lunar[1], cx - half + Math.ceil(half * 0.7) * 2, top - 26 + y, Math.max(0, half * 2 - Math.ceil(half * 0.7) * 2 - chipped));
   }
-  b('#ffffff', cx - 6, top - 14, 1, 12);
-  b('#ffffff', cx - 3, top - 21, 1, 4);
+  if (quartz !== 'empty') {
+    b('#ffffff', cx - 6, top - 14, 1, 12);
+    b('#ffffff', cx - 3, top - 21, 1, 4);
+  } else {
+    // An empty cradle, and the shaft going down under it.
+    disc(ctx, cx, top + 3, 7, 3, P.ink);
+    disc(ctx, cx, top + 4, 5, 2, lit);
+  }
+  if (whole) {
+    // Aldo's collar, trued on his great-grandfather's lathe.
+    b(P.ink, cx - 10, top - 7, 20, 6);
+    b(P.brass[2], cx - 9, top - 6, 18, 4);
+    b('#fff0c0', cx - 9, top - 6, 12, 1);
+    b(lit, cx - 1, top - 24, 2, 16);
+  }
   // One long crack, dark at the edges and lit from inside.
-  [[3, -24], [2, -23], [2, -22], [1, -21], [2, -20], [3, -19], [2, -18], [1, -17], [0, -16], [-1, -15], [0, -14], [1, -13], [2, -12], [1, -11],
+  if (quartz === 'cracked') [[3, -24], [2, -23], [2, -22], [1, -21], [2, -20], [3, -19], [2, -18], [1, -17], [0, -16], [-1, -15], [0, -14], [1, -13], [2, -12], [1, -11],
     [0, -10], [-1, -9], [-2, -8], [-1, -7], [0, -6], [1, -5], [0, -4], [-1, -3], [-2, -2], [-1, -1], [0, 0]].forEach(([x, y]) => {
     b(P.ink, cx + x, top + y, 2, 1);
     b(lit, cx + x + 2, top + y);
   });
-  for (const [x, y, s] of [[3, -12, 1], [4, -13, 1], [5, -13, 1], [6, -14, 1], [-3, -8, 1], [-4, -7, 1], [-5, -7, 1], [-6, -6, 1]]) b(P.ink, cx + x, top + y, s, 1);
+  if (quartz === 'cracked') for (const [x, y, s] of [[3, -12, 1], [4, -13, 1], [5, -13, 1], [6, -14, 1], [-3, -8, 1], [-4, -7, 1], [-5, -7, 1], [-6, -6, 1]]) b(P.ink, cx + x, top + y, s, 1);
   // Claws hold what is left.
   for (const x of [-9, -2, 6]) {
     b(P.ink, cx + x - 1, top - 1, 5, 8);
@@ -4361,8 +4374,1011 @@ function paintPuff(ctx, frame) {
   });
 }
 
+// --- Act 3: the belfry, the tidal deep and the Core ------------------------------
+
+const BRONZE = ['#4a2c1c', '#8a5528', '#c98a3e', '#f2c873'];
+const HONEY = ['#574438', '#8a6a48', '#c09a66', '#e6c890'];
+const LAMP_GREEN = ['#2f8f57', '#6fd68a', '#e2ffe4'];
+const LAMP_AMBER = ['#7a4a1c', '#f29f38', '#ffe082'];
+const NUMERALS = ['I', 'II', 'III', 'IV'];
+
+/** A round pilot lamp with its bezel. */
+function pilot(ctx, P, x, y, r, [edge, core, hot]) {
+  disc(ctx, x, y, r + 2, r + 2, P.ink);
+  disc(ctx, x, y, r + 1, r + 1, P.brass[2]);
+  disc(ctx, x, y, r, r, edge);
+  disc(ctx, x, y, r - 1, r - 1, core);
+  brush(ctx)(hot, x - r + 1, y - r + 1, 2, 1);
+}
+
+/** Barnacles in twos and threes. */
+function barnacles(b, P, spots) {
+  for (const [x, y] of spots) { b('#e8dcc8', x, y, 2, 2); b(P.ink, x + 1, y + 1); }
+}
+
+/** A brass plate with ink lettering in the 5x7 font, `w` x 11. */
+function plateText(ctx, P, text, x, y, w, ink = P.ink) {
+  const b = brush(ctx);
+  b(P.ink, x, y, w, 11);
+  b(P.brass[2], x + 1, y + 1, w - 2, 9);
+  b(P.brass[3], x + 1, y + 1, w - 2, 1);
+  drawText(ctx, text, x + ((w - measureText(text)) >> 1), y + 2, ink);
+}
+
+// Mirror pose at each detent, landward to seaward: [squash, turn].
+const AZIMUTH_POSE = [[0.34, -1.05], [0.62, -0.5], [0.86, 0.1], [0.46, 0.85]];
+
+/** The belfry's azimuth mirror on its four-stop turntable. */
+function paintAzimuth(ctx, P, stop, lit) {
+  const b = brush(ctx);
+  const cx = 24;
+  disc(ctx, cx, 43, 22, 8, P.ink);
+  disc(ctx, cx, 42, 21, 7, P.brass[1]);
+  disc(ctx, cx, 41, 20, 6, P.brass[2]);
+  disc(ctx, cx, 41, 16, 4, P.ink);
+  disc(ctx, cx, 41, 15, 3, P.brass[0]);
+  // Four stops cut in the rim. The one in use is lit.
+  [[7, 44], [17, 47], [29, 47], [39, 44]].forEach(([x, y], i) => {
+    b(P.ink, x - 1, y - 2, 4, 4);
+    b(i === stop ? (lit ? P.lunar[3] : P.vermilion[2]) : P.brass[3], x, y - 1, 2, 2);
+  });
+  // Yoke.
+  b(P.ink, cx - 5, 33, 10, 9);
+  b(P.brass[1], cx - 4, 33, 8, 8);
+  b(P.brass[3], cx - 3, 33, 2, 8);
+  for (const s of [-1, 1]) {
+    const x = s < 0 ? cx - 19 : cx + 15;
+    b(P.ink, x, 14, 4, 21);
+    b(P.brass[2], x + 1, 15, 2, 19);
+    b(P.brass[3], x + 1, 15, 1, 19);
+    b(P.ink, x - 1, 16, 6, 6);
+    b(P.brass[3], x, 17, 4, 2);
+    b(P.brass[1], x, 19, 4, 2);
+  }
+  b(P.ink, cx - 18, 32, 36, 4);
+  b(P.brass[2], cx - 17, 33, 34, 2);
+  b(P.brass[3], cx - 17, 33, 22, 1);
+  const [squash, turn] = AZIMUTH_POSE[stop];
+  tiltRing(ctx, cx - 1, 17, 15, Math.max(5, 15 * squash), turn, P.brass, P.ink);
+  facetedMirror(ctx, cx, 18, 13, Math.max(3, 13 * squash), turn, lit ? GLASS_MOON : ['#28425a', '#3d617c', '#6f97ad', '#b4d2dc'], P.ink);
+  if (lit) {
+    b('#ffffff', cx - 6, 17, 13, 1);
+    b('#ffffff', cx, 11, 1, 13);
+    b(P.lunar[3], cx - 2, 15, 5, 5);
+    b('#ffffff', cx - 1, 16, 3, 3);
+  } else b('#ffffff', cx - 4, 15, 3, 1);
+}
+
+/** Brass intercom to the alley: a pipe up from the floor with a flared mouth and a cork whistle. */
+function paintSpeakingTube(ctx, P) {
+  const b = brush(ctx);
+  disc(ctx, 11, 36, 8, 4, P.ink);
+  disc(ctx, 11, 35, 7, 3, P.brass[1]);
+  b(P.brass[3], 6, 33, 8, 1);
+  b(P.ink, 8, 12, 7, 23);
+  b(P.brass[1], 9, 12, 5, 22);
+  b(P.brass[2], 9, 12, 3, 22);
+  b(P.brass[3], 10, 12, 1, 22);
+  for (const y of [18, 27]) { b(P.ink, 7, y, 9, 4); b(P.brass[3], 8, y + 1, 7, 1); b(P.brass[1], 8, y + 2, 7, 1); }
+  // The horn, turned toward whoever is asking.
+  disc(ctx, 11, 8, 10, 8, P.ink);
+  disc(ctx, 11, 8, 9, 7, (x, y) => (-x - y > 4 ? P.brass[3] : -x - y > -6 ? P.brass[2] : P.brass[1]));
+  disc(ctx, 11, 8, 6, 5, P.ink);
+  disc(ctx, 11, 9, 5, 3, '#0d1220');
+  b(P.brass[0], 8, 6, 6, 1);
+  b(GLINT, 4, 4, 3, 1);
+  // Its stopper, on a chain.
+  for (let i = 0; i < 5; i++) b(P.brass[3], 17 + (i % 2), 13 + i * 2);
+  b(P.ink, 16, 22, 5, 6);
+  b(P.wood[2], 17, 23, 3, 4);
+  b(P.wood[3], 17, 23, 3, 1);
+}
+
+/** The sea-facing shutter, wide open on the bay, with SEA-MARK III engraved on its sill. */
+function paintOculus(ctx, P) {
+  const b = brush(ctx);
+  const night = P.name === 'saved';
+  const [d0, d1, d2, d3] = night ? RAMPS.night : RAMPS.copperDusk;
+  b(P.ink, 0, 10, 44, 54);
+  disc(ctx, 22, 14, 22, 14, P.ink);
+  const inside = (x, y) => y >= 14 || Math.hypot((x + 0.5 - 22) / 21, (y + 0.5 - 14) / 13) < 1;
+  for (let y = 1; y < 52; y++) {
+    for (let x = 1; x < 43; x++) {
+      if (!inside(x, y)) continue;
+      const rim = !inside(x - 4, y) || !inside(x + 4, y) || !inside(x, y - 4) || x < 5 || x > 38;
+      if (rim) { b(x + y < 26 ? P.stone[3] : x < 22 ? P.stone[2] : P.stone[1], x, y); continue; }
+      // Sky above the horizon, sea below it.
+      const v = y / 32 + (dither(x, y) - 0.5) * 0.22;
+      if (y < 31) b(v < 0.3 ? d0 : v < 0.62 ? d1 : v < 0.86 ? d2 : d3, x, y);
+      else b(y === 31 ? '#fff0c0' : (y * 3 + (x >> 2)) % 7 === 0 ? d2 : d1, x, y);
+    }
+  }
+  for (const [x, y] of [[10, 10], [17, 7], [33, 9], [36, 16], [9, 19]]) b('#fff6d0', x, y);
+  // The Moon, just clear of the water, and her road to the sill.
+  disc(ctx, 23, 23, 6, 6, '#fff6d0');
+  disc(ctx, 25, 24, 2, 2, '#ecd49a');
+  for (let y = 33; y < 50; y += 2) b('#fff0c0', 23 - (y % 5) - 1, y, 4 + (y % 4), 1);
+  // Folded iron leaves.
+  for (const x of [5, 36]) {
+    b(P.ink, x, 15, 3, 36);
+    b(P.iron[2], x, 15, 2, 36);
+    b(P.iron[3], x, 15, 1, 36);
+    for (const y of [20, 32, 44]) b(P.iron[0], x, y, 3, 1);
+  }
+  // Brass sighting wires cross on the horizon.
+  b(P.brass[3], 8, 31, 9, 1);
+  b(P.brass[3], 29, 31, 7, 1);
+  b(P.brass[3], 23, 38, 1, 13);
+  // Sill, and the mark itself.
+  b(P.ink, 0, 51, 44, 13);
+  b(P.stone[2], 1, 52, 42, 11);
+  b(P.stone[3], 1, 52, 42, 1);
+  plateText(ctx, P, 'III', 12, 52, 21, '#7e2f1e');
+}
+
+/** A glazed drop shaft: brass coping round a disc of thick glass. */
+function paintShaftWell(ctx, P, lit) {
+  const b = brush(ctx);
+  disc(ctx, 16, 25, 15, 8, P.ink);
+  disc(ctx, 16, 24, 14, 7, P.stone[1]);
+  b(P.ink, 1, 15, 30, 9);
+  b(P.stone[2], 2, 15, 28, 9);
+  for (const x of [8, 15, 22]) b(P.stone[0], x, 18, 1, 9);
+  disc(ctx, 16, 15, 15, 8, P.ink);
+  disc(ctx, 16, 15, 14, 7, (x, y) => (-x - y * 2 > 4 ? P.brass[3] : -x - y > -9 ? P.brass[2] : P.brass[1]));
+  disc(ctx, 16, 15, 11, 5, P.ink);
+  disc(ctx, 16, 15, 10, 4, (x, y) => {
+    const v = 1 - Math.hypot(x / 10, y / 4);
+    if (lit) return v > 0.45 ? '#ffffff' : v > 0.2 ? P.lunar[3] : P.lunar[2];
+    return v > 0.5 ? '#0b1522' : v > 0.2 ? P.lunar[0] : P.lunar[1];
+  });
+  b(lit ? '#ffffff' : P.lunar[2], 9, 13, 4, 1);
+  b(P.ink, 11, 24, 10, 8);
+  b(P.brass[3], 12, 25, 8, 6);
+  micro(ctx, 'B', 14, 25, P.ink);
+  void HONEY;
+}
+
+/** The old warning bell in its oak frame, cast 1871. */
+function paintBelfryBell(ctx, P) {
+  const b = brush(ctx);
+  const [w0, w1, w2, w3] = P.wood;
+  for (const x of [1, 33]) {
+    b(P.ink, x, 4, 6, 44);
+    b(w1, x + 1, 5, 4, 42);
+    b(w2, x + 1, 5, 2, 42);
+    b(w3, x + 1, 5, 1, 42);
+  }
+  b(P.ink, 0, 2, 40, 7);
+  b(w2, 1, 3, 38, 5);
+  b(w3, 1, 3, 38, 1);
+  b(w0, 1, 7, 38, 1);
+  b(P.ink, 0, 43, 40, 6);
+  b(w1, 1, 44, 38, 4);
+  b(w3, 1, 44, 38, 1);
+  // Headstock, waist and lip.
+  b(P.ink, 15, 7, 10, 5);
+  b(P.iron[2], 16, 8, 8, 3);
+  const half = (y) => (y < 4 ? 5 + y : y < 18 ? 9 + Math.floor((y - 4) / 5) : 12 + (y - 18));
+  for (let y = 0; y < 23; y++) {
+    const r = half(y);
+    b(P.ink, 20 - r - 1, 11 + y, r * 2 + 2);
+    for (let x = -r; x < r; x++) {
+      const t = (x + 0.5) / r;
+      b(t < -0.75 ? BRONZE[1] : t < -0.35 ? BRONZE[3] : t < 0.25 ? BRONZE[2] : t < 0.7 ? BRONZE[1] : BRONZE[0], 20 + x, 11 + y);
+    }
+  }
+  b(P.ink, 3, 34, 34, 1);
+  b(BRONZE[0], 11, 16, 18, 1);
+  b(BRONZE[3], 7, 31, 18, 1);
+  micro(ctx, '1871', 12, 21, BRONZE[0]);
+  for (const [x, y] of [[24, 28], [12, 28], [28, 30]]) b(VERDIGRIS[2], x, y, 3, 1);
+  disc(ctx, 20, 37, 3, 3, P.ink);
+  disc(ctx, 20, 37, 2, 2, BRONZE[2]);
+}
+
+const ZENITH_TILT = [-0.42, 0, 0.42]; // 28, 34 and 40 degrees
+
+/** Vera's zenith mirror: a dished brass reflector on a graduated quadrant. */
+function paintZenith(ctx, P, stop, lit) {
+  const b = brush(ctx);
+  const cx = 20;
+  disc(ctx, cx, 45, 15, 5, P.ink);
+  disc(ctx, cx, 44, 14, 4, P.brass[1]);
+  disc(ctx, cx, 43, 12, 3, P.brass[2]);
+  b(P.ink, cx - 4, 26, 8, 18);
+  b(P.brass[1], cx - 3, 26, 6, 17);
+  b(P.brass[3], cx - 2, 26, 2, 17);
+  // Quadrant and its pointer.
+  for (let i = 0; i <= 20; i++) {
+    const a = Math.PI * (0.18 + (0.64 * i) / 20);
+    const x = Math.round(cx + Math.cos(a) * 15);
+    const y = Math.round(20 + Math.sin(a) * 15);
+    b(P.ink, x - 1, y - 1, 4, 4);
+  }
+  for (let i = 0; i <= 20; i++) {
+    const a = Math.PI * (0.18 + (0.64 * i) / 20);
+    b(i % 5 === 0 ? '#fff0c0' : P.brass[2], cx + Math.cos(a) * 15, 20 + Math.sin(a) * 15, 2, 2);
+  }
+  const tilt = ZENITH_TILT[stop];
+  for (let r = 6; r < 17; r++) b(lit ? P.lunar[3] : P.vermilion[1], cx - Math.sin(tilt) * r, 20 + Math.cos(tilt) * r, 2, 1);
+  tiltRing(ctx, cx - 1, 15, 16, 7, tilt, P.brass, P.ink);
+  facetedMirror(ctx, cx, 16, 14, 5.4, tilt, lit ? GLASS_MOON : ['#28425a', '#3d617c', '#6f97ad', '#b4d2dc'], P.ink);
+  if (lit) { b('#ffffff', cx - 4, 15, 9, 2); b('#ffffff', cx, 12, 1, 8); }
+  else b('#ffffff', cx - 5, 14, 3, 1);
+  // A fern has already made friends with it.
+  foliage(ctx, 1, 37, 11, 8, P, 23);
+}
+
+/** Heavy ring spanner lying where it fell. A glint runs along it. */
+function paintDroppedSpanner(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.shadow, 3, 11, 18, 2);
+  for (let i = 0; i < 13; i++) b(P.ink, 5 + i, 9 - (i >> 1), 3, 4);
+  for (let i = 0; i < 13; i++) { b(BRONZE[2], 5 + i, 10 - (i >> 1), 3, 2); b(BRONZE[3], 5 + i, 10 - (i >> 1), 2, 1); }
+  disc(ctx, 5, 9, 5, 4, P.ink);
+  disc(ctx, 5, 9, 4, 3, BRONZE[2]);
+  disc(ctx, 5, 9, 2, 1, P.ink);
+  disc(ctx, 19, 4, 5, 4, P.ink);
+  disc(ctx, 19, 4, 4, 3, BRONZE[3]);
+  b(P.ink, 19, 0, 5, 4);
+  b(BRONZE[1], 16, 6, 6, 1);
+  const [gx, gy] = [[6, 8], [11, 7], [17, 3], [0, 0]][frame];
+  if (frame < 3) { b('#ffffff', gx - 1, gy, 3, 1); b('#ffffff', gx, gy - 1, 1, 3); }
+}
+
+/** The bronze crank pin, half out of the harbor's silt. */
+function paintSluicePin(ctx, P, frame) {
+  const b = brush(ctx);
+  disc(ctx, 12, 12, 11, 3, '#2e2f26');
+  disc(ctx, 12, 12, 9, 2, '#565139');
+  for (let i = 0; i < 11; i++) b(P.ink, 7 + i, 10 - (i >> 1), 4, 5);
+  for (let i = 0; i < 11; i++) { b(BRONZE[2], 8 + i, 11 - (i >> 1), 2, 3); b(BRONZE[3], 8 + i, 11 - (i >> 1), 2, 1); b(BRONZE[0], 8 + i, 13 - (i >> 1), 2, 1); }
+  disc(ctx, 20, 5, 4, 5, P.ink);
+  disc(ctx, 20, 5, 3, 4, BRONZE[2]);
+  b(BRONZE[3], 18, 2, 2, 5);
+  b(P.ink, 20, 4, 2, 2);
+  b('#6b6547', 3, 11, 7, 2);
+  b('#8d8462', 4, 11, 4, 1);
+  b(KELP[2], 1, 9, 5, 1);
+  b(KELP[1], 3, 10, 4, 1);
+  const [gx, gy] = [[10, 9], [15, 6], [19, 3], [0, 0]][frame];
+  if (frame < 3) { b('#ffffff', gx - 1, gy, 4, 1); b('#ffffff', gx, gy - 1, 1, 4); }
+}
+
+/** One ring of the surface chord, widening. Cyan and amber by turns, so that it reads on any paving. */
+function paintChordRing(ctx, frame) {
+  const k = (frame + 1) / 8;
+  const rx = 10 + Math.round(k * 42);
+  const ry = Math.round(rx * 0.56);
+  const [hot, cool] = frame % 2 ? ['#ffd98a', '#f29f38'] : ['#c4fbff', '#4ed8e6'];
+  disc(ctx, 54, 32, rx, ry, (x, y) => {
+    const d = Math.hypot((x + 0.5) / rx, (y + 0.5) / ry);
+    const edge = (1 - d) * rx;
+    if (edge > 3) return null;
+    // It breaks up as it goes, but never quite away.
+    if (dither(x + 64, y + 64) < k * 0.55 - 0.15) return null;
+    return edge < 1.2 ? cool : hot;
+  });
+}
+
+/** A beat of the chord on a plaque: its register and its numeral. Lit while it sounds. */
+function paintChordTag(ctx, beat, lit) {
+  const b = brush(ctx);
+  const text = ['III', 'I', 'IV'][beat];
+  const [edge, face, ink] = lit
+    ? (beat === 1 ? ['#ffd98a', '#7a4a1c', '#fff6d0'] : ['#c4fbff', '#144a5c', '#ffffff'])
+    : ['#7a5828', '#1c1428', '#b9a9cf'];
+  b('#0d0a18', 1, 0, 24, 21);
+  b('#0d0a18', 0, 1, 26, 19);
+  b(edge, 1, 1, 24, 19);
+  b('#0d0a18', 2, 2, 22, 17);
+  b(face, 3, 3, 20, 15);
+  micro(ctx, ['LO', 'MID', 'HI'][beat], [9, 7, 9][beat], 4, edge);
+  drawText(ctx, text, 13 - (measureText(text) >> 1), 10, ink);
+}
+
+/** U02 once the chord is true: the fork stands still between two slow cyan waves. */
+function paintBaffleCalm(ctx, P, idx, frame) {
+  paintBaffle(ctx, P, idx, null);
+  const b = brush(ctx);
+  for (const x0 of [1, 28]) {
+    for (let y = 5; y < 30; y++) {
+      const x = x0 + 1 + Math.round(Math.sin((y / 25) * Math.PI * 2 * (idx + 1) * 0.75 + (frame / 4) * Math.PI * 2) * 1.4);
+      b(P.lunar[1], x, y, 2, 1);
+      b(P.lunar[3], x, y);
+    }
+  }
+}
+
+/** Which notch the carriage stands at. */
+function paintNotchPlate(ctx, P, notch) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 18, 11);
+  b(P.brass[3], 1, 1, 16, 9);
+  b('#090e18', 2, 2, 14, 7);
+  const text = NUMERALS[notch];
+  drawText(ctx, text, 9 - (measureText(text) >> 1), 2, P.vermilion[3]);
+}
+
+/** The Iris standing open: petals drawn back into the ring, and the Core's light beyond. */
+function paintIrisOpen(ctx, P, frame) {
+  paintIrisDoor(ctx, P, null);
+  const b = brush(ctx);
+  const [cx, cy] = [42, 27];
+  disc(ctx, cx, cy, 24, 14, (x, y) => {
+    const u = (x + 0.5) / 24;
+    const v = (y + 0.5) / 14;
+    const d = Math.hypot(u, v);
+    // Eight folded petals leave a scalloped opening.
+    const turn = ((Math.atan2(v, u) / (Math.PI * 2)) * 8 + 8.3) % 1;
+    const reach = 0.72 + 0.1 * Math.abs(turn - 0.5);
+    if (d > reach) return turn < 0.1 ? P.ink : turn < 0.4 ? P.brass[3] : turn < 0.7 ? P.brass[2] : P.brass[1];
+    if (d > reach - 0.07) return P.ink;
+    const glow = 1 - d + (frame ? 0.06 : 0) + (dither(x + 32, y + 32) - 0.5) * 0.24;
+    return glow > 0.72 ? P.lunar[3] : glow > 0.5 ? P.lunar[2] : glow > 0.32 ? P.lunar[1] : P.lunar[0];
+  });
+  // Steps down into it.
+  for (let i = 0; i < 3; i++) { b(P.basalt[0], 31 + i, 31 + i * 3, 22 - i * 2, 3); b(P.basalt[3], 31 + i, 31 + i * 3, 22 - i * 2, 1); }
+  b(P.ink, 34, 41, 16, 4);
+  b(P.brass[3], 35, 42, 14, 2);
+  for (let i = 0; i < 3; i++) pilot(ctx, P, 20 + i * 21, 6, 3, LAMP_GREEN);
+}
+
+const TURBINE_FRAMES = 6;
+
+/** The intake wheel, seen from above: eight bronze paddles round a hub, seized or running. */
+function paintTurbine(ctx, P, frame, free) {
+  const b = brush(ctx);
+  const [cx, cy, rx, ry] = [88, 38, 86, 34];
+  const spin = (frame / TURBINE_FRAMES) * (Math.PI / 4) + (free ? 0 : 0.2);
+  const dark = '#070c14';
+  // Depth first, so that the wheel stands proud of the pit.
+  disc(ctx, cx, cy + 5, rx, ry, (x, y) => (dither(x + 128, y + 128) < 0.4 && free ? '#0f2f42' : dark));
+  disc(ctx, cx, cy, rx, ry, (x, y) => {
+    const u = (x + 0.5) / rx;
+    const v = (y + 0.5) / ry;
+    const d = Math.hypot(u, v);
+    const a = Math.atan2(v, u);
+    const lit = -u - v > 0;
+    if (d > 0.985) return P.ink;
+    if (d > 0.9) return Math.abs(((a / (Math.PI * 2)) * 32 + 32 + (spin * 32) / (Math.PI * 2)) % 1 - 0.5) < 0.12 ? '#fff0c0' : lit ? BRONZE[2] : BRONZE[1];
+    if (d > 0.87) return P.ink;
+    if (d < 0.17) return d < 0.07 ? BRONZE[3] : lit ? BRONZE[2] : BRONZE[1];
+    if (d < 0.2) return P.ink;
+    // Paddles sweep back as they run out.
+    const turn = (((a - spin - d * 0.7) / (Math.PI / 4)) % 1 + 1) % 1;
+    const wide = 0.5 + 0.12 * d;
+    if (turn > wide) return free && dither(x + 128, y + 128) < 0.18 ? P.lunar[0] : dark;
+    if (turn < 0.05 || turn > wide - 0.04) return P.ink;
+    if (d > 0.5 && d < 0.54) return BRONZE[0];
+    const across = turn / wide;
+    if (across < 0.2) return BRONZE[3];
+    return across < 0.6 ? BRONZE[2] : across < 0.85 ? BRONZE[1] : BRONZE[0];
+  });
+  disc(ctx, cx, cy - 2, 9, 5, P.ink);
+  disc(ctx, cx, cy - 3, 8, 4, BRONZE[2]);
+  disc(ctx, cx - 1, cy - 4, 4, 2, BRONZE[3]);
+  // What thirty tides left on it. The seized wheel wears a good deal more.
+  for (let i = 0; i < (free ? 26 : 74); i++) {
+    const a = hash(i, 811) * Math.PI * 2 + (free ? spin : 0);
+    const d = 0.3 + hash(i, 812) * 0.62;
+    const x = Math.round(cx + Math.cos(a) * d * rx);
+    const y = Math.round(cy + Math.sin(a) * d * ry);
+    if (i % 3 === 0) b(VERDIGRIS[1 + (i % 2)], x, y, 4, 1);
+    else barnacles(b, P, [[x, y]]);
+  }
+  if (free) return;
+  for (let i = 0; i < 15; i++) {
+    const x0 = Math.round(cx - 74 + hash(i, 813) * 140);
+    const y0 = Math.round(cy - 20 + hash(i, 814) * 30);
+    const n = 8 + Math.floor(hash(i, 815) * 12);
+    for (let j = 0; j < n; j++) {
+      const x = x0 + j;
+      const y = y0 + Math.round(Math.sin(j / 2.4 + i) * 2) + (j >> 2);
+      b('#0d1a16', x, y + 1, 1, 2);
+      b(KELP[(i + (j >> 2)) % 3], x, y, 1, 2);
+    }
+  }
+}
+
+/** The intake's gear pedestal. Oil shines on the teeth; the pin fills the crank's empty eye. */
+function paintIntakeGear(ctx, P, { oil, pin, free }, frame) {
+  const b = brush(ctx);
+  b(P.ink, 3, 32, 38, 16);
+  b(P.basalt[2], 4, 33, 36, 14);
+  b(P.basalt[3], 4, 33, 36, 1);
+  b(P.brass[2], 4, 36, 36, 2);
+  b(P.brass[3], 4, 36, 22, 1);
+  for (const x of [7, 35]) { b(P.brass[3], x, 42, 2, 2); b(P.brass[0], x, 44, 2, 1); }
+  const spin = free ? (frame / 4) * (Math.PI / 6) : 0;
+  const dull = oil ? BRONZE : ['#4a2c1c', '#74492e', '#94603a', '#b07c4c'];
+  disc(ctx, 22, 19, 19, 19, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    const a = Math.atan2(y + 0.5, x + 0.5) - spin;
+    const tooth = ((((a / (Math.PI * 2)) * 12) % 1) + 1) % 1;
+    const rim = tooth < 0.55 ? 18.6 : 15.4;
+    if (r > rim) return null;
+    if (r > rim - 1.2) return P.ink;
+    const lit = -x - y;
+    if (r > 11) return oil && Math.abs(a + 2.3 + spin) < 0.35 && r < 14 ? '#ffffff' : lit > 7 ? dull[3] : lit > -9 ? dull[2] : dull[1];
+    if (r > 10) return P.ink;
+    const spoke = ((((a / (Math.PI * 2)) * 4) % 1) + 1) % 1;
+    if (r > 6) return Math.abs(spoke - 0.5) < 0.16 ? dull[2] : '#0b1220';
+    return r > 5 ? P.ink : lit > 1 ? dull[3] : dull[1];
+  });
+  if (!oil) for (const [x, y, n] of [[8, 14, 5], [26, 7, 6], [30, 24, 5], [12, 29, 6]]) { b('#a8522e', x, y, n, 2); b('#d98a55', x, y, 2, 1); }
+  else for (const [x, y] of [[9, 10], [28, 31], [33, 14]]) { b('#e8b04a', x, y, 3, 1); b('#fff6d0', x, y); }
+  // Crank eye.
+  b(P.ink, 19, 14, 7, 11);
+  if (pin) {
+    b(BRONZE[2], 20, 11, 5, 13);
+    b(BRONZE[3], 20, 11, 2, 13);
+    b(P.ink, 17, 8, 11, 5);
+    b(BRONZE[3], 18, 9, 9, 3);
+    b('#ffffff', 19, 9, 3, 1);
+  } else { b('#05070c', 20, 15, 5, 9); b(P.vermilion[1], 21, 18, 3, 3); }
+  pilot(ctx, P, 22, 42, 3, free ? LAMP_GREEN : [P.vermilion[0], P.vermilion[1], P.vermilion[3]]);
+}
+
+/** A tide-swollen logbook, open on an iron stand. */
+function paintSiphonLog(ctx, P) {
+  const b = brush(ctx);
+  disc(ctx, 14, 32, 9, 4, P.ink);
+  disc(ctx, 14, 31, 8, 3, P.basalt[2]);
+  b(P.ink, 11, 14, 6, 17);
+  b(P.basalt[3], 12, 14, 2, 16);
+  b(P.basalt[1], 14, 14, 2, 16);
+  b(P.ink, 0, 5, 28, 13);
+  b(P.brass[1], 1, 13, 26, 4);
+  b('#fdf4dc', 2, 5, 11, 9);
+  b('#e6d3a8', 15, 5, 11, 9);
+  b('#b59264', 13, 5, 2, 10);
+  b('#dfc394', 2, 12, 11, 2);
+  for (const [x, y, n] of [[3, 6, 8], [3, 8, 6], [3, 10, 7], [16, 6, 7], [16, 8, 8]]) b('#75573b', x, y, n, 1);
+  b('#8a5528', 17, 10, 6, 1); // a sketch of the missing pin
+  b('#8a5528', 22, 9, 2, 3);
+  b('rgba(47,107,74,0.55)', 21, 5, 5, 3);
+  b(P.vermilion[1], 14, 13, 2, 8);
+}
+
+/** Kelp in a heap, and out of it a fisherman's left boot. */
+function paintKelpDrift(ctx, P) {
+  const b = brush(ctx);
+  disc(ctx, 19, 23, 18, 5, P.shadow);
+  disc(ctx, 19, 20, 17, 8, '#0d1a16');
+  disc(ctx, 19, 19, 16, 7, (x, y) => KELP[Math.sin(x * 0.7 + Math.sin(y) * 2) + (dither(x + 32, y + 32) - 0.5) > 0.5 ? 2 : Math.sin(x * 0.7 + y) > -0.2 ? 1 : 0]);
+  for (let i = 0; i < 9; i++) {
+    const x0 = 2 + i * 4;
+    for (let j = 0; j < 7 + (i % 3) * 2; j++) b(KELP[j > 4 ? 2 : 1], x0 + Math.round(Math.sin(j / 2 + i) * 1.6), 20 - j, 2, 1);
+  }
+  // The boot.
+  b(P.ink, 17, 2, 10, 14);
+  b(P.ink, 13, 10, 13, 7);
+  b('#d9a93a', 18, 3, 8, 12);
+  b('#f7d886', 18, 3, 3, 11);
+  b('#d9a93a', 14, 11, 10, 4);
+  b('#f7d886', 14, 11, 6, 1);
+  b('#8a6430', 23, 4, 3, 11);
+  b('#5a3a24', 18, 3, 8, 2);
+  b('#4a2f22', 14, 15, 11, 1);
+  for (const [x, y] of [[8, 17], [28, 16], [21, 22]]) { b('#5fc4ae', x, y, 3, 1); b('#ffffff', x, y); }
+  barnacles(b, P, [[31, 20], [6, 21]]);
+}
+
+// Where the live parts sit on a pressure pillar, from its anchor.
+export const PILLAR = { bar: { x: -5, y: -57, w: 10, h: 42 }, digits: { y: 1 } };
+
+/** A pneumatic pressure pillar: tall, narrow enough to stand behind, with a glass at its heart. */
+function paintPillar(ctx, P) {
+  const b = brush(ctx);
+  const cx = 22;
+  // Base.
+  b(P.ink, 3, 70, 38, 16);
+  b(P.basalt[2], 4, 71, 36, 14);
+  b(P.basalt[3], 4, 71, 36, 1);
+  b(P.brass[2], 5, 73, 34, 11);
+  b(P.brass[3], 5, 73, 34, 1);
+  b(P.brass[1], 5, 83, 34, 1);
+  b(P.ink, 9, 74, 26, 9);
+  b('#0a1018', 10, 75, 24, 7);
+  // Column, shaded round.
+  for (let x = -13; x < 13; x++) {
+    const t = (x + 0.5) / 13;
+    const tone = t < -0.85 ? 0 : t < -0.6 ? 2 : t < -0.35 ? 3 : t < 0.5 ? 2 : t < 0.8 ? 1 : 0;
+    b(P.brass[tone], cx + x, 12, 1, 58);
+  }
+  b(P.ink, cx - 14, 12, 1, 58);
+  b(P.ink, cx + 13, 12, 1, 58);
+  for (const [y, r] of [[8, 17], [64, 18]]) {
+    b(P.ink, cx - r, y, r * 2, 7);
+    b(P.brass[2], cx - r + 1, y + 1, r * 2 - 2, 5);
+    b(P.brass[3], cx - r + 1, y + 1, r * 2 - 2, 1);
+    b(P.brass[0], cx - r + 1, y + 5, r * 2 - 2, 1);
+    for (let x = cx - r + 3; x < cx + r - 2; x += 5) b('#fff0c0', x, y + 3);
+  }
+  // Domed cap and relief valve.
+  disc(ctx, cx, 8, 11, 7, P.ink);
+  disc(ctx, cx, 8, 10, 6, (x, y) => (y > 0 ? null : -x - y * 2 > 5 ? P.brass[3] : x > 4 ? P.brass[1] : P.brass[2]));
+  b(P.ink, cx - 2, 0, 4, 4);
+  b(P.vermilion[1], cx - 1, 1, 2, 2);
+  // The gauge glass, its scale, and the mark everyone is after.
+  b(P.ink, cx - 7, 17, 14, 46);
+  b(P.brass[3], cx - 6, 18, 12, 44);
+  b('#070c14', cx - 5, 19, 10, 42);
+  for (let i = 0; i <= 12; i++) {
+    const y = 60 - Math.round((i * 10) / 3);
+    b(i % 4 ? P.brass[0] : P.ink, cx + 7, y, i % 4 ? 2 : 4, 1);
+  }
+  const goal = 60 - Math.round(40 / 3);
+  b(P.ink, cx - 13, goal - 2, 6, 5);
+  b('#6fd68a', cx - 12, goal - 1, 5, 3);
+  b('#e2ffe4', cx - 12, goal - 1, 4, 1);
+}
+
+/** Mercury in the glass, one pixel to three bar. */
+function paintPillarBar(ctx, P, frame, ok) {
+  const b = brush(ctx);
+  const [lo, mid, hi] = ok ? [P.lunar[1], P.lunar[2], P.lunar[3]] : ['#a8522e', '#f29f38', '#ffe082'];
+  b('#0d1622', 0, 0, 10, 42);
+  if (frame > 0) {
+    b(lo, 0, 41 - frame, 10, frame + 1);
+    b(mid, 1, 41 - frame, 7, frame + 1);
+    b(hi, 2, 41 - frame, 2, frame + 1);
+  }
+  b(frame ? '#ffffff' : lo, 0, 41 - frame, 10, 1);
+  b('rgba(196,251,255,0.35)', 7, 0, 1, 42);
+}
+
+function paintDigit(ctx, frame, color) {
+  drawText(ctx, String(frame), frame === 1 ? 1 : 0, 0, color);
+}
+
+/** A cross-bleed valve: red wheel on a brass manifold, its letter on a tab. */
+function paintPressureValve(ctx, P, turn, latched) {
+  const b = brush(ctx);
+  b(P.ink, 3, 30, 28, 11);
+  b(P.brass[1], 4, 31, 26, 9);
+  b(P.brass[2], 4, 31, 26, 5);
+  b(P.brass[3], 4, 31, 26, 1);
+  for (const x of [0, 29]) { b(P.ink, x, 29, 5, 13); b(P.brass[3], x + 1, 30, 1, 11); b(P.brass[1], x + 2, 30, 2, 11); }
+  b(P.ink, 14, 20, 6, 12);
+  b(P.basalt[3], 15, 20, 2, 11);
+  b(P.basalt[2], 17, 20, 2, 11);
+  const ramp = latched ? ['#1d5a4a', '#2f8f57', '#6fd68a', '#e2ffe4'] : [P.vermilion[0], '#a8302a', P.vermilion[1], '#f6a08a'];
+  tiltRing(ctx, 16, 12, 12, 10, 0, ramp, P.ink);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI + (turn / 4) * (Math.PI / 3);
+    for (let r = -10; r <= 10; r++) b(ramp[r < 0 ? 2 : 1], 16 + Math.cos(a) * r, 12 + Math.sin(a) * r * 0.82, 2, 2);
+  }
+  disc(ctx, 17, 13, 4, 4, P.ink);
+  disc(ctx, 17, 13, 3, 3, P.brass[3]);
+}
+
+/** The reset: a chain over a pulley, with a ring big enough for a panicking hand. */
+function paintResetChain(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 3, 1, 5, 48);
+  b(P.basalt[3], 4, 2, 1, 46);
+  b(P.basalt[2], 5, 2, 2, 46);
+  b(P.ink, 0, 46, 16, 5);
+  b(P.basalt[2], 1, 47, 14, 3);
+  b(P.ink, 3, 1, 21, 5);
+  b(P.basalt[3], 4, 2, 19, 1);
+  b(P.basalt[2], 4, 3, 19, 2);
+  disc(ctx, 20, 7, 5, 5, P.ink);
+  disc(ctx, 20, 7, 4, 4, P.brass[2]);
+  disc(ctx, 20, 7, 2, 2, P.brass[0]);
+  for (let y = 11; y < 32; y += 4) { b(P.ink, 18, y - 1, 5, 5); b(P.brass[3], 19, y, 1, 3); b(P.brass[2], 21, y, 1, 3); b(P.brass[1], 19, y + 2, 3, 1); }
+  tiltRing(ctx, 19, 36, 5, 5, 0, [P.vermilion[0], '#a8302a', P.vermilion[1], '#f6a08a'], P.ink);
+  b(P.ink, 3, 20, 23, 9);
+  b(P.brass[3], 4, 21, 21, 7);
+  micro(ctx, 'RESET', 5, 22, P.ink);
+}
+
+/** Three small tubes and the figure they are all meant to agree on. Its levels are drawn live. */
+function paintGaugeBoard(ctx, P) {
+  const b = brush(ctx);
+  for (const x of [7, 38]) { b(P.ink, x, 32, 5, 12); b(P.brass[1], x + 1, 32, 3, 11); b(P.brass[3], x + 1, 32, 1, 11); }
+  b(P.ink, 0, 0, 50, 35);
+  b(P.basalt[2], 1, 1, 48, 33);
+  b(P.brass[3], 1, 1, 48, 1);
+  b(P.brass[1], 1, 33, 48, 1);
+  ['A', 'B', 'C'].forEach((ch, i) => {
+    const x = 4 + i * 11;
+    b(P.ink, x, 3, 9, 20);
+    b(P.brass[2], x, 23, 9, 9);
+    b(P.brass[3], x, 23, 9, 1);
+    drawText(ctx, ch, x + 2, 24, P.ink);
+    b('#6fd68a', x, 16, 1, 1);
+    b('#6fd68a', x + 8, 16, 1, 1);
+  });
+  b(P.ink, 35, 3, 14, 20);
+  b('#0a1018', 36, 4, 12, 18);
+  micro(ctx, '40', 38, 7, '#6fd68a');
+  micro(ctx, 'BAR', 37, 14, P.brass[3]);
+  b(P.brass[2], 36, 25, 12, 1);
+  b(P.brass[2], 36, 28, 8, 1);
+}
+
+/** Vane's last plate, set in a limestone pillow. A root has already grown round one corner. */
+function paintVaneLog4(ctx, P) {
+  const b = brush(ctx);
+  disc(ctx, 16, 36, 15, 5, P.ink);
+  disc(ctx, 16, 35, 14, 4, HONEY[0]);
+  b(P.ink, 3, 4, 26, 32);
+  b(HONEY[1], 4, 5, 24, 30);
+  b(HONEY[2], 4, 5, 20, 27);
+  b(HONEY[3], 4, 5, 24, 2);
+  b(HONEY[3], 4, 5, 1, 28);
+  b(P.ink, 7, 9, 18, 20);
+  b(P.brass[1], 8, 10, 16, 18);
+  b(P.brass[2], 8, 10, 15, 16);
+  b(P.brass[3], 8, 10, 16, 1);
+  // The arch, and the moon over it.
+  disc(ctx, 16, 15, 3, 3, P.lunar[3]);
+  disc(ctx, 18, 14, 2, 2, P.brass[2]);
+  for (const [y, n] of [[20, 12], [22, 10], [24, 12], [26, 5]]) b(P.brass[0], 10, y, n, 1);
+  for (let i = 0; i < 22; i++) {
+    const x = Math.round(27 + Math.sin(i / 3.2) * 2.4 - i * 0.12);
+    b(P.ink, x - 1, i, 4, 1);
+    b('#d8cdb0', x, i, 2, 1);
+    b('#fff6e0', x, i);
+  }
+  b('#d8cdb0', 24, 21, 3, 1);
+  b('#d8cdb0', 22, 22, 3, 1);
+  b('#6f9954', 21, 21, 2, 2); // one leaf, against all advice
+  b('#a9c46c', 21, 21);
+}
+
+const ROOT_FRAMES = 3;
+
+/** Living fig roots through the crown of the arch, pale as candles. */
+function paintFigRoots(ctx, P, frame) {
+  const b = brush(ctx);
+  const root = (x0, len, thick, seed, ink = P.ink) => {
+    const path = [];
+    let x = x0;
+    for (let y = 0; y < len; y++) {
+      x += Math.sin(y / 7 + seed * 2.3) * 0.42 + (hash(y >> 2, seed, 831) - 0.5) * 0.5;
+      const sway = Math.round((frame - 1) * (y / len) ** 2 * 2.2);
+      const w = Math.max(1, Math.round(thick * (1 - (y / len) ** 1.5)));
+      path.push([Math.round(x) + sway, y, w]);
+    }
+    for (const [px, y, w] of path) b(ink, px - 1, y, w + 2, 1);
+    b(ink, path.at(-1)[0], len, 1, 1);
+    for (const [px, y, w] of path) {
+      b('#b8a888', px, y, w, 1);
+      b('#e8dfc4', px, y, Math.max(1, w - 1), 1);
+      if (w > 2) b('#fffaf0', px + 1, y);
+      if (w > 1 && y % 9 === 4) b('#8a7a62', px, y, w, 1);
+    }
+    return path;
+  };
+  // Hair roots behind, then the great ones.
+  for (let i = 0; i < 26; i++) root(6 + i * 8 + hash(i, 832) * 5, 12 + Math.floor(hash(i, 833) * 26), 1, i + 20);
+  for (const [x, len, thick, seed] of [[18, 40, 4, 1], [47, 56, 5, 2], [76, 34, 4, 3], [104, 63, 7, 4], [120, 48, 5, 5], [150, 38, 4, 6], [176, 58, 5, 7], [204, 42, 4, 8]]) {
+    const path = root(x, len, thick, seed);
+    // Side shoots, every one with a bead of water waiting at its tip.
+    for (const at of [0.4, 0.66]) {
+      const [px, y] = path[Math.floor(len * at)];
+      const side = hash(seed, at * 100, 834) > 0.5 ? 1 : -1;
+      for (let j = 0; j < 9; j++) { b(P.ink, px + side * j, y + j + 1, 2, 1); b('#d8cdb0', px + side * j, y + j); }
+      b(P.lunar[3], px + side * 9, y + 10, 1, 2);
+    }
+  }
+  foliage(ctx, 96, 0, 20, 8, { ...P, leaf: RAMPS.fig }, 9);
+}
+
+const FRACTURE_TREE = (() => {
+  // One wandering main crack and its branches, as [x, y] runs.
+  const runs = [];
+  const walk = (x, y, dx, n, seed, depth) => {
+    const run = [];
+    let yy = y;
+    for (let i = 0; i < n; i++) {
+      yy += (hash(i >> 2, seed, 841) - 0.5) * 2.1;
+      yy = Math.max(3, Math.min(42, yy));
+      run.push([Math.round(x + dx * i), Math.round(yy)]);
+      if (depth < 2 && hash(i, seed, 842) > 0.93) walk(x + dx * i, yy, hash(i, seed, 843) > 0.5 ? dx : -dx, 16 + Math.floor(hash(i, seed, 844) * 22), seed * 7 + i, depth + 1);
+    }
+    runs.push([run, depth]);
+  };
+  walk(150, 20, 1, 138, 3, 0);
+  walk(150, 20, -1, 146, 5, 0);
+  return runs;
+})();
+
+/** Stress in the crown of the arch: hairlines pulsing amber-red, or cooled to slate. */
+function paintFractures(ctx, frame, calm) {
+  const b = brush(ctx);
+  const heat = [0, 1, 2, 1][frame];
+  const [halo, line, core] = calm ? ['rgba(90,118,166,0.22)', '#5a76a6', '#8fa4c6']
+    : [['rgba(217,65,48,0.20)', '#a8302a', '#f29f38'], ['rgba(230,90,48,0.30)', '#d94130', '#ffb84a'], ['rgba(242,159,56,0.42)', '#f29f38', '#fff0c0']][heat];
+  for (const [run, depth] of FRACTURE_TREE) if (depth < 2) for (const [x, y] of run) b(halo, x - 2, y - 2, 5, 5);
+  for (const [run, depth] of FRACTURE_TREE) {
+    run.forEach(([x, y], i) => {
+      b(line, x, y, 1, depth ? 1 : 2);
+      if (!depth && (i + frame * 3) % 5 < 3) b(core, x, y);
+    });
+  }
+}
+
+/** The bob: a brass moon the height of a child, with a scribing point. */
+function paintBob(ctx, P, bright) {
+  const b = brush(ctx);
+  b(P.ink, 15, 0, 6, 8);
+  b(P.brass[3], 16, 0, 2, 8);
+  b(P.brass[1], 18, 0, 2, 8);
+  disc(ctx, 18, 22, 17, 16, P.ink);
+  disc(ctx, 18, 22, 16, 15, (x, y) => {
+    const u = (x + 0.5) / 16;
+    const v = (y + 0.5) / 15;
+    const l = -u * 0.62 - v * 0.7 + Math.sqrt(Math.max(0, 1 - u * u - v * v)) * 0.45 + (dither(x + 32, y + 32) - 0.5) * 0.16;
+    if (Math.abs(v - 0.08) < 0.07) return P.ink;
+    if (Math.abs(v - 0.2) < 0.04) return P.brass[0];
+    if (bright) return l > 0.95 ? '#ffffff' : l > 0.5 ? '#e4f6ff' : l > 0.12 ? '#9fc6d8' : l > -0.3 ? '#5a86a0' : '#2f5068';
+    return l > 0.98 ? '#fffbe8' : l > 0.55 ? P.brass[3] : l > 0.1 ? P.brass[2] : l > -0.35 ? P.brass[1] : P.brass[0];
+  });
+  // Moonlight coming back up off the dial.
+  for (let x = -9; x < 10; x++) b(P.lunar[2], 18 + x, 22 + Math.round(Math.sqrt(1 - (x / 16) ** 2) * 14), 1, 1);
+  b(P.ink, 15, 36, 6, 4);
+  b(P.brass[2], 16, 36, 4, 3);
+  b(P.ink, 16, 39, 4, 5);
+  b(P.lunar[3], 17, 39, 2, 4);
+}
+
+/** Three readings, thrown up in cyan over a brass projector. */
+function paintEphemeris(ctx, P, frame) {
+  const b = brush(ctx);
+  disc(ctx, 33, 52, 13, 5, P.ink);
+  disc(ctx, 33, 51, 12, 4, P.brass[1]);
+  b(P.ink, 27, 42, 12, 9);
+  b(P.brass[2], 28, 42, 10, 8);
+  b(P.brass[3], 28, 42, 3, 8);
+  disc(ctx, 33, 42, 8, 3, P.ink);
+  disc(ctx, 33, 42, 7, 2, P.lunar[3]);
+  // The projection widens as it climbs.
+  for (let y = 36; y < 42; y++) for (let x = 0; x < 66; x++) if (Math.abs(x - 33) < 8 + (42 - y) * 4 && dither(x, y) < 0.4) b('rgba(78,216,230,0.5)', x, y);
+  b('#0a1a28', 1, 1, 64, 35);
+  for (let y = 1; y < 36; y += 2) b('#0d2434', 1, y, 64, 1);
+  b(P.lunar[1], 0, 0, 66, 1);
+  b(P.lunar[1], 0, 36, 66, 1);
+  b(P.lunar[1], 0, 0, 1, 37);
+  b(P.lunar[1], 65, 0, 1, 37);
+  for (const [x, y] of [[0, 0], [63, 0], [0, 34], [63, 34]]) b(P.lunar[3], x, y, 3, 3);
+  ['34 DEG SW', 'III-I-IV', '40 BAR'].forEach((text, i) => {
+    const y = 4 + i * 11;
+    drawText(ctx, text, 11, y, frame && i === frame - 1 ? '#ffffff' : P.lunar[3]);
+    b(P.lunar[2], 4, y + 2, 4, 3);
+    b('#ffffff', 5, y + 3, 1, 1);
+  });
+}
+
+/** The master console: three graduated rings on a raked brass face. Pointers are drawn live. */
+export const VERNIER = { y: -23, rings: [[17, 11], [12, 8], [7, 5]] };
+
+function paintVernier(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 2, 30, 52, 16);
+  b(P.basalt[2], 3, 31, 50, 14);
+  b(P.basalt[3], 3, 31, 50, 1);
+  b(P.brass[2], 3, 39, 50, 2);
+  b(P.brass[3], 3, 39, 30, 1);
+  for (const x of [8, 45]) b(P.lunar[2], x, 34, 4, 2);
+  b(P.ink, 5, 2, 46, 30);
+  b(P.brass[1], 6, 3, 44, 28);
+  b(P.brass[2], 6, 3, 44, 24);
+  b(P.brass[3], 6, 3, 44, 1);
+  for (const [x, y] of [[8, 5], [46, 5], [8, 27], [46, 27]]) { b(P.brass[0], x, y, 2, 2); b('#fff0c0', x, y); }
+  const cy = 15;
+  disc(ctx, 28, cy, 21, 13, P.ink);
+  disc(ctx, 28, cy, 20, 12, '#0d1826');
+  for (const [rx, ry] of VERNIER.rings) {
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2;
+      b(i % 10 === 0 ? '#fff0c0' : Math.cos(a + 2.3) > 0 ? P.brass[3] : P.brass[1], 28 + Math.cos(a) * rx, cy + Math.sin(a) * ry);
+    }
+  }
+  // The index they must all come round to.
+  b(P.vermilion[2], 27, 1, 2, 4);
+  disc(ctx, 28, cy, 3, 2, P.lunar[1]);
+  b(P.lunar[3], 27, cy - 1, 2, 1);
+}
+
+/** White gold, where three beams have become one. */
+function paintCrosshair(ctx, frame) {
+  const b = brush(ctx);
+  const n = 11 + frame * 3;
+  b('rgba(255,224,130,0.55)', 17 - n, 16, n * 2 + 1, 3);
+  b('rgba(255,224,130,0.55)', 16, 17 - n, 3, n * 2 + 1);
+  b('#fff6d0', 17 - n + 2, 17, n * 2 - 3, 1);
+  b('#fff6d0', 17, 17 - n + 2, 1, n * 2 - 3);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    b(i % 5 ? '#ffe082' : '#ffffff', 17 + Math.cos(a) * 9, 17 + Math.sin(a) * 9);
+  }
+  disc(ctx, 18, 18, 4, 4, '#fff0c0');
+  disc(ctx, 18, 18, 2, 2, '#ffffff');
+}
+
+/** The Master Phase-Lock Lever: taller than Cheryl, on a brass sector. */
+function paintPhaselock(ctx, P, down, ready) {
+  const b = brush(ctx);
+  b(P.ink, 2, 42, 36, 15);
+  b(P.basalt[2], 3, 43, 34, 13);
+  b(P.basalt[3], 3, 43, 34, 1);
+  for (let x = 0; x < 34; x++) for (let y = 0; y < 3; y++) b((x + y) % 8 < 4 ? P.brass[3] : P.ink, 3 + x, 53 + y);
+  disc(ctx, 20, 43, 17, 13, P.ink);
+  disc(ctx, 20, 43, 16, 12, (x, y) => (y > 0 ? null : -x - y > 9 ? P.brass[3] : x > 7 ? P.brass[1] : P.brass[2]));
+  for (let i = 0; i < 9; i++) { const a = Math.PI + ((i + 0.5) / 9) * Math.PI; b(P.ink, 20 + Math.cos(a) * 13, 43 + Math.sin(a) * 9, 1, 2); }
+  const [tx, ty] = down ? [35, 34] : [12, 6];
+  strut(ctx, 19, 42, tx, ty, 3, [P.basalt[0], '#6d7f9a', '#8fa4c0', '#dfeaf4'], P.ink);
+  disc(ctx, tx + 1, ty, 6, 6, P.ink);
+  disc(ctx, tx + 1, ty, 5, 5, down || ready ? P.lunar[2] : P.vermilion[1]);
+  disc(ctx, tx, ty - 1, 3, 3, down || ready ? P.lunar[3] : P.vermilion[2]);
+  b('#ffffff', tx - 2, ty - 3, 2, 2);
+  disc(ctx, 20, 43, 5, 4, P.ink);
+  disc(ctx, 20, 43, 4, 3, P.brass[3]);
+  pilot(ctx, P, 20, 50, 2, down ? LAMP_GREEN : ready ? ['#b88a3e', '#ffe082', '#ffffff'] : [P.vermilion[0], P.vermilion[1], P.vermilion[3]]);
+}
+
+/** A brass birdcage of a lift, warm inside, with the way up over its door. */
+function paintLift(ctx, P, frame) {
+  const b = brush(ctx);
+  // Shaft and cables.
+  b(P.ink, 24, 0, 8, 12);
+  b(P.basalt[3], 26, 0, 1, 12);
+  b(P.basalt[3], 29, 0, 1, 12);
+  disc(ctx, 28, 17, 25, 11, P.ink);
+  disc(ctx, 28, 17, 24, 10, (x, y) => (y > 1 ? null : Math.abs((x + 40) % 8) < 1 ? P.brass[0] : -x - y * 2 > 9 ? P.brass[3] : x > 10 ? P.brass[1] : P.brass[2]));
+  b(P.ink, 3, 17, 50, 47);
+  // Lamp-lit inside.
+  for (let y = 19; y < 60; y++) {
+    for (let x = 5; x < 51; x++) {
+      const v = 1.05 - Math.hypot((x - 28) / 27, (y - 26) / 36) + (dither(x, y) - 0.5) * 0.22 + frame * 0.03;
+      b(v > 0.78 ? '#f5c76b' : v > 0.52 ? '#b9803f' : v > 0.26 ? '#7a4a2c' : '#3a2420', x, y);
+    }
+  }
+  b('#fff6d0', 26, 21, 4, 4);
+  b(P.ink, 27, 18, 2, 3);
+  // Lattice gate.
+  for (let x = 5; x < 51; x++) for (let y = 30; y < 60; y++) if ((x + y) % 9 === 0 || (x - y + 90) % 9 === 0) b(P.brass[1], x, y);
+  for (const x of [3, 15, 27, 39, 50]) { b(P.ink, x, 18, 3, 45); b(P.brass[3], x, 18, 1, 44); b(P.brass[2], x + 1, 18, 1, 44); }
+  b(P.ink, 2, 28, 52, 4);
+  b(P.brass[3], 3, 29, 50, 1);
+  b(P.brass[1], 3, 30, 50, 1);
+  b(P.ink, 0, 59, 56, 6);
+  b(P.brass[2], 1, 60, 54, 4);
+  b(P.brass[3], 1, 60, 54, 1);
+  // Floor indicator, pointing at the square.
+  b(P.ink, 17, 8, 22, 10);
+  b(P.brass[3], 18, 9, 20, 8);
+  b(P.ink, 19, 10, 18, 6);
+  micro(ctx, 'R02', 20, 11, frame ? P.lunar[3] : P.lunar[2]);
+  for (let i = 0; i < 3; i++) b(P.lunar[3], 34 - i, 11 + i, 1 + i * 2, 1);
+}
+
+// Act 3's five items.
+
+/** Two halves of a quartz point that would very much like to be one. */
+function iconCrackedPrism(ctx) {
+  const b = brush(ctx);
+  const half = [1, 2, 3, 4, 4, 4, 4, 4, 4, 3];
+  half.forEach((h, i) => {
+    b(K, 4 - (h >> 1) - 1, 1 + i, h + 2, 1);
+    b('#7fe6ee', 4 - (h >> 1), 1 + i, h, 1);
+    b('#e4ffff', 4 - (h >> 1), 1 + i, Math.max(1, h >> 1), 1);
+  });
+  b(K, 2, 0, 3, 1);
+  b(K, 2, 11, 5, 1);
+  half.forEach((h, i) => {
+    b(K, 11 - (h >> 1) - 1, 14 - i, h + 2, 1);
+    b('#3ab2c6', 11 - (h >> 1), 14 - i, h, 1);
+    b('#c4fbff', 11 - (h >> 1), 14 - i, Math.max(1, h >> 1), 1);
+  });
+  b(K, 9, 4, 5, 1);
+  b(K, 10, 15, 3, 1);
+  // The break, and the bits.
+  for (const [x, y] of [[6, 4], [5, 6], [6, 8], [9, 6], [10, 8], [9, 10]]) b(K, x, y);
+  b('#d94130', 7, 6, 1, 2);
+  b('#d94130', 8, 8, 1, 2);
+  for (const [x, y] of [[3, 13], [6, 14], [14, 2]]) { b('#c4fbff', x, y); b(K, x, y + 1); }
+}
+
+/** Whole again, in Aldo's brass collar, and pleased about it. */
+function iconRepairedPrism(ctx) {
+  const b = brush(ctx);
+  for (let y = 0; y < 15; y++) {
+    const h = y < 5 ? 1 + y : 5;
+    b(K, 8 - h - 1, y, h * 2 + 2, 1);
+    if (y === 0) continue;
+    b('#7fe6ee', 8 - h, y, h * 2, 1);
+    b('#e4ffff', 8 - h, y, h, 1);
+    b('#3ab2c6', 8 + h - Math.max(1, h >> 1), y, Math.max(1, h >> 1), 1);
+  }
+  b(K, 3, 15, 10, 1);
+  b('#ffffff', 5, 4, 1, 4);
+  b('#1d7a91', 8, 2, 1, 6);
+  b(K, 1, 8, 14, 6);
+  b('#d0a04a', 2, 9, 12, 4);
+  b('#f6dc8a', 2, 9, 12, 1);
+  b('#8a6430', 2, 12, 12, 1);
+  for (const x of [4, 8, 12]) b('#fffbe8', x, 10);
+  b('#ffffff', 13, 1, 1, 5);
+  b('#ffffff', 11, 3, 5, 1);
+}
+
+/** Brass arc, index arm and eyepiece, with a green leaf caught in it. */
+function iconSextant(ctx) {
+  const b = brush(ctx);
+  // Frame: two limbs and a graduated arc.
+  for (let i = 0; i < 12; i++) { b(K, 7 - (i >> 1), 1 + i, 3, 2); b(K, 7 + (i >> 1), 1 + i, 3, 2); }
+  for (let x = 0; x < 15; x++) b(K, x, 11 + Math.round(Math.sqrt(Math.max(0, 1 - ((x - 7) / 8) ** 2)) * 3) - 1, 2, 4);
+  for (let i = 0; i < 12; i++) { b('#f6dc8a', 8 - (i >> 1), 1 + i, 1, 1); b('#d0a04a', 8 + (i >> 1), 1 + i, 1, 1); }
+  for (let x = 1; x < 14; x++) {
+    const y = 11 + Math.round(Math.sqrt(Math.max(0, 1 - ((x - 7) / 8) ** 2)) * 3);
+    b(x % 2 ? '#fffbe8' : '#d0a04a', x, y - 1);
+    b('#d0a04a', x, y);
+  }
+  // Index arm, set well over: tonight's declination.
+  for (let i = 0; i < 11; i++) b('#d94130', 8 + Math.round(i * 0.22), 2 + i);
+  b(K, 0, 4, 6, 4);
+  b('#d98a55', 1, 5, 4, 2);
+  b('#c4fbff', 0, 5, 1, 2);
+  b(K, 6, 0, 5, 3);
+  b('#c4fbff', 7, 1, 3, 1);
+  b('#3f6338', 11, 5, 4, 2);
+  b('#6f9954', 12, 4, 3, 2);
+  b('#a9c46c', 13, 4);
+}
+
+/** Bronze, two-ended, stamped, and the property of somebody who saw nothing. */
+function iconSpanner(ctx) {
+  const b = brush(ctx);
+  for (let i = 0; i < 9; i++) b(K, 3 + i, 10 - i, 4, 4);
+  disc(ctx, 11, 4, 5, 4, K);
+  disc(ctx, 5, 12, 4, 4, K);
+  disc(ctx, 11, 4, 4, 3, '#c98a3e');
+  disc(ctx, 5, 12, 3, 3, '#c98a3e');
+  b('#f2c873', 8, 2, 5, 1);
+  b('#f2c873', 3, 10, 3, 1);
+  for (let i = 0; i < 9; i++) { b('#c98a3e', 4 + i, 11 - i, 2, 2); b('#f2c873', 4 + i, 11 - i); }
+  // Open jaw above, ring below.
+  b(K, 11, 0, 5, 4);
+  b('#f2c873', 14, 4, 1, 2);
+  b('rgba(0,0,0,0)', 0, 0);
+  ctx.clearRect(13, 0, 3, 3);
+  b(K, 12, 0, 1, 4);
+  b(K, 12, 3, 4, 1);
+  b(K, 4, 11, 2, 2);
+  b('#4ed8e6', 8, 7); // a tuning mark
+  b('#fffbe8', 9, 2, 2, 1);
+}
+
+/** A stubby crank pin: domed head, flats, and a cross-hole for the cotter. */
+function iconSluicePin(ctx) {
+  const b = brush(ctx);
+  b(K, 5, 5, 6, 11);
+  b('#c98a3e', 6, 6, 4, 9);
+  b('#f2c873', 6, 6, 1, 9);
+  b('#8a5528', 9, 6, 1, 9);
+  b(K, 7, 11, 2, 2);
+  b('#8a5528', 6, 14, 4, 1);
+  disc(ctx, 8, 4, 6, 4, K);
+  disc(ctx, 8, 4, 5, 3, '#c98a3e');
+  b('#f2c873', 5, 2, 5, 1);
+  b('#fffbe8', 5, 2, 2, 1);
+  b('#8a5528', 6, 6, 5, 1);
+  b('#3b7466', 11, 4, 2, 1);
+  b('#6aa88c', 9, 9, 1, 2);
+  for (const y of [7, 9]) b('#8a5528', 6, y, 4, 1);
+}
+
 // --- Sprite table --------------------------------------------------------------
 const prop = (w, h, ax, ay, paint, frames = 1) => ({ w, h, ax, ay, paint, frames });
+// The surface names its pickup after the item; the build sheet after the place.
+const SLUICE_PIN = prop(24, 16, 12, 10, paintSluicePin, 4);
 
 export const SPRITES = {
   ...Object.fromEntries(Object.entries(POSES).map(([f, pose]) => [`cheryl_${f}`, prop(16, 24, 8, 23, paintCheryl(pose), CHERYL_FRAMES)])),
@@ -4600,7 +5616,9 @@ export const SPRITES = {
 
   // Act 2: what the Change brings up, lays bare or shuts
   footbridge_barricade: prop(72, 40, 36, 32, paintBarricade),
-  mosaic_plinth: prop(64, 88, 40, 56, paintPlinth, 4),
+  mosaic_plinth: prop(64, 88, 40, 56, (ctx, P, f) => paintPlinth(ctx, P, f), 4),
+  mosaic_plinth_empty: prop(64, 88, 40, 56, (ctx, P, f) => paintPlinth(ctx, P, f, 'empty'), 4),
+  mosaic_plinth_whole: prop(64, 88, 40, 56, (ctx, P, f) => paintPlinth(ctx, P, f, 'whole'), 4),
   tower_shutter: prop(36, 33, 18, 17, paintTowerShutter, 4),
   sluice_arch: prop(48, 42, 24, 32, paintSluiceArch, 4),
   skiff_aground_bella: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
@@ -4861,8 +5879,8 @@ export const SPRITES = {
     ['gimbal_mirror_a_aux_lit', 'aux', GLASS_SUN], ['gimbal_mirror_a_lunar', 'lunar', GLASS_MOON],
   ].map(([name, pose, glass]) => [name, prop(40, 44, 20, 31, (ctx, P) => paintGimbal(ctx, P, { w: 40, h: 44, r: 14, pose, glass }))])),
   ...Object.fromEntries(['b', 'c'].flatMap((side) => [
-    [`gimbal_mirror_${side}`, 'off', GLASS_DARK], [`gimbal_mirror_${side}_moonlit`, 'lunar', GLASS_MOON],
-  ].map(([name, pose, glass]) => [name, prop(28, 36, 14, 27, (ctx, P) => paintGimbal(ctx, P, { w: 28, h: 36, r: 10, pose, glass }))]))),
+    [`gimbal_mirror_${side}`, ['off'], GLASS_DARK], [`gimbal_mirror_${side}_moonlit`, ['left', 'lunar', 'right'], GLASS_MOON],
+  ].map(([name, poses, glass]) => [name, prop(28, 36, 14, 27, (ctx, P, f) => paintGimbal(ctx, P, { w: 28, h: 36, r: 10, pose: poses[f], glass }), poses.length)]))),
   aux_power_relay: prop(30, 38, 15, 30, (ctx, P) => paintAuxRelay(ctx, P, false, 0)),
   aux_power_relay_live: prop(30, 38, 15, 30, (ctx, P, f) => paintAuxRelay(ctx, P, true, f), 2),
   shaft_plaque: prop(20, 26, 10, 18, (ctx, P) => paintShaftPlaque(ctx, P, false)),
@@ -4905,6 +5923,105 @@ export const SPRITES = {
   u05_ladder: prop(36, 58, 18, 16, (ctx, P, f) => paintU05Ladder(ctx, P, false, f), 2),
   u05_ladder_dry: prop(36, 58, 18, 16, (ctx, P) => paintU05Ladder(ctx, P, true, 0)),
 
+  // M4 Belfry, Conservatory and what is lying about in the street
+  azimuth_mirror: prop(48, 51, 24, 42, (ctx, P, f) => paintAzimuth(ctx, P, f, false), 4),
+  azimuth_mirror_lit: prop(48, 51, 24, 42, (ctx, P) => paintAzimuth(ctx, P, 2, true)),
+  speaking_tube: prop(22, 41, 11, 32, paintSpeakingTube),
+  belfry_oculus: prop(44, 64, 4, 46, paintOculus),
+  optical_shaft_well: prop(32, 33, 16, 24, (ctx, P) => paintShaftWell(ctx, P, false)),
+  optical_shaft_well_lit: prop(32, 33, 16, 24, (ctx, P) => paintShaftWell(ctx, P, true)),
+  belfry_bell: prop(40, 50, 20, 41, paintBelfryBell),
+  zenith_mirror: prop(40, 50, 20, 42, (ctx, P, f) => paintZenith(ctx, P, f, false), 3),
+  zenith_mirror_lit: prop(40, 50, 20, 42, (ctx, P) => paintZenith(ctx, P, 1, true)),
+  dropped_spanner: prop(24, 14, 12, 8, paintDroppedSpanner, 4),
+  ...Object.fromEntries(['sluice_pin_pickup', 'sluice_pin'].map((name) => [name, SLUICE_PIN])),
+  chord_ring: prop(108, 64, 54, 32, (ctx, P, f) => paintChordRing(ctx, f), 8),
+  chord_tag: prop(26, 21, 13, 21, (ctx, P, f) => paintChordTag(ctx, f, false), 3),
+  chord_tag_lit: prop(26, 21, 13, 21, (ctx, P, f) => paintChordTag(ctx, f, true), 3),
+
+  // M4 U02 tuned, U03 in all three beams
+  ...Object.fromEntries(['low', 'mid', 'high'].map((which, i) => (
+    [`baffle_${which}_calm`, prop(32, 56, 16, 48, (ctx, P, f) => paintBaffleCalm(ctx, P, i, f), 4)]))),
+  baffle_notch: prop(18, 11, 9, 0, paintNotchPlate, 4),
+  comparator_lamp_green: prop(10, 10, 5, 5, (ctx, P) => pilot(ctx, P, 5, 5, 3, LAMP_GREEN)),
+  comparator_lamp_amber: prop(10, 10, 5, 5, (ctx, P) => pilot(ctx, P, 5, 5, 3, LAMP_AMBER)),
+  iris_door_open: prop(84, 45, 42, 21, paintIrisOpen, 2),
+
+  // M4 U05 Tidal Intake Siphon
+  intake_turbine: prop(176, 78, 88, 46, (ctx, P) => paintTurbine(ctx, P, 0, false)),
+  intake_turbine_free: prop(176, 78, 88, 46, (ctx, P, f) => paintTurbine(ctx, P, f, true), TURBINE_FRAMES),
+  intake_gear: prop(44, 49, 22, 40, (ctx, P) => paintIntakeGear(ctx, P, {}, 0)),
+  intake_gear_oiled: prop(44, 49, 22, 40, (ctx, P) => paintIntakeGear(ctx, P, { oil: true }, 0)),
+  intake_gear_pinned: prop(44, 49, 22, 40, (ctx, P) => paintIntakeGear(ctx, P, { pin: true }, 0)),
+  intake_gear_ready: prop(44, 49, 22, 40, (ctx, P) => paintIntakeGear(ctx, P, { oil: true, pin: true }, 0)),
+  intake_gear_free: prop(44, 49, 22, 40, (ctx, P, f) => paintIntakeGear(ctx, P, { oil: true, pin: true, free: true }, f), 4),
+  siphon_log: prop(28, 37, 14, 29, paintSiphonLog),
+  kelp_drift: prop(38, 29, 19, 21, paintKelpDrift),
+
+  // M4 U06 Limestone Arch Vault
+  pressure_pillar: prop(44, 86, 22, 77, paintPillar),
+  pillar_bar: prop(10, 42, 0, 0, (ctx, P, f) => paintPillarBar(ctx, P, f, false), 41),
+  pillar_bar_true: prop(10, 42, 0, 0, (ctx, P, f) => paintPillarBar(ctx, P, f, true), 41),
+  pillar_digit: prop(5, 7, 0, 0, (ctx, P, f) => paintDigit(ctx, f, '#ffd98a'), 10),
+  pillar_digit_true: prop(5, 7, 0, 0, (ctx, P, f) => paintDigit(ctx, f, '#8ff0c0'), 10),
+  brass_letter: prop(11, 11, 5, 5, (ctx, P, f) => plateText(ctx, P, 'ABCLMR'[f], 0, 0, 11), 6),
+  pressure_valve: prop(34, 42, 17, 33, (ctx, P, f) => paintPressureValve(ctx, P, f, false), 4),
+  pressure_valve_latched: prop(34, 42, 17, 33, (ctx, P) => paintPressureValve(ctx, P, 0, true)),
+  reset_chain: prop(26, 52, 13, 43, paintResetChain),
+  arch_gauge_board: prop(50, 45, 25, 36, paintGaugeBoard),
+  board_bar: prop(7, 18, 0, 0, (ctx, P, f) => {
+    const b = brush(ctx);
+    b('#0d1622', 0, 0, 7, 18);
+    const h = Math.round((f * 18) / 12);
+    b(f === 4 ? P.lunar[2] : '#f29f38', 0, 18 - h, 7, h);
+    b(f === 4 ? P.lunar[3] : '#ffe082', 1, 18 - h, 2, h);
+    b('#6fd68a', 0, 12, 1, 1);
+    b('#6fd68a', 6, 12, 1, 1);
+  }, 13),
+  vane_log_4: prop(32, 41, 16, 32, paintVaneLog4),
+  arch_fig_roots: prop(226, 66, 113, 54, paintFigRoots, ROOT_FRAMES),
+  arch_fractures: prop(300, 46, 150, 28, (ctx, P, f) => paintFractures(ctx, f, false), 4),
+  arch_fractures_calm: prop(300, 46, 150, 28, (ctx) => paintFractures(ctx, 0, true)),
+
+  // M4 U07 Selenostat Core
+  foucault_pendulum: prop(36, 44, 18, 40, (ctx, P) => paintBob(ctx, P, false)),
+  foucault_pendulum_bright: prop(36, 44, 18, 40, (ctx, P) => paintBob(ctx, P, true)),
+  pendulum_rod: prop(5, 8, 2, 0, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 0, 5, 8);
+    b(P.brass[2], 1, 0, 3, 8);
+    b('#fff0c0', 1, 0, 1, 8);
+    b(P.brass[1], 3, 0, 1, 8);
+  }),
+  pendulum_mount: prop(56, 26, 28, 13, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 4, 56, 9);
+    b(P.basalt[2], 1, 5, 54, 7);
+    b(P.basalt[3], 1, 5, 54, 1);
+    for (let x = 4; x < 54; x += 8) b(P.brass[3], x, 8, 2, 2);
+    disc(ctx, 28, 13, 12, 12, P.ink);
+    tiltRing(ctx, 27, 12, 9, 9, 0, P.brass, P.ink);
+    tiltRing(ctx, 27, 12, 6, 3, 0.4, P.brass, P.ink, 1);
+    disc(ctx, 28, 13, 3, 3, P.lunar[3]);
+  }),
+  pendulum_shadow: prop(44, 16, 22, 8, (ctx) => {
+    disc(ctx, 22, 8, 22, 8, 'rgba(2,4,10,0.35)');
+    disc(ctx, 22, 8, 15, 5, 'rgba(2,4,10,0.45)');
+  }),
+  lunar_ephemeris: prop(66, 57, 33, 48, paintEphemeris, 4),
+  vernier_console: prop(56, 47, 28, 38, paintVernier),
+  vernier_pointer: prop(5, 5, 2, 2, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 0, 5, 5);
+    b([P.lunar[2], P.vermilion[2], '#6fd68a'][f], 1, 1, 3, 3);
+    b('#ffffff', 1, 1, 2, 1);
+  }, 3),
+  core_crosshair: prop(36, 36, 18, 18, (ctx, P, f) => paintCrosshair(ctx, f), 3),
+  phaselock_lever: prop(44, 58, 21, 49, (ctx, P) => paintPhaselock(ctx, P, false, false)),
+  phaselock_lever_ready: prop(44, 58, 21, 49, (ctx, P) => paintPhaselock(ctx, P, false, true)),
+  phaselock_lever_down: prop(44, 58, 21, 49, (ctx, P) => paintPhaselock(ctx, P, true, true)),
+  epilogue_lift: prop(56, 66, 28, 57, paintLift, 2),
+
   // All 17 NPCs + 6 Walkers + 3 Cats
   ...buildActorSprites(),
 
@@ -4935,6 +6052,11 @@ export const SPRITES = {
   icon_safety_exemption: prop(16, 16, 0, 0, iconSafetyExemption),
   icon_cork_pads: prop(16, 16, 0, 0, iconCorkPads),
   icon_bell_clapper: prop(16, 16, 0, 0, iconBellClapper),
+  icon_cracked_prism: prop(16, 16, 0, 0, iconCrackedPrism),
+  icon_repaired_prism: prop(16, 16, 0, 0, iconRepairedPrism),
+  icon_botanical_sextant: prop(16, 16, 0, 0, iconSextant),
+  icon_tuning_spanner: prop(16, 16, 0, 0, iconSpanner),
+  icon_sluice_pin: prop(16, 16, 0, 0, iconSluicePin),
   icon_unknown: prop(16, 16, 0, 0, (ctx) => {
     const b = brush(ctx);
     b('#261e24', 2, 3, 12, 11);

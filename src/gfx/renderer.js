@@ -4,8 +4,8 @@
 // still layers are one cropped copy each, and animated cells and props are culled.
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
-import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, getTileAtlas, hash } from './tiles.js';
-import { SPRITES, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
+import { PILLAR, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -46,7 +46,7 @@ export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, isOn
 
 /** Cosmetic state only. Losing it restarts the room/district banner and nothing else. */
 export function createViewState() {
-  return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0 };
+  return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0, glides: {} };
 }
 
 // --- Props -----------------------------------------------------------------------
@@ -195,16 +195,16 @@ const PROPS = {
     return [{ name: 'conservatory_dome', frame }];
   },
   'calavero.city.bell_tower': () => [{ name: 'bell_tower', lift: -1 }],
-  'calavero.city.rain_culvert': ({ tick }) => {
+  'calavero.city.rain_culvert': ({ entity, state, tick }) => {
     const beat = tick % 840;
     const frame = beat < 150 ? (Math.floor(beat / 14) % 2) + 1 : 0;
-    return [{ name: 'rain_culvert', frame }];
+    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -16 })];
   },
   'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
-  'calavero.city.whispering_cistern': ({ tick }) => {
+  'calavero.city.whispering_cistern': ({ entity, state, tick }) => {
     const beat = tick % 840;
     const frame = beat < 96 ? 3 : Math.floor(tick / 12) % 3;
-    return [{ name: 'whispering_cistern', frame }];
+    return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -52 })];
   },
   'calavero.city.market_puddle': ({ tick }) => {
     const beat = tick % 840;
@@ -244,7 +244,10 @@ const PROPS = {
 
   // The changed town
   'calavero.city.footbridge_barricade': () => [{ name: 'footbridge_barricade' }],
-  'calavero.city.mosaic_plinth': ({ tick }) => [{ name: 'mosaic_plinth', frame: Math.floor(tick / 18) % 4 }],
+  'calavero.city.mosaic_plinth': ({ hasFlag, tick }) => [{
+    name: hasFlag('calavero.beam_a_locked') ? 'mosaic_plinth_whole' : hasFlag('calavero.cracked_prism_taken') ? 'mosaic_plinth_empty' : 'mosaic_plinth',
+    frame: Math.floor(tick / 18) % 4,
+  }],
   'calavero.city.tower_shutter': ({ tick }) => [{ name: 'tower_shutter', frame: Math.floor(tick / 22) % 4 }],
   'calavero.city.sluice_arch': ({ tick }) => [{ name: 'sluice_arch', frame: Math.floor(tick / 11) % 4 }],
   'calavero.city.skiff_bella_fortuna': aground('bella'),
@@ -294,9 +297,9 @@ const PROPS = {
   'selenostat.u02.bulkhead_lever': ({ hasFlag, tick }) => [
     { name: hasFlag('calavero.u02_bulkhead_open') ? 'bulkhead_lever_open' : 'bulkhead_lever', frame: Math.floor(tick / 20) % 2 },
   ],
-  'selenostat.u02.baffle_low': ({ tick }) => [{ name: 'baffle_low', frame: Math.floor(tick / 9) % 4, shadow: 'large' }],
-  'selenostat.u02.baffle_mid': ({ tick }) => [{ name: 'baffle_mid', frame: Math.floor((tick + 3) / 7) % 4, shadow: 'large' }],
-  'selenostat.u02.baffle_high': ({ tick }) => [{ name: 'baffle_high', frame: Math.floor((tick + 5) / 6) % 4, shadow: 'large' }],
+  'selenostat.u02.baffle_low': (at) => baffle('low', 40, 'I', (tick) => Math.floor(tick / 9))(at),
+  'selenostat.u02.baffle_mid': (at) => baffle('mid', 168, 'II', (tick) => Math.floor((tick + 3) / 7))(at),
+  'selenostat.u02.baffle_high': (at) => baffle('high', 296, 'III', (tick) => Math.floor((tick + 5) / 6))(at),
 
   // U03 Optical Prism Vault
   'selenostat.u03.mirror_a': ({ state }) => {
@@ -304,19 +307,26 @@ const PROPS = {
     const name = stop === 'off' ? 'gimbal_mirror_a' : `gimbal_mirror_a_${stop}${relayBeam(state) ? '_lit' : ''}`;
     return [{ name, shadow: 'large' }];
   },
-  'selenostat.u03.mirror_b': ({ state }) => [{ name: cityChanged(state) ? 'gimbal_mirror_b_moonlit' : 'gimbal_mirror_b', shadow: 'large' }],
-  'selenostat.u03.mirror_c': ({ state }) => [{ name: cityChanged(state) ? 'gimbal_mirror_c_moonlit' : 'gimbal_mirror_c', shadow: 'large' }],
+  'selenostat.u03.mirror_b': (at) => vaultMirror('b', 'left')(at),
+  'selenostat.u03.mirror_c': (at) => vaultMirror('c', 'right')(at),
   'selenostat.u03.aux_power_relay': ({ state, hasFlag, tick }) => (
     hasFlag('selenostat.act2_aux_power_on') || relayBeam(state)
       ? [{ name: 'aux_power_relay_live', frame: Math.floor(tick / 14) % 2, shadow: 'large' }]
       : [{ name: 'aux_power_relay', shadow: 'large' }]),
   'selenostat.u03.shaft_a_plaque': ({ hasFlag }) => [{ name: hasFlag('calavero.awning_retracted') ? 'shaft_plaque_clear' : 'shaft_plaque', shadow: 'small' }],
-  'selenostat.u03.phase_comparator': ({ state, tick }) => (
-    cityChanged(state) ? [{ name: 'phase_comparator_amber', frame: Math.floor(tick / 22) % 3 }] : [{ name: 'phase_comparator' }]),
+  'selenostat.u03.phase_comparator': ({ entity, state, tick }) => (cityChanged(state) ? [
+    { name: 'phase_comparator_amber', frame: Math.floor(tick / 22) % 3 },
+    // A lamp holds green for as long as its own beam is home.
+    ...beamsHome(state).flatMap((home, i) => (home ? [{ name: 'comparator_lamp_green', x: entity.x - 12 + i * 12, y: entity.y - (i === 1 ? 2 : 4) }] : [])),
+  ] : [{ name: 'phase_comparator' }]),
   'selenostat.u03.p4_ceiling_hatch': ({ state, tick }) => (
     cityChanged(state) ? [{ name: 'p4_ceiling_hatch_open', frame: Math.floor(tick / 26) % 2 }] : [{ name: 'p4_ceiling_hatch' }]),
-  'selenostat.u03.iris_door': ({ state, tick }) => (
-    cityChanged(state) ? [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }] : [{ name: 'iris_door' }]),
+  'selenostat.u03.iris_door': ({ entity, state, hasFlag, tick }) => {
+    if (hasFlag('selenostat.core_iris_open')) return SPRITE_PROPS.iris_door_open({ tick });
+    if (!cityChanged(state)) return [{ name: 'iris_door' }];
+    return [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }, ...['optical', 'acoustic', 'hydraulic'].flatMap((lock, i) => (
+      hasFlag(`selenostat.act3_${lock}_locked`) ? [{ name: 'comparator_lamp_green', x: entity.x - 22 + i * 21, y: entity.y - 15 }] : []))];
+  },
 
   // U04 Counterweight Shaft & Control Gallery
   'selenostat.u04.counterweight_west': counterweight,
@@ -345,6 +355,181 @@ const PROPS = {
     cityChanged(state) ? { name: 'u05_ladder_dry' } : { name: 'u05_ladder', frame: Math.floor(tick / 20) % 2 },
   ],
 };
+// --- Act 3 props ---------------------------------------------------------------------
+const control = (state, id, fallback) => state.controls?.[id] ?? fallback;
+const flagged = (state, id) => Boolean(state.flags[id]);
+const running = (state, id) => Boolean(state.script?.stack?.some((f) => f.id === id));
+const CLIMAX = 'selenostat.act3.climax';
+const coreLocked = (state) => flagged(state, 'selenostat.act3_complete') || running(state, CLIMAX);
+
+/** Which of beams A, B and C reach the comparator now: a lit shaft, and its mirror turned true. */
+export function beamsHome(state) {
+  if (flagged(state, 'selenostat.act3_optical_locked')) return [true, true, true];
+  return [
+    flagged(state, 'calavero.beam_a_locked') && mirrorA(state) === 'lunar',
+    flagged(state, 'calavero.beam_b_locked') && control(state, 'selenostat.mirror_b', 'left') === 'center',
+    flagged(state, 'calavero.beam_c_locked') && control(state, 'selenostat.mirror_c', 'right') === 'center',
+  ];
+}
+
+const SWING = ['left', 'center', 'right'];
+const vaultMirror = (side, rest) => ({ state }) => [{
+  name: cityChanged(state) ? `gimbal_mirror_${side}_moonlit` : `gimbal_mirror_${side}`,
+  frame: Math.max(0, SWING.indexOf(control(state, `selenostat.mirror_${side}`, rest))), shadow: 'large',
+}];
+
+const NOTCHES = ['I', 'II', 'III', 'IV'];
+/** A fork on its rail: notches are two tiles apart, from the west end of its own track. */
+const baffle = (which, west, rest, beat) => ({ entity, state, tick }) => {
+  const notch = Math.max(0, NOTCHES.indexOf(control(state, `selenostat.baffle_${which}`, rest)));
+  const x = west + notch * 32;
+  const calm = flagged(state, 'selenostat.act3_acoustic_locked');
+  const slide = { x, glide: entity.id };
+  return [
+    calm ? { ...slide, name: `baffle_${which}_calm`, frame: Math.floor(tick / 14) % 4, shadow: 'large' }
+      : { ...slide, name: `baffle_${which}`, frame: beat(tick) % 4, shadow: 'large' },
+    { ...slide, name: 'baffle_notch', frame: notch, y: entity.y - 4 },
+  ];
+};
+
+const CHORD_BEAT = 44;
+const CHORD_CYCLE = CHORD_BEAT * 3 + 36;
+/**
+ * The surface chord made visible: rings on the ground and three plaques, lit in turn, that
+ * say LO III, MID I, HI IV. The plaques stay up between beats, so a still picture is enough,
+ * and are drawn over the steam that the vents blow across them.
+ */
+function chordCue(entity, state, { dy, top }) {
+  if (state.cityPhase !== 'changed') return [];
+  const t = state.tick % CHORD_CYCLE;
+  const beat = t < CHORD_BEAT * 3 ? Math.floor(t / CHORD_BEAT) : -1;
+  const age = t % CHORD_BEAT;
+  const rings = beat < 0 ? [] : [0, 14].filter((late) => age >= late && age - late < 32)
+    .map((late) => ({ name: 'chord_ring', frame: Math.floor((age - late) / 4), y: entity.y + dy, floor: true }));
+  return [...rings, ...[0, 1, 2].map((i) => ({
+    name: i === beat ? 'chord_tag_lit' : 'chord_tag', frame: i,
+    x: entity.x + (i - 1) * 28, y: entity.y + top - (i === beat ? 3 : 0), high: true, above: true,
+  }))];
+}
+
+/** Where the bob hangs from its rest: wild before the lock, a clean ellipse after it. */
+function pendulumAt(state) {
+  const { tick } = state;
+  if (coreLocked(state)) return [Math.round(Math.cos(tick / 36) * 54), Math.round(Math.sin(tick / 36) * 16)];
+  if (flagged(state, 'selenostat.vernier_aligned')) return [Math.round(Math.sin(tick / 42) * 48), Math.round(Math.cos(tick / 42) * 6)];
+  return [Math.round(Math.sin(tick / 38) * 40 + Math.sin(tick / 9) * 4), Math.round(Math.cos(tick / 38) * 9 + Math.sin(tick / 7) * 2)];
+}
+const PENDULUM_DROP = 186; // from the vault's gimbal to the dial
+const BOB_H = 40;
+
+const PILLARS = ['a', 'b', 'c'];
+const START_BAR = [70, 10, 40];
+const barOf = (state, i) => control(state, `selenostat.pillar_${PILLARS[i]}`, START_BAR[i]);
+const letterOf = (entity) => slugOf(entity.id).split('_').pop();
+
+const VERNIER_RINGS = [
+  ['selenostat.vernier_outer', ['28 DEG SW', '34 DEG SW', '40 DEG SW']],
+  ['selenostat.vernier_middle', ['I-III-IV', 'III-I-IV', 'IV-I-III']],
+  ['selenostat.vernier_inner', ['30 BAR', '40 BAR', '50 BAR']],
+];
+
+/** Act 3 art by sprite name, for any entity that uses it. */
+const SPRITE_PROPS = {
+  azimuth_mirror: ({ state }) => {
+    if (flagged(state, 'calavero.beam_b_locked')) return [{ name: 'azimuth_mirror_lit', shadow: 'large' }];
+    return [{ name: 'azimuth_mirror', frame: Number(control(state, 'calavero.belfry_mirror', '1')) - 1, shadow: 'large' }];
+  },
+  optical_shaft_well: ({ state }) => [{ name: flagged(state, 'calavero.beam_b_locked') ? 'optical_shaft_well_lit' : 'optical_shaft_well' }],
+  zenith_mirror: ({ state }) => {
+    if (flagged(state, 'calavero.beam_c_locked')) return [{ name: 'zenith_mirror_lit', shadow: 'large' }];
+    const stop = ['28 DEG SW', '34 DEG SW', '40 DEG SW'].indexOf(control(state, 'calavero.conservatory_mirror', '28 DEG SW'));
+    return [{ name: 'zenith_mirror', frame: Math.max(0, stop), shadow: 'large' }];
+  },
+  ...Object.fromEntries(['dropped_spanner', 'sluice_pin_pickup', 'sluice_pin'].map((name) => [name, ({ tick }) => [
+    // Three quick glints and a long rest.
+    { name, frame: tick % 96 < 24 ? Math.floor((tick % 96) / 8) : 3, base: -7 },
+  ]])),
+  // Someone walking into the open ring walks in front of it.
+  iris_door_open: ({ tick }) => [{ name: 'iris_door_open', frame: Math.floor(tick / 32) % 2, base: -24 }],
+
+  intake_turbine: ({ state, tick }) => (flagged(state, 'selenostat.sluice_gear_freed')
+    ? [{ name: 'intake_turbine_free', frame: Math.floor(tick / 5) % 6, floor: true }]
+    : [{ name: 'intake_turbine', floor: true }]),
+  intake_gear: ({ state, tick }) => {
+    const [free, oil, pin] = ['sluice_gear_freed', 'sluice_gear_oiled', 'sluice_pin_fitted'].map((n) => flagged(state, `selenostat.${n}`));
+    const name = free ? 'intake_gear_free' : oil && pin ? 'intake_gear_ready' : oil ? 'intake_gear_oiled' : pin ? 'intake_gear_pinned' : 'intake_gear';
+    return [{ name, frame: Math.floor(tick / 6) % 4, shadow: 'large' }];
+  },
+  pressure_pillar: ({ entity, state }) => {
+    const i = Math.max(0, PILLARS.indexOf(letterOf(entity)));
+    const bar = barOf(state, i);
+    const good = bar === 40 ? '_true' : '';
+    const digits = String(bar);
+    const { x, y } = entity;
+    // 5 px digits, 1 px apart; a 1 is no narrower, so the figure never shuffles.
+    const left = x - Math.floor((digits.length * 6 - 1) / 2);
+    return [
+      { name: 'pressure_pillar', shadow: 'large' },
+      { name: `pillar_bar${good}`, x: x + PILLAR.bar.x, y: y + PILLAR.bar.y - 1, frame: clamp(Math.round(bar / 3), 0, 40) },
+      { name: 'brass_letter', frame: i, y: y - 63 },
+      ...[...digits].map((d, k) => ({ name: `pillar_digit${good}`, frame: Number(d), x: left + k * 6, y: y - 2 })),
+    ];
+  },
+  pressure_valve: ({ entity, state, anim }) => {
+    const latched = flagged(state, 'selenostat.act3_hydraulic_locked');
+    const turning = anim.anim && anim.age >= 0 && anim.age < 24 ? Math.floor(anim.age / 4) % 4 : 0;
+    return [
+      { name: latched ? 'pressure_valve_latched' : 'pressure_valve', frame: turning, shadow: 'large' },
+      { name: 'brass_letter', frame: 3 + Math.max(0, ['l', 'm', 'r'].indexOf(letterOf(entity))), y: entity.y + 2 },
+    ];
+  },
+  reset_chain: () => [{ name: 'reset_chain', shadow: 'small' }],
+  arch_gauge_board: ({ entity, state }) => [
+    { name: 'arch_gauge_board', shadow: 'large' },
+    ...PILLARS.map((_, i) => ({ name: 'board_bar', frame: clamp(Math.round(barOf(state, i) / 10), 0, 12), x: entity.x - 20 + i * 11, y: entity.y - 32 })),
+  ],
+  vane_log_4: () => [{ name: 'vane_log_4', shadow: 'large' }],
+  arch_fig_roots: ({ tick }) => [{ name: 'arch_fig_roots', frame: [1, 2, 1, 0][Math.floor(tick / 46) % 4], high: true }],
+  arch_fractures: ({ state, tick }) => (flagged(state, 'selenostat.act3_hydraulic_locked')
+    ? [{ name: 'arch_fractures_calm', high: true }]
+    : [{ name: 'arch_fractures', frame: Math.floor(tick / 13) % 4, high: true }]),
+
+  foucault_pendulum: ({ entity, state }) => {
+    const [dx, dy] = pendulumAt(state);
+    const { x, y } = entity;
+    const top = y - PENDULUM_DROP;
+    const long = PENDULUM_DROP + dy - BOB_H;
+    const n = Math.max(Math.ceil(long / 8), Math.abs(dx)); // one pixel across at most from link to link
+    return [
+      { name: 'pendulum_shadow', x: x + dx, y: y + dy + 2, floor: true },
+      ...Array.from({ length: n }, (_, i) => ({ name: 'pendulum_rod', x: Math.round(x + (dx * i) / n), y: top + Math.floor((long * i) / n), high: true })),
+      { name: 'pendulum_mount', y: top, high: true },
+      { name: coreLocked(state) ? 'foucault_pendulum_bright' : 'foucault_pendulum', x: x + dx, y: y + dy, high: true },
+      ...(flagged(state, 'selenostat.vernier_aligned')
+        ? [{ name: 'core_crosshair', frame: [0, 1, 2, 1][Math.floor(state.tick / 9) % 4], x: x + dx, y: y + dy - 18, high: true }] : []),
+    ];
+  },
+  lunar_ephemeris: ({ tick }) => [{ name: 'lunar_ephemeris', frame: Math.floor(tick / 40) % 4, shadow: 'large' }],
+  vernier_console: ({ entity, state }) => {
+    const aligned = flagged(state, 'selenostat.vernier_aligned');
+    return [
+      { name: 'vernier_console', shadow: 'large' },
+      // Each ring's pointer stands left of, under or right of the index at the crown.
+      ...VERNIER_RINGS.map(([id, stops], i) => {
+        const at = Math.max(0, stops.indexOf(control(state, id, stops[0])));
+        const a = -Math.PI / 2 + (at - 1) * 0.95;
+        const [rx, ry] = VERNIER.rings[i];
+        return { name: 'vernier_pointer', frame: aligned ? 2 : 0, x: Math.round(entity.x + Math.cos(a) * rx), y: Math.round(entity.y + VERNIER.y + Math.sin(a) * ry) };
+      }),
+      ...(aligned ? [{ name: 'core_crosshair', frame: Math.floor(state.tick / 12) % 2, y: entity.y + VERNIER.y }] : []),
+    ];
+  },
+  phaselock_lever: ({ state }) => [{
+    name: coreLocked(state) ? 'phaselock_lever_down' : flagged(state, 'selenostat.vernier_aligned') ? 'phaselock_lever_ready' : 'phaselock_lever', shadow: 'large',
+  }],
+  epilogue_lift: ({ tick }) => [{ name: 'epilogue_lift', frame: Math.floor(tick / 34) % 2, shadow: 'large' }],
+};
+
 // Art laid flat in the street, by sprite: always underfoot.
 const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
 // Art fixed to the face of a wall. It sorts from the back of that wall, because
@@ -381,7 +566,7 @@ export function propsFor(entity, state) {
   const slug = slugOf(entity.id);
   const zone = String(entity.id).split('.')[0];
   // E8: Full entity ID first; short slug fallback restricted to terrace (R00).
-  const make = PROPS[entity.id] ?? (zone === 'terrace' ? PROPS[slug] : null);
+  const make = PROPS[entity.id] ?? (zone === 'terrace' ? PROPS[slug] : null) ?? SPRITE_PROPS[entity.sprite];
   let list;
   if (make) {
     list = make({
@@ -563,14 +748,29 @@ function stairBob(state, world, { x, y, moving, moveTicks = 0 }) {
   return moving && Math.floor(moveTicks / BOB_TICKS) % 2 === 1 && engine.isOnStairs(state, world, x, y) ? 1 : 0;
 }
 
-function drawActors(ctx, sprites, room, state, world, cam, spans) {
+/** Ease a prop along its rail. Only `viewState` remembers where it was; a fresh one snaps. */
+function glideTo(view, key, x, tick) {
+  const last = view.glides[key];
+  const step = last ? Math.max(0, tick - last.tick) * 2 : Infinity;
+  const at = last ? last.x + clamp(x - last.x, -step, step) : x;
+  view.glides[key] = { x: at, tick };
+  return at;
+}
+
+function drawActors(ctx, sprites, room, state, world, cam, spans, view) {
   const low = [];
   const high = [];
   const floor = [];
   for (const entity of engine.getVisibleEntities(room, state, world)) {
     if (entity.x == null) continue;
     const bob = stairBob(state, world, entity);
-    for (const p of propsFor(entity, state).map((prop) => ({ ...prop, bob }))) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
+    const props = propsFor(entity, state).map((prop) => ({ ...prop, bob }));
+    const rail = props.find((p) => p.glide);
+    if (rail) {
+      const x = glideTo(view, rail.glide, rail.x, state.tick);
+      for (const p of props) if (p.glide) p.x = x;
+    }
+    for (const p of props) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
   }
   const { cheryl } = state;
   const cx = Math.round(cheryl.x);
@@ -678,11 +878,174 @@ function drawShaftLight(ctx, cam, tint, x, y, h, half, alpha) {
   drawLight(ctx, cam, plate, x - w / 2, y - h, alpha);
 }
 
+/** A straight ray between two room points: a soft dithered sheath round a hard bright core. */
+function drawRay(ctx, cam, tint, x0, y0, x1, y1, alpha, half = 6) {
+  const pad = half + 1;
+  const [left, top] = [Math.min(x0, x1) - pad, Math.min(y0, y1) - pad];
+  const [w, h] = [Math.abs(x1 - x0) + pad * 2, Math.abs(y1 - y0) + pad * 2];
+  if (!onScreen(left - cam.x, top - cam.y, w, h)) return;
+  const [ax, ay, bx, by] = [x0 - left, y0 - top, x1 - left, y1 - top];
+  const span = (bx - ax) ** 2 + (by - ay) ** 2;
+  const off = (x, y) => {
+    const t = clamp(((x + 0.5 - ax) * (bx - ax) + (y + 0.5 - ay) * (by - ay)) / span, 0, 1);
+    return Math.hypot(x + 0.5 - ax - (bx - ax) * t, y + 0.5 - ay - (by - ay) * t);
+  };
+  const shape = `${bx - ax},${by - ay},${half}`;
+  drawLight(ctx, cam, lightPlate(`ray ${tint} ${shape}`, w, h, tint, (x, y) => 1.15 * (1 - off(x, y) / half)), left, top, alpha);
+  drawLight(ctx, cam, lightPlate(`core ${shape}`, w, h, [230, 255, 255], (x, y) => (off(x, y) < half / 5 ? 1 : 0)), left, top, alpha);
+}
+
+const GOLD = [255, 214, 120];
+const LAMPLIGHT = [255, 168, 74];
+
+const entityAt = (room, slug) => (room.entities ?? []).find((e) => slugOf(e.id) === slug);
+
+/** Beam B: in over the bay, off the azimuth mirror, and down the drop shaft. */
+function drawBelfryLight(ctx, room, state, cam) {
+  const pulse = Math.sin(state.tick / 24) * 0.08;
+  const oculus = entityAt(room, 'belfry_oculus');
+  const mirror = entityAt(room, 'azimuth_mirror');
+  const well = entityAt(room, 'shaft_b_well');
+  if (oculus) drawGlow(ctx, cam, MOON, oculus.x + 10, oculus.y - 20, 40, 34, 0.4 + pulse);
+  if (!mirror || !flagged(state, 'calavero.beam_b_locked')) return;
+  const [mx, my] = [mirror.x, mirror.y - 24];
+  drawRay(ctx, cam, MOON, (oculus?.x ?? 216) + 4, my - 2, mx, my, 0.95 + pulse);
+  if (well) {
+    drawRay(ctx, cam, MOON, mx, my, well.x, well.y - 9, 0.95 + pulse);
+    drawGlow(ctx, cam, MOON, well.x, well.y - 9, 30, 20, 0.9 + pulse);
+  }
+  drawGlow(ctx, cam, MOON, mx, my, 30, 26, 0.9 + pulse);
+}
+
+/** U05 is lit by what gets in: a cold seep off the pit, and one lamp on the gear. */
+function drawSiphonLight(ctx, room, state, cam) {
+  const pulse = Math.sin(state.tick / 28) * 0.08;
+  const free = flagged(state, 'selenostat.sluice_gear_freed');
+  const wheel = entityAt(room, 'turbine_paddles');
+  const gear = entityAt(room, 'intake_gear');
+  if (wheel && free) drawGlow(ctx, cam, MOON, wheel.x, wheel.y - 8, 100, 46, 0.42 + pulse);
+  if (gear) drawGlow(ctx, cam, free ? GREEN : RED, gear.x, gear.y + 2, 22, 14, 0.55 + pulse);
+}
+
+/** U06: stress glowing in the crown, moonlight down the roots, and each gauge its own lamp. */
+function drawArchLight(ctx, room, state, cam) {
+  const { tick } = state;
+  const calm = flagged(state, 'selenostat.act3_hydraulic_locked');
+  const beat = 0.5 + 0.5 * Math.sin(tick / 8.3);
+  const cracks = entityAt(room, 'arch_fractures');
+  if (cracks) {
+    for (const dx of [-96, 0, 96]) drawGlow(ctx, cam, calm ? [70, 110, 170] : [255, 96, 40], cracks.x + dx, cracks.y - 6, 74, 40, calm ? 0.35 : 0.3 + beat * 0.35);
+  }
+  const roots = entityAt(room, 'fig_roots');
+  if (roots) {
+    const breathe = Math.sin(tick / 40) * 0.06;
+    drawShaftLight(ctx, cam, MOON, roots.x - 6, roots.y + 116, 172, 26, 0.36 + breathe);
+    drawGlow(ctx, cam, MOON, roots.x - 8, roots.y + 108, 58, 26, 0.45 + breathe);
+  }
+  PILLARS.forEach((ch, i) => {
+    const pillar = entityAt(room, `pillar_${ch}`);
+    if (!pillar) return;
+    const good = barOf(state, i) === 40;
+    drawGlow(ctx, cam, good ? MOON : AMBER, pillar.x, pillar.y - 36, 26, 34, good ? 0.5 : 0.34 + beat * 0.12);
+  });
+}
+
+/** U07: beams A, B and C come down through the vault and meet where the bob hangs. */
+function drawCoreLight(ctx, room, state, cam) {
+  const { tick } = state;
+  const breathe = Math.sin(tick / 34) * 0.07;
+  const bob = entityAt(room, 'foucault_pendulum');
+  if (!bob) return;
+  const [cx, cy] = [bob.x, bob.y - 20];
+  const table = entityAt(room, 'lunar_ephemeris');
+  const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy]];
+  // The middle beam passes behind the ephemeris, whose figures have to stay readable.
+  if (table) rays.push([cx, 0, cx, table.y - 58], [cx, table.y + 6, cx, cy]);
+  else rays.push([cx, 0, cx, cy]);
+  for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.8 + breathe, 9);
+  const fused = flagged(state, 'selenostat.vernier_aligned');
+  drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.8 + breathe);
+  drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.38 + breathe);
+  if (table) drawGlow(ctx, cam, MOON, table.x, table.y - 28, 44, 30, 0.42 + breathe);
+  const lift = entityAt(room, 'epilogue_lift');
+  if (lift) drawGlow(ctx, cam, LAMPLIGHT, lift.x, lift.y - 20, 42, 36, 0.55 + breathe);
+  const desk = entityAt(room, 'vernier_console');
+  if (desk) drawGlow(ctx, cam, fused ? GOLD : MOON, desk.x, desk.y - 22, 34, 24, 0.5 + breathe);
+}
+
+// --- Calavero asleep -----------------------------------------------------------------
+const SHIMMER_FRAMES = 4;
+const SHIMMER = { w: 208, h: 200 };
+const MOON_ROAD = { x: 852, y: 962 }; // open water between the seawall steps and the pier
+
+/** The Moon's road over the bay, one of four frames: broken silver, widening as it comes. */
+function shimmerPlate(frame) {
+  return plate(`shimmer${frame}`, SHIMMER.w, SHIMMER.h, (ctx) => {
+    const b = brush(ctx);
+    const mid = SHIMMER.w >> 1;
+    for (let y = 1; y < SHIMMER.h; y += 3) {
+      const reach = 18 + (y / SHIMMER.h) * 76;
+      for (let i = 0; i < 9; i++) {
+        const u = (hash(i, y, 871) * 2 - 1) * reach;
+        const near = 1 - Math.abs(u) / reach;
+        const beat = (Math.floor(hash(i, y, 872) * SHIMMER_FRAMES) + frame) % SHIMMER_FRAMES;
+        if (near < hash(i, y, 873) * 0.75 || beat === 3) continue;
+        const n = 2 + Math.floor(near * [10, 6, 3][beat]);
+        const x = Math.round(mid + u) + beat - 1;
+        b(beat === 0 && near > 0.35 ? '#ffffff' : near > 0.3 ? '#d6ecff' : '#8fb4dc', x - (n >> 1), y, n, 1);
+        if (beat === 0 && near > 0.6) b('#b8d8f0', x - (n >> 1) + 2, y + 1, n - 3 > 0 ? n - 3 : 1, 1);
+      }
+    }
+  });
+}
+
+/** Starlight on the water, a silver rim along the parapets, and the Moon's road down the harbor. */
+function drawNightWater(ctx, room, baked, cam, tick) {
+  if (room.id === 'calavero.city') {
+    const [x, y] = [MOON_ROAD.x - (SHIMMER.w >> 1) - cam.x, MOON_ROAD.y - cam.y];
+    if (onScreen(x, y, SHIMMER.w, SHIMMER.h)) ctx.drawImage(shimmerPlate(Math.floor(tick / 13) % SHIMMER_FRAMES), x, y);
+  }
+  const b = brush(ctx);
+  const c0 = Math.max(0, Math.floor(cam.x / TILE));
+  const r0 = Math.max(0, Math.floor(cam.y / TILE));
+  const c1 = Math.min(baked.cols - 1, Math.floor((cam.x + VIEW_W - 1) / TILE));
+  const r1 = Math.min(baked.tileRows - 1, Math.floor((cam.y + VIEW_H - 1) / TILE));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const v = baked.live[r * baked.cols + c];
+      if (v < 1 || v > 3) continue;
+      const wall = v > 1;
+      const n = hash(c, r, 881);
+      if (n > (wall ? 0.5 : 0.22)) continue;
+      // Each star has its own hour. It shows, flares, shows, and is gone behind a swell.
+      const phase = (tick / 26 + hash(c, r, 882) * 6) % 6;
+      if (phase > 4) continue;
+      // On a parapet tile only the seaward side is water.
+      const x = c * TILE - cam.x + (v === 2 ? 1 + Math.floor(n * 8) : v === 3 ? 10 + Math.floor(n * 8) : 2 + Math.floor(n * 50));
+      const y = r * TILE - cam.y + 2 + Math.floor(hash(c, r, 883) * 11);
+      const flare = phase > 1.6 && phase < 2.4;
+      b(flare ? '#8fb4dc' : '#d6ecff', x, y);
+      if (flare) { b('#8fb4dc', x - 1, y, 3, 1); b('#8fb4dc', x, y - 1, 1, 3); b('#ffffff', x, y); }
+    }
+  }
+}
+
+/** Every street lamp throws a pool. The windows' own glow is baked in with the houses. */
+function drawNightLamps(ctx, room, cam, tick) {
+  for (const { sprite, x, y } of room.entities ?? []) {
+    if (sprite !== 'wall_lantern' || !onScreen(x - 50 - cam.x, y - 60 - cam.y, 100, 100)) continue;
+    const flicker = Math.sin(tick / 11 + x) * 0.05;
+    drawGlow(ctx, cam, LAMPLIGHT, x, y + 2, 50, 26, 0.7 + flicker);
+    drawGlow(ctx, cam, LAMPLIGHT, x, y - 24, 26, 26, 0.75 + flicker);
+  }
+}
+
 // Mirror and lens centres in U03: [x, y, half-width of its light well].
 const WELL_A = [272, 106, 13];
 const WELL_B = [408, 202, 9];
 const WELL_C = [136, 202, 9];
 const RELAY = [184, 104];
+const HUB = [272, 184]; // the comparator's quartz spire
 
 /** Light in the Prism Vault: daylight down Shaft A before the Change, moonlight in all three after. */
 function drawVaultLight(ctx, state, cam) {
@@ -693,7 +1056,22 @@ function drawVaultLight(ctx, state, cam) {
     drawGlow(ctx, cam, tint, x, y + 20, half * 3, half + 4, alpha * 0.7);
   };
   if (cityChanged(state)) {
-    for (const [at, h] of [[WELL_A, 106], [WELL_B, 118], [WELL_C, 118]]) well(at, MOON, h, 0.62);
+    // Each shaft brightens as its own beam is locked on the surface, then runs to the comparator.
+    const home = beamsHome(state);
+    const locked = ['a', 'b', 'c'].map((k, i) => home[i] || flagged(state, `calavero.beam_${k}_locked`));
+    [[WELL_A, 106], [WELL_B, 118], [WELL_C, 118]].forEach(([at, h], i) => well(at, MOON, h, locked[i] ? 0.8 : 0.4));
+    const aim = [
+      home[0] ? HUB : null,
+      home[1] ? HUB : [330, control(state, 'selenostat.mirror_b', 'left') === 'right' ? 262 : 146],
+      home[2] ? HUB : [214, control(state, 'selenostat.mirror_c', 'right') === 'left' ? 262 : 146],
+    ];
+    [WELL_A, WELL_B, WELL_C].forEach(([x, y], i) => {
+      if (!locked[i] || !aim[i]) return;
+      drawRay(ctx, cam, MOON, x, y, ...aim[i], (home[i] ? 0.95 : 0.55) + breathe);
+      if (!home[i]) drawGlow(ctx, cam, MOON, ...aim[i], 16, 10, 0.6 + breathe);
+    });
+    const n = home.filter(Boolean).length;
+    if (n) drawGlow(ctx, cam, MOON, ...HUB, 20 + n * 8, 18 + n * 7, 0.5 + n * 0.15 + breathe);
   } else if (state.flags['calavero.awning_retracted']) {
     well(WELL_A, SUN, 106, 0.85);
     // Dust turning over in the sun.
@@ -746,12 +1124,22 @@ function drawGalleryLight(ctx, room, state, cam) {
 /** Sun on the bared compass by day; after the Change, the Selenostat showing through the town. */
 function drawCityLight(ctx, room, state, cam) {
   const pulse = Math.sin(state.tick / 26) * 0.1;
+  if (state.cityPhase === 'saved') { drawNightLamps(ctx, room, cam, state.tick); return; }
   if (state.cityPhase !== 'changed') {
     if (!cityChanged(state) && state.flags['calavero.awning_retracted']) drawGlow(ctx, cam, SUN, 1256, 632, 46, 42, 0.5 + pulse);
     return;
   }
+  const beam = 0.85 + pulse * 0.6;
   for (const { id, x, y } of room.entities ?? []) {
-    if (id === 'calavero.city.mosaic_plinth') {
+    if (id === 'calavero.city.zenith_mirror' && flagged(state, 'calavero.beam_c_locked')) {
+      drawRay(ctx, cam, MOON, x, y - 128, x, y - 27, beam, 7);
+      drawGlow(ctx, cam, MOON, x, y - 27, 26, 18, beam);
+      drawGlow(ctx, cam, MOON, x, y + 4, 40, 15, 0.6 + pulse);
+    } else if (id === 'calavero.city.mosaic_plinth') {
+      if (flagged(state, 'calavero.beam_a_locked')) {
+        drawRay(ctx, cam, MOON, x - 8, y - 150, x - 8, y - 20, beam, 8);
+        drawGlow(ctx, cam, MOON, x - 8, y - 26, 44, 34, 0.7 + pulse);
+      }
       drawGlow(ctx, cam, MOON, x - 8, y - 30, 34, 28, 0.42 + pulse);
       drawGlow(ctx, cam, MOON, x - 36, y + 12, 16, 10, 0.4 - pulse);
     } else if (id === 'calavero.city.tower_shutter') drawGlow(ctx, cam, MOON, x, y + 2, 24, 18, 0.35 + pulse);
@@ -801,15 +1189,29 @@ function drawVents(ctx, room, state, cam) {
   ctx.restore();
 }
 
-const LIT_ROOMS = new Set(['selenostat.u03', 'selenostat.u04', 'calavero.city']);
+const ROOM_LIGHT = {
+  'selenostat.u03': (ctx, room, state, cam) => drawVaultLight(ctx, state, cam),
+  'selenostat.u04': drawGalleryLight,
+  'selenostat.u05': drawSiphonLight,
+  'selenostat.u06': drawArchLight,
+  'selenostat.u07': drawCoreLight,
+  'calavero.city': drawCityLight,
+  'calavero.belfry': drawBelfryLight,
+  'terrace.r00': (ctx, room, state, cam) => { if (state.cityPhase === 'saved') drawTerraceNight(ctx, cam, state.tick); },
+};
+
+/** Home, with somebody's lamp left on: the cottage windows, its door, and the porch. */
+function drawTerraceNight(ctx, cam, tick) {
+  const flicker = Math.sin(tick / 13) * 0.05;
+  for (const [x, y, rx, ry, a] of TERRACE_LAMPS) drawGlow(ctx, cam, LAMPLIGHT, x, y, rx, ry, a + flicker);
+}
+const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5]];
 
 function drawRoomLight(ctx, room, state, cam) {
-  if (!LIT_ROOMS.has(room.id)) return;
+  if (!Object.hasOwn(ROOM_LIGHT, room.id)) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  if (room.id === 'selenostat.u03') drawVaultLight(ctx, state, cam);
-  else if (room.id === 'selenostat.u04') drawGalleryLight(ctx, room, state, cam);
-  else drawCityLight(ctx, room, state, cam);
+  ROOM_LIGHT[room.id](ctx, room, state, cam);
   ctx.restore();
 }
 
@@ -836,6 +1238,12 @@ function drawAtmosphere(ctx, P, cam, tick) {
       ctx.fillStyle = VAPOUR;
       ctx.fillRect(x, y, 14, 3);
       ctx.fillRect(x + 4, y - 3, 12, 3);
+    } else if (P.name === 'saved') {
+      // Fireflies, and few of them.
+      if (i % 3) continue;
+      ctx.fillStyle = lit > 0.5 ? '#ffe39a' : 'rgba(255,200,110,0.45)';
+      ctx.fillRect(x, y, 1, 1);
+      if (lit > 0.85) { ctx.fillStyle = 'rgba(255,214,120,0.35)'; ctx.fillRect(x - 1, y - 1, 3, 3); }
     } else {
       ctx.fillStyle = lit > 0.6 ? 'rgba(255,251,224,0.9)' : 'rgba(255,240,190,0.5)';
       ctx.fillRect(x, y, 1, 1);
@@ -1412,10 +1820,899 @@ function drawEndCard(ctx, t) {
   drawText(ctx, hint, button.x + ((button.w - measureText(hint)) >> 1), button.y - rise + 6, UI.text);
 }
 
+// --- The finale --------------------------------------------------------------------------
+const STILL = { x: 0, y: 0 };
+const pick = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v)))];
+
+/** A filled polygon with a one-pixel ink edge. `color` may be a function of (x, y). */
+function inkShape(ctx, points, color, ink = UI.outline) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [x0, x1, y0, y1] = [Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...ys) - 1, Math.max(...ys) + 1];
+  const inside = (x, y) => {
+    let hit = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [ax, ay] = points[i];
+      const [bx, by] = points[j];
+      if (ay > y + 0.5 !== by > y + 0.5 && x + 0.5 < ((bx - ax) * (y + 0.5 - ay)) / (by - ay) + ax) hit = !hit;
+    }
+    return hit;
+  };
+  const b = brush(ctx);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (inside(x, y)) b(typeof color === 'string' ? color : color(x, y), x, y);
+      else if (ink && (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1))) b(ink, x, y);
+    }
+  }
+}
+
+/** Text at twice the size with its top left at (x, y). */
+function doubleText(ctx, text, x, y, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(2, 2);
+  drawText(ctx, text, 0, 0, color);
+  ctx.restore();
+}
+
+// Phase-lock. The dial lies in perspective under a pendulum forty feet long.
+const DIAL = { x: 192, y: 166, rx: 178, ry: 42 };
+const ORBIT = { x: 192, y: 140, rx: 106, ry: 25 };
+const RING = { x: 192, y: 66 };
+const SNAP_AT = 52; // ticks of trouble before the lock
+const SNAP_TICKS = 18;
+const RING_STEPS = 6;
+
+function paintCoreVault(ctx) {
+  const deep = ['#04060c', '#080d18', '#0d1626', '#132238', '#1a3048', '#20465c'];
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const b = brush(ctx);
+  for (let y = 0; y < VIEW_H; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const v = 5.4 * (1 - Math.hypot((x - RING.x) / 230, (y - RING.y) / 150));
+      b(pick(deep, v + dither(x, y)), x, y);
+    }
+  }
+  // Ribs of the vault, springing from the floor and closing over the gimbal.
+  for (const [rx, ry, wide] of [[188, 176, 7], [150, 146, 5], [116, 120, 4]]) {
+    for (let i = 0; i <= 900; i++) {
+      const a = Math.PI + (i / 900) * Math.PI;
+      const x = Math.round(DIAL.x + Math.cos(a) * rx);
+      const y = Math.round(DIAL.y - 8 + Math.sin(a) * ry);
+      b('#04060c', x - 1, y - 1, wide + 2, wide + 2);
+    }
+    for (let i = 0; i <= 900; i++) {
+      const a = Math.PI + (i / 900) * Math.PI;
+      const x = Math.round(DIAL.x + Math.cos(a) * rx);
+      const y = Math.round(DIAL.y - 8 + Math.sin(a) * ry);
+      b(Math.cos(a) < -0.25 ? '#2e3c54' : '#1e2a40', x, y, wide, wide);
+      if (i % 30 < 2) b(b2, x + 1, y + 1, 2, 2);
+      else if (wide > 4) b(i % 30 < 16 ? b1 : b0, x + (wide >> 1), y + (wide >> 1));
+    }
+  }
+  // The regulator's great wheels, half seen in the dark on either hand.
+  for (const [cx, cy, R, n] of [[26, 96, 44, 18], [358, 96, 44, 18], [66, 142, 22, 12], [318, 142, 22, 12]]) {
+    disc(ctx, cx, cy, R, R, (x, y) => {
+      const r = Math.hypot(x + 0.5, y + 0.5);
+      const a = Math.atan2(y + 0.5, x + 0.5) / (Math.PI * 2) + 1;
+      const rim = (a * n) % 1 < 0.5 ? R : R - 5;
+      if (r > rim - 0.5) return null;
+      if (r > rim - 1.6 || Math.abs(r - (R - 12)) < 0.8) return '#04060c';
+      const lit = cx < 192 ? x - y : -x - y;
+      if (r > R - 12) return lit > R * 0.7 ? b2 : lit > 0 ? b1 : b0;
+      if (r < R * 0.2) return lit > 0 ? b1 : b0;
+      return (a * 6) % 1 < 0.22 ? (lit > 0 ? b1 : b0) : null;
+    });
+  }
+  // The engraved ephemeris.
+  disc(ctx, DIAL.x, DIAL.y + 4, DIAL.rx + 3, DIAL.ry + 3, '#04060c');
+  disc(ctx, DIAL.x, DIAL.y, DIAL.rx, DIAL.ry, (x, y) => {
+    const u = (x + 0.5) / DIAL.rx;
+    const v = (y + 0.5) / DIAL.ry;
+    const d = Math.hypot(u, v);
+    const deg = ((Math.atan2(v, u) * 180) / Math.PI + 360) % 360;
+    const near = (step) => Math.abs(deg - Math.round(deg / step) * step) * d;
+    const lit = -u - v > 0;
+    if (d > 0.965) return lit ? b3 : b2;
+    if (d > 0.95) return '#04060c';
+    if (d > 0.84) return near(30) < 1.1 ? RAMPS.lunar[3] : near(10) < 0.7 ? RAMPS.lunar[2] : near(5) < 0.5 && d > 0.9 ? b2 : '#121d30';
+    if (d > 0.825) return lit ? b2 : b1;
+    if (d > 0.6) {
+      const k = Math.round(deg / 45) % 8;
+      const [mx, my] = [Math.cos((k * Math.PI) / 4) * 0.71, Math.sin((k * Math.PI) / 4) * 0.71];
+      const m = Math.hypot(u - mx, v - my);
+      if (m < 0.075) return m > 0.06 ? b3 : u - mx < (k - 4) * 0.028 ? RAMPS.lunar[3] : RAMPS.lunar[0];
+      return near(15) < 0.5 ? b0 : dither(x + 256, y + 64) > 0.8 ? '#1a2740' : '#0f1828';
+    }
+    if (d > 0.585) return lit ? b2 : b1;
+    const turn = (deg / 45) % 1;
+    const side = Math.min(turn, 1 - turn) * 45;
+    const long = Math.round(deg / 45) % 2 === 0;
+    const reach = long ? 0.57 : 0.4;
+    if (d < reach && side < (long ? 17 : 12) * (1 - d / reach) + 0.6) return turn > 0.5 ? b3 : b1;
+    return '#0d1626';
+  });
+  // Gimbal.
+  b('#04060c', 160, 0, 64, 9);
+  b('#2e3c54', 162, 0, 60, 7);
+  b(b3, 162, 6, 60, 1);
+  disc(ctx, 192, 8, 13, 9, '#04060c');
+  disc(ctx, 192, 8, 12, 8, (x, y) => (-x - y > 4 ? b3 : -x - y > -7 ? b2 : b1));
+  disc(ctx, 192, 9, 5, 4, RAMPS.lunar[2]);
+}
+
+/** The bob, `r` px across the beam: brass in lamplight, or silver in moonlight. */
+function paintOrb(ctx, r, silver) {
+  const c = r + 2;
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  disc(ctx, c, c, r + 1, r + 1, '#04060c');
+  disc(ctx, c, c, r, r, (x, y) => {
+    const u = (x + 0.5) / r;
+    const v = (y + 0.5) / r;
+    const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+    const l = -u * 0.6 - v * 0.62 + z * 0.5 + (dither(x + 32, y + 32) - 0.5) * 0.16;
+    const rim = v > 0.3 && z < 0.42;
+    if (Math.abs(v - 0.02 - (1 - z) * 0.16) < 0.06) return silver ? '#2f5068' : b0;
+    if (silver) return rim ? RAMPS.lunar[2] : l > 0.98 ? '#ffffff' : l > 0.5 ? '#e4f6ff' : l > 0.12 ? '#a9cfe0' : l > -0.25 ? '#6391ac' : '#365a74';
+    return rim ? '#d94130' : l > 1 ? '#fffbe8' : l > 0.55 ? b3 : l > 0.1 ? b2 : l > -0.3 ? b1 : b0;
+  });
+}
+
+/** Three beams in one ring: a full hairline circle, and a crescent of light lying in it. */
+function paintCrescentRing(ctx, step) {
+  const c = 60;
+  const R = Math.round(18 + (step / (RING_STEPS - 1)) * 28);
+  const bite = Math.round(R * 0.22);
+  disc(ctx, c, c, R + 10, R + 10, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    const cut = Math.hypot(x + 0.5 - bite, y + 0.5 + bite * 0.8);
+    const moon = r < R && cut > R - bite * 0.55;
+    if (moon) return cut > R + bite * 0.5 ? '#ffffff' : cut > R ? '#e4fbff' : '#a8f0f8';
+    if (Math.abs(r - R) < 1) return '#c4fbff';
+    const halo = r > R ? 1 - (r - R) / 10 : 1 - (R - r) / 7;
+    return halo > dither(x + 64, y + 64) + 0.15 ? (halo > 0.6 ? 'rgba(78,216,230,0.6)' : 'rgba(29,122,145,0.5)') : null;
+  });
+}
+
+const orbitPoint = (a) => [ORBIT.x + Math.cos(a) * ORBIT.rx, ORBIT.y + Math.sin(a) * ORBIT.ry];
+
+function bobAt(t) {
+  const wild = [ORBIT.x + Math.sin(t / 8.5) * 62 + Math.sin(t / 2.9) * 8, ORBIT.y - 2 + Math.cos(t / 6.1) * 9 + Math.sin(t / 2.2) * 4];
+  if (t < SNAP_AT) return wild;
+  const on = orbitPoint(-0.4 + (t - SNAP_AT) / 21);
+  const k = clamp((t - SNAP_AT) / SNAP_TICKS, 0, 1);
+  const ease = 1 - (1 - k) ** 3;
+  return [wild[0] + (on[0] - wild[0]) * ease, wild[1] + (on[1] - wild[1]) * ease];
+}
+
+function drawPhaselock(ctx, t) {
+  ctx.drawImage(plate('core vault', VIEW_W, VIEW_H, paintCoreVault), 0, 0);
+  const locked = clamp((t - SNAP_AT) / SNAP_TICKS, 0, 1);
+  const calm = locked === 1;
+  const [bx, by] = bobAt(t).map(Math.round);
+  const b = brush(ctx);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // Beams: astray and amber, then cyan and true.
+  const astray = [[84, 150], [206, 176], [292, 138]];
+  const step = Math.round(locked * 3) / 3;
+  [[14, 0], [192, 0], [370, 0]].forEach(([x, y], i) => {
+    const to = astray[i].map((v, k) => Math.round(v + ([RING.x, RING.y][k] - v) * step));
+    const shaky = calm ? 0.9 + Math.sin(t / 15) * 0.06 : 0.45 + 0.3 * hash(Math.floor(t / 3), i, 91);
+    if (locked < 1) drawRay(ctx, STILL, AMBER, x, y, ...to, shaky * (1 - locked * 0.7), 8);
+    if (locked > 0) drawRay(ctx, STILL, MOON, x, y, ...to, shaky * locked, 8);
+  });
+  if (!calm) {
+    drawGlow(ctx, STILL, [255, 110, 40], bx, by, 70, 50, 0.5 + 0.3 * hash(Math.floor(t / 4), 5));
+    drawGlow(ctx, STILL, [255, 90, 40], DIAL.x, DIAL.y, 178, 42, (0.35 + 0.2 * Math.sin(t / 4)) * (1 - locked));
+  }
+  if (locked > 0) {
+    drawGlow(ctx, STILL, MOON, RING.x, RING.y, 110, 74, 0.75 * locked + Math.sin(t / 17) * 0.05);
+    drawGlow(ctx, STILL, MOON, DIAL.x, DIAL.y, 178, 42, 0.6 * locked);
+  }
+  ctx.restore();
+
+  // Its path: a scrawl of sparks before the lock, one silver ellipse after it.
+  if (locked > 0.4) {
+    ctx.save();
+    ctx.globalAlpha = locked;
+    ctx.drawImage(plate('orbit', VIEW_W, 72, (c) => {
+      for (const [w, color] of [[6, 'rgba(29,122,145,0.35)'], [3, 'rgba(78,216,230,0.75)'], [1, '#c4fbff']]) {
+        const o = brush(c);
+        const seen = new Set();
+        for (let i = 0; i < 1400; i++) {
+          const [x, y] = orbitPoint((i / 1400) * Math.PI * 2).map(Math.round);
+          if (seen.has(y * 1000 + x)) continue;
+          seen.add(y * 1000 + x);
+          o(color, x - (w >> 1), y - ORBIT.y + 36 - (w >> 2), w, Math.max(1, w >> 1));
+        }
+      }
+    }), 0, ORBIT.y - 36 + 17);
+    ctx.restore();
+  }
+  ctx.save();
+  for (let i = 26; i > 0; i--) {
+    if (t - i < 0) continue;
+    const [x, y] = bobAt(t - i).map(Math.round);
+    const k = 1 - i / 27;
+    ctx.globalAlpha = k * 0.9;
+    const silver = t - i > SNAP_AT + 6;
+    const w = 1 + Math.round(k * 7);
+    b(silver ? (k > 0.7 ? '#ffffff' : '#7fe6ee') : (i % 3 ? '#f29f38' : '#d94130'), x - (w >> 1), y + 16 + (silver ? 0 : Math.round((hash(t - i, 3) - 0.5) * 5)), w, silver ? 2 : 1 + (i % 2));
+  }
+  ctx.restore();
+
+  // The ring opens as the beams come together.
+  if (locked > 0.3) {
+    const grow = Math.min(RING_STEPS - 1, Math.floor((t - SNAP_AT - 5) / 4));
+    if (grow >= 0) {
+      ctx.drawImage(plate(`ring${grow}`, 120, 120, (c) => paintCrescentRing(c, grow)), RING.x - 60, RING.y - 60);
+      const R = Math.round(18 + (grow / (RING_STEPS - 1)) * 28);
+      if (calm) for (const at of [0, Math.PI]) drawSparkle(ctx, Math.round(RING.x + Math.cos(t / 24 + at) * R), Math.round(RING.y + Math.sin(t / 24 + at) * R), 2 + (Math.floor(t / 5) % 3));
+    }
+  }
+
+  // Forty feet of brass rod, then what hangs on it.
+  const top = 12;
+  const long = by - 12 - top;
+  const links = Math.max(24, Math.abs(bx - 192));
+  const rod = [[UI.outline, 2, 5], [calm ? '#a9cfe0' : RAMPS.brass[2], 1, 3], [calm ? '#ffffff' : RAMPS.brass[3], 1, 1]];
+  for (const [color, left, wide] of rod) {
+    for (let i = 0; i < links; i++) {
+      const y0 = top + Math.floor((long * i) / links);
+      const y1 = top + Math.floor((long * (i + 1)) / links);
+      b(color, 192 + ((bx - 192) * (i + 0.5)) / links - left, y0, wide, y1 - y0 + 1);
+    }
+  }
+  const r = calm ? 16 + Math.round(((by - ORBIT.y) / ORBIT.ry) * 2) : 16;
+  const silver = locked > 0.5;
+  b('rgba(2,4,10,0.55)', bx - 13, by + 22, 26, 3);
+  ctx.drawImage(plate(`orb${r}${silver}`, r * 2 + 4, r * 2 + 4, (c) => paintOrb(c, r, silver)), bx - r - 2, by - r - 2);
+  b('#04060c', bx - 2, by + r, 4, 6);
+  b(silver ? '#ffffff' : RAMPS.vermilion[2], bx - 1, by + r, 2, 5);
+
+  // Dust, shaken loose and then hanging quite still in the light.
+  for (let i = 0; i < 34; i++) {
+    const x = Math.floor(hash(i, 101) * VIEW_W + (calm ? Math.sin(t / 60 + i) * 3 : Math.sin(t / 5 + i) * 4));
+    const y = Math.floor((hash(i, 102) * 150 + t * (calm ? 0.06 : 0.5) * (0.4 + hash(i, 103))) % 150);
+    b(silver ? (i % 4 ? '#7fe6ee' : '#ffffff') : (i % 3 ? '#f29f38' : '#ffe082'), x, y);
+  }
+  const flash = 1 - Math.abs(t - SNAP_AT - 8) / 9;
+  if (flash > 0) { ctx.fillStyle = `rgba(214,250,255,${(flash * 0.8).toFixed(2)})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+}
+
+// Margo's bottle, home again. The dialogue box may cover everything below y = 130.
+const PAYOFF = { w: 304, h: 200, y: 7 };
+
+/** Bottle, tag and all, as paintBottleScene has them, but cold right through and none the worse. */
+function paintPayoff(ctx) {
+  const { w, h } = PAYOFF;
+  const b = brush(ctx);
+  const cx = 138;
+  const foot = 106;
+  const warm = ['#1b1434', '#2a1b40', '#472a4a', '#74433f', '#a86a3c', '#d9963e', '#f5c76b'];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = 6.2 * Math.max(0, 1 - Math.hypot((x - cx - 8) / 190, (y - 58) / 118)) ** 1.25;
+      b(pick(warm, v + dither(x, y) * 0.9), x, y);
+    }
+  }
+  // The old limestone of the yard behind, only just caught by the light.
+  for (let r = 0; r < 6; r++) {
+    for (let x = (r & 1) * -26; x < w; x += 52) {
+      b('rgba(27,20,52,0.45)', x, r * 18, 52, 1);
+      b('rgba(27,20,52,0.45)', x, r * 18, 1, 18);
+      b('rgba(255,224,150,0.13)', x + 2, r * 18 + 1, 46, 1);
+    }
+  }
+  // Rosemary and fig lean in from both sides.
+  const night = PALETTES.saved;
+  const lamplit = { ...night, leaf: ['#1f3a34', '#35583c', '#6f8a48', '#d2c46a'], ink: '#140f28' };
+  for (const [x, y, fw, fh, seed] of [[-10, 52, 40, 34, 1], [-8, 78, 52, 34, 2], [268, 44, 44, 38, 3], [252, 76, 60, 36, 4], [-12, -8, 46, 26, 5], [262, -10, 52, 30, 6]]) foliage(ctx, x, y, fw, fh, lamplit, seed + 60);
+
+  // Patio flags, and Dispatch Hatch #0 standing up through them.
+  for (let y = 110; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = 1 - Math.hypot((x - cx) / 210, (y - 104) / 100) + (dither(x, y) - 0.5) * 0.2;
+    b(v > 0.72 ? '#b9905e' : v > 0.5 ? '#8a6a58' : v > 0.28 ? '#5a4a62' : '#37305a', x, y);
+  }
+  for (const y of [128, 154, 184]) b('#241c40', 0, y, w, 2);
+  for (const [y, off] of [[110, 20], [130, 52], [156, 8], [186, 40]]) for (let x = off; x < w; x += 74) b('#241c40', x, y, 2, y === 156 ? 28 : y === 186 ? 14 : 24);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  disc(ctx, cx, 146, 116, 20, 'rgba(20,14,40,0.6)');
+  for (let x = -106; x < 106; x++) {
+    const sag = Math.round(17 * Math.sqrt(1 - ((x + 0.5) / 106.5) ** 2));
+    const t = (x + 0.5) / 106;
+    for (let y = 112; y < 132 + sag; y++) b(pick([b1, b2, b3, b2, b2, b1, b0], (t + 1) * 3.2 + dither(x + 128, y) * 0.9), cx + x, y);
+    b(UI.outline, cx + x, 132 + sag, 1, 2);
+    b(b0, cx + x, 119 + sag, 1, 1);
+    b(b3, cx + x, 120 + sag, 1, 1);
+    if ((x + 106) % 14 === 6) { b(b0, cx + x, 125 + sag, 1, 3); b('#fff0c0', cx + x - 1, 125 + sag, 2, 2); }
+  }
+  disc(ctx, cx, 112, 108, 18, UI.outline);
+  disc(ctx, cx, 112, 106, 17, b3);
+  disc(ctx, cx, 112, 100, 15, b1);
+  disc(ctx, cx, 112, 98, 14, (x, y) => (-x * 0.3 - y * 2 > 6 + dither(x + 128, y + 128) * 12 ? b3 : x > 40 + dither(x + 128, y + 128) * 30 ? b1 : b2));
+  for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; b(b0, cx + Math.cos(a) * 91, 112 + Math.sin(a) * 12, 2, 1); }
+  drawText(ctx, 'No. 0', cx + 60, 119, b0);
+
+  // The note, tucked under the base with its corner lifted.
+  inkShape(ctx, [[54, 103], [226, 100], [230, 126], [60, 129]], (x, y) => (y > 126 - (x - 60) * 0.06 ? '#e2cda2' : x < 64 ? '#fffdf2' : '#fdf4dc'));
+  drawText(ctx, 'P.S. If the floor swallows it...', 66, 108, '#7e2f1e');
+  drawText(ctx, 'Love, M.', 170, 117, '#a84228');
+  for (const [x, n] of [[68, 26], [97, 34], [134, 24]]) b('#927457', x, 121, n, 1);
+  for (const [x, y] of [[50, 100], [216, 97]]) { b('rgba(196,240,235,0.65)', x, y, 16, 6); b('rgba(255,255,255,0.6)', x, y, 16, 1); }
+  disc(ctx, cx + 4, foot + 1, 42, 4, 'rgba(40,24,30,0.55)');
+  disc(ctx, cx - 4, foot + 1, 30, 2, 'rgba(111,214,138,0.5)');
+
+  // Glass.
+  const tall = 100;
+  const top = foot - tall;
+  const half = (y) => {
+    if (y < 5) return 10;
+    if (y < 9) return 11;
+    if (y < 26) return 8;
+    if (y < 46) return 8 + Math.round(26 * Math.sin(((y - 26) / 20) * (Math.PI / 2)) ** 1.5);
+    if (y > 95) return 34 - Math.round(((y - 95) / 4) ** 2 * 3);
+    return 34;
+  };
+  b(UI.outline, cx - 10, top - 1, 20);
+  for (let y = 0; y < tall; y++) b(UI.outline, cx - half(y) - 1, top + y, half(y) * 2 + 2);
+  for (let y = 0; y < tall - 1; y++) {
+    const r = half(y);
+    for (let x = -r; x < r; x++) {
+      const t = (x + 0.5) / r;
+      const d = (dither(x + 64, y) - 0.5) * 0.16;
+      let color;
+      if (y < 9) color = t < -0.45 ? '#e6a84c' : t < 0.35 + d ? '#d96b43' : t < 0.75 ? '#a84228' : '#7e2f1e';
+      else {
+        const v = Math.abs(t + 0.1) + d + (y > 84 ? 0.1 : 0);
+        color = v > 0.92 ? '#0b4a35' : v > 0.72 ? '#12734a' : v > 0.42 ? '#1fa566' : v > 0.2 ? '#3fcb80' : '#7df0a8';
+        // Lamplight comes through from behind.
+        if (t > 0.45 && t < 0.8 && y > 46) color = v > 0.8 ? '#4a8a3c' : '#8fc25a';
+        if (y === 34) color = '#d8ffe0';
+      }
+      b(color, cx + x, top + y);
+    }
+  }
+  b('#7e2f1e', cx - 10, top + 5, 20, 1);
+  b('#e4ffe8', cx - 6, top + 12, 2, 16);
+  for (let y = 46; y < 94; y++) b(y < 62 ? '#f2fff0' : '#b8f8c8', cx - 30, top + y, 3);
+  for (let y = 33; y < 44; y++) b('#e4ffe8', cx - half(y) + 4, top + y, 3);
+
+  // Label.
+  const [lx, ly] = [cx - 33, top + 49];
+  b(UI.outline, lx - 1, ly - 1, 68, 42);
+  b('#fdf4dc', lx, ly, 66, 40);
+  b('#f4e4c1', lx + 48, ly, 18, 40);
+  b('#dfc394', lx + 61, ly, 5, 40);
+  b('#fffdf2', lx, ly, 10, 40);
+  for (const y of [2, 37]) b('#a84228', lx + 2, ly + y, 62, 1);
+  for (const x of [2, 63]) b('#a84228', lx + x, ly + 2, 1, 36);
+  doubleText(ctx, '1974', cx - measureText('1974'), ly + 5, '#43302f');
+  drawText(ctx, 'MOONSHINE', cx - (measureText('MOONSHINE') >> 1), ly + 23, '#7e2f1e');
+  b('#a84228', lx + 10, ly + 33, 46, 1);
+  disc(ctx, cx, ly + 33, 3, 3, '#fdf4dc');
+  disc(ctx, cx, ly + 33, 2, 2, '#e6a84c');
+
+  // Four degrees, for a hundred and some feet of brine: rime on the shoulders, beads lower down.
+  for (let y = 27; y < tall - 2; y++) {
+    const r = half(y);
+    for (let x = -r; x < r; x++) {
+      const label = y > 47 && y < 90;
+      const edge = Math.min(x + r, r - x);
+      const rime = (y < 47 ? 0.62 - Math.abs(y - 38) / 24 : y > 89 ? (y - 86) / 14 : 0) + (edge < 5 && !label ? 0.25 : 0);
+      if (rime > hash(cx + x, y, 121) + 0.12) b(hash(x, y, 122) > 0.5 ? '#ffffff' : '#cdf5ee', cx + x, top + y);
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = [cx - 28 + Math.floor(hash(i, 123) * 54), top + 34 + Math.floor(hash(i, 124) * 11)];
+    b('#ffffff', x - 1, y, 3, 1);
+    b('#ffffff', x, y - 1, 1, 3);
+  }
+  for (const [x, y, n] of [[-26, 40, 5], [-20, 90, 4], [12, 90, 5], [-9, 91, 4], [27, 90, 6], [17, 38, 6]]) {
+    b('#0b4a35', cx + x + 1, top + y, 1, n);
+    b('#d8ffe0', cx + x, top + y, 1, n);
+    b('#ffffff', cx + x, top + y + n, 2, 2);
+  }
+
+  // The 1866 tag, on a loop of cord round the neck.
+  const cord = (x, y) => { b(UI.outline, x - 1, y - 1, 4, 4); };
+  const line = Array.from({ length: 34 }, (_, i) => [cx + 5 + i, top + 21 + Math.round(Math.sin((i / 34) * Math.PI * 0.8) * 7) - (i >> 4)]);
+  b(UI.outline, cx - 10, top + 17, 20, 5);
+  b('#c8965c', cx - 9, top + 18, 18, 3);
+  b('#f0cc98', cx - 9, top + 18, 18, 1);
+  for (const [x, y] of line) cord(x, y);
+  for (const [i, [x, y]] of line.entries()) b(i % 3 ? '#c8965c' : '#f0cc98', x, y, 2, 2);
+  const [tx, ty] = [cx + 36, top + 14];
+  inkShape(ctx, [[tx + 7, ty], [tx + 62, ty], [tx + 66, ty + 4], [tx + 66, ty + 34], [tx + 62, ty + 38], [tx + 7, ty + 38], [tx, ty + 29], [tx, ty + 9]],
+    (x, y) => { const v = (x - tx) * 0.5 + (y - ty) + dither(x, y) * 10; return v < 18 ? '#fff0c0' : v < 42 ? b3 : v < 60 ? '#d6ab54' : b2; });
+  b(b1, tx + 9, ty + 3, 52, 1);
+  b(b1, tx + 9, ty + 34, 52, 1);
+  disc(ctx, tx + 6, ty + 19, 4, 4, UI.outline);
+  disc(ctx, tx + 6, ty + 19, 2, 2, '#74433f');
+  doubleText(ctx, '1866', tx + 14, ty + 6, '#4d3518');
+  drawText(ctx, 'MERIDIAN', tx + 38 - (measureText('MERIDIAN') >> 1), ty + 24, '#4d3518');
+}
+
+function drawPayoff(ctx, t) {
+  dim(ctx, Math.min(0.78, t / 14));
+  const { w, h, y: top } = PAYOFF;
+  const art = plate('payoff', w, h, paintPayoff);
+  const open = Math.min(h, 10 + Math.round((1 - (1 - Math.min(1, t / 16)) ** 3) * (h - 10)));
+  const x = (VIEW_W - w) >> 1;
+  const y = top + ((h - open) >> 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, open);
+  ctx.clip();
+  ctx.drawImage(art, x, top);
+  // The cold rolls off the hatch and never quite reaches the lamplight.
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 7; i++) {
+    const age = (t * 0.4 + i * 21) % 147;
+    const k = age / 147;
+    const side = i % 2 ? 1 : -1;
+    drawGlow(ctx, STILL, [150, 210, 225], x + 138 + side * Math.round(48 + k * 74), top + 118 + Math.round(Math.sin(k * 5 + i) * 5 - k * 12), 38, 15, 0.5 * Math.sin(k * Math.PI));
+  }
+  drawGlow(ctx, STILL, LAMPLIGHT, x + 146, top + 50, 104, 74, 0.22 + Math.sin(t / 23) * 0.05);
+  ctx.restore();
+  closeUpFrame(ctx, x, y, w, open);
+  if (open < h) return;
+  // A gleam crosses the brass, then the frost answers.
+  for (const [dx, dy, at] of [[178, 22, 0], [234, 48, 16], [107, 66, 30], [130, 14, 44], [161, 44, 58], [114, 96, 72]]) {
+    const k = (t - 16 - at + 960) % 96;
+    if (t >= 16 + at && k < 18) drawSparkle(ctx, x + dx, top + dy, k < 5 || k > 12 ? 2 : 5);
+  }
+}
+
+// Home. Everything west of the parapet, about an hour after the bay came back.
+const NIGHT_SKY = ['#0c1230', '#121a40', '#1a2654', '#26376c', '#365088', '#4d6da4', '#7290c0'];
+const FULL_MOON = { x: 146, y: 34, r: 21 };
+const SEA_LINE = 82;
+
+function paintNightSky(ctx, moon, horizon) {
+  const b = brush(ctx);
+  for (let y = 0; y < horizon; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const halo = Math.max(0, 1 - Math.hypot(x - moon.x, y - moon.y) / (moon.r * 3.6)) * 3.4;
+      b(pick(NIGHT_SKY, (y / horizon) ** 1.5 * 4.4 + halo + dither(x, y)), x, y);
+    }
+  }
+}
+
+function paintFullMoon(ctx, { x, y, r }) {
+  disc(ctx, x, y, r, r, (dx, dy) => {
+    const seas = [[-7, -6, 6], [4, -9, 4], [6, 3, 7], [-5, 7, 5], [12, -3, 3]].some(([sx, sy, sr]) => Math.hypot(dx - (sx * r) / 21, dy - (sy * r) / 21) < (sr * r) / 21);
+    const v = (dx + dy) / (r * 2) + dither(dx + 32, dy + 32) * 0.3;
+    return seas ? (v > 0.35 ? '#b4c8e2' : '#cddcf0') : v > 0.62 ? '#d6e4f6' : v > -0.1 ? '#eef6ff' : '#ffffff';
+  });
+}
+
+/** One sleeping house, moonlit from the west. Returns its lit window, if anybody is up. */
+function nightHouse(ctx, x, base, w, h, seed) {
+  const b = brush(ctx);
+  const top = base - h;
+  const [wall, shade] = [['#8fa4c6', '#5d6c94'], ['#a59ac0', '#6f658f'], ['#7f95b8', '#50638f'], ['#b3a8b8', '#7a6f8c']][Math.floor(hash(seed, 131) * 4)];
+  const [roof, dark] = [['#70497a', '#4a305e'], ['#40597e', '#273c60'], ['#86536e', '#553550']][Math.floor(hash(seed, 132) * 3)];
+  b('#0e1228', x - 1, top - 1, w + 2, h + 1);
+  b(wall, x, top, w, h);
+  b(shade, x + w - 4, top, 4, h);
+  b('#d6e4f6', x, top, 1, h);
+  const rise = 4 + Math.floor(hash(seed, 133) * 3);
+  for (let i = 0; i < rise; i++) {
+    const inset = i * 2 - 1;
+    if (w - inset * 2 < 2) break;
+    b('#0e1228', x + inset - 1, top - 1 - i, w - inset * 2 + 2, 1);
+    b(i === 0 ? dark : roof, x + inset, top - 1 - i, w - inset * 2, 1);
+    b('#c4a8cc', x + inset, top - 1 - i, 2, 1);
+  }
+  const lit = [];
+  for (let wx = x + 3; wx + 3 < x + w - 3; wx += 6) {
+    for (let wy = top + 4; wy + 5 < base; wy += 9) {
+      const up = hash(seed, wx, wy) < 0.55;
+      b('#0e1228', wx - 1, wy - 1, 5, 6);
+      b(up ? '#ffc861' : '#33406e', wx, wy, 3, 4);
+      if (up) { b('#fff0c0', wx, wy, 2, 2); lit.push([wx + 1, wy + 2]); }
+    }
+  }
+  return lit;
+}
+
+/** Cheryl, large: in profile at the parapet, glass up, weight on one hip. */
+function paintToastingCheryl(ctx) {
+  const b = brush(ctx);
+  const [t0, t1, t2, t3, t4] = ['#10263a', '#1a4058', '#286f82', '#4ea8a8', '#b4e6e4'];
+  const [s0, s1, s2, s3] = ['#9a5a45', '#d08f6c', '#f0bd92', '#ffe4c8'];
+  const moonward = (x, edge, wide) => clamp((edge + wide - x) / wide, 0, 1);
+  // Legs, one easy knee.
+  inkShape(ctx, [[251, 146], [285, 146], [286, 176], [282, 203], [271, 203], [269, 172], [264, 203], [253, 203], [251, 174]],
+    (x, y) => (x < 256 + (y > 172 ? 0 : 2) ? '#8478a0' : (x > 268 && x < 275) || x > 281 ? '#3a3450' : '#575070'));
+  for (const x of [249, 268]) {
+    inkShape(ctx, [[x, 206], [x + 4, 202], [x + 15, 202], [x + 16, 209], [x - 1, 209]], (_, y) => (y < 204 ? '#ffd98a' : '#c08a40'));
+  }
+  // Jacket.
+  inkShape(ctx, [[256, 89], [274, 87], [284, 94], [288, 112], [287, 134], [290, 154], [270, 159], [249, 156], [247, 136], [248, 112], [249, 98]], (x, y) => {
+    const m = moonward(x, 247, 12);
+    if (m > 0.75) return t4;
+    if (m > 0.3) return t3;
+    if (x > 280 - (y > 130 ? 0 : 3)) return t0;
+    return Math.sin(x * 0.45 + y * 0.09) > 0.86 ? t1 : x > 272 ? t1 : t2;
+  });
+  b(t1, 258, 118, 1, 36);
+  b(t3, 257, 122, 1, 30);
+  // Cream blouse at the throat, strap over it, satchel on the hip.
+  inkShape(ctx, [[251, 92], [261, 86], [264, 92], [253, 106]], (x, y) => (x + y > 356 ? '#c9b8a8' : '#fff6e0'));
+  for (let i = 0; i < 46; i++) {
+    const [x, y] = [257 + Math.round(i * 0.56), 91 + i];
+    b(UI.outline, x - 1, y, 5, 1);
+    b('#a86a44', x, y, 3, 1);
+    b('#e0a878', x, y, 1, 1);
+  }
+  inkShape(ctx, [[277, 134], [296, 136], [297, 156], [279, 158]], (x, y) => (y < 146 - (x - 277) * 0.1 ? (y < 138 ? '#e0a878' : '#b07448') : '#7a4a34'));
+  b('#f5c76b', 286, 144, 3, 4);
+  // Neck and head.
+  inkShape(ctx, [[256, 78], [268, 76], [270, 89], [258, 92]], (x) => (x > 264 ? s0 : s1));
+  inkShape(ctx, [[252, 47], [262, 44], [271, 50], [273, 64], [270, 76], [261, 83], [253, 83], [249, 79], [250, 76], [247, 74], [248, 71], [244, 68], [248, 61], [248, 53]], (x, y) => {
+    if (x < 252) return s3;
+    if (x < 260 && y < 81) return s2;
+    return y > 80 || (y > 74 && x > 264) ? s0 : s1;
+  });
+  // A small private smile, a brow, and an eye on the Moon.
+  b('#8e3f3a', 249, 75, 5, 1);
+  b('#8e3f3a', 254, 74, 1, 1);
+  b(s0, 255, 73, 1, 1);
+  b(UI.outline, 250, 61, 4, 1);
+  b(UI.outline, 251, 62, 2, 3);
+  b('#ffffff', 250, 62, 1, 2);
+  b('#5e3a30', 249, 57, 5, 1);
+  b('#5e3a30', 253, 58, 2, 1);
+  b('#f0a088', 253, 69, 3, 2);
+  // Hair: swept back into the bun, silver where the light finds it.
+  const strands = (x, y) => {
+    const lock = Math.floor(Math.atan2(y - 74, x - 246) * 13 + Math.sin(x * 0.2) * 0.7);
+    const n = hash(lock, 141);
+    const lit = x + y < 316;
+    if (n > 0.6) return lit ? '#f4f0ea' : '#b9b2bc';
+    return n < 0.2 ? '#4a2c2c' : lit ? '#a87a62' : '#6e4640';
+  };
+  inkShape(ctx, [[250, 52], [252, 44], [259, 39], [268, 38], [277, 43], [282, 52], [281, 64], [276, 73], [270, 76], [267, 70], [268, 62], [263, 55], [256, 52]], strands);
+  disc(ctx, 283, 41, 10, 9, UI.outline);
+  disc(ctx, 283, 41, 9, 8, (x, y) => { const n = hash(Math.floor(Math.atan2(y, x) * 5 + Math.hypot(x, y) * 0.5), 142); return n > 0.55 ? '#e4deda' : n > 0.25 ? '#a87a62' : '#5e3a30'; });
+  for (let i = 0; i < 22; i++) { b(UI.outline, 272 + i, 47 - (i >> 1), 2, 3); }
+  for (let i = 0; i < 22; i++) b(i > 17 ? '#fff0c0' : '#e8b04a', 272 + i, 48 - (i >> 1), 2, 1);
+  b(s1, 264, 63, 4, 6);
+  b(UI.outline, 268, 63, 1, 6);
+  b('#ffe082', 265, 70, 2, 2);
+  // The arm that matters, up and out toward the light.
+  inkShape(ctx, [[263, 94], [252, 90], [236, 86], [226, 70], [216, 74], [226, 97], [246, 107], [260, 108]], (x, y) => {
+    const under = y - (x < 236 ? 70 + (x - 216) * 1.05 : 88 + (x - 236) * 0.28);
+    return under < 4 ? t4 : under < 9 ? t3 : under < 15 ? t2 : t1;
+  });
+  inkShape(ctx, [[214, 72], [226, 67], [229, 72], [217, 78]], (x, y) => (y < 72 ? '#fff6e0' : '#d8c8b0'));
+  disc(ctx, 218, 65, 7, 6, UI.outline);
+  disc(ctx, 218, 65, 6, 5, (x, y) => (x + y < -3 ? s3 : x + y < 3 ? s2 : s1));
+}
+
+/** The glass itself, and a finger of Margo's '74 in it. */
+function paintToastGlass(ctx) {
+  const b = brush(ctx);
+  b(UI.outline, 0, 0, 15, 20);
+  b('#ffe9a8', 1, 0, 13, 19);
+  b('#3a4f7c', 2, 1, 11, 6);
+  b('#d6ecff', 1, 1, 1, 17);
+  b('#ff9a2e', 2, 7, 11, 11);
+  b('#ffb84a', 2, 7, 8, 10);
+  b('#ffe39a', 3, 8, 4, 8);
+  b('#fff6d0', 2, 7, 11, 1);
+  b('#ffffff', 4, 9, 1, 5);
+  b('#d6ecff', 8, 4, 4, 5); // one cube, from four degrees down
+  b('#ffffff', 8, 4, 3, 1);
+  b('#ffffff', 2, 18, 11, 1);
+}
+
+function paintToast(ctx) {
+  const b = brush(ctx);
+  paintNightSky(ctx, FULL_MOON, SEA_LINE);
+  // The bay, right back up to its wall.
+  for (let y = SEA_LINE; y < 134; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const v = ((y - SEA_LINE) / 52) * 3 + Math.sin(y * 1.7 + Math.sin(x / 19) * 2) * 0.35;
+      b(pick(['#4a6aa0', '#35528a', '#26406f', '#1a2d58', '#142248'], v + dither(x, y)), x, y);
+    }
+  }
+  b('#8fb4dc', 0, SEA_LINE, VIEW_W, 1);
+  // Headlands to north and south, and the breakwater's one patient lamp.
+  const land = (x) => 26 * Math.exp(-(((x + 6) / 52) ** 2)) + 33 * Math.exp(-(((x - 392) / 74) ** 2));
+  for (let x = 0; x < VIEW_W; x++) {
+    const n = Math.round(land(x) + Math.sin(x / 7) * 0.8);
+    if (n > 1) { b('#1c2850', x, SEA_LINE - n, 1, n + 2); b('#4a639c', x, SEA_LINE - n, 1, 1); }
+  }
+  for (let i = 0; i < 15; i++) {
+    const x = Math.floor(i < 7 ? hash(i, 151) * 58 : 326 + hash(i, 151) * 56);
+    const n = land(x);
+    if (n < 7) continue;
+    b('#ffd98a', x, Math.round(SEA_LINE - 2 - hash(i, 152) * (n - 5)), 2, 1);
+  }
+  b('#1c2850', 62, SEA_LINE - 1, 26, 3);
+  b('#1c2850', 85, SEA_LINE - 9, 4, 9);
+  b('#ffe39a', 86, SEA_LINE - 11, 2, 2);
+  // Skiffs, afloat and asleep.
+  for (const [x, y, s] of [[104, 97, 1], [196, 92, 0], [182, 104, 1]]) {
+    b('#0e1228', x, y, 12 + s * 3, 3);
+    b(s ? '#a8524a' : '#5a86a0', x + 1, y, 10 + s * 3, 1);
+    b('#0e1228', x + 5, y - 9, 1, 9);
+    b('#ffd98a', x + 5, y - 5);
+    b('rgba(14,18,40,0.5)', x + 1, y + 3, 11, 1);
+  }
+  // Calavero falling away below in terraces, every row nearer and larger.
+  const windows = [];
+  let seed = 1;
+  for (const [base, rise, w0] of [[112, 11, 13], [121, 13, 16], [135, 17, 20]]) {
+    for (let x = -6 - (seed % 7); x < VIEW_W; seed++) {
+      const w = w0 + Math.floor(hash(seed, 153) * 8);
+      // The town parts round the harbor, so that the Moon's road runs in to the quay.
+      const gap = base < 130 && x + w > 100 + (base - 112) * 1.6 && x < 214 - (base - 112);
+      if (!gap) windows.push(...nightHouse(ctx, x, base, w, rise + Math.floor(hash(seed, 154) * 6), seed));
+      x += w + 1;
+    }
+  }
+  // The west parapet of No. 4, moonlight along its coping.
+  b('#0e1228', 0, 121, VIEW_W, 2);
+  b('#d6e8fa', 0, 123, VIEW_W, 2);
+  b('#8fa9cc', 0, 125, VIEW_W, 5);
+  b('#50638f', 0, 130, VIEW_W, 2);
+  for (let x = 18; x < VIEW_W; x += 47) { b('#50638f', x, 124, 1, 7); b('#eef6ff', x + 1, 124, 1, 5); }
+  b('#0e1228', 0, 132, VIEW_W, 1);
+  for (let y = 133, row = 0; y < 180; y += 12, row++) {
+    for (let x = (row & 1) * -22; x < VIEW_W; x += 44) {
+      const n = hash(x, row, 155);
+      b(n > 0.6 ? '#61749e' : n > 0.25 ? '#566890' : '#4b5b84', x, y, 44, 12);
+      b('#7f95b8', x + 1, y, 42, 1);
+      b('#333f66', x, y + 11, 44, 1);
+      b('#333f66', x + 43, y, 1, 12);
+    }
+  }
+  b('rgba(14,18,40,0.4)', 0, 133, VIEW_W, 4);
+  // Flags underfoot, warm on the right where the kitchen light falls.
+  for (let y = 181; y < VIEW_H; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const lamp = 1.2 - Math.hypot((x - 372) / 210, (y - 210) / 60) + (dither(x, y) - 0.5) * 0.26;
+      b(lamp > 0.72 ? '#c79a5e' : lamp > 0.45 ? '#94748a' : lamp > 0.2 ? '#6b6a94' : '#4c5a86', x, y);
+    }
+  }
+  b('#1a2348', 0, 180, VIEW_W, 2);
+  for (const y of [192, 205]) b('#333f66', 0, y, VIEW_W, 1);
+  for (const [y, h, off] of [[182, 10, 12], [193, 12, 44], [206, 10, 22]]) for (let x = off; x < VIEW_W; x += 62) b('#333f66', x, y, 1, h);
+  disc(ctx, 272, 209, 34, 5, 'rgba(14,18,40,0.5)');
+
+  // Fig leaves over the corner, as they have been since page one.
+  const fig = { ...PALETTES.saved, leaf: ['#152a3a', '#27505a', '#4a7f78', '#9fd0c0'] };
+  for (const [x, y, w, h, n] of [[318, -10, 74, 30, 1], [344, 10, 48, 26, 2], [366, 30, 30, 22, 3], [296, -12, 40, 18, 4]]) foliage(ctx, x, y, w, h, fig, n + 80);
+
+  // The bottle, open at last, with its tag; the cat; and, inevitably, Umberto.
+  const g = (color, x, y, w, h) => b(color, 324 + x, 88 + y, w, h);
+  g(UI.outline, 5, 0, 9, 14); g(UI.outline, 1, 11, 17, 25);
+  g('#1fa566', 6, 1, 7, 12); g('#1fa566', 2, 13, 15, 22); g('#7df0a8', 3, 14, 3, 19); g('#e4ffe8', 6, 2, 2, 9); g('#12734a', 14, 14, 3, 21);
+  g('#fdf4dc', 2, 18, 15, 11); g('#a84228', 5, 21, 9, 1); g('#43302f', 7, 24, 5, 2);
+  g(UI.outline, 16, 9, 13, 9); g('#ffe082', 17, 10, 11, 7); g('#b88a3e', 19, 12, 7, 1); g('#b88a3e', 19, 14, 5, 1);
+  g(UI.outline, 12, 10, 5, 2);
+  g(UI.outline, 22, 30, 8, 6); g('#d2a068', 23, 31, 6, 4); // the cork
+  disc(ctx, 44, 117, 17, 7, UI.outline);
+  disc(ctx, 44, 117, 16, 6, (x, y) => (y < -2 ? '#f0c89a' : (x + 32) % 7 < 2 ? '#a8623c' : '#d08a50'));
+  disc(ctx, 30, 113, 7, 6, UI.outline);
+  disc(ctx, 30, 113, 6, 5, (x, y) => (y < -2 ? '#f0c89a' : '#d08a50'));
+  for (const x of [25, 32]) { b(UI.outline, x - 1, 105, 5, 4); b('#d08a50', x, 106, 3, 3); }
+  b(UI.outline, 26, 114, 3, 1); b(UI.outline, 32, 114, 3, 1); b('#f0a088', 29, 116, 2, 1);
+  for (let i = 0; i < 12; i++) b(i % 4 < 2 ? '#a8623c' : '#d08a50', 58 + i, 121 - Math.round(Math.sin(i / 4) * 2), 2, 3);
+  const u = (color, x, y, w, h) => b(color, 92 + x, 108 + y, w, h);
+  u(UI.outline, 1, 0, 7, 8); u(UI.outline, 3, 4, 15, 9); u(UI.outline, 15, 6, 6, 4);
+  u('#8a9ab2', 2, 1, 5, 6); u('#6aa88c', 3, 5, 5, 3); u('#a9b8cc', 4, 6, 12, 5); u('#6d7f9a', 9, 7, 9, 2); u('#e6a84c', -1, 3, 3, 1); u(UI.outline, 3, 2, 1, 1); u('#d96b43', 8, 13, 1, 2); u('#d96b43', 11, 13, 1, 2);
+
+  paintToastingCheryl(ctx);
+  // Only the windows that nothing on the parapet stands in front of.
+  return windows.filter(([x, y]) => y < 116 && !(x > 226 && x < 292) && x < 320 && !(y > 100 && x > 20 && x < 116));
+}
+
+let toastWindows = [];
+
+function drawToast(ctx, t) {
+  ctx.drawImage(plate('toast', VIEW_W, VIEW_H, (c) => { toastWindows = paintToast(c); }), 0, 0);
+  drawStars(ctx, t, 60, FULL_MOON, (x) => (x > 300 ? 0 : 56), (x, y) => x > 208 && x < 300 && y > 28);
+  const b = brush(ctx);
+  // The Moon's road, in from the horizon to the quay.
+  const beat = Math.floor(t / 13) % 4;
+  ctx.drawImage(plate(`road${beat}`, 150, 25, (c) => {
+    const o = brush(c);
+    for (let y = 1; y < 25; y += 2) {
+      const reach = 9 + y * 0.95;
+      for (let i = 0; i < 7; i++) {
+        const u = (hash(i, y, 161) * 2 - 1) * reach;
+        const near = 1 - Math.abs(u) / reach;
+        const phase = (Math.floor(hash(i, y, 162) * 4) + beat) % 4;
+        if (phase === 3 || near < 0.12) continue;
+        const n = 2 + Math.floor(near * [9, 6, 3][phase]);
+        o(near > 0.5 && phase === 0 ? '#ffffff' : near > 0.3 ? '#dcecff' : '#9dbde2', Math.round(75 + u) - (n >> 1), y, n, 1);
+      }
+    }
+  }), FULL_MOON.x - 75, SEA_LINE);
+  // Somebody turns in; somebody else gets up for a glass of water.
+  toastWindows.forEach(([x, y], i) => {
+    if (hash(i, Math.floor(t / 200 + hash(i, 171) * 7), 172) < 0.1) b('#33406e', x - 1, y - 2, 3, 4);
+  });
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, STILL, [150, 190, 240], FULL_MOON.x, FULL_MOON.y, 62, 52, 0.4 + Math.sin(t / 50) * 0.05);
+  drawGlow(ctx, STILL, LAMPLIGHT, 216, 50, 34, 30, 0.8 + Math.sin(t / 19) * 0.1);
+  drawGlow(ctx, STILL, LAMPLIGHT, 372, 206, 130, 50, 0.4);
+  ctx.restore();
+  ctx.drawImage(plate('toast moon', 44, 44, (c) => paintFullMoon(c, { x: 22, y: 22, r: FULL_MOON.r })), FULL_MOON.x - 22, FULL_MOON.y - 22);
+  ctx.drawImage(plate('toast glass', 15, 20, paintToastGlass), 209, 41);
+  // Her fingers, round it.
+  for (const [x, y] of [[211, 56], [212, 59]]) { b(UI.outline, x - 1, y - 1, 9, 4); b('#ffe4c8', x, y, 7, 2); }
+  const k = t % 84;
+  if (k > 24 && k < 44) drawSparkle(ctx, 222, 42, k < 29 || k > 38 ? 2 : 6);
+}
+
+/** Stars above `floor(x)`, each on its own clock, and never in front of what `behind` hides. */
+function drawStars(ctx, tick, count, moon, floor, behind = () => false) {
+  const b = brush(ctx);
+  for (let i = 0; i < count; i++) {
+    const x = Math.floor(hash(i, 181) * VIEW_W);
+    const y = Math.floor(hash(i, 182) * 100);
+    if (y > floor(x) || Math.hypot(x - moon.x, y - moon.y) < moon.r + 9 || behind(x, y)) continue;
+    const phase = (tick / 38 + hash(i, 183) * 8) % 8;
+    b(phase < 1 ? '#5a76a6' : i % 5 ? '#d6e8fa' : '#fff0c0', x, y);
+    if (phase > 7 && i % 3 === 0) { b('#8fb4dc', x - 1, y, 3, 1); b('#8fb4dc', x, y - 1, 1, 3); b('#ffffff', x, y); }
+  }
+}
+
+// --- Credits -----------------------------------------------------------------------------
+/** [style, text]. Printable ASCII only: the bitmap font has nothing else. */
+export const CREDITS = [
+  ['title', 'MOONSHINE'],
+  ['tag', 'A Coastal Mystery of Tides,'], ['tag', 'Brass, and Quiet Competence'],
+  ['moon', ''],
+  ['head', 'Starring'], ['star', 'CHERYL'], ['role', 'Quiet Competence'],
+  ['rule', ''],
+  ['head', 'The Cast of Calavero'],
+  ['name', 'Tommaso'], ['role', 'Bread, and Auras'],
+  ['name', 'Inspector Corrado Bellini'], ['role', 'Saw Nothing Whatsoever'],
+  ['name', 'Signora Vera'], ['role', 'Lemons and Lunar Declination'],
+  ['name', 'Aldo Ferretti'], ['role', 'Forty-Two Clocks, All Correct'],
+  ['name', 'Nina'], ['role', 'First Mate'],
+  ['name', 'Dr. Helena Vane'], ['role', 'Who Left the Door Unlocked'],
+  ['name', 'Great-Aunt Margo'], ['role', 'Cellar, Correspondence, Foresight'],
+  ['rule', ''],
+  ['head', 'The 12 Oblivious Citizens'],
+  ['line', 'The Sunburnt Tourist'], ['line', 'The Argumentative Olive-Seller'], ['line', 'The Stiff-Necked Postman'],
+  ['line', 'The Pigeon-Hatted Widow'], ['line', 'The Gossiping Laundry-Auntie'], ['line', 'The Suspicious Dog-Walker'],
+  ['line', 'The Magnetic Barber'], ['line', 'The Overheated Cafe Waiter'], ['line', 'The Sweaty Tile-Polisher'],
+  ['line', 'The Damp Fisherman'], ['line', 'The Sleeping Ferryman'], ['line', 'The Nervous Tavern-Keeper'],
+  ['rule', ''],
+  ['head', 'Special Thanks'],
+  ['name', 'The 1866 Meridian'], ['name', 'Tidal Commission'], ['role', 'For Building It Properly'],
+  ['name', 'Umberto the Pigeon'], ['role', 'As Himself'],
+  ['moon', ''],
+  ['end', 'Thank you for playing.'],
+];
+const CREDIT_STEP = { title: 24, tag: 11, moon: 34, head: 17, star: 20, role: 17, name: 11, line: 12, rule: 24, end: 14 };
+const CREDITS_H = CREDITS.reduce((y, [style]) => y + CREDIT_STEP[style], 0);
+const CREDITS_W = 232;
+const CREDITS_VIEW = { top: 10, h: 176 };
+const CREDITS_HOLD = 110; // the title rests before it starts to climb
+const BAY_MOON = { x: 342, y: 34, r: 15 };
+
+/** The whole roll, lettered once. */
+function paintCredits(ctx) {
+  const mid = CREDITS_W >> 1;
+  const b = brush(ctx);
+  const text = (s, y, color, spacing = 1) => {
+    const x = mid - (measureText(s, spacing) >> 1);
+    drawText(ctx, s, x + 1, y + 1, UI.outline, spacing);
+    drawText(ctx, s, x, y, color, spacing);
+  };
+  const double = (s, y, color) => {
+    const x = mid - measureText(s);
+    doubleText(ctx, s, x + 1, y + 2, UI.outline);
+    doubleText(ctx, s, x, y, color);
+  };
+  let y = 0;
+  for (const [style, s] of CREDITS) {
+    if (style === 'title') { double(s, y + 1, '#fff0c0'); b('#e8b04a', mid - 78, y + 18, 156, 1); }
+    else if (style === 'star') double(s, y, '#fff6e0');
+    else if (style === 'end') text(s, y, '#fff0c0', 2);
+    else if (style === 'tag') text(s, y, '#d6c8ea');
+    else if (style === 'head') {
+      text(s, y, UI.accent, 2);
+      const w = (measureText(s, 2) >> 1) + 8;
+      for (const side of [-1, 1]) { b(UI.brass, side < 0 ? mid - w - 18 : mid + w, y + 3, 18, 1); b(UI.brassLight, side < 0 ? mid - w - 2 : mid + w, y + 2, 2, 3); }
+    } else if (style === 'role') text(s, y, '#a9a0d0');
+    else if (style === 'rule') {
+      b(UI.brassDark, mid - 44, y + 8, 88, 1);
+      disc(ctx, mid, y + 8, 3, 3, UI.brassLight);
+      for (const side of [-1, 1]) b(UI.brassLight, mid + side * 44 - 1, y + 7, 3, 3);
+    } else if (style === 'moon') {
+      disc(ctx, mid, y + 13, 9, 9, (dx, dy) => (Math.hypot(dx - 3.5, dy + 2.5) < 8 ? null : '#eef6ff'));
+      for (const side of [-1, 1]) { b(UI.brass, side < 0 ? mid - 62 : mid + 16, y + 13, 46, 1); b(UI.brassLight, side < 0 ? mid - 20 : mid + 16, y + 12, 3, 3); }
+    } else text(s, y, UI.text);
+    y += CREDIT_STEP[style];
+  }
+}
+
+/** The bay by starlight, with an indigo-and-brass page laid over it. */
+function paintCreditsBay(ctx) {
+  const b = brush(ctx);
+  const horizon = 150;
+  paintNightSky(ctx, BAY_MOON, horizon);
+  paintFullMoon(ctx, BAY_MOON);
+  for (let y = horizon; y < VIEW_H; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const v = ((y - horizon) / 66) * 3.6 + Math.sin(y * 1.6 + Math.sin(x / 17) * 2) * 0.35;
+      b(pick(['#3f5f92', '#2c477c', '#203561', '#17264c', '#121c3c'], v + dither(x, y)), x, y);
+    }
+  }
+  b('#8fb4dc', 0, horizon, VIEW_W, 1);
+  for (let y = horizon + 2; y < VIEW_H; y += 2) {
+    const n = 5 + Math.floor((y - horizon) / 5 + hash(y, 191) * 6);
+    b('#d6e8fa', BAY_MOON.x - (n >> 1) + Math.round(Math.sin(y) * 3), y, n, 1);
+  }
+  // Calavero on its hill to the west, a handful of lamps still lit.
+  let seed = 300;
+  for (const [base, w0] of [[154, 11], [168, 13], [184, 15], [204, 18]]) {
+    for (let x = -4; x < 84 - (base - 154) * 0.2;) {
+      const w = w0 + Math.floor(hash(seed, 192) * 6);
+      nightHouse(ctx, x, base, w, 12 + Math.floor(hash(seed, 193) * 7), seed++);
+      x += w + 1;
+    }
+  }
+  // The page.
+  const x0 = (VIEW_W - CREDITS_W) >> 1;
+  for (let y = 0; y < VIEW_H; y++) for (let x = x0; x < x0 + CREDITS_W; x++) b(y / VIEW_H < 0.25 + dither(x, y) * 0.5 ? '#241c4c' : '#191338', x, y);
+  for (const [d, color] of [[-4, UI.outline], [-3, UI.brassDark], [-2, UI.brassLight], [-1, UI.brass], [0, UI.outline], [4, UI.panelLight]]) {
+    b(color, x0 + d, 0, 1, VIEW_H);
+    b(color, x0 + CREDITS_W - 1 - d, 0, 1, VIEW_H);
+  }
+}
+
+function drawCredits(ctx, t) {
+  ctx.drawImage(plate('credits bay', VIEW_W, VIEW_H, paintCreditsBay), 0, 0);
+  const x0 = (VIEW_W - CREDITS_W) >> 1;
+  drawStars(ctx, t, 90, BAY_MOON, (x) => (x < 96 ? 118 : 140), (x) => x > x0 - 7 && x < x0 + CREDITS_W + 6);
+  const roll = plate('credits', CREDITS_W, CREDITS_H, paintCredits);
+  const { top, h } = CREDITS_VIEW;
+  const lap = CREDITS_H + 60;
+  const climbed = Math.floor(Math.max(0, t - CREDITS_HOLD) / 2) % lap;
+  // Two copies, one lap apart, so that the roll meets its own tail.
+  const strip = (from, to, alpha) => {
+    ctx.globalAlpha = alpha;
+    for (const y of [12 - climbed, 12 - climbed + lap]) {
+      const [a, z] = [Math.max(from, y), Math.min(to, y + CREDITS_H)];
+      if (z > a) ctx.drawImage(roll, 0, a - y, CREDITS_W, z - a, x0, top + a, CREDITS_W, z - a);
+    }
+  };
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    strip(i * 3, i * 3 + 3, (i + 1) / 5);
+    strip(h - i * 3 - 3, h - i * 3, (i + 1) / 5);
+  }
+  strip(12, h - 12, 1);
+  ctx.restore();
+  const hint = 'Press Z or tap to continue';
+  const w = measureText(hint) + 24;
+  drawPanel(ctx, { x: (VIEW_W - w) >> 1, y: 191, w, h: 20 }, Math.floor(t / 30) % 2 ? 'active' : 'indigo');
+  drawText(ctx, hint, (VIEW_W - w >> 1) + 12, 197, UI.text);
+}
+
 const OVERLAYS = {
   bottle_reveal: drawBottleReveal,
   shaft_view: drawShaftView,
   m1_end_card: drawEndCard,
+  phaselock_orbit: drawPhaselock,
+  moonshine_payoff: drawPayoff,
+  moonlit_toast: drawToast,
+  credits_roll: drawCredits,
 };
 
 /** Draw an authored overlay by name. Unknown names draw nothing. */
@@ -1424,7 +2721,7 @@ export function drawOverlay(ctx, name, tick) {
 }
 
 // --- Frame ------------------------------------------------------------------------------
-function drawWorld(ctx, state, world, cam) {
+function drawWorld(ctx, state, world, cam, view) {
   const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
   const P = paletteFor(state.cityPhase, room.tileset);
   const baked = bakeRoom(room, P);
@@ -1436,15 +2733,17 @@ function drawWorld(ctx, state, world, cam) {
   copyLayer(ctx, baked.ground, cam, baked.width, baked.height);
   drawLiveCells(ctx, baked, getTileAtlas(P), cam, state, uphill);
   const onTerrace = room.id === 'terrace.r00';
+  if (P.name === 'saved') drawNightWater(ctx, room, baked, cam, state.tick);
   const calm = P.name !== 'changed';
   if (onTerrace && calm) drawSkiffs(ctx, sprites, cam, state.tick);
   const playing = state.mode === 'play';
   if (playing) drawDestination(ctx, state, cam);
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
-  const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans);
+  const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
-  for (const p of high) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  const drawHigh = (list) => { for (const p of list) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
+  drawHigh(high.filter((p) => !p.above));
   if (onTerrace) {
     if (calm) drawButterflies(ctx, sprites, cam, state.tick);
     drawSmoke(ctx, sprites, cam, state.tick);
@@ -1455,6 +2754,7 @@ function drawWorld(ctx, state, world, cam) {
   }
   drawRoomLight(ctx, room, state, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
+  drawHigh(high.filter((p) => p.above));
   drawHighlight(ctx, room, state, world, cam);
 }
 
@@ -1475,7 +2775,9 @@ export function render(ctx, state, world, viewState = createViewState()) {
   const hitDistrict = (room.districts ?? []).find(({ rect: [rx, ry, rw, rh] }) => (
     state.cheryl.x >= rx && state.cheryl.x < rx + rw && state.cheryl.y >= ry && state.cheryl.y < ry + rh
   ));
+  viewState.glides ??= {};
   if (viewState.room !== state.currentRoom) {
+    viewState.glides = {};
     viewState.room = state.currentRoom;
     viewState.district = hitDistrict ? hitDistrict.id : null;
     viewState.bannerName = hitDistrict ? hitDistrict.name : room.name;
@@ -1492,9 +2794,9 @@ export function render(ctx, state, world, viewState = createViewState()) {
 
   if (wrongness > 0) {
     scratch ??= createSurface(VIEW_W, VIEW_H);
-    drawWorld(scratch.ctx, state, world, cam);
+    drawWorld(scratch.ctx, state, world, cam, viewState);
     drawWrongness(ctx, scratch.canvas, wrongness, state.tick);
-  } else drawWorld(ctx, state, world, cam);
+  } else drawWorld(ctx, state, world, cam, viewState);
 
   if (overlay) {
     ctx.save();

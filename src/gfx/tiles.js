@@ -706,6 +706,138 @@ function paintBrine(ctx, P, frame) {
   }
 }
 
+/** U05: basalt slabs the tide has only just let go of, streaked with olive silt and kelp. */
+function paintKelpSilt(ctx, P) {
+  paintBasaltFloor(ctx, P);
+  const b = brush(ctx);
+  const a = (Math.PI * 2) / MACRO;
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      // Whole turns only, so the drifts meet themselves at the edge of the macro tile.
+      const v = Math.sin(y * a * 2 + Math.sin(x * a) * 1.6) + 0.7 * Math.sin(x * a * 2 - y * a + 1.1);
+      const d = (dither(x, y) - 0.5) * 0.6;
+      if (v + d > 0.85) b(WET_SILT[2], x, y);
+      else if (v + d > 0.25) b(WET_SILT[1], x, y);
+      else if (v + d > -0.15) b(WET_SILT[0], x, y);
+    }
+  }
+  // Wet sheen along the crest of each drift.
+  for (let i = 0; i < 22; i++) {
+    const x = Math.floor(hash(i, 711) * 56);
+    const y = Math.floor(hash(i, 712) * MACRO);
+    b(i % 3 ? P.silt[3] : '#5fc4ae', x, y, 2 + (i % 4), 1);
+    if (i % 4 === 0) b(P.lunar[3], x + 1, y);
+  }
+  // Strands combed one way by the ebb.
+  for (let i = 0; i < 11; i++) {
+    const x0 = Math.floor(hash(i, 713) * 44);
+    const y0 = 3 + Math.floor(hash(i, 714) * 56);
+    const n = 9 + Math.floor(hash(i, 715) * 10);
+    for (let j = 0; j < n; j++) {
+      const y = y0 + Math.round(Math.sin(j / 2.6 + i) * 1.5);
+      b('#0d1a16', x0 + j, y + 1);
+      b(KELP[j % 5 === 2 ? 2 : i % 2], x0 + j, y);
+      if (j % 4 === 1) b(KELP[1], x0 + j, y - 1);
+    }
+  }
+}
+
+// Honey limestone as lamplight finds it underground, shadow to highlight.
+const HONEY = ['#2c2430', '#574438', '#8a6a48', '#c09a66', '#e6c890'];
+const SLATE_BED = ['#1a2130', '#2b3546', '#455268', '#66758a'];
+
+/** Bedded limestone: honey courses with slate seams, continuous across the whole macro tile. */
+function cavernTone(x, y) {
+  const a = (Math.PI * 2) / MACRO;
+  const bend = Math.sin(x * a) * 3 + Math.sin(x * a * 3 + 1.7) * 1.3;
+  const bed = (((y + bend) % 16) + 16) % 16;
+  const course = Math.floor((((y + bend) % MACRO) + MACRO) % MACRO / 16);
+  const v = bed / 16 + (dither(x, y) - 0.5) * 0.3 + Math.sin(x * a * 4 + course * 2) * 0.12;
+  const ramp = course === 2 ? SLATE_BED : HONEY;
+  if (bed < 1.1) return ramp[0];
+  return v < 0.28 ? ramp[3] : v < 0.62 ? ramp[2] : ramp[1];
+}
+
+/** U06: the raw rock over your head, kept dark so that the vault reads as the lit place. */
+function paintCavernTop(ctx) {
+  const b = brush(ctx);
+  const dim = { [HONEY[3]]: '#5e4b3e', [HONEY[2]]: '#453a38', [HONEY[1]]: '#332c33', [SLATE_BED[3]]: '#3b475a', [SLATE_BED[2]]: '#2b3546', [SLATE_BED[1]]: '#202837' };
+  for (let y = 0; y < MACRO; y++) for (let x = 0; x < MACRO; x++) { const c = cavernTone(x, y); b(dim[c] ?? c, x, y); }
+  // Chisel marks, where the 1866 crew squared off what the sea had started.
+  for (let i = 0; i < 18; i++) {
+    const x = Math.floor(hash(i, 721) * 58);
+    const y = Math.floor(hash(i, 722) * 60);
+    for (let j = 0; j < 4; j++) b(j ? '#241f2a' : '#7a6248', x + j, y + 3 - j);
+  }
+}
+
+/** The carved face under that rock, with a rounded sea-worn lip and a shadow at its foot. */
+function paintCavernFront(ctx, P, v) {
+  const b = brush(ctx);
+  for (let y = 0; y < 20; y++) {
+    for (let x = 0; x < 16; x++) {
+      const c = cavernTone(x + v * 16, y + v * 13);
+      b(y < 2 ? HONEY[4] : y === 2 ? HONEY[3] : c, x, y);
+    }
+  }
+  // Flutes run by water, each lit on its west side.
+  for (let i = 0; i < 3; i++) {
+    const x = 1 + i * 5 + Math.floor(hash(v, i, 723) * 3);
+    const h = 9 + Math.floor(hash(v, i, 724) * 7);
+    b(HONEY[0], x + 1, 4, 1, h);
+    b(HONEY[4], x, 4, 1, h - 3);
+  }
+  b(P.ink, 0, 0, 16, 1);
+  if (v === 1) b(SLATE_BED[3], 5, 12, 6, 1);
+  if (v === 2) { b('#5fc4ae', 11, 6, 1, 8); b(P.lunar[3], 11, 6); } // a seep
+  b(HONEY[0], 0, 18, 16, 2);
+  b(P.shadow, 0, 20, 16, 3);
+}
+
+/** U06: the arch's own floor, dished and polished by ten thousand years of sea. */
+function paintArchStone(ctx, P) {
+  const b = brush(ctx);
+  const a = (Math.PI * 2) / MACRO;
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const v = Math.sin(x * a + Math.sin(y * a * 2) * 1.2) + Math.sin(y * a * 2 + Math.cos(x * a * 2) * 0.9);
+      const d = (dither(x, y) - 0.5) * 0.7;
+      b(v + d > 0.95 ? '#a5865e' : v + d > -0.5 ? '#8d714f' : '#775e45', x, y);
+    }
+  }
+  // Scallops the current left, bright at the lip.
+  for (let i = 0; i < 20; i++) {
+    const x = Math.floor(hash(i, 731) * 52);
+    const y = Math.floor(hash(i, 732) * 60);
+    const n = 5 + (i % 5);
+    b('#5f4b3c', x + 1, y + 1, n - 1, 1);
+    b('#c9a878', x, y, n, 1);
+    b('#775e45', x + n, y + 1, 1, 2);
+  }
+  // Little fossils, for whoever looks down.
+  for (const [x, y] of [[9, 40], [47, 13]]) {
+    b('#d9bd8c', x, y, 3, 1);
+    b('#d9bd8c', x - 1, y + 1, 1, 2);
+    b('#d9bd8c', x, y + 3, 4, 1);
+    b('#d9bd8c', x + 4, y + 1, 1, 2);
+    b('#5f4b3c', x + 1, y + 2, 2, 1);
+  }
+  void P;
+}
+
+/** U07: polished basalt for the ephemeris. Its rings are inlaid once the room is known. */
+function paintCoreCompass(ctx, P) {
+  const b = brush(ctx);
+  b('#101828', 0, 0, MACRO, MACRO);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const v = Math.sin(((x + y) / MACRO) * Math.PI * 4);
+      if (v > dither(x, y) + 0.35) b('#1a2740', x, y);
+    }
+  }
+  for (let i = 0; i < 16; i++) b(i % 4 ? P.brass[0] : P.lunar[1], Math.floor(hash(i, 741) * 62), Math.floor(hash(i, 742) * 62));
+}
+
 const WALL_H = 23; // cap, face, and the face's cast shadow
 /** Wall seen from the front: sunny coping above a rendered stone face. */
 function paintWallFront(ctx, x, P, variant) {
@@ -896,7 +1028,7 @@ function paintBeam(ctx, x, y, P) {
 
 // --- Atlas -------------------------------------------------------------------
 const ATLAS_W = 512;
-const ATLAS_H = 384;
+const ATLAS_H = 480;
 const atlases = new Map();
 
 /** Tile atlas for a palette: `{ canvas, cells: { name: { x, y, w, h } }, palette }`. */
@@ -967,6 +1099,13 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('basalt_steps_ew', 432, 224, 16, 16, (c) => paintBasaltSteps(c, P, true));
   for (let f = 0; f < 4; f++) put(`brine${f}`, f * 64, 320, 64, 64, (c) => paintBrine(c, P, f));
   put('optical_floor', 256, 320, 64, 64, (c) => paintOpticalFloor(c, P));
+
+  // Row 5 (y = 384..447): the tidal deep, U05 to U07
+  put('kelp_silt', 0, 384, 64, 64, (c) => paintKelpSilt(c, P));
+  put('cavern_wall', 64, 384, 64, 64, (c) => paintCavernTop(c));
+  put('arch_stone', 128, 384, 64, 64, (c) => paintArchStone(c, P));
+  put('core_compass', 192, 384, 64, 64, (c) => paintCoreCompass(c, P));
+  for (let v = 0; v < 4; v++) put(`cavern_front${v}`, 256 + v * 16, 384, 16, WALL_H, (c) => paintCavernFront(c, P, v));
 
   // Calavero's terraces, walls and stairs
   put('scrub', 256, 160, 64, 64, (c) => paintScrub(c, P));
@@ -1616,7 +1755,7 @@ const FACADE_STYLE = {
 };
 
 /** The street front: plaster, quoins, plinth, then doors and windows by bay. */
-function drawFacade(ctx, P, house) {
+function drawFacade(ctx, P, house, lamps = []) {
   const { x, w, wallTop, foot, kind, seed, doorOk } = house;
   const style = FACADE_STYLE[kind](P);
   // Night and dusk palettes tint the trim too.
@@ -1670,7 +1809,10 @@ function drawFacade(ctx, P, house) {
     const bays = Math.max(1, Math.floor((w - 6) / 28));
     const door = bays === 1 && w >= 48 ? 16 : 0;
     const gap = Math.floor((w - bays * 22 - door) / (bays + 1 + (door ? 1 : 0)));
-    for (let i = 0; i < bays; i++) drawShopBay(ctx, x + gap + i * (22 + gap), foot - 25, P, seed + i);
+    for (let i = 0; i < bays; i++) {
+      drawShopBay(ctx, x + gap + i * (22 + gap), foot - 25, P, seed + i);
+      lamps.push({ x: x + gap + i * (22 + gap) + 11, y: foot - 14, foot, shop: true });
+    }
     if (door) drawCityDoor(ctx, x + w - gap - 16, foot - 22, P, style.door, style.trim);
     return;
   }
@@ -1688,7 +1830,10 @@ function drawFacade(ctx, P, house) {
     px += gap;
     const at = x + Math.round(px);
     if (part === 'd') drawCityDoor(ctx, at, foot - 22, P, style.door, style.trim);
-    else drawCityWindow(ctx, at + 6, winY, P, { ...style, box: style.box && !small, balcony: style.balcony && !small });
+    else {
+      drawCityWindow(ctx, at + 6, winY, P, { ...style, box: style.box && !small, balcony: style.balcony && !small });
+      lamps.push({ x: at + 11, y: winY + 6, foot, covered: (style.box || style.balcony) && !small });
+    }
     px += widths[i];
   });
 }
@@ -1822,6 +1967,41 @@ function drawDeckRoof(ctx, P, { x, w, top, wallTop, seed }) {
   }
 }
 
+/** After the ending every window is lit: gold on the glass, on the plaster round it, and on the street below. */
+function bakeNightLamps(ctx, at, P, life) {
+  if (P.name !== 'saved') return;
+  const warm = (cx, cy, rx, ry, strength) => disc(ctx, cx, cy, rx, ry, (x, y) => {
+    const k = (1 - Math.hypot((x + 0.5) / rx, (y + 0.5) / ry)) * strength;
+    const level = Math.min(3, Math.floor(k * 4 + dither(x + 64, y + 64)));
+    return level > 0 ? `rgba(255,190,92,${(level * 0.12).toFixed(2)})` : null;
+  });
+  for (const [i, { x, y, foot, shop, covered }] of life.lamps.entries()) {
+    const b = brush(ctx, x, y);
+    if (at(Math.floor(x / TILE), Math.floor(foot / TILE)) !== null) warm(x, foot + 5, shop ? 22 : 18, shop ? 9 : 7, 1.1);
+    warm(x, y, 21, 17, 1);
+    if (shop) {
+      b('#f5b95a', -7, -3, 14, 4);
+      b('#ffe39a', -5, -3, 9, 3);
+      b('#fff6d0', -3, -2, 4, 2);
+      continue;
+    }
+    // Four panes with the lamp standing behind one of them, never the same one twice running.
+    const tall = covered ? 4 : 5;
+    for (const [px, py, pw, ph] of [[-4, -5, 3, 4], [1, -5, 3, 4], [-4, 1, 3, tall], [1, 1, 3, tall]]) {
+      b('#f5b95a', px, py, pw, ph);
+      b('#ffdc8c', px, py, pw, ph - 2);
+    }
+    b('#fff6d0', i % 2 ? 1 : -3, i % 3 ? -4 : 1, 2, 3);
+    // A little lantern on a bracket, for whoever is still out.
+    if (i % 2) continue;
+    b(P.ink, 11, -7, 5, 1);
+    b(P.ink, 13, -6, 5, 8);
+    b(P.brass[3], 14, -6, 3, 1);
+    b('#ffb84a', 14, -5, 3, 6);
+    b('#fff6d0', 15, -4, 1, 3);
+  }
+}
+
 /** Every house: a run of one facade tile, and the roof tiles stacked above it. */
 function findHouses(at) {
   const houses = [];
@@ -1870,7 +2050,7 @@ function bakeHouses(ctx, at, P, life) {
   for (const house of houses) {
     const { x, w, top, wallTop, foot, roof, seed } = house;
     brush(ctx)(P.shadow, x + w, top + 6, 5, foot - top - 6);
-    drawFacade(ctx, P, house);
+    drawFacade(ctx, P, house, life.lamps);
     if (!ROOFS.has(roof)) continue;
     if (wallTop > top) DRAW_ROOF[roof](ctx, P, house);
     if (roof !== 'roof_deck' && w >= 48 && wallTop - top >= 18 && seed % 3 !== 0) {
@@ -2552,6 +2732,7 @@ function bakeDoorRecesses(ctx, at, P) {
  * across a whole rotunda. Rings are centred on the floor and clipped to it.
  */
 function inlayRotunda(ctx, at, P) {
+  if (regions(at, 'core_compass').length) return; // U07 has a dial of its own
   const b = brush(ctx);
   for (const { c0, r0, c1, r1 } of regions(at, 'optical_floor')) {
     const cx = ((c0 + c1 + 1) * TILE) / 2;
@@ -2598,6 +2779,109 @@ function inlayRotunda(ctx, at, P) {
       }
     }
   }
+}
+
+/**
+ * The lunar ephemeris: one engraved dial across the whole floor under the pendulum, with
+ * cyan index marks, the Moon's eight phases, and a 16-point rose.
+ */
+function inlayCoreCompass(ctx, at, P) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = P.brass;
+  // The dial runs out over the ring of polished slabs round the core as well.
+  const dial = (k) => k === 'core_compass' || k === 'optical_floor';
+  for (const box of regions(at, 'core_compass')) {
+    const [c0, r0, c1, r1] = [box.c0 - 1, box.r0 - 1, box.c1 + 1, box.r1 + 1];
+    const cx = ((c0 + c1 + 1) * TILE) / 2;
+    const cy = ((r0 + r1 + 1) * TILE) / 2;
+    const R = ((Math.min(c1 - c0, r1 - r0) + 1) * TILE) / 2;
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (!dial(at(c, r))) continue;
+        for (let py = 0; py < TILE; py++) {
+          for (let px = 0; px < TILE; px++) {
+            const x = c * TILE + px;
+            const y = r * TILE + py;
+            const dx = x + 0.5 - cx;
+            const dy = y + 0.5 - cy;
+            const d = Math.hypot(dx, dy);
+            const a = Math.atan2(dy, dx);
+            const deg = ((a * 180) / Math.PI + 360) % 360;
+            const lit = -dx - dy > 0;
+            const near = (step) => (Math.abs(deg - Math.round(deg / step) * step) * Math.PI * d) / 180;
+            // Every third degree on the rim, every thirtieth in cyan.
+            if (Math.abs(d - (R - 4)) < 1.5) b(lit ? b3 : b2, x, y);
+            else if (Math.abs(d - (R - 18)) < 1) b(lit ? b2 : b1, x, y);
+            else if (d < R - 5 && d > R - 17) {
+              if (near(30) < 1.2) b(P.lunar[3], x, y);
+              else if (near(10) < 0.8) b(P.lunar[2], x, y);
+              else if (d > R - 10 && near(5) < 0.6) b(b2, x, y);
+            } else if (Math.abs(d - (R - 38)) < 1) b(lit ? b2 : b1, x, y);
+            else if (d < R - 18 && d > R - 38) {
+              // Eight medallions, new moon to new moon.
+              const k = Math.round(deg / 45) % 8;
+              const mx = Math.cos((k * Math.PI) / 4) * (R - 28);
+              const my = Math.sin((k * Math.PI) / 4) * (R - 28);
+              const mr = Math.hypot(dx - mx, dy - my);
+              if (mr < 7) {
+                const shadow = ((k - 4) / 4) * 13;
+                const inLight = k === 0 ? false : Math.hypot(dx - mx - shadow, dy - my) > 6.4 || k === 4;
+                b(mr > 6 ? b3 : (k === 4 || inLight) ? P.lunar[3] : P.lunar[0], x, y);
+              } else if (near(15) < 0.6) b(b0, x, y);
+            } else if (d < R - 38 && d > 20) {
+              // Rose: long points on the quarters, short between, each half lit.
+              const span = (R - 40);
+              const turn = ((deg / 45) % 1 + 1) % 1;
+              const side = Math.min(turn, 1 - turn) * 45;
+              const long = Math.round(deg / 45) % 2 === 0;
+              const reach = long ? span : span * 0.72;
+              const wide = (long ? 15 : 11) * (1 - d / reach);
+              if (d < reach && side < wide) b(turn > 0.5 ? (side < 0.8 ? '#fff0c0' : b3) : b1, x, y);
+            }
+          }
+        }
+        const open = (cc, rr) => at(cc, rr) === 'basalt_floor';
+        const x = c * TILE;
+        const y = r * TILE;
+        if (open(c, r - 1)) b(b1, x, y, 16, 1);
+        if (open(c, r + 1)) b(b0, x, y + 15, 16, 1);
+        if (open(c - 1, r)) b(b1, x, y, 1, 16);
+        if (open(c + 1, r)) b(b0, x + 15, y, 1, 16);
+      }
+    }
+  }
+}
+
+/** Limestone faces over the vault floor, a ragged ledge down the sides, and tide-worn thresholds. */
+function bakeCavern(ctx, atlas, at, P) {
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'cavern_wall') {
+      if (k !== 'arch_stone') return;
+      // Where the arch's own rock meets cut slabs, it wears down in a rounded lip.
+      const b = brush(ctx, c * TILE, r * TILE);
+      const cut = (cc, rr) => at(cc, rr) === 'basalt_floor';
+      for (let i = 0; i < TILE; i++) {
+        const n = 1 + Math.floor(hash(c * 16 + i, r, 751) * 2);
+        if (cut(c, r - 1)) { b('#0f1520', i, 0, 1, n); b('#c9a878', i, n); }
+        if (cut(c, r + 1)) { b('#0f1520', i, 16 - n, 1, n); b('#5f4b3c', i, 15 - n); }
+        if (cut(c - 1, r)) { b('#0f1520', 0, i, n, 1); b('#c9a878', n, i); }
+        if (cut(c + 1, r)) { b('#0f1520', 16 - n, i, n, 1); b('#5f4b3c', 15 - n, i); }
+      }
+      return;
+    }
+    const wall = (kk) => kk === null || kk === 'cavern_wall' || kk === 'basalt_wall';
+    const x = c * TILE;
+    const y = r * TILE;
+    if (!wall(at(c, r + 1))) { cell(ctx, atlas, `cavern_front${Math.floor(hash(c, r, 752) * 4)}`, x, y); return; }
+    const b = brush(ctx, x, y);
+    for (let i = 0; i < TILE; i++) {
+      const n = 2 + Math.floor(hash((c * 16 + i) >> 1, r, 753) * 3);
+      const m = 2 + Math.floor(hash(c, (r * 16 + i) >> 1, 754) * 3);
+      if (!wall(at(c, r - 1))) { b(P.ink, i, 0, 1, 1); b(HONEY[3], i, 1, 1, n - 1); b(HONEY[1], i, n); }
+      if (!wall(at(c + 1, r))) { b(P.ink, 15, i); b(HONEY[2], 15 - m, i, m, 1); b(HONEY[4], 15 - m, i); }
+      if (!wall(at(c - 1, r))) { b(P.ink, 0, i); b(HONEY[2], 1, i, m, 1); b(HONEY[0], 1 + m, i); }
+    }
+  });
 }
 
 /** Recessed brass conduit lines & optical cyan floor strips in Selenostat halls. */
@@ -2904,6 +3188,10 @@ const EXACT_KINDS = {
   optical_floor: 'optical_floor',
   basalt_steps: 'basalt_steps',
   brine_water: 'brine_water',
+  kelp_silt: 'kelp_silt',
+  cavern_wall: 'cavern_wall',
+  arch_stone: 'arch_stone',
+  core_compass: 'core_compass',
 };
 
 const KINDS = [
@@ -3033,7 +3321,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   const variant = (c, r, n) => Math.floor(hash(c, r, 17) * n);
   const inCity = room.id === 'calavero.city';
   const rises = inCity ? stairRises(at) : null;
-  const life = { chimneys: [], flowers: [] }; // where the renderer may add smoke and butterflies
+  const life = { chimneys: [], flowers: [], lamps: [] }; // where the renderer may add smoke and butterflies
   const solidWall = (k) => k === 'wall' || k === 'cottage';
   const isWalk = (k) => k === 'paving' || k === 'quay_stone' || k === 'courtyard_tile'
     || k === 'steps' || k === 'plaza_mosaic' || k === 'bridge_planks' || k === 'basalt_floor' || k === 'mezzanine_deck';
@@ -3068,7 +3356,8 @@ export function bakeRoom(room, P = PALETTES.surface) {
         cell(ctx, atlas, l && rr ? 'steps_m' : l ? 'steps_r' : rr ? 'steps_l' : 'steps_m', x, y);
       }
     } else if (k === 'quay_stone' || k === 'courtyard_tile' || k === 'pier_planks' || k === 'harbor_silt'
-      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'optical_floor' || k === 'porch' || k === 'garden' || k === 'cobble_court') {
+      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'optical_floor'
+      || k === 'kelp_silt' || k === 'arch_stone' || k === 'core_compass' || k === 'cavern_wall' || k === 'porch' || k === 'garden' || k === 'cobble_court') {
       macroTile(ctx, atlas, k, c, r, x, y);
       // Pier edge stringers & sea posts over water
       if (k === 'pier_planks') {
@@ -3215,13 +3504,15 @@ export function bakeRoom(room, P = PALETTES.surface) {
   forEachCell(at, (k, c, r) => {
     if (k !== 'basalt_wall') return;
     const south = at(c, r + 1);
-    const isFront = south && south !== 'basalt_wall' && south !== 'deep_shaft';
+    const isFront = south && south !== 'basalt_wall' && south !== 'deep_shaft' && south !== 'cavern_wall';
     if (isFront) cell(ctx, atlas, `basalt_front${variant(c, r, 4)}`, c * TILE, r * TILE);
     else cell(ctx, atlas, `basalt_top${variant(c, r, 4)}`, c * TILE, r * TILE);
   });
   if (room.tileset === 'selenostat') {
     decorateSelenostat(ctx, at, P);
     inlayRotunda(ctx, at, P);
+    inlayCoreCompass(ctx, at, P);
+    bakeCavern(ctx, atlas, at, P);
   }
 
   // R00 Copper Pipes
@@ -3249,6 +3540,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     bakeHouses(ctx, at, P, life);
     bakeGlasshouse(ctx, at, P);
     bakeDoorRecesses(ctx, at, P);
+    bakeNightLamps(ctx, at, P, life);
     bakeStreetGrates(ctx, at, P);
     bakeSeaBed(ctx, at, P);
     bakeRubble(ctx, at, P);
