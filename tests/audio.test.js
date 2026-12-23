@@ -170,7 +170,8 @@ test('the track validator finds each kind of mistake', () => {
 
 test('every track is valid, keyed by its id, and plain data', () => {
   assert.deepEqual(Object.keys(MUSIC_TRACKS), [
-    'music.calavero', 'music.harbor', 'music.selenostat', 'music.terrace', 'music.title',
+    'music.calavero', 'music.calavero_changed', 'music.harbor', 'music.harbor_changed',
+    'music.selenostat', 'music.selenostat_changed', 'music.terrace', 'music.title',
   ]);
   for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
     assert.equal(track.id, id);
@@ -185,8 +186,11 @@ const TRACK_SPECS = {
   'music.title': { bpm: 84, beatsPerBar: 3, bar: 3 * 60 / 84, lead: 'celesta', uses: ['nylon_guitar'] },
   'music.terrace': { bpm: 92, beatsPerBar: 2, bar: 2 * 60 / 92, lead: 'marimba', uses: ['nylon_guitar', 'upright_bass', 'surf_pad'] },
   'music.calavero': { bpm: 112, beatsPerBar: 3, bar: 3 * 60 / 112, lead: 'accordion', uses: ['mandolin', 'upright_bass', 'woodblock'] },
+  'music.calavero_changed': { bpm: 86, beatsPerBar: 3, bar: 3 * 60 / 86, lead: 'detuned_accordion', uses: ['mandolin', 'upright_bass', 'brass_drone'] },
   'music.harbor': { bpm: 104, beatsPerBar: 4, bar: 4 * 60 / 104, lead: 'concertina', uses: ['muted_trumpet', 'brushed_snare', 'surf_pad'] },
+  'music.harbor_changed': { bpm: 84, beatsPerBar: 4, bar: 4 * 60 / 84, lead: 'concertina', uses: ['surf_pad', 'upright_bass', 'metallic_creak'] },
   'music.selenostat': { bpm: 96, beatsPerBar: 3.5, bar: 7 * 30 / 96, lead: 'celesta', uses: ['clockwork_tick', 'contrabass_pad', 'pneumatic_hiss'] },
+  'music.selenostat_changed': { bpm: 104, beatsPerBar: 3.5, bar: 7 * 30 / 104, lead: 'celesta', uses: ['clockwork_tick', 'contrabass_pad', 'pneumatic_hiss'] },
 };
 
 test('tempo, metre and instruments are what the GDD asks for', () => {
@@ -201,14 +205,69 @@ test('tempo, metre and instruments are what the GDD asks for', () => {
 });
 
 test('the relay hall is in seven, accented 2 + 2 + 3', () => {
-  const track = MUSIC_TRACKS['music.selenostat'];
-  assert.equal(stepsPerBar(track), 14);
-  assert.deepEqual(validateTrack({ ...track, beatsPerBar: 3.3 }, instrumentNames), ['bad beatsPerBar: 3.3']);
-  const ticks = parseNotes(track.channels.find((c) => c.instrument === 'clockwork_tick').notes, 14).events;
-  const accents = ticks.filter((e) => e.step < 14 && e.velocity === 1).map((e) => e.step / 2);
-  assert.deepEqual(accents, [0, 4]);
-  const eighths = new Set(ticks.filter((e) => e.step < 14).map((e) => e.step / 2));
-  assert.deepEqual([...eighths], [0, 1, 2, 3, 4, 5, 6]);
+  for (const id of ['music.selenostat', 'music.selenostat_changed']) {
+    const track = MUSIC_TRACKS[id];
+    assert.equal(stepsPerBar(track), 14, id);
+    assert.deepEqual(validateTrack({ ...track, beatsPerBar: 3.3 }, instrumentNames), ['bad beatsPerBar: 3.3']);
+    const ticks = parseNotes(track.channels.find((c) => c.instrument === 'clockwork_tick').notes, 14).events;
+    const accents = ticks.filter((e) => e.step < 14 && e.velocity === 1).map((e) => e.step / 2);
+    assert.deepEqual(accents, [0, 4], id);
+    const eighths = new Set(ticks.filter((e) => e.step < 14 && e.step % 2 === 0).map((e) => e.step / 2));
+    assert.deepEqual([...eighths], [0, 1, 2, 3, 4, 5, 6], id);
+  }
+});
+
+test('post-Change variations match their musical briefs and 45-65 s loop targets', () => {
+  for (const id of ['music.calavero_changed', 'music.harbor_changed', 'music.selenostat_changed']) {
+    const song = compileTrack(MUSIC_TRACKS[id]);
+    const loopSeconds = (song.length - song.loopFrom) * song.stepSeconds;
+    assert.ok(loopSeconds >= 45 && loopSeconds <= 65, `${id} loops in ${loopSeconds} s`);
+  }
+  const calChanged = MUSIC_TRACKS['music.calavero_changed'];
+  assert.ok(calChanged.bpm < MUSIC_TRACKS['music.calavero'].bpm);
+  const droneNotes = parseNotes(
+    calChanged.channels.find((c) => c.instrument === 'brass_drone').notes,
+    stepsPerBar(calChanged),
+  ).events.flatMap((e) => e.notes);
+  assert.ok(droneNotes.filter((n) => n === 'C#3').length >= 16, 'pulsing C-sharp cistern drone');
+
+  const harborChanged = MUSIC_TRACKS['music.harbor_changed'];
+  assert.ok(harborChanged.bpm < MUSIC_TRACKS['music.harbor'].bpm);
+
+  const selNormal = MUSIC_TRACKS['music.selenostat'];
+  const selChanged = MUSIC_TRACKS['music.selenostat_changed'];
+  assert.ok(selChanged.bpm > selNormal.bpm);
+  const hissCount = (track) => parseNotes(
+    track.channels.find((c) => c.instrument === 'pneumatic_hiss').notes,
+    stepsPerBar(track),
+  ).events.length;
+  assert.ok(hissCount(selChanged) > hissCount(selNormal), 'intensified pressure-valve pulse');
+
+  // Crossfades from Act 1 tracks to their post-Change variants settle cleanly.
+  for (const [from, to] of [
+    ['music.calavero', 'music.calavero_changed'],
+    ['music.harbor', 'music.harbor_changed'],
+    ['music.selenostat', 'music.selenostat_changed'],
+  ]) {
+    const ctx = createFakeContext();
+    const synth = createSynth(ctx);
+    const sequencer = createSequencer({ ctx, synth, tracks: MUSIC_TRACKS });
+    sequencer.play(from);
+    ctx.currentTime += 0.5;
+    sequencer.pump();
+    sequencer.play(to);
+    assert.equal(sequencer.currentId, to);
+    assert.equal(sequencer.deckCount, 2);
+    ctx.currentTime += 1.2;
+    sequencer.pump();
+    assert.equal(sequencer.deckCount, 1);
+    sequencer.play(null);
+    ctx.currentTime += 1.2;
+    sequencer.pump();
+    assert.equal(sequencer.deckCount, 0);
+    ctx.sources.forEach((source) => source.onended?.());
+    assert.ok(ctx.sources.every((s) => !s.connected), `${from} -> ${to} disconnects`);
+  }
 });
 
 /** The lowest and highest note each instrument sounds like itself on. */
@@ -220,8 +279,10 @@ const RANGES = {
   clockwork_tick: ['C5', 'C7'],
   concertina: ['F#4', 'C6'],
   contrabass_pad: ['E1', 'D3'],
+  detuned_accordion: ['G3', 'A5'],
   mandolin: ['G3', 'E6'],
   marimba: ['C3', 'C6'],
+  metallic_creak: ['E2', 'E4'],
   muted_trumpet: ['D4', 'C6'],
   nylon_guitar: ['E2', 'B5'],
   pneumatic_hiss: ['C4', 'C6'],
@@ -437,7 +498,8 @@ test('asking for the current track does nothing; a new one crossfades', () => {
 test('every instrument builds a legal graph, reaches the bus and cleans up', () => {
   assert.deepEqual([...instrumentNames].sort(), [
     'accordion', 'brass_drone', 'brushed_snare', 'celesta', 'clockwork_tick', 'concertina', 'contrabass_pad',
-    'mandolin', 'marimba', 'muted_trumpet', 'nylon_guitar', 'pneumatic_hiss', 'surf_pad', 'upright_bass', 'woodblock',
+    'detuned_accordion', 'mandolin', 'marimba', 'metallic_creak', 'muted_trumpet', 'nylon_guitar',
+    'pneumatic_hiss', 'surf_pad', 'upright_bass', 'woodblock',
   ]);
   for (const name of instrumentNames) {
     const ctx = createFakeContext();
@@ -462,8 +524,10 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'wrongness_thrum', 'magnetic_clack', 'shaft_drop', 'shutter_slam', 'chain_snap',
     'oil_squirt', 'dome_crank', 'mat_thud', 'whale_thump', 'chute_slide', 'ladder_drop', 'bulkhead_open',
     'basket_pulley', 'cistern_burp', 'stone_hum',
+    'mirror_turn', 'beam_lock', 'card_slot', 'weight_clunk', 'capstan_turn', 'pier_bell', 'awning_retract',
+    'alarm_klaxon', 'counterweight_drop', 'harbor_drain', 'printer_clatter', 'archive_unlock', 'deadbolt_slide',
   ];
-  assert.equal(required.length, 31);
+  assert.equal(required.length, 44);
   assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();
