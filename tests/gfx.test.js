@@ -18,6 +18,12 @@ import terrace from '../src/data/zones/terrace/rooms/r00.js';
 import cityRoom from '../src/data/zones/calavero/rooms/city.js';
 import u01Room from '../src/data/zones/selenostat/rooms/u01.js';
 import u02Room from '../src/data/zones/selenostat/rooms/u02.js';
+import u03Room from '../src/data/zones/selenostat/rooms/u03.js';
+import u04Room from '../src/data/zones/selenostat/rooms/u04.js';
+import { SELENOSTAT_TILES } from '../src/data/zones/selenostat/tileset.js';
+import { CONTENT } from '../src/data/index.js';
+import { createWorld } from '../src/engine/world.js';
+import { createDriver } from './helpers/driver.js';
 import { CITY_GROUND, CITY_LEGEND, CITY_OVERHEAD, CITY_TILES } from '../src/data/zones/calavero/map.js';
 
 setCanvasFactory(createPixelCanvas);
@@ -283,7 +289,7 @@ test('E7: exact city and selenostat tile names resolve before pattern matching',
     pier_piling: 'pier_piling', basalt_floor: 'basalt_floor', basalt_wall: 'basalt_wall',
     iron_grating: 'iron_grating', mezzanine_deck: 'mezzanine_deck', catwalk_rail: 'catwalk_rail',
     ladder_well: 'ladder_well', door_recess_dark: 'door_recess_dark', deep_shaft: 'deep_shaft',
-    baffle_track: 'baffle_track',
+    baffle_track: 'baffle_track', optical_floor: 'optical_floor', basalt_steps: 'basalt_steps', brine_water: 'brine_water',
     ochre_hipped_roof: 'roof_hip', limestone_roof_terrace: 'roof_deck', honey_limestone_facade: 'facade_honey',
     ochre_stucco_facade: 'facade_ochre', rose_plaster_facade: 'facade_rose', blue_plaster_facade: 'facade_blue',
     arched_shopfront_facade: 'facade_shop', low_garden_wall: 'garden_wall', cobbled_garden_court: 'cobble_court',
@@ -291,7 +297,7 @@ test('E7: exact city and selenostat tile names resolve before pattern matching',
     conservatory_south_glazing: 'glasshouse_front', conservatory_arched_glass_portal: 'glasshouse_portal',
     vaulted_stone_arch: 'stone_arch', vine_pergola: 'pergola', high_balcony_bridge: 'balcony_bridge',
   };
-  for (const name of Object.keys(CITY_TILES)) assert.ok(Object.hasOwn(exact, name), `${name} only has fallback art`);
+  for (const name of [...Object.keys(CITY_TILES), ...Object.keys(SELENOSTAT_TILES)]) assert.ok(Object.hasOwn(exact, name), `${name} only has fallback art`);
   for (const [name, kind] of Object.entries(exact)) assert.equal(tileKind(name), kind, name);
 });
 
@@ -595,5 +601,163 @@ test('Calavero moves: smoke, butterflies, laundry, bunting, lanterns and the dom
     calls = 0;
     still(x, y, 61);
     assert.ok(calls < 1500, `${calls} canvas calls at ${x},${y}`);
+  }
+});
+
+// --- Milestone 3 underground: U03 and U04 -----------------------------------------
+const UNDER = { rooms: { [u03Room.id]: u03Room, [u04Room.id]: u04Room }, items: {}, notes: {} };
+const under = (room, slug) => room.entities.find((e) => e.id === `${room.id}.${slug}`);
+const on = (...names) => Object.fromEntries(names.map((n) => [n, true]));
+const AWNING = 'calavero.awning_retracted';
+const [AUX_ON, TEL_ON, BAL_ON] = ['aux_power_on', 'telemetry_on', 'ballast_ready'].map((n) => `selenostat.act2_${n}`);
+const UNDER_FLAGS = [
+  AWNING, 'calavero.harbor_capstan_pulled', 'selenostat.trim_weight_placed', AUX_ON, TEL_ON, BAL_ON,
+  'selenostat.p3_pipefitter_open', 'selenostat.u04_u03_hatch_open',
+];
+
+test('no U03 or U04 entity ever draws a crate, in any phase, flag or mirror stop', () => {
+  for (const room of [u03Room, u04Room]) {
+    for (const entity of room.entities) {
+      assert.ok(SPRITES[entity.sprite], `${entity.sprite} has no art of its own`);
+      for (const cityPhase of ['normal', 'changed', 'saved']) {
+        for (const mirror of ['off', 'aux', 'lunar']) {
+          for (let mask = 0; mask < 2 ** UNDER_FLAGS.length; mask++) {
+            const state = makeState({
+              cityPhase, tick: mask, controls: { 'selenostat.mirror_a': mirror },
+              flags: on(...UNDER_FLAGS.filter((_, i) => mask & (1 << i))),
+            });
+            const props = propsFor(entity, state);
+            assert.ok(props.length > 0, `${entity.id} draws nothing`);
+            for (const p of props) assert.ok(SPRITES[p.name] && p.name !== 'icon_unknown', `${entity.id} draws ${p.name}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('U03 and U04 tiles have art of their own, and the brine moves until it drains', () => {
+  const atlas = getTileAtlas(PALETTES.underground);
+  const art = (name) => {
+    const { x, y, w, h } = atlas.cells[name];
+    return cellPixels(atlas.canvas, x, y, w, h).join();
+  };
+  assert.notEqual(art('optical_floor'), art('basalt_floor'));
+  assert.notEqual(art('basalt_steps_ns'), art('basalt_steps_ew'));
+  assert.equal(new Set([0, 1, 2, 3].map((f) => art(`brine${f}`))).size, 4);
+
+  const count = (baked, kind) => baked.live.filter((v) => v === kind).length;
+  const flooded = bakeRoom(u04Room, PALETTES.underground);
+  assert.equal(count(flooded, 7), 32);
+  const drained = bakeRoom({ ...u04Room, ...u04Room.variants.changed }, PALETTES.underground);
+  assert.equal(count(drained, 7), 0);
+  assert.equal(count(drained, 6), count(flooded, 6) + 32);
+
+  // The rotunda carries brass rings and cyan ticks across the joints of its slabs.
+  const { ground } = bakeRoom(u03Room, PALETTES.underground);
+  const floor = cellPixels(ground, 192, 80, 160, 272);
+  const seen = new Set();
+  for (let i = 0; i < floor.length; i += 4) seen.add(`#${[0, 1, 2].map((c) => floor[i + c].toString(16).padStart(2, '0')).join('')}`);
+  for (const color of [RAMPS.brass[2], RAMPS.brass[1], RAMPS.lunar[2]]) assert.ok(seen.has(color), color);
+});
+
+test('U03 and U04 machinery shows each state of the Act 2 puzzle', () => {
+  const names = (room, slug, patch) => propsFor(under(room, slug), makeState(patch)).map((p) => p.name);
+  const mirror = (stop, ...flagged) => ({ controls: { 'selenostat.mirror_a': stop }, flags: on(...flagged) });
+  const changed = { cityPhase: 'changed', ...mirror('lunar', AWNING, AUX_ON) };
+  assert.deepEqual(names(u03Room, 'mirror_a', {}), ['gimbal_mirror_a']);
+  assert.deepEqual(names(u03Room, 'mirror_a', mirror('aux')), ['gimbal_mirror_a_aux']);
+  assert.deepEqual(names(u03Room, 'mirror_a', mirror('aux', AWNING)), ['gimbal_mirror_a_aux_lit']);
+  assert.deepEqual(names(u03Room, 'mirror_a', changed), ['gimbal_mirror_a_lunar']);
+  assert.deepEqual(names(u03Room, 'aux_power_relay', mirror('aux')), ['aux_power_relay']);
+  assert.deepEqual(names(u03Room, 'aux_power_relay', mirror('aux', AWNING, AUX_ON)), ['aux_power_relay_live']);
+  assert.deepEqual(names(u03Room, 'shaft_a_plaque', mirror('off', AWNING)), ['shaft_plaque_clear']);
+  for (const [slug, before, after] of [
+    ['phase_comparator', 'phase_comparator', 'phase_comparator_amber'], ['iris_door', 'iris_door', 'iris_door_locked'],
+    ['p4_ceiling_hatch', 'p4_ceiling_hatch', 'p4_ceiling_hatch_open'],
+    ['mirror_b', 'gimbal_mirror_b', 'gimbal_mirror_b_moonlit'], ['mirror_c', 'gimbal_mirror_c', 'gimbal_mirror_c_moonlit'],
+  ]) assert.deepEqual([names(u03Room, slug, {}), names(u03Room, slug, changed)], [[before], [after]]);
+
+  for (const [slug, flag, before, after] of [
+    ['trim_pan', 'selenostat.trim_weight_placed', 'trim_pan', 'trim_pan_level'],
+    ['clutch_gauge', 'calavero.harbor_capstan_pulled', 'clutch_gauge', 'clutch_gauge_free'],
+    ['p3_deadbolt', 'selenostat.p3_pipefitter_open', 'p3_deadbolt', 'p3_deadbolt_drawn'],
+    ['p3_stair_door', 'selenostat.p3_pipefitter_open', 'p3_stair_door', 'p3_stair_door_open'],
+  ]) assert.deepEqual([names(u04Room, slug, {}), names(u04Room, slug, { flags: on(flag) })], [[before], [after]]);
+  for (const [slug, before, after] of [
+    ['emergency_lever', 'emergency_lever', 'emergency_lever_down'], ['u05_ladder', 'u05_ladder', 'u05_ladder_dry'],
+    ['diagnostic_printer', 'diagnostic_printer', 'diagnostic_printer_tape'],
+  ]) assert.deepEqual([names(u04Room, slug, {}), names(u04Room, slug, changed)], [[before], [after]]);
+
+  // Each lamp answers to its own interlock, and the card appears with its own.
+  [AUX_ON, TEL_ON, BAL_ON].forEach((flag, i) => {
+    const list = names(u04Room, 'interlock_console', { flags: on(flag) });
+    assert.deepEqual(list.slice(1, 4).map((n) => n === 'interlock_lamp_green'), [0, 1, 2].map((n) => n === i), flag);
+    assert.equal(list.includes('console_card'), flag === TEL_ON);
+  });
+});
+
+test('light reaches the relay only with Shaft A clear and Mirror A turned to it', () => {
+  const draw = (mirror, ...flagged) => frame({
+    currentRoom: u03Room.id, mode: 'script', camera: { x: 272, y: 108 }, screen: { overlay: 'none' },
+    cheryl: { x: 40, y: 360, facing: 'down', moving: false }, controls: { 'selenostat.mirror_a': mirror }, flags: on(...flagged),
+  }, createViewState(), UNDER);
+  // Mean brightness of a patch given in room pixels; the view's corner is at (80, 0).
+  const glow = (data, x, y, w, h) => {
+    let sum = 0;
+    for (let r = y; r < y + h; r++) for (let c = x - 80; c < x - 80 + w; c++) for (const k of [0, 1, 2]) sum += data[(r * VIEW_W + c) * 4 + k];
+    return sum / (w * h * 3);
+  };
+  const ray = (data) => glow(data, 205, 101, 45, 8);
+  const column = (data) => glow(data, 262, 60, 20, 26);
+  const dark = draw('off');
+  const aimed = draw('aux');
+  const clear = draw('off', AWNING);
+  const lit = draw('aux', AWNING);
+  assert.ok(ray(lit) > ray(dark) + 60, `ray ${ray(lit)} against ${ray(dark)}`);
+  for (const data of [aimed, clear]) assert.ok(Math.abs(ray(data) - ray(dark)) < 3);
+  assert.ok(column(clear) > column(dark) + 25 && column(lit) > column(dark) + 25);
+  assert.ok(Math.abs(column(aimed) - column(dark)) < 3);
+});
+
+test('in the real City Change the lever drops first, then the weights fall and stay down', () => {
+  const d = createDriver(createWorld(CONTENT), { room: u04Room.id, spawn: 'from_u02', startMode: 'play' });
+  Object.assign(d.state.flags, on(AUX_ON, TEL_ON, BAL_ON));
+  const drop = () => propsFor(under(u04Room, 'counterweight_west'), d.state)[0].frame;
+  const lever = () => propsFor(under(u04Room, 'emergency_lever'), d.state)[0].name;
+  assert.deepEqual([drop(), lever()], [0, 'emergency_lever']);
+  d.interact(`${u04Room.id}.emergency_lever`);
+  assert.deepEqual([drop(), lever()], [0, 'emergency_lever_down']);
+  const seen = [0];
+  let landedBeforePhase = false;
+  for (let i = 0; d.state.mode === 'script' && i < 3000; i++) {
+    const { wait } = d.state.script;
+    if (wait.type === 'say' && wait.left === null) d.confirm();
+    else d.tick();
+    if (drop() !== seen.at(-1)) seen.push(drop());
+    if (d.state.cityPhase === 'normal' && drop() === 5) landedBeforePhase = true;
+  }
+  assert.equal(d.state.cityPhase, 'changed');
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5]);
+  assert.ok(landedBeforePhase, 'the weights land while the camera is still on them');
+});
+
+test('U03 and U04 draw full frames from every corner, within budget', () => {
+  for (const room of [u03Room, u04Room]) {
+    const [w, h] = [room.ground[0].length * 16, room.ground.length * 16];
+    for (const cityPhase of ['normal', 'changed']) {
+      for (const [x, y] of [[24, 60], [w - 24, 60], [24, h - 40], [w - 24, h - 40], [w / 2, h / 2]]) {
+        const patch = {
+          currentRoom: room.id, cityPhase, cheryl: { x, y, facing: 'down', moving: false },
+          controls: { 'selenostat.mirror_a': cityPhase === 'changed' ? 'lunar' : 'aux' }, flags: on(...UNDER_FLAGS),
+        };
+        const view = createViewState();
+        const world = { ...UNDER, rooms: { [room.id]: room } };
+        const first = frame({ ...patch, tick: 200 }, view, world);
+        calls = 0;
+        assert.notDeepEqual(frame({ ...patch, tick: 230 }, view, world), first, `${room.id} is still at ${x},${y}`);
+        assert.ok(calls < 1500, `${calls} canvas calls in ${room.id} at ${x},${y}`);
+      }
+    }
   }
 });

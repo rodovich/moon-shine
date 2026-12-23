@@ -9,6 +9,7 @@ const registries = {
   npcs: {},
   scripts: {},
   notes: {},
+  controls: {},
   items: { ...items },
   tilesets: {},
 };

@@ -612,6 +612,74 @@ function paintBaffleTrack(ctx, P) {
   }
 }
 
+/** Polished basalt rotunda floor. The brass rings are laid over it once the room is known. */
+function paintOpticalFloor(ctx, P) {
+  const b = brush(ctx);
+  const [b0, , b2] = P.basalt;
+  b(b0, 0, 0, MACRO, MACRO);
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 2; c++) {
+      const x = c * 32;
+      const y = r * 32;
+      b((r + c) & 1 ? '#121a29' : '#162033', x, y, 31, 31);
+      // A soft diagonal sheen: the slabs are polished, unlike the corridors.
+      for (let py = 1; py < 30; py++) {
+        for (let px = 1; px < 30; px++) {
+          const v = 1 - Math.abs(px + py - 24 - c * 6) / 9;
+          if (v > dither(px, py) + 0.25) b('#1f2c42', x + px, y + py);
+        }
+      }
+      b('#25334a', x, y, 31, 1);
+      b('#25334a', x, y, 1, 31);
+      b(P.brass[1], x + 31, y + 31, 1, 1);
+      b(b2, x + 2, y + 2, 1, 1);
+    }
+  }
+}
+
+/** Industrial basalt treads with riveted brass nosing. `ew` treads climb eastward. */
+function paintBasaltSteps(ctx, P, ew) {
+  const b = brush(ctx);
+  // Paint along one axis; the other orientation only swaps the coordinates.
+  const t = (color, along, across, len, wide) => (ew ? b(color, along, across, len, wide) : b(color, across, along, wide, len));
+  const [b0, b1, b2, b3] = P.basalt;
+  for (const [i, at] of [0, 8].entries()) {
+    t(P.ink, at, 0, 1, 16);
+    t(P.brass[3], at + 1, 0, 1, 16);
+    t(P.brass[1], at + 2, 0, 1, 16);
+    t(b3, at + 3, 0, 1, 16);
+    t(b2, at + 4, 0, 2, 16);
+    t(b1, at + 6, 0, 1, 16);
+    t(b0, at + 7, 0, 1, 16);
+    for (const across of [2, 7, 12]) t(P.brass[0], at + 1, across + i, 1, 1);
+    t(b1, at + 4, 4 + i * 5, 1, 3);
+  }
+}
+
+/** Flooded sump: emerald-indigo brine with slow ripples that catch the lamps. */
+function paintBrine(ctx, P, frame) {
+  const b = brush(ctx);
+  const phase = (frame / 4) * Math.PI * 2;
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const u = (x / MACRO) * Math.PI * 2;
+      const v = (y / MACRO) * Math.PI * 2;
+      const w = Math.sin(v * 4 + Math.sin(u * 2) * 1.4 + phase) + 0.6 * Math.sin(u * 3 - v * 2 - phase);
+      const d = (dither(x, y) - 0.5) * 0.5;
+      b(w + d > 1.25 ? '#1c6a64' : w + d > 0.45 ? '#12464f' : w + d > -0.7 ? '#0f2f42' : '#121f3a', x, y);
+    }
+  }
+  for (let i = 0; i < 14; i++) {
+    const beat = (Math.floor(hash(i, 71) * 4) + frame) % 4;
+    if (beat === 3) continue;
+    const x = Math.floor(hash(i, 72) * (MACRO - 9));
+    const y = Math.floor(hash(i, 73) * MACRO);
+    const len = [3, 8, 5][beat];
+    b(beat === 1 ? '#5fc4ae' : '#2d8a80', x, y, len, 1);
+    if (beat === 1 && i % 3 === 0) b(P.lunar[3], x + 3, y, 2, 1);
+  }
+}
+
 const WALL_H = 23; // cap, face, and the face's cast shadow
 /** Wall seen from the front: sunny coping above a rendered stone face. */
 function paintWallFront(ctx, x, P, variant) {
@@ -867,6 +935,11 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('deep_shaft0', 368, 224, 16, 16, (c) => paintDeepShaft(c, P, 0));
   put('deep_shaft1', 384, 224, 16, 16, (c) => paintDeepShaft(c, P, 1));
   put('baffle_track', 400, 224, 16, 16, (c) => paintBaffleTrack(c, P));
+
+  put('basalt_steps_ns', 416, 224, 16, 16, (c) => paintBasaltSteps(c, P, false));
+  put('basalt_steps_ew', 432, 224, 16, 16, (c) => paintBasaltSteps(c, P, true));
+  for (let f = 0; f < 4; f++) put(`brine${f}`, f * 64, 320, 64, 64, (c) => paintBrine(c, P, f));
+  put('optical_floor', 256, 320, 64, 64, (c) => paintOpticalFloor(c, P));
 
   // Calavero's terraces, walls and stairs
   put('scrub', 256, 160, 64, 64, (c) => paintScrub(c, P));
@@ -2395,6 +2468,59 @@ function bakeDoorRecesses(ctx, at, P) {
   }
 }
 
+/**
+ * Concentric brass alignment rings, bearing lines and cyan degree ticks, inlaid
+ * across a whole rotunda. Rings are centred on the floor and clipped to it.
+ */
+function inlayRotunda(ctx, at, P) {
+  const b = brush(ctx);
+  for (const { c0, r0, c1, r1 } of regions(at, 'optical_floor')) {
+    const cx = ((c0 + c1 + 1) * TILE) / 2;
+    const cy = ((r0 + r1 + 1) * TILE) / 2;
+    const reach = Math.max(c1 - c0, r1 - r0) * TILE;
+    const rings = [36, 68, 100, 132, 156].filter((R) => R < reach);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (at(c, r) !== 'optical_floor') continue;
+        for (let py = 0; py < TILE; py++) {
+          for (let px = 0; px < TILE; px++) {
+            const x = c * TILE + px;
+            const y = r * TILE + py;
+            const dx = x + 0.5 - cx;
+            const dy = y + 0.5 - cy;
+            const d = Math.hypot(dx, dy);
+            const lit = -dx - dy > 0;
+            const near = rings.find((R) => d - R > -2 && d - R < 8);
+            if (near !== undefined) {
+              const e = d - near;
+              if (Math.abs(e) < 1) { b(e < 0 === lit ? P.brass[2] : P.brass[1], x, y); continue; }
+              if (e >= 1 && e < 2) { b(P.basalt[0], x, y); continue; }
+              // Degree ticks stand outside each ring: long cyan every 30, short brass every 10.
+              const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+              const off = (step) => (Math.abs(deg - Math.round(deg / step) * step) * Math.PI * d) / 180;
+              if (e >= 2 && e < 7 && off(30) < 1) { b(e < 5 ? P.lunar[2] : P.lunar[1], x, y); continue; }
+              if (e >= 2 && e < 4 && off(10) < 0.5) { b(P.brass[1], x, y); continue; }
+            }
+            // Hairline bearings run out to the three wells and the great door.
+            if (d > 38 && (Math.abs(dx) < 1 || Math.abs(dy) < 1)) {
+              const dash = Math.floor(d) % 16;
+              b(dash < 2 ? P.lunar[2] : P.brass[0], x, y);
+            }
+          }
+        }
+        // A brass kerb closes the inlay where it meets plain slabs.
+        const x = c * TILE;
+        const y = r * TILE;
+        const open = (cc, rr) => at(cc, rr) !== 'optical_floor';
+        if (open(c, r - 1)) b(P.brass[1], x, y, 16, 1);
+        if (open(c, r + 1)) b(P.brass[0], x, y + 15, 16, 1);
+        if (open(c - 1, r)) b(P.brass[1], x, y, 1, 16);
+        if (open(c + 1, r)) b(P.brass[0], x + 15, y, 1, 16);
+      }
+    }
+  }
+}
+
 /** Recessed brass conduit lines & optical cyan floor strips in Selenostat halls. */
 function decorateSelenostat(ctx, at, P) {
   const b = brush(ctx);
@@ -2514,6 +2640,9 @@ const EXACT_KINDS = {
   door_recess_dark: 'door_recess_dark',
   deep_shaft: 'deep_shaft',
   baffle_track: 'baffle_track',
+  optical_floor: 'optical_floor',
+  basalt_steps: 'basalt_steps',
+  brine_water: 'brine_water',
 };
 
 const KINDS = [
@@ -2638,7 +2767,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   const ground = createSurface(width, height);
   const { ctx } = ground;
   // Live byte per tile:
-  // 1 water, 2 west parapet, 3 east parapet, 4 outfall water, 5 iron grating, 6 deep shaft, 16+mask pipe.
+  // 1 water, 2 west parapet, 3 east parapet, 4 outfall water, 5 iron grating, 6 deep shaft, 7 brine, 16+mask pipe.
   const live = new Uint8Array(at.cols * at.rows);
   const variant = (c, r, n) => Math.floor(hash(c, r, 17) * n);
   const inCity = room.id === 'calavero.city';
@@ -2678,7 +2807,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
         cell(ctx, atlas, l && rr ? 'steps_m' : l ? 'steps_r' : rr ? 'steps_l' : 'steps_m', x, y);
       }
     } else if (k === 'quay_stone' || k === 'courtyard_tile' || k === 'pier_planks' || k === 'harbor_silt'
-      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'porch' || k === 'garden' || k === 'cobble_court') {
+      || k === 'basalt_floor' || k === 'mezzanine_deck' || k === 'optical_floor' || k === 'porch' || k === 'garden' || k === 'cobble_court') {
       macroTile(ctx, atlas, k, c, r, x, y);
       // Pier edge stringers & sea posts over water
       if (k === 'pier_planks') {
@@ -2722,6 +2851,13 @@ export function bakeRoom(room, P = PALETTES.surface) {
     } else if (k === 'deep_shaft') {
       live[r * at.cols + c] = 6;
       cell(ctx, atlas, 'deep_shaft0', x, y);
+    } else if (k === 'brine_water') {
+      live[r * at.cols + c] = 7;
+      macroTile(ctx, atlas, 'brine0', c, r, x, y);
+    } else if (k === 'basalt_steps') {
+      // Steps climb toward the deck they serve.
+      const ew = at(c - 1, r) === 'mezzanine_deck' || at(c + 1, r) === 'mezzanine_deck';
+      cell(ctx, atlas, ew ? 'basalt_steps_ew' : 'basalt_steps_ns', x, y);
     } else if (k === 'catwalk_rail') {
       const vert = at(c, r - 1) === 'catwalk_rail' || at(c, r + 1) === 'catwalk_rail';
       const horiz = at(c - 1, r) === 'catwalk_rail' || at(c + 1, r) === 'catwalk_rail';
@@ -2815,7 +2951,10 @@ export function bakeRoom(room, P = PALETTES.surface) {
     if (isFront) cell(ctx, atlas, `basalt_front${variant(c, r, 4)}`, c * TILE, r * TILE);
     else cell(ctx, atlas, `basalt_top${variant(c, r, 4)}`, c * TILE, r * TILE);
   });
-  if (room.tileset === 'selenostat') decorateSelenostat(ctx, at, P);
+  if (room.tileset === 'selenostat') {
+    decorateSelenostat(ctx, at, P);
+    inlayRotunda(ctx, at, P);
+  }
 
   // R00 Copper Pipes
   forEachCell(at, (k, c, r) => {
@@ -2949,7 +3088,7 @@ function bakeOverhead(ctx, room, P) {
   }
 }
 
-/** Animated bay, outfall, parapet, grating or deep shaft cell. Coordinates are screen pixels. */
+/** Animated bay, outfall, parapet, grating, deep shaft or brine cell. Coordinates are screen pixels. */
 export function drawWaterCell(ctx, atlas, kind, col, row, dx, dy, tick) {
   if (kind === 'outfall') {
     const frame = Math.floor(tick / 6) % 4;
@@ -2964,6 +3103,10 @@ export function drawWaterCell(ctx, atlas, kind, col, row, dx, dy, tick) {
   if (kind === 'shaft') {
     const frame = Math.floor((tick + col * 11 + row * 17) / 48) % 2;
     cell(ctx, atlas, `deep_shaft${frame}`, dx, dy);
+    return;
+  }
+  if (kind === 'brine') {
+    macroTile(ctx, atlas, `brine${Math.floor(tick / 20) % 4}`, col, row, dx, dy);
     return;
   }
   const frame = Math.floor(tick / 14) % 4;

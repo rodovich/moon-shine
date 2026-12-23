@@ -34,12 +34,19 @@ export default {
     from_p2: { x: 488, y: 152, facing: 'down' },
     from_p2_alcove: { x: 488, y: 152, facing: 'down' }, // the same landing, by its longer name
     from_u01: { x: 40, y: 216, facing: 'right' },
+    from_u04: { x: 360, y: 296, facing: 'up' },
   },
   doors: [
     {
       id: 'selenostat.u02.west_door', name: 'West bulkhead',
       rect: [0, 208, 16, 32], to: 'selenostat.u01', spawn: 'from_u02',
       reach: [[24, 216], [24, 232]], when: { flag: 'calavero.u02_bulkhead_open' },
+      blocked: 'selenostat.west_door.look',
+    },
+    {
+      id: 'selenostat.u02.south_door', name: 'Counterweight Shaft',
+      rect: [352, 320, 32, 16], to: 'selenostat.u04', spawn: 'from_u02',
+      reach: [[360, 312], [376, 312]], when: { flag: 'calavero.u02_bulkhead_open' },
       blocked: 'selenostat.west_door.look',
     },
   ],
@@ -88,12 +95,6 @@ export default {
       id: 'selenostat.u02.vane_log_2', name: 'Engraved plate', verb: 'Read',
       x: 120, y: 40, reach: [[120, 56]], solid: true, sprite: 'vane_log_2',
       interact: 'selenostat.vane_log_2.read', useAny: 'selenostat.vane_log_2.read',
-    },
-    {
-      id: 'selenostat.u02.u04_bulkhead', name: 'South bulkhead', verb: 'Try',
-      x: 368, y: 328, reach: [[360, 312], [376, 312]], solid: true,
-      footprint: [352, 320, 32, 16], hitRect: [352, 320, 32, 16], sprite: 'u04_bulkhead',
-      interact: 'selenostat.frontier.look', useAny: 'selenostat.frontier.look',
     },
   ],
   triggers: [

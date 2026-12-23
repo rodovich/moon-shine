@@ -69,6 +69,29 @@ const LINE_BASE = 8;
 /** Laundry and flags lift, hold and settle: four frames, unevenly timed. */
 const sway = (tick) => [0, 1, 2, 3, 2, 1, 0, 0][Math.floor(tick / 13) % 8];
 
+const mirrorA = (state) => state.controls?.['selenostat.mirror_a'] ?? 'off';
+const cityChanged = (state) => Boolean(state.cityPhase) && state.cityPhase !== 'normal';
+/** Shaft A's daylight is on the relay: the awning is back and the mirror is turned to it. */
+const relayBeam = (state) => !cityChanged(state) && Boolean(state.flags['calavero.awning_retracted']) && mirrorA(state) === 'aux';
+const CITY_CHANGE = 'selenostat.act2.great_city_change';
+/** The lever is down from the moment its cutscene starts, some way before the phase flips. */
+const leverPulled = (state) => cityChanged(state) || Boolean(state.script?.stack?.some((f) => f.id === CITY_CHANGE));
+
+/**
+ * How far the counterweights have fallen, 0..1. The cutscene's Wrongness starts with
+ * the plunge, peaks at 0.55 and then holds at 0.25, so they land early and stay down.
+ */
+function weightDrop(state) {
+  if (cityChanged(state)) return 1;
+  return leverPulled(state) ? clamp((state.screen.wrongness ?? 0) / 0.24, 0, 1) ** 2 : 0;
+}
+
+const counterweight = ({ state }) => [{ name: 'counterweight', frame: Math.floor(weightDrop(state) * 5) }];
+const INTERLOCKS = ['selenostat.act2_aux_power_on', 'selenostat.act2_telemetry_on', 'selenostat.act2_ballast_ready'];
+// Lamp centres on the console, from its anchor.
+const LAMP_X = [-20, 0, 20];
+const LAMP_Y = -24;
+
 const PROPS = {
   porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
   rubber_stopper: ({ flag }) => [{ name: flag('got_stopper') ? 'cider_jug_open' : 'cider_jug' }],
@@ -214,6 +237,53 @@ const PROPS = {
   'selenostat.u02.baffle_low': ({ tick }) => [{ name: 'baffle_low', frame: Math.floor(tick / 9) % 4, shadow: 'large' }],
   'selenostat.u02.baffle_mid': ({ tick }) => [{ name: 'baffle_mid', frame: Math.floor((tick + 3) / 7) % 4, shadow: 'large' }],
   'selenostat.u02.baffle_high': ({ tick }) => [{ name: 'baffle_high', frame: Math.floor((tick + 5) / 6) % 4, shadow: 'large' }],
+
+  // U03 Optical Prism Vault
+  'selenostat.u03.mirror_a': ({ state }) => {
+    const stop = mirrorA(state);
+    const name = stop === 'off' ? 'gimbal_mirror_a' : `gimbal_mirror_a_${stop}${relayBeam(state) ? '_lit' : ''}`;
+    return [{ name, shadow: 'large' }];
+  },
+  'selenostat.u03.mirror_b': ({ state }) => [{ name: cityChanged(state) ? 'gimbal_mirror_b_moonlit' : 'gimbal_mirror_b', shadow: 'large' }],
+  'selenostat.u03.mirror_c': ({ state }) => [{ name: cityChanged(state) ? 'gimbal_mirror_c_moonlit' : 'gimbal_mirror_c', shadow: 'large' }],
+  'selenostat.u03.aux_power_relay': ({ state, hasFlag, tick }) => (
+    hasFlag('selenostat.act2_aux_power_on') || relayBeam(state)
+      ? [{ name: 'aux_power_relay_live', frame: Math.floor(tick / 14) % 2, shadow: 'large' }]
+      : [{ name: 'aux_power_relay', shadow: 'large' }]),
+  'selenostat.u03.shaft_a_plaque': ({ hasFlag }) => [{ name: hasFlag('calavero.awning_retracted') ? 'shaft_plaque_clear' : 'shaft_plaque', shadow: 'small' }],
+  'selenostat.u03.phase_comparator': ({ state, tick }) => (
+    cityChanged(state) ? [{ name: 'phase_comparator_amber', frame: Math.floor(tick / 22) % 3 }] : [{ name: 'phase_comparator' }]),
+  'selenostat.u03.p4_ceiling_hatch': ({ state, tick }) => (
+    cityChanged(state) ? [{ name: 'p4_ceiling_hatch_open', frame: Math.floor(tick / 26) % 2 }] : [{ name: 'p4_ceiling_hatch' }]),
+  'selenostat.u03.iris_door': ({ state, tick }) => (
+    cityChanged(state) ? [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }] : [{ name: 'iris_door' }]),
+
+  // U04 Counterweight Shaft & Control Gallery
+  'selenostat.u04.counterweight_west': counterweight,
+  'selenostat.u04.counterweight_east': counterweight,
+  'selenostat.u04.shaft_plaque': () => [{ name: 'weights_plaque' }],
+  'selenostat.u04.trim_pan': ({ hasFlag }) => [{ name: hasFlag('selenostat.trim_weight_placed') ? 'trim_pan_level' : 'trim_pan', shadow: 'large' }],
+  'selenostat.u04.clutch_gauge': ({ hasFlag, tick }) => (
+    hasFlag('calavero.harbor_capstan_pulled')
+      ? [{ name: 'clutch_gauge_free', shadow: 'small' }]
+      : [{ name: 'clutch_gauge', frame: Math.floor(tick / 9) % 2, shadow: 'small' }]),
+  'selenostat.u04.interlock_console': ({ entity, state, hasFlag, tick }) => [
+    { name: leverPulled(state) ? 'interlock_console_amber' : 'interlock_console' },
+    ...INTERLOCKS.map((flag, i) => ({
+      name: hasFlag(flag) ? 'interlock_lamp_green' : 'interlock_lamp_red', frame: Math.floor(tick / 24) % 2,
+      x: entity.x + LAMP_X[i], y: entity.y + LAMP_Y,
+    })),
+    ...(hasFlag(INTERLOCKS[1]) ? [{ name: 'console_card', x: entity.x, y: entity.y - 4 }] : []),
+  ],
+  'selenostat.u04.diagnostic_printer': ({ state, tick }) => [
+    cityChanged(state) ? { name: 'diagnostic_printer_tape', frame: Math.floor(tick / 8) % 4 } : { name: 'diagnostic_printer' },
+  ],
+  'selenostat.u04.emergency_lever': ({ state }) => [{ name: leverPulled(state) ? 'emergency_lever_down' : 'emergency_lever', shadow: 'large' }],
+  'selenostat.u04.p3_deadbolt': ({ hasFlag }) => [{ name: hasFlag('selenostat.p3_pipefitter_open') ? 'p3_deadbolt_drawn' : 'p3_deadbolt' }],
+  'selenostat.u04.p3_stair_door': ({ hasFlag }) => [{ name: hasFlag('selenostat.p3_pipefitter_open') ? 'p3_stair_door_open' : 'p3_stair_door' }],
+  'selenostat.u04.u05_ladder': ({ state, tick }) => [
+    cityChanged(state) ? { name: 'u05_ladder_dry' } : { name: 'u05_ladder', frame: Math.floor(tick / 20) % 2 },
+  ],
 };
 // Art laid flat in the street, by sprite: always underfoot.
 const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
@@ -293,7 +363,7 @@ function copyLayer(ctx, layer, cam, width, height) {
   if (w > 0 && h > 0) ctx.drawImage(layer, sx, sy, w, h, sx - cam.x, sy - cam.y, w, h);
 }
 
-const LIVE_KINDS = { 1: 'water', 2: 'parapet', 3: 'parapet_east', 4: 'outfall', 5: 'grating', 6: 'shaft' };
+const LIVE_KINDS = { 1: 'water', 2: 'parapet', 3: 'parapet_east', 4: 'outfall', 5: 'grating', 6: 'shaft', 7: 'brine' };
 
 function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
   const c0 = Math.max(0, Math.floor(cam.x / TILE));
@@ -484,6 +554,131 @@ function beams(P) {
     beamCache.set(P.name, s.canvas);
   }
   return beamCache.get(P.name);
+}
+
+const SUN = [255, 208, 112];
+const MOON = [78, 216, 230];
+const GREEN = [96, 220, 140];
+const RED = [230, 70, 48];
+const AMBER = [242, 159, 56];
+
+/** A dithered light, painted once. `strength(x, y)` is 0..1. */
+function lightPlate(key, w, h, [r, g, b], strength) {
+  if (!beamCache.has(key)) {
+    const s = createSurface(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // Four flat steps, dithered into one another, so the light reads as pixel art.
+        const level = Math.floor(clamp(strength(x, y), 0, 1) * 4 + dither(x, y));
+        if (level < 1) continue;
+        s.ctx.fillStyle = `rgba(${r},${g},${b},${(Math.min(4, level) * 0.17).toFixed(2)})`;
+        s.ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    beamCache.set(key, s.canvas);
+  }
+  return beamCache.get(key);
+}
+
+function drawLight(ctx, cam, plate, x, y, alpha) {
+  const dx = Math.round(x) - cam.x;
+  const dy = Math.round(y) - cam.y;
+  if (!onScreen(dx, dy, plate.width, plate.height)) return;
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.drawImage(plate, dx, dy);
+}
+
+/** A round pool or halo of light centred on a room point. */
+function drawGlow(ctx, cam, tint, x, y, rx, ry, alpha) {
+  const plate = lightPlate(`glow ${tint} ${rx} ${ry}`, rx * 2, ry * 2, tint, (px, py) => 1 - Math.hypot((px + 0.5 - rx) / rx, (py + 0.5 - ry) / ry));
+  drawLight(ctx, cam, plate, x - rx, y - ry, alpha);
+}
+
+/** A column of light falling `h` px from the vault and ending on (x, y). */
+function drawShaftLight(ctx, cam, tint, x, y, h, half, alpha) {
+  const w = half * 2 + 12;
+  const plate = lightPlate(`column ${tint} ${h} ${half}`, w, h, tint, (px, py) => {
+    const reach = half * 0.7 + (half * 0.3 + 5) * (py / h);
+    const across = Math.abs(px + 0.5 - w / 2) / reach;
+    if (across > 1) return 0;
+    const streak = Math.sin(px * 0.9) * 0.12;
+    return (1 - across ** 2 * 0.75 + streak) * Math.min(1, py / 26 + 0.25) * 0.85;
+  });
+  drawLight(ctx, cam, plate, x - w / 2, y - h, alpha);
+}
+
+// Mirror and lens centres in U03: [x, y, half-width of its light well].
+const WELL_A = [272, 106, 13];
+const WELL_B = [408, 202, 9];
+const WELL_C = [136, 202, 9];
+const RELAY = [184, 104];
+
+/** Light in the Prism Vault: daylight down Shaft A before the Change, moonlight in all three after. */
+function drawVaultLight(ctx, state, cam) {
+  const { tick } = state;
+  const breathe = Math.sin(tick / 40) * 0.06;
+  const well = ([x, y, half], tint, h, alpha) => {
+    drawShaftLight(ctx, cam, tint, x, y, h, half, alpha + breathe);
+    drawGlow(ctx, cam, tint, x, y + 20, half * 3, half + 4, alpha * 0.7);
+  };
+  if (cityChanged(state)) {
+    for (const [at, h] of [[WELL_A, 106], [WELL_B, 118], [WELL_C, 118]]) well(at, MOON, h, 0.62);
+  } else if (state.flags['calavero.awning_retracted']) {
+    well(WELL_A, SUN, 106, 0.85);
+    // Dust turning over in the sun.
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff6d0';
+    for (let i = 0; i < 9; i++) {
+      const x = WELL_A[0] - 11 + Math.floor(hash(i, 91) * 22) + Math.round(Math.sin(tick / 30 + i) * 2) - cam.x;
+      const y = Math.floor((hash(i, 92) * 100 + tick * (0.08 + hash(i, 93) * 0.1)) % 100) - cam.y;
+      if (Math.sin(tick / 21 + i * 2) > -0.3) ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  if (relayBeam(state)) {
+    // The reflected ray leaves the mirror gold and reaches the cells optical cyan.
+    const x0 = RELAY[0] + 9;
+    const w = WELL_A[0] - 10 - x0;
+    const across = (y) => 1 - Math.abs(y + 0.5 - 6) / 6;
+    const cool = lightPlate('ray cool', w, 12, MOON, (x, y) => across(y) * 1.5 * (1 - x / w));
+    const warm = lightPlate('ray warm', w, 12, SUN, (x, y) => across(y) * 1.6 * (0.25 + (x / w) * 0.75));
+    drawLight(ctx, cam, cool, x0, 99, 0.95);
+    drawLight(ctx, cam, warm, x0, 99, 0.9 + breathe);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#fffbe0';
+    ctx.fillRect(x0 - cam.x, 104 - cam.y, w, 2);
+    drawGlow(ctx, cam, SUN, WELL_A[0], WELL_A[1], 24, 20, 0.7);
+  }
+  if (relayBeam(state) || state.flags['selenostat.act2_aux_power_on']) {
+    drawGlow(ctx, cam, MOON, RELAY[0], RELAY[1], 30, 26, 0.8 + breathe * 2);
+    drawGlow(ctx, cam, MOON, RELAY[0], RELAY[1] + 26, 34, 10, 0.6);
+  }
+}
+
+/** Lamp glow round the Control Gallery's instruments. Positions follow the room's entities. */
+function drawGalleryLight(ctx, room, state, cam) {
+  const at = (slug) => (room.entities ?? []).find((e) => e.id === `selenostat.u04.${slug}`);
+  const pulse = Math.sin(state.tick / 22) * 0.1;
+  const panel = at('interlock_console');
+  if (panel) {
+    INTERLOCKS.forEach((flag, i) => {
+      const live = state.flags[flag];
+      drawGlow(ctx, cam, live ? GREEN : RED, panel.x + LAMP_X[i], panel.y + LAMP_Y, 15, 13, live ? 0.65 : 0.45 + pulse);
+    });
+  }
+  const lever = at('emergency_lever');
+  const ready = INTERLOCKS.every((flag) => state.flags[flag]);
+  if (lever) drawGlow(ctx, cam, leverPulled(state) ? AMBER : RED, lever.x, lever.y, 30, 18, ready ? 0.5 + pulse : 0.28);
+  const printer = at('diagnostic_printer');
+  if (printer && cityChanged(state)) drawGlow(ctx, cam, AMBER, printer.x, printer.y, 24, 20, 0.45 + pulse);
+}
+
+function drawRoomLight(ctx, room, state, cam) {
+  if (room.id !== 'selenostat.u03' && room.id !== 'selenostat.u04') return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (room.id === 'selenostat.u03') drawVaultLight(ctx, state, cam);
+  else drawGalleryLight(ctx, room, state, cam);
+  ctx.restore();
 }
 
 function drawAtmosphere(ctx, P, cam, tick) {
@@ -1125,6 +1320,7 @@ function drawWorld(ctx, state, world, cam) {
   if (room.id === 'calavero.city') {
     if (calm) drawCitySmoke(ctx, sprites, cam, state.tick, lifeOf(baked).chimneys);
   }
+  drawRoomLight(ctx, room, state, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHighlight(ctx, room, state, world, cam);
 }
