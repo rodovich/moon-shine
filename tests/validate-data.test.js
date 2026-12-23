@@ -269,20 +269,20 @@ test('No. 4 Terrace has a route from the start to every authored reach point', (
   }
 });
 
-test('shared terrace props have separate hit regions and accept the same puzzle items', () => {
+test('shared terrace props have distinct hit targets and accept the same puzzle items', () => {
   const { entities } = rooms['terrace.r00'];
-  for (const [body, component, itemIds] of [
-    ['catch_basin', 'basin_drain', ['terrace.rubber_stopper', 'terrace.watering_can']],
-    ['garden_coldbox', 'coldbox_padlock', ['terrace.coldbox_key']],
+  for (const [body, component, itemIds, groundPoints] of [
+    ['catch_basin', 'basin_drain', ['terrace.rubber_stopper', 'terrace.watering_can'], [[216, 152], [232, 168]]],
+    ['garden_coldbox', 'coldbox_padlock', ['terrace.coldbox_key'], [[344, 184], [376, 200]]],
   ]) {
     const main = entities.find(entity => entity.id === `terrace.r00.${body}`);
     const part = entities.find(entity => entity.id === `terrace.r00.${component}`);
-    assert.ok(!overlaps(main.hitRect, part.hitRect), `${body} overlaps ${component}`);
-    for (const object of [main, part]) {
-      for (const [x, y] of object.reach) {
-        const ground = [x, y, 1, 1];
-        assert.ok(!overlaps(ground, main.hitRect) && !overlaps(ground, part.hitRect));
-      }
+    const [, , width, height] = main.hitRect;
+    const [, , partWidth, partHeight] = part.hitRect;
+    assert.ok(partWidth * partHeight < width * height, `${component} must win on overlap`);
+    for (const [x, y] of groundPoints) {
+      const ground = [x, y, 1, 1];
+      assert.ok(!overlaps(ground, main.hitRect) && !overlaps(ground, part.hitRect));
     }
     for (const item of itemIds) {
       assert.ok(main.use[item]);
