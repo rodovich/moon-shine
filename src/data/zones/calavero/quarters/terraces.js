@@ -1,4 +1,5 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
+import { passerby } from '../passersby.js';
 import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -37,7 +38,8 @@ export const entities = [
   { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 369, w: 64, solid: false, high: true },
 
   {
-    id: 'calavero.city.stroller_hoop', when: BEFORE_CHANGE, sprite: 'walker_child', ...at(35, 13), solid: false,
+    id: 'calavero.city.stroller_hoop', when: BEFORE_CHANGE, sprite: 'walker_child', ...at(35, 13),
+    ...passerby('stroller_hoop'),
     routine: [
       { wait: 95 }, { to: tile(45, 14), speed: 1 },
       { wait: 120 }, { to: tile(59, 13), speed: 1 },
@@ -49,7 +51,8 @@ export const entities = [
   },
   {
     // Her round goes from the market by both stairs, across the terraces and the garden edge.
-    id: 'calavero.city.stroller_errand', when: BEFORE_CHANGE, sprite: 'walker_maid', ...at(55, 37), solid: false,
+    id: 'calavero.city.stroller_errand', when: BEFORE_CHANGE, sprite: 'walker_maid', ...at(55, 37),
+    ...passerby('stroller_errand'),
     routine: [
       { wait: 137 }, { to: tile(54, 21), speed: 0.75 },
       { wait: 90 }, { to: tile(48, 14), speed: 0.75 },

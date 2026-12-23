@@ -7,15 +7,21 @@
 //   script.dialog   the line on screen
 //   script.choice   the open choice
 import {
-  buildCollisionGrid, clampFocus, controlValue, currentRoom, evaluateCondition, findEntity, getItem,
-  getRoom, inRect, isNpc, isSolidEntity, musicFor, updateMusicZone, BODY,
+  blockBody, bodiesTouch, buildCollisionGrid, clampFocus, controlValue, currentRoom, evaluateCondition, findEntity,
+  getItem, getRoom, getVisibleEntities, inRect, isBodyFree, isNpc, isOnStairs, isSolidEntity, isWalker, musicFor,
+  updateMusicZone, BODY, CELL,
 } from './world.js';
-import { findPath, walkToward } from './pathfinding.js';
+import { findPath, hasClearLine, walkToward } from './pathfinding.js';
 import { CARDINALS, FACINGS } from './state.js';
 import { UI_LAYOUT, choiceColumns, hitTestUI, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
 const NPC_SPEED = 1;
+export const STAIR_PACE = 0.8; // of anyone's usual speed
+const PATIENCE = 45; // ticks a walker waits for Cheryl to move before looking for a way round her
+const MAX_DETOURS = 4; // failed looks before giving up on that leg of the round
+const ASIDE_REACH = 5; // cells a walker will go to clear the way
+const ASIDE_WAIT = 40; // ticks spent there
 const STEP_TICKS = 16; // ticks of walking per footstep
 const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
@@ -43,7 +49,7 @@ export function markWalking(ctx) {
   cheryl.moveTicks++;
   if (cheryl.moveTicks % STEP_TICKS === 0) {
     stats.steps++;
-    sfx(ctx, 'step_stone');
+    sfx(ctx, isOnStairs(ctx.state, ctx.world, cheryl.x, cheryl.y) ? 'step_stair' : 'step_stone');
   }
 }
 
@@ -78,8 +84,20 @@ export function changeRoom(ctx, to, spawnName) {
   syncMusic(ctx, oldMusic);
 }
 
-/** Send an actor walking. The time limit guarantees that it arrives. */
-export function startWalk(ctx, id, to, { speed, ticks, dir } = {}) {
+/** Walkers do not get in each other's way; only Cheryl and whatever stands still can block one. */
+const gridFor = (state, world, id) =>
+  buildCollisionGrid(currentRoom(state, world), state, world, (entity) => entity.id === id || isWalker(entity));
+
+const endsAt = (points, from, to) => {
+  const end = points.at(-1) ?? from;
+  return end[0] === to[0] && end[1] === to[1];
+};
+
+/**
+ * Send an actor walking. The time limit guarantees that a scripted walk arrives. A `routine`
+ * walk has none: it waits for Cheryl or goes round her, and is never seen to jump.
+ */
+export function startWalk(ctx, id, to, { speed, ticks, dir, routine = false } = {}) {
   const { state, world } = ctx;
   const actor = id === 'cheryl' ? state.cheryl : findEntity(state, world, id);
   if (!actor) {
@@ -88,10 +106,12 @@ export function startWalk(ctx, id, to, { speed, ticks, dir } = {}) {
     return;
   }
   const from = [actor.x, actor.y];
-  let points = findPath(buildCollisionGrid(currentRoom(state, world), state, world, id), from, to) ?? [];
-  const end = points.at(-1) ?? from;
-  // Scripts may send someone where walkers cannot go, such as through a wall gap.
-  if (end[0] !== to[0] || end[1] !== to[1]) points = [[...to]];
+  let points = findPath(gridFor(state, world, id), from, to) ?? [];
+  if (!endsAt(points, from, to)) {
+    if (routine) return;
+    // Scripts may send someone where walkers cannot go, such as through a wall gap.
+    points = [[...to]];
+  }
   const pace = speed ?? (id === 'cheryl' ? WALK_SPEED : NPC_SPEED);
   let length = 0;
   [from, ...points].reduce((a, b) => {
@@ -99,7 +119,71 @@ export function startWalk(ctx, id, to, { speed, ticks, dir } = {}) {
     return b;
   });
   state.movers[id] = {
-    to: [...to], points, speed: pace, left: ticks ?? Math.ceil(length / pace) + 120, dir: dir ?? null,
+    to: [...to], points, speed: pace, left: ticks ?? Math.ceil(length / (pace * STAIR_PACE)) + 120, dir: dir ?? null,
+    ...(routine ? { routine, waited: 0 } : {}),
+  };
+}
+
+/** Whether a walker is standing still for Cheryl: she is on her way to them, or talking with them. */
+export const isAttending = (state, id) => state.path?.target === id || state.script?.partner === id;
+
+/** Whether a body going straight from one point to another would touch a standing one. */
+function passesThrough([ax, ay], [bx, by], body) {
+  const steps = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)));
+  for (let i = 1; i <= steps; i++) {
+    if (bodiesTouch({ x: ax + ((bx - ax) * i) / steps, y: ay + ((by - ay) * i) / steps }, body)) return true;
+  }
+  return false;
+}
+
+/** Cell centres within `reach` cells that a walker could go straight to without touching Cheryl, nearest first. */
+function clearSpots(grid, { x, y }, cheryl, reach) {
+  const spots = [];
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const to = [(Math.floor(x / CELL) + dx) * CELL + BODY, (Math.floor(y / CELL) + dy) * CELL + BODY];
+      if (!isBodyFree(grid, ...to) || passesThrough([x, y], to, cheryl) || !hasClearLine(grid, [x, y], to)) continue;
+      spots.push({ to, distance: (to[0] - x) ** 2 + (to[1] - y) ** 2 });
+    }
+  }
+  return spots.sort((a, b) => a.distance - b.distance);
+}
+
+/** A routine walk that Cheryl is standing in: wait a little, then go round her, or else give up on it. */
+function waitForCheryl(ctx, id, actor, mover) {
+  const { state, world } = ctx;
+  patchActor(state, id, { moving: false, moveTicks: 0 });
+  if (++mover.waited % PATIENCE !== 0) return;
+  // Up against her there may be no cell of the grid between them, so step back before setting off.
+  const grid = gridFor(state, world, id);
+  const spots = clearSpots(grid, actor, state.cheryl, 2);
+  blockBody(grid, state.cheryl);
+  const [start] = spots.filter(({ to }) => isBodyFree(grid, ...to));
+  const points = start && findPath(grid, start.to, mover.to);
+  if (points && endsAt(points, start.to, mover.to)) mover.points = [start.to, ...points];
+  else if (mover.waited >= PATIENCE * MAX_DETOURS) delete state.movers[id];
+}
+
+/**
+ * Have a walker clear the way for Cheryl, who is pushing along `dir`: to the nearest spot that is
+ * off her line, or if there is none, ahead of her. The interrupted leg starts again afterwards.
+ */
+export function stepAside(ctx, walker, dir) {
+  const { state, world } = ctx;
+  const { cheryl } = state;
+  const width = BODY * 2 * (Math.abs(dir[0]) + Math.abs(dir[1]));
+  const ahead = ([x, y]) => (x - cheryl.x) * dir[0] + (y - cheryl.y) * dir[1];
+  const across = ([x, y]) => Math.abs((x - cheryl.x) * dir[1] - (y - cheryl.y) * dir[0]);
+  const spots = clearSpots(gridFor(state, world, walker.id), walker, cheryl, ASIDE_REACH).map(({ to }) => to);
+  const to = spots.find((at) => across(at) >= width || ahead(at) <= -BODY * 2) ??
+    spots.reduce((best, at) => (best && ahead(best) >= ahead(at) ? best : at), null);
+  if (!to) return;
+  const own = (state.npcStates[walker.id] ??= {});
+  const { [walker.id]: mover } = state.movers;
+  if (mover && !mover.aside) own.routineAt = ((own.routineAt ?? 1) + walker.routine.length - 1) % walker.routine.length;
+  own.routineWait = Math.max(own.routineWait ?? 0, ASIDE_WAIT);
+  state.movers[walker.id] = {
+    to, points: [to], speed: NPC_SPEED, left: 0, dir: null, routine: true, aside: true, waited: 0,
   };
 }
 
@@ -113,29 +197,38 @@ function finishWalk(ctx, id) {
   if (id === 'cheryl') syncMusic(ctx);
 }
 
-const bodiesTouch = (a, b) => Math.abs(a.x - b.x) < BODY * 2 && Math.abs(a.y - b.y) < BODY * 2;
-
 /** Advance every scripted or routine walk by one tick. */
 export function updateMovers(ctx) {
   const { state, world } = ctx;
-  for (const [id, mover] of Object.entries(state.movers)) {
-    const actor = id === 'cheryl' ? state.cheryl : findEntity(state, world, id);
+  const movers = Object.entries(state.movers);
+  if (movers.length === 0) return;
+  // Looked up once: each of them only changes their own record below.
+  const present = new Map(getVisibleEntities(currentRoom(state, world), state, world).map((entity) => [entity.id, entity]));
+  for (const [id, mover] of movers) {
+    const actor = id === 'cheryl' ? state.cheryl : present.get(id);
     if (!actor || mover.points.length === 0) {
       finishWalk(ctx, id);
       continue;
     }
-    const next = walkToward({ facing: 'down', ...actor }, mover.points[0], mover.speed, id === 'cheryl' ? FACINGS : CARDINALS);
+    if (mover.routine && isAttending(state, id)) {
+      patchActor(state, id, { moving: false, moveTicks: 0 });
+      continue;
+    }
+    const speed = mover.speed * (isOnStairs(state, world, actor.x, actor.y) ? STAIR_PACE : 1);
+    const next = walkToward({ facing: 'down', ...actor }, mover.points[0], speed, id === 'cheryl' ? FACINGS : CARDINALS);
     // NPCs give way to Cheryl. During play that has no time limit, so none can land on her.
     const obstructed = (at) => id !== 'cheryl' && isSolidEntity(actor, world) && bodiesTouch(at, state.cheryl);
-    const timedOut = --mover.left <= 0;
+    const timedOut = !mover.routine && --mover.left <= 0;
     if (timedOut && (state.mode === 'script' || !obstructed({ x: mover.to[0], y: mover.to[1] }))) {
       finishWalk(ctx, id);
       continue;
     }
     if (obstructed(next) && !bodiesTouch(actor, state.cheryl)) {
-      patchActor(state, id, { moving: false, moveTicks: 0 });
+      if (mover.routine) waitForCheryl(ctx, id, actor, mover);
+      else patchActor(state, id, { moving: false, moveTicks: 0 });
       continue;
     }
+    if (mover.routine) mover.waited = 0;
     if (next.arrived) mover.points.shift();
     patchActor(state, id, { x: next.x, y: next.y, facing: next.facing });
     if (id === 'cheryl') markWalking(ctx);
@@ -407,16 +500,16 @@ function pushFrame(state, world, id) {
 /**
  * Begin a script and run it up to its first wait. Queued movement is dropped.
  * `item` is the item whose use started it; it is deselected unless the script
- * finishes with `{ end: true, success: false }`.
+ * finishes with `{ end: true, success: false }`. `partner` is a walker who stops for it.
  */
-export function startScript(ctx, id, { item = null } = {}) {
+export function startScript(ctx, id, { item = null, partner = null } = {}) {
   const { state, world } = ctx;
   state.mode = 'script';
   state.path = null;
   state.ui.combineWith = null;
   markStanding(state.cheryl);
   if (item !== null) state.equippedItem = null;
-  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [], item };
+  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner };
   pushFrame(state, world, id);
   run(ctx);
 }

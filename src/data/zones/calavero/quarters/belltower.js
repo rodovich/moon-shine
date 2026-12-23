@@ -1,5 +1,6 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
+import { passerby } from '../passersby.js';
 import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -50,10 +51,11 @@ export const entities = [
   { id: 'calavero.city.tower_windsock', x: 1424, y: 64, solid: false, high: true, sprite: 'tower_windsock' },
 
   {
-    id: 'calavero.city.stroller_priest', when: BEFORE_CHANGE, x: 1112, y: 184, facing: 'down', solid: false, sprite: 'walker_priest',
+    id: 'calavero.city.stroller_priest', when: BEFORE_CHANGE, x: 1112, y: 184, facing: 'down', sprite: 'walker_priest',
+    ...passerby('stroller_priest'),
     routine: [
       { wait: 210 },
-      { to: [1192, 392], speed: 0.5 }, { wait: 90 },
+      { to: tile(74, 27), speed: 0.5 }, { wait: 90 },
       { to: [1192, 536], speed: 0.5 }, { face: 'down' }, { wait: 240 },
       { to: [1048, 568], speed: 0.5 }, { wait: 120 },
       { to: [1048, 536], speed: 0.5 }, { wait: 180 },
@@ -61,10 +63,10 @@ export const entities = [
       { to: [1112, 184], speed: 0.5 }, { face: 'right' }, { wait: 270 },
     ],
   },
-  walker('bell_porter', 'walker_porter', [[75, 10], [77, 11], [75, 14], [72, 16]], { pause: 101 }),
+  walker('bell_porter', 'walker_porter', [[75, 10], [77, 11], [75, 14], [72, 15]], { pause: 101 }),
   { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(70, 14), solid: true },
   { id: 'calavero.city.bell_olive', sprite: 'olive_urn', ...at(79, 10), solid: true },
-  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 16), solid: true },
+  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(79, 15), solid: true },
 ];
 
 export const changedEntities = [

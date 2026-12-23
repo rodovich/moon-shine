@@ -143,13 +143,14 @@ test('the footbridge keeps the last music zone across the stairs and on reload',
   const walk = (y, ticks) => musicIds(Array.from({ length: ticks }, () => step(state, world, { move: { x: 0, y } })).flat());
 
   assert.equal(state.musicZone, 'upper');
-  assert.deepEqual(walk(1, 55), []);
+  // Slower than on the flat: the last stretch is stairs.
+  assert.deepEqual(walk(1, 60), []);
   assert.equal(state.musicZone, 'upper');
   assert.deepEqual(walk(1, 10), ['music.harbor']);
   assert.deepEqual(walk(-1, 10), []);
   assert.equal(state.musicZone, 'waterfront');
   assert.equal(musicForState(deserialize(serialize(state), world), world), 'music.harbor');
-  assert.deepEqual(walk(-1, 56), ['music.calavero']);
+  assert.deepEqual(walk(-1, 60), ['music.calavero']);
   assert.equal(state.musicZone, 'upper');
 });
 

@@ -179,7 +179,7 @@ export function findEntity(state, world, id) {
 /** The floor an entity stands on: what it blocks when solid. */
 export function getFootprint(entity, world) {
   if (entity.footprint) return entity.footprint;
-  const size = isNpc(world, entity.id) ? BODY * 2 : TILE;
+  const size = isNpc(world, entity.id) || isWalker(entity) ? BODY * 2 : TILE;
   const w = entity.w ?? size;
   const h = entity.h ?? size;
   return [entity.x - w / 2, entity.y - h / 2, w, h];
@@ -188,10 +188,16 @@ export function getFootprint(entity, world) {
 /** The area that accepts a click. Kept tight so nearby ground stays clickable. */
 export function getHitRect(entity, world) {
   if (entity.hitRect) return entity.hitRect;
-  if (isNpc(world, entity.id)) return [entity.x - 8, entity.y - 20, 16, 24];
+  if (isNpc(world, entity.id) || isWalker(entity)) return [entity.x - 8, entity.y - 20, 16, 24];
   const [x, y, w, h] = getFootprint(entity, world);
   return [x, y - 8, w, h + 8];
 }
+
+/** Someone who goes about: a person or animal whose routine takes them from place to place. */
+export const isWalker = (entity) => Boolean(entity.routine?.some(({ to }) => to));
+
+/** Whether two bodies overlap. Walkers rarely stand square on the grid, so theirs are compared exactly. */
+export const bodiesTouch = (a, b) => Math.abs(a.x - b.x) < BODY * 2 && Math.abs(a.y - b.y) < BODY * 2;
 
 export const isSolidEntity = (entity, world) => entity.solid ?? isNpc(world, entity.id);
 
@@ -280,16 +286,33 @@ function fillRect(grid, [x, y, w, h], value) {
 /**
  * Walkability in 8x8 cells: `{ cols, rows, cell, solid }`, with `solid` 1 where blocked.
  * Doors override the tiles beneath them, so a door can be set into a solid wall.
- * `ignore` leaves out one actor, for planning that actor's own walk.
+ * `ignore` leaves out one actor by id, for planning that actor's own walk, or every entity
+ * that a function picks out.
  */
 export function buildCollisionGrid(room, state, world, ignore = null) {
   const base = buildTileGrid(room, world);
   const grid = { ...base, solid: base.solid.slice() };
+  const isIgnored = typeof ignore === 'function' ? ignore : ({ id }) => id === ignore;
   for (const door of room.doors ?? []) fillRect(grid, door.rect, isDoorOpen(door, state, world) ? 0 : 1);
   for (const entity of getVisibleEntities(room, state, world)) {
-    if (entity.id !== ignore && isSolidEntity(entity, world)) fillRect(grid, getFootprint(entity, world), 1);
+    if (isSolidEntity(entity, world) && !isIgnored(entity)) fillRect(grid, getFootprint(entity, world), 1);
   }
   return grid;
+}
+
+/** Block the cells under a body, such as Cheryl's when somebody is to walk round her. */
+export const blockBody = (grid, { x, y }) => fillRect(grid, [x - BODY, y - BODY, BODY * 2, BODY * 2], 1);
+
+/** Everyone in the current room who walks about and cannot be walked through. */
+export const solidWalkers = (state, world) => getVisibleEntities(currentRoom(state, world), state, world)
+  .filter((entity) => isWalker(entity) && isSolidEntity(entity, world));
+
+/** Whether the ground at (x, y) is a flight of stairs. Tiles say so with `stairs: true`. */
+export function isOnStairs(state, world, x, y) {
+  const room = currentRoom(state, world);
+  const tile = room.legend[room.ground[Math.floor(y / TILE)]?.[Math.floor(x / TILE)]];
+  const set = world.tilesets[room.tileset];
+  return Boolean((set?.tiles ?? set)?.[typeof tile === 'string' ? tile : tile?.tile ?? tile?.name]?.stairs);
 }
 
 export function isSolidCell(grid, cx, cy) {
@@ -342,7 +365,10 @@ export function reconcileRoomLayouts(state, world) {
 }
 
 function relocateIfBlocked(state, room, world) {
-  const grid = buildCollisionGrid(room, state, world);
+  // Walkers come and go, so they matter only if one is standing right on her.
+  const grid = buildCollisionGrid(room, state, world, isWalker);
+  const walkers = solidWalkers(state, world);
+  const isClear = (at) => !walkers.some((walker) => bodiesTouch(walker, at));
   const { x, y } = state.cheryl;
   const spawn = Object.values(room.spawns).find((at) => isBodyFree(grid, at.x, at.y));
   if (!spawn) return false;
@@ -356,7 +382,7 @@ function relocateIfBlocked(state, room, world) {
     queue.push(index);
   };
   const savedCell = Math.floor(y / CELL) * grid.cols + Math.floor(x / CELL);
-  const savedFits = isBodyFree(grid, x, y);
+  const savedFits = isBodyFree(grid, x, y) && isClear(state.cheryl);
   enqueue(Math.floor(spawn.x / CELL), Math.floor(spawn.y / CELL));
   let nearestDistance = Infinity;
   let nearest;
@@ -370,7 +396,7 @@ function relocateIfBlocked(state, room, world) {
     const px = cx * CELL + BODY;
     const py = cy * CELL + BODY;
     const distance = (px - x) ** 2 + (py - y) ** 2;
-    if (!nearest || distance < nearestDistance) {
+    if (distance < nearestDistance && isClear({ x: px, y: py })) {
       nearestDistance = distance;
       nearest = { x: px, y: py };
     }
@@ -379,7 +405,7 @@ function relocateIfBlocked(state, room, world) {
     enqueue(cx, cy - 1);
     enqueue(cx, cy + 1);
   }
-  Object.assign(state.cheryl, nearest);
+  Object.assign(state.cheryl, nearest ?? { x: spawn.x, y: spawn.y });
   return true;
 }
 

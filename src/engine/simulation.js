@@ -1,18 +1,24 @@
 // step(): one 60 Hz tick of the whole game. See docs/ARCHITECTURE.md section 4.
-import { DIRECTIONS, createState, random } from './state.js';
+import { CARDINALS, DIRECTIONS, createState, random } from './state.js';
 import {
-  BODY, CELL, REFUSALS, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint, getItem,
-  getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidCell, musicFor, rectCenter, targetAt,
+  BODY, CELL, REFUSALS, bodiesTouch, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint,
+  getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
+  musicFor, rectCenter, solidWalkers, targetAt,
 } from './world.js';
-import { findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
+import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
 import {
-  WALK_SPEED, changeRoom, markStanding, markWalking, setLevel, sfx, startScript, startWalk, syncMusic, updateMovers,
-  updateScript, updateTweens,
+  WALK_SPEED, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
+  updateMovers, updateScript, updateTweens,
 } from './script.js';
 import { END_CARD, UI_LAYOUT, hitTestUI, maxNoteScroll, titleButtons } from './ui-layout.js';
 import { normalizeIntents } from './input.js';
 
 const DIAGONAL_SPEED = 1; // on each axis
+// Climbing is about four fifths of that, in sixteenths of a pixel so that positions stay exact.
+const STAIR_SPEED = 1.1875;
+const STAIR_DIAGONAL_SPEED = 0.8125;
+const PUSH_TICKS = 18; // of walking into somebody before they step aside
+const MAX_WAIT = 180; // ticks a path waits for walkers to clear it
 const NUDGE = 4; // how far Cheryl slips sideways around a corner
 const REACH_RADIUS = 8; // from an authored reach point
 const TOUCH_RANGE = 14; // from her body to a footprint in front of her
@@ -358,8 +364,11 @@ function stepPlay(ctx, intents) {
     if (state.mode !== 'play') return;
   }
 
-  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  // Walkers are compared body to body. Cells would let her into whatever part of theirs she already touched.
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+  grid.walkers = solidWalkers(state, world);
   const { x, y } = state.cheryl;
+  const heading = headingOf(state, intents.move);
   let arrived = null;
   if (intents.move.x || intents.move.y) {
     state.path = null;
@@ -372,6 +381,7 @@ function stepPlay(ctx, intents) {
   }
 
   if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
+  updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null);
   if (checkDoors(ctx, intents.move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
@@ -388,9 +398,38 @@ function stepPlay(ctx, intents) {
 
 // Movement ------------------------------------------------------------------------------
 
+/** The unit direction Cheryl is trying to go, by keys or along her path, or null. */
+function headingOf({ cheryl, path }, move) {
+  const [point] = path?.points ?? [];
+  const isKeyed = move.x !== 0 || move.y !== 0;
+  if (!isKeyed && !point) return null;
+  const [dx, dy] = isKeyed ? [move.x, move.y] : [point[0] - cheryl.x, point[1] - cheryl.y];
+  const length = lengthOf(dx, dy);
+  return length > 0 ? [dx / length, dy / length] : null;
+}
+
+/** Walkers wait for Cheryl, so when she leans on one it is they who must move, or neither ever would. */
+function updatePush(ctx, grid, heading) {
+  const { state } = ctx;
+  const { cheryl } = state;
+  const at = heading && { x: cheryl.x + heading[0] * 2, y: cheryl.y + heading[1] * 2 };
+  const walker = at && grid.walkers.find((other) => bodiesTouch(other, at));
+  if (!walker) {
+    state.push = null;
+    return;
+  }
+  const ticks = state.push?.id === walker.id ? state.push.ticks + 1 : 1;
+  state.push = { id: walker.id, ticks };
+  if (ticks < PUSH_TICKS) return;
+  state.push = null;
+  stepAside(ctx, walker, heading);
+}
+
 function walkByKeys(ctx, grid, move) {
   const { cheryl } = ctx.state;
-  const speed = move.x !== 0 && move.y !== 0 ? DIAGONAL_SPEED : WALK_SPEED;
+  const [straight, diagonal] = isOnStairs(ctx.state, ctx.world, cheryl.x, cheryl.y)
+    ? [STAIR_SPEED, STAIR_DIAGONAL_SPEED] : [WALK_SPEED, DIAGONAL_SPEED];
+  const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
   turnByKeys(cheryl, move);
 
@@ -419,8 +458,13 @@ function turnByKeys(cheryl, move) {
   }
 }
 
-/** Whether moving a body from one place to another enters a solid cell it was not already in. */
+/** The walker that a body would run into by moving from one place to another. */
+const walkerBetween = (grid, [x, y], [tx, ty]) =>
+  grid.walkers.find((walker) => bodiesTouch(walker, { x: tx, y: ty }) && !bodiesTouch(walker, { x, y }));
+
+/** Whether moving a body from one place to another enters a walker or a solid cell it was not already in. */
 function isBlocked(grid, from, to) {
+  if (walkerBetween(grid, from, to)) return true;
   if (isBodyFree(grid, to[0], to[1])) return false;
   for (let cy = Math.floor((to[1] - BODY) / CELL); cy < (to[1] + BODY) / CELL; cy++) {
     for (let cx = Math.floor((to[0] - BODY) / CELL); cx < (to[0] + BODY) / CELL; cx++) {
@@ -453,7 +497,8 @@ function nudge(grid, at, ahead, here) {
     .sort((a, b) => Math.abs(a) - Math.abs(b));
   for (const d of options) {
     const next = at + Math.sign(d) * Math.min(1, Math.abs(d));
-    if (isBodyFree(grid, ...ahead(at + d)) && !isBlocked(grid, here(at), here(next))) return next;
+    if (isBodyFree(grid, ...ahead(at + d)) && !walkerBetween(grid, here(at), ahead(at + d)) &&
+      !isBlocked(grid, here(at), here(next))) return next;
   }
   return at;
 }
@@ -469,11 +514,28 @@ function resolveTarget(state, world, id) {
   return entity && isInteractive(entity) ? { kind: 'entity', id, entity } : null;
 }
 
-/** Plan a walk to a target or to a ground point. Returns `{ points, target, facing, goal, fails }`. */
+/**
+ * Plan a walk to a target or to a ground point. Returns `{ points, target, facing, goal, fails, waits }`.
+ * It goes round people where it can. Where they fill the way it goes up to them, and they step aside.
+ */
 function planPath(state, world, target, goal) {
+  const room = currentRoom(state, world);
+  const around = planOn(buildCollisionGrid(room, state, world), state, world, target, goal);
+  if (around.reached) return around.path;
+  const through = planOn(buildCollisionGrid(room, state, world, isWalker), state, world, target, goal);
+  const shortfall = ({ end }) => lengthOf(end[0] - goal[0], end[1] - goal[1]);
+  return through.reached || shortfall(through) < shortfall(around) - CELL ? through.path : around.path;
+}
+
+function planOn(grid, state, world, target, goal) {
   const from = [state.cheryl.x, state.cheryl.y];
-  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
-  if (!target) return { points: findPath(grid, from, goal) ?? [], target: null, facing: null, goal, fails: 0 };
+  const plan = (points, reached, id = null, facing = null) =>
+    ({ path: { points, target: id, facing, goal, fails: 0, waits: 0 }, reached, end: points.at(-1) ?? from });
+  if (!target) {
+    const points = findPath(grid, from, goal) ?? [];
+    const [x, y] = points.at(-1) ?? from;
+    return plan(points, lengthOf(x - goal[0], y - goal[1]) < CELL);
+  }
 
   let place;
   if (target.kind === 'entity') place = { ...target.entity, footprint: getFootprint(target.entity, world) };
@@ -481,7 +543,7 @@ function planPath(state, world, target, goal) {
   else place = { reach: target.door.reach, footprint: target.door.rect };
   const { points, facing, reached } = findPathToEntity(grid, from, place) ?? { points: [], reached: false };
   // Something in the way: walk up as close as possible, but do not act from a distance.
-  return { points, target: reached ? target.id : null, facing: reached ? facing : null, goal, fails: 0 };
+  return plan(points, reached, reached ? target.id : null, reached ? facing : null);
 }
 
 function clickWorld(ctx, click) {
@@ -498,11 +560,24 @@ function walkPath(ctx, grid) {
   const { state, world } = ctx;
   const { cheryl } = state;
   if (state.path.points.length > 0) {
-    const next = walkToward(cheryl, state.path.points[0], WALK_SPEED);
-    if (isBlocked(grid, [cheryl.x, cheryl.y], [next.x, next.y])) {
-      const { target, goal, fails } = state.path;
+    const from = [cheryl.x, cheryl.y];
+    const next = walkToward(cheryl, state.path.points[0], isOnStairs(state, world, ...from) ? STAIR_SPEED : WALK_SPEED);
+    if (isBlocked(grid, from, [next.x, next.y])) {
+      const { target, goal, fails, waits = 0 } = state.path;
       markStanding(cheryl);
       const found = target === null ? null : resolveTarget(state, world, target);
+      const walker = walkerBetween(grid, from, [next.x, next.y]);
+      if (walker && walker.id === target) {
+        const done = { ...state.path, facing: facingToward(from, [walker.x, walker.y]) };
+        state.path = null;
+        return done; // close enough to touch is close enough to talk
+      }
+      if (walker) {
+        // Look for a way round now and then. Otherwise stand there until they step aside.
+        state.path = waits >= MAX_WAIT ? null
+          : { ...(waits % 10 === 0 ? planPath(state, world, found, goal) : state.path), fails, waits: waits + 1 };
+        return null;
+      }
       const path = planPath(state, world, found, goal);
       const givesUp = fails + 1 >= MAX_REPATHS || (path.points.length === 0 && path.target === null);
       state.path = givesUp ? null : { ...path, fails: fails + 1 };
@@ -658,15 +733,26 @@ function interactWith(ctx, target) {
   }
   const { entity } = target;
   const item = state.equippedItem;
+  if (item === null && !entity.interact) return;
+  const partner = isWalker(entity) ? entity.id : null;
+  if (partner) turnToCheryl(state, entity);
   if (item !== null) {
     const script = entity.use?.[item];
-    if (script) startScript(ctx, script, { item });
-    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'));
+    if (script) startScript(ctx, script, { item, partner });
+    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'), { partner });
     return;
   }
-  if (!entity.interact) return;
   if (isNpc(world, entity.id)) state.stats.talks++;
-  startScript(ctx, entity.interact);
+  startScript(ctx, entity.interact, { partner });
+}
+
+/** Someone on their way somewhere stops and looks round when spoken to. They go on afterwards. */
+function turnToCheryl({ cheryl, npcStates }, { id, x, y }) {
+  const facing = CARDINALS.reduce((best, dir) => {
+    const toward = ([dx, dy]) => dx * (cheryl.x - x) + dy * (cheryl.y - y);
+    return toward(DIRECTIONS[dir]) > toward(DIRECTIONS[best]) ? dir : best;
+  });
+  npcStates[id] = { ...npcStates[id], facing, moving: false, moveTicks: 0 };
 }
 
 /** Work out what to highlight and what the prompt says. */
@@ -710,7 +796,7 @@ function promptFor(state, world, target) {
 function updateRoutines(ctx) {
   const { state, world } = ctx;
   for (const npc of getVisibleEntities(currentRoom(state, world), state, world)) {
-    if (!npc.routine?.length || state.movers[npc.id]) continue;
+    if (!npc.routine?.length || state.movers[npc.id] || (isWalker(npc) && isAttending(state, npc.id))) continue;
     const own = (state.npcStates[npc.id] ??= {});
     if (own.routineWait > 0) {
       own.routineWait--;
@@ -719,7 +805,7 @@ function updateRoutines(ctx) {
     const at = (own.routineAt ?? 0) % npc.routine.length;
     const action = npc.routine[at];
     own.routineAt = (at + 1) % npc.routine.length;
-    if (action.to) startWalk(ctx, npc.id, action.to, action);
+    if (action.to) startWalk(ctx, npc.id, action.to, { ...action, routine: true });
     else if (action.face) own.facing = action.face;
     else own.routineWait = action.wait;
   }

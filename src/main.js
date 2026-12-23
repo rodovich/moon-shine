@@ -1,7 +1,7 @@
 // Browser entry point: wires content, simulation, renderer, input, storage and Web Audio.
 import { CONTENT } from './data/index.js';
 import { MUSIC_TRACKS } from './data/music/index.js';
-import { createWorld, getRoom, getVisibleEntities, cameraFor, evaluateCondition } from './engine/world.js';
+import { createWorld, getRoom, getVisibleEntities, cameraFor, evaluateCondition, isOnStairs } from './engine/world.js';
 import { createState, serialize, deserialize } from './engine/state.js';
 import { createInput, takeIntents } from './engine/input.js';
 import * as uiLayout from './engine/ui-layout.js';
@@ -33,7 +33,7 @@ window.addEventListener('resize', fitToViewport);
 fitToViewport();
 
 const world = createWorld(CONTENT);
-configureRenderer({ getRoom, getVisibleEntities, cameraFor, evaluateCondition, layout: uiLayout });
+configureRenderer({ getRoom, getVisibleEntities, cameraFor, isOnStairs, evaluateCondition, layout: uiLayout });
 
 const storage = createStorage();
 const settings = storage.loadSettings();

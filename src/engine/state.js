@@ -45,6 +45,7 @@ const defaultState = () => ({
   musicZone: null,
   cheryl: defaultCheryl(),
   path: null,
+  push: null, // the walker in Cheryl's way, as { id, ticks }, while she is walking into them
   inventory: [],
   equippedItem: null,
   flags: {},

@@ -67,6 +67,7 @@ One plain JSON object. No class instances, functions, `Map`, `Set`, `undefined` 
   currentRoom: 'harbor.quay',
   musicZone: null,        // last music zone entered in this room, or null
   cheryl: { x: 120, y: 88, facing: 'down', moving: false },
+  push: null,              // the walker she is walking into: { id, ticks }
   path: null,              // click-to-walk: { points: [[x, y]], target: entityId | null }
   inventory: ['harbor.rope'],
   equippedItem: null,      // the item selected to use on the world
@@ -108,11 +109,12 @@ Events are plain objects, such as `{ type: 'sfx', id: 'door' }`, `{ type: 'blip'
 
 ### Movement and collision
 
-- Speeds are exact binary fractions: 1.5 px per tick on an axis, 1 px on each axis diagonally.
+- Speeds are exact binary fractions: 1.5 px per tick on an axis, 1 px on each axis diagonally. On tiles marked `stairs: true` they are 1.1875 and 0.8125, about four fifths, and NPCs slow down in proportion.
 - The collision grid has **8x8 px cells**: each tile covers four. Cheryl's body is one 8x8 box centred on her feet.
 - Resolve X, then Y, so she slides along walls. When she hits a corner by 4 px or less, nudge her around it.
 - Author walkways at least 16 px wide. The art is wider than her body.
-- NPCs block movement unless `solid: false`. A moving NPC that meets Cheryl waits. It must never be able to trap her.
+- NPCs block movement unless `solid: false`. It must never be possible for one to trap her.
+- A *walker* is any entity or NPC whose `routine` has a `to` step. Walkers are compared with Cheryl body to body rather than by cells. One that meets her waits 45 ticks, then goes round her, and gives up on that leg if it cannot. If she walks into one for 18 ticks, it steps aside. It stands still while she is on her way to it or talking with it. Walkers pass through one another. Put their stops in lanes at least two tiles wide.
 
 ## 5. Pathfinding: `engine/pathfinding.js`
 
@@ -216,7 +218,8 @@ export default {
 };
 ```
 
-- Tile definitions set solidity as `solid: true | false`, or as four quadrants `'1100'` (top-left, top-right, bottom-left, bottom-right).
+- Tile definitions set solidity as `solid: true | false`, or as four quadrants `'1100'` (top-left, top-right, bottom-left, bottom-right). `stairs: true` marks a flight of steps.
+- City stairs run between walls and turn only on flat landings, as `tests/city.test.js` checks. Change `saveLayout` whenever walls move.
 - Tall objects are entities, not fringe tiles, so that they sort by `y` against actors. Use `overhead` for arches, awnings and bridges she walks under.
 - `variants[cityPhase]` replaces top-level fields when the phase changes. If only one entity differs, use `when` on that entity instead.
 - Milestone 2 defines two optional room fields in [ACT-1](ACT-1.md#34-music-zones-and-district-banners). `musicZones` picks the first zone containing Cheryl and retains that zone across gaps in the same room. `musicFor(state, world)` falls back to the resolved room's default track if that zone is absent. `districts` supplies the named areas for the renderer's district banners.

@@ -207,6 +207,11 @@ export const SFX = {
     vary: true,
     parts: [thud(0, 130, 0.07, 0.16), hiss(0, 0.05, 0.1, 'bandpass', 900, 500)],
   },
+  // Stone again, but narrower: the heel lands on a nosing, then the sole.
+  step_stair: {
+    vary: true,
+    parts: [thud(0, 175, 0.05, 0.13), hiss(0, 0.03, 0.11, 'bandpass', 1900, 1200), hiss(0.045, 0.04, 0.06, 'bandpass', 1100, 650)],
+  },
 
   ui_move: { parts: [{ wave: 'triangle', freq: 'A5', dur: 0.05, gain: 0.12 }] },
   ui_confirm: { echo: 0.15, parts: [...chime(0, 'A5', 0.1, 0.14), ...chime(0.06, 'D6', 0.22, 0.14)] },

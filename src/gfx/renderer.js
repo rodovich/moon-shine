@@ -29,16 +29,18 @@ const engine = {
     const axis = (size, view, at) => (size <= view ? Math.floor((size - view) / 2) : clamp(Math.round(at - view / 2), 0, size - view));
     return { x: axis(w, VIEW_W, focus.x), y: axis(h, VIEW_H, focus.y) };
   },
+  isOnStairs: () => false,
 };
 
 /**
  * Connect the renderer to the engine. Call once at boot:
  * `configureRenderer({ ...worldModule, layout: uiLayoutModule })`.
  */
-export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, evaluateCondition, layout } = {}) {
+export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, isOnStairs, evaluateCondition, layout } = {}) {
   if (getRoom) engine.getRoom = getRoom;
   if (getVisibleEntities) engine.getVisibleEntities = getVisibleEntities;
   if (cameraFor) engine.cameraFor = cameraFor;
+  if (isOnStairs) engine.isOnStairs = isOnStairs;
   configureUI({ ...layout, evaluateCondition });
 }
 
@@ -554,13 +556,21 @@ function drawCreep(ctx, mask, x, y, tick) {
   }
 }
 
+const BOB_TICKS = 8; // half a footstep
+
+/** Climbing lifts a walker a pixel with each tread. The shadow stays on the stone. */
+function stairBob(state, world, { x, y, moving, moveTicks = 0 }) {
+  return moving && Math.floor(moveTicks / BOB_TICKS) % 2 === 1 && engine.isOnStairs(state, world, x, y) ? 1 : 0;
+}
+
 function drawActors(ctx, sprites, room, state, world, cam, spans) {
   const low = [];
   const high = [];
   const floor = [];
   for (const entity of engine.getVisibleEntities(room, state, world)) {
     if (entity.x == null) continue;
-    for (const p of propsFor(entity, state)) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
+    const bob = stairBob(state, world, entity);
+    for (const p of propsFor(entity, state).map((prop) => ({ ...prop, bob }))) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
   }
   const { cheryl } = state;
   const cx = Math.round(cheryl.x);
@@ -570,7 +580,7 @@ function drawActors(ctx, sprites, room, state, world, cam, spans) {
     : null;
   // Props are wider than the tile they block, so level with one she stands in front.
   low.push({
-    name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet',
+    name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet', bob: stairBob(state, world, cheryl),
     frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, cherylAnim),
   });
   // Arches and pergolas cover whoever is under them, and nobody who has come out in front.
@@ -590,7 +600,7 @@ function drawActors(ctx, sprites, room, state, world, cam, spans) {
   }
   for (const p of drawn) {
     if (p.span) ctx.drawImage(p.span.canvas, p.span.x - cam.x, p.span.y - cam.y);
-    else drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+    else drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - (p.bob ?? 0) - cam.y, p.frame);
   }
   return high.filter(visible);
 }

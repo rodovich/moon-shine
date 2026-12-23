@@ -1,4 +1,5 @@
 // R07 Harbor Quay and the tide-pier, and R08, the sea-bed the Change uncovers. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
+import { passerby } from '../passersby.js';
 import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -45,7 +46,8 @@ export const entities = [
   { id: 'calavero.city.pier_gulls', sprite: 'gulls', ...at(66, 67), solid: false },
 
   {
-    id: 'calavero.city.stroller_porter', when: BEFORE_CHANGE, sprite: 'walker_porter', ...at(11, 55), solid: false,
+    id: 'calavero.city.stroller_porter', when: BEFORE_CHANGE, sprite: 'walker_porter', ...at(11, 55),
+    ...passerby('stroller_porter'),
     routine: [
       { wait: 113 }, { to: tile(45, 56), speed: 0.75 },
       { wait: 150 }, { to: tile(56, 55), speed: 0.75 },
@@ -56,7 +58,8 @@ export const entities = [
     ],
   },
   {
-    id: 'calavero.city.cat_grey', sprite: 'cat_grey', ...at(36, 54), solid: false,
+    id: 'calavero.city.cat_grey', sprite: 'cat_grey', ...at(36, 54),
+    ...passerby('cat_grey'),
     routine: [
       { wait: 255 }, { to: tile(45, 55), speed: 1 },
       { wait: 290 }, { to: tile(61, 56), speed: 1 },
@@ -73,7 +76,7 @@ export const entities = [
   { id: 'calavero.city.bridge_planter', sprite: 'flower_planter', ...at(55, 53), solid: true },
   { id: 'calavero.city.bridge_lantern', sprite: 'wall_lantern', ...at(61, 53), solid: true },
   { id: 'calavero.city.mooring_gear', sprite: 'mooring_rope_crates', ...at(58, 57), solid: true },
-  { id: 'calavero.city.steps_lantern', sprite: 'wall_lantern', ...at(81, 52), solid: true },
+  { id: 'calavero.city.steps_lantern', sprite: 'wall_lantern', ...at(77, 52), solid: true },
   { id: 'calavero.city.east_quay_bench', sprite: 'stone_bench', ...at(75, 57), solid: true },
   { id: 'calavero.city.east_quay_barrels', sprite: 'harbor_barrel_stack', ...at(86, 53), solid: true },
   { id: 'calavero.city.quay_bench', sprite: 'stone_bench', ...at(41, 57), solid: true },

@@ -1,4 +1,5 @@
 // R06 The Glass Conservatory, PZL-102 and P5. docs/ACT-1.md sections 4.6, 7 and 9.2.
+import { passerby } from '../passersby.js';
 import { afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -43,7 +44,8 @@ export const entities = [
     interact: 'calavero.sea_walk_rail.look', useAny: 'calavero.sea_walk_rail.look',
   },
   {
-    id: 'calavero.city.cat_white', sprite: 'cat_white', ...at(6, 10), solid: false,
+    id: 'calavero.city.cat_white', sprite: 'cat_white', ...at(6, 10),
+    ...passerby('cat_white'),
     routine: [
       { wait: 280 }, { to: tile(6, 19), speed: 1 },
       { wait: 240 }, { to: tile(15, 20), speed: 1 },

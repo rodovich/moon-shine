@@ -1,6 +1,8 @@
 // Everything in Calavero that more than one quarter refers to: all calavero.* items and
 // notebook entries, the arrival, the end of Act 1, and speakers who have given their names.
 
+import { passerby } from './passersby.js';
+
 /** The foot position in the middle of a tile on the city map. */
 export const tile = (column, row) => [column * 16 + 8, row * 16 + 8];
 
@@ -18,11 +20,12 @@ export const afterChange = (...steps) => ({ if: { phase: 'changed' }, then: [...
 
 /**
  * Local circuits start and finish at their first landmark. Strollers stay indoors after the
- * Change, when half their streets are shut. Cats and pigeons carry on.
+ * Change, when half their streets are shut. Cats and pigeons carry on. Everyone is solid, so
+ * stops belong where Cheryl can pass on at least one side: lanes two tiles wide or more.
  */
 export function walker(slug, sprite, stops, { speed = 0.75, pause = 90 } = {}) {
   return {
-    id: 'calavero.city.' + slug, sprite, ...at(...stops[0]), solid: false,
+    id: 'calavero.city.' + slug, sprite, ...at(...stops[0]), ...passerby(slug),
     ...(sprite.startsWith('walker_') ? { when: BEFORE_CHANGE } : {}),
     routine: [...stops.slice(1), stops[0]].flatMap((stop) => [
       { wait: pause }, { to: tile(...stop), speed },

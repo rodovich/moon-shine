@@ -1,5 +1,6 @@
 // R03 Mosaic Sun-Dial Plaza: docs/ACT-1.md sections 4.3, 7, 9.4 and 9.5.
 // The named speaker calavero.bellini_named lives in ../shared.js.
+import { passerby } from '../passersby.js';
 import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -48,7 +49,8 @@ export const entities = [
     interact: 'calavero.plaza_rail.look', useAny: 'calavero.plaza_rail.look',
   },
   {
-    id: 'calavero.city.stroller_couple', when: BEFORE_CHANGE, x: 1128, y: 552, facing: 'right', solid: false, sprite: 'walker_couple',
+    id: 'calavero.city.stroller_couple', when: BEFORE_CHANGE, x: 1128, y: 552, facing: 'right', sprite: 'walker_couple',
+    ...passerby('stroller_couple'),
     routine: [
       { wait: 150 },
       { to: [1400, 552], speed: 0.5 }, { wait: 180 },

@@ -2110,40 +2110,92 @@ function bakeCliffs(ctx, atlas, at, P) {
   });
 }
 
-/** Kerbs along the open sides of both kinds of stair. */
-function edgeStairs(ctx, at, P) {
-  const stair = (k) => k === 'steps' || k === 'steps_ew' || k === 'bridge_planks';
+/**
+ * What makes a flight read as a climb and not as striped paving: a stone cheek wall down each
+ * side with a post at either end, a bright nosing on the top tread, and a last dark riser that
+ * throws its shadow on the ground below.
+ */
+function edgeStairs(ctx, at, P, rises) {
+  const [s0, s1, s2, s3] = P.stone;
   forEachCell(at, (k, c, r) => {
     if (k !== 'steps' && k !== 'steps_ew') return;
     const b = brush(ctx, c * TILE, r * TILE);
-    const [s0, s1, s2, s3] = P.stone;
+    const isEnd = (dc, dr) => at(c + dc, r + dr) !== k;
     if (k === 'steps') {
-      if (!stair(at(c - 1, r))) { b(P.ink, 0, 0, 1, 16); b(s3, 1, 0, 2, 16); b(s2, 3, 0, 1, 16); b(s0, 4, 0, 1, 16); b(s1, 1, 15, 3, 1); }
-      if (!stair(at(c + 1, r))) { b(s0, 11, 0, 1, 16); b(s3, 12, 0, 2, 16); b(s2, 14, 0, 1, 16); b(P.ink, 15, 0, 1, 16); b(s1, 12, 15, 3, 1); }
+      const [top, bottom] = [isEnd(0, -1), isEnd(0, 1)];
+      if (top) {
+        b(s1, 0, 0, 16, 1);
+        b(CREAM, 0, 1, 16, 2);
+        b(s0, 0, 3, 16, 1);
+      }
+      if (bottom) {
+        b(s0, 0, 12, 16, 2);
+        b(P.ink, 0, 14, 16, 2);
+        b(P.shadow, 0, 16, 16, 4);
+      }
+      for (const [side, x, dir] of [[-1, 0, 1], [1, 15, -1]]) {
+        if (!isEnd(side, 0)) continue;
+        // `dir` points from the outside of the wall in towards the treads.
+        const col = (color, i, y = 0, h = 16) => b(color, x + i * dir, y, 1, h);
+        col(P.ink, 0);
+        col(s3, 1);
+        col(CREAM, 2);
+        col(s2, 3);
+        col(s1, 4);
+        col(P.ink, 5);
+        for (const i of [6, 7]) col(P.shadow, i);
+        for (const i of [1, 2, 3]) col(s1, i, (r * 7) % 13 + 1, 1); // a joint between coping stones
+        for (const y of [top ? 0 : null, bottom ? 9 : null]) {
+          if (y === null) continue;
+          for (let i = 0; i < 7; i++) col(P.ink, i, y, 7);
+          for (let i = 1; i < 6; i++) { col(s3, i, y + 1, 3); col(s1, i, y + 4, 2); }
+          for (let i = 1; i < 6; i++) col(CREAM, i, y + 1, 1);
+        }
+      }
       return;
     }
-    if (!stair(at(c, r - 1))) { b(P.ink, 0, 0, 16, 1); b(s3, 0, 1, 16, 2); b(s1, 0, 3, 16, 1); b(s0, 0, 4, 16, 1); b(s1, 15, 1, 1, 3); }
-    if (!stair(at(c, r + 1))) { b(s0, 0, 11, 16, 1); b(s3, 0, 12, 16, 2); b(s1, 0, 14, 16, 1); b(P.ink, 0, 15, 16, 1); b(s1, 15, 12, 1, 3); }
+    const high = rises(c, r) === 'l' ? -1 : 1;
+    const [top, bottom] = [isEnd(high, 0), isEnd(-high, 0)];
+    // Columns counted from the upper end of the tile.
+    const col = (color, i, w = 1, y = 0, h = 16) => b(color, high < 0 ? i : 16 - i - w, y, w, h);
+    if (top) {
+      col(s1, 0);
+      col(CREAM, 1, 2);
+      col(s0, 3);
+    }
+    if (bottom) {
+      col(s0, 12, 2);
+      col(P.ink, 14, 2);
+      col(P.shadow, 16, 4);
+    }
+    for (const [side, y0] of [[-1, 0], [1, 9]]) {
+      if (!isEnd(0, side)) continue;
+      // Seen from the south: the lit top of the wall, then its face.
+      b(P.ink, 0, y0, 16, 7);
+      b(CREAM, 0, y0 + 1, 16, 1);
+      b(s3, 0, y0 + 2, 16, 2);
+      b(s1, 0, y0 + 4, 16, 2);
+      b(s1, (c * 7) % 13 + 1, y0 + 1, 1, 3);
+      if (side < 0) b(P.shadow, 0, 7, 16, 2);
+      for (const i of [top ? 0 : null, bottom ? 9 : null]) {
+        if (i === null) continue;
+        col(P.ink, i, 7, y0, 7);
+        col(s3, i + 1, 5, y0 + 1, 3);
+        col(CREAM, i + 1, 5, y0 + 1, 1);
+        col(s1, i + 1, 5, y0 + 4, 2);
+      }
+    }
   });
 }
 
-/** A sideways stair climbs towards whichever end has a stair or street above it. */
+/** A sideways stair climbs towards the end whose landing has the next flight up above it. */
 function stairRises(at) {
   const rise = new Map();
   for (const box of regions(at, 'steps_ew')) {
-    let left = 0;
-    let right = 0;
-    for (let c = box.c0; c <= box.c1; c++) {
-      if (!CITY_WALK.has(at(c, box.r0 - 1))) continue;
-      if (c - box.c0 < box.c1 - c) left++;
-      else right++;
-    }
-    if (left === right) {
-      if (CITY_WALK.has(at(box.c0 - 1, box.r0))) left++;
-      if (at(box.c1 + 1, box.r0 - 1) === 'steps') right += 2;
-      if (at(box.c0 - 1, box.r0 - 1) === 'steps') left += 2;
-    }
-    for (let r = box.r0; r <= box.r1; r++) for (let c = box.c0; c <= box.c1; c++) rise.set(r * 1000 + c, left >= right ? 'l' : 'r');
+    const leadsUp = (c, dir) => [0, 1, 2, 3].some((i) => at(c + i * dir, box.r0 - 1) === 'steps');
+    // With no other flight to go by, as at the tower forecourt, the ground rises inland.
+    const side = leadsUp(box.c0 - 1, -1) ? 'l' : 'r';
+    for (let r = box.r0; r <= box.r1; r++) for (let c = box.c0; c <= box.c1; c++) rise.set(r * 1000 + c, side);
   }
   return (c, r) => rise.get(r * 1000 + c) ?? 'l';
 }
@@ -3154,7 +3206,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   });
 
   if (inCity) {
-    edgeStairs(ctx, at, P);
+    edgeStairs(ctx, at, P, rises);
     bakeHillside(ctx, atlas, at, P);
     bakeCliffs(ctx, atlas, at, P);
   }

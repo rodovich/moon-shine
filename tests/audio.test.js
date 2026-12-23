@@ -519,7 +519,7 @@ test('every instrument builds a legal graph, reaches the bus and cleans up', () 
 
 test('the whole SFX catalogue plays through its own bus, never the music bus', () => {
   const required = [
-    'step_stone', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
+    'step_stone', 'step_stair', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
     'pulley_creak', 'pulley_slide', 'padlock_open', 'water_fill', 'water_pour', 'water_spill', 'lever_latch',
     'wrongness_thrum', 'magnetic_clack', 'shaft_drop', 'shutter_slam', 'chain_snap',
     'oil_squirt', 'dome_crank', 'mat_thud', 'whale_thump', 'chute_slide', 'ladder_drop', 'bulkhead_open',
@@ -527,7 +527,7 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'mirror_turn', 'beam_lock', 'card_slot', 'weight_clunk', 'capstan_turn', 'pier_bell', 'awning_retract',
     'alarm_klaxon', 'counterweight_drop', 'harbor_drain', 'printer_clatter', 'archive_unlock', 'deadbolt_slide',
   ];
-  assert.equal(required.length, 44);
+  assert.equal(required.length, 45);
   assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();

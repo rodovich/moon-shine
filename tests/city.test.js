@@ -2,15 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTENT } from '../src/data/index.js';
+import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_TILES } from '../src/data/zones/calavero/map.js';
 import { facingToward, findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
 import { UI_LAYOUT } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
-  isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidEntity, rectCenter,
+  cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter,
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
+import { configureRenderer, createViewState, render } from '../src/gfx/renderer.js';
+import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
+import { createPixelCanvas } from '../tools/pixel-canvas.js';
 import { createDriver } from './helpers/driver.js';
 
 const world = createWorld(CONTENT);
@@ -145,7 +149,8 @@ test('a free position behind the closed terrier gate relocates to the connected 
 });
 
 test('each overhead span covers walkable ground', () => {
-  const { room, grid } = layout(CITY, {});
+  const { room, state } = layout(CITY, {});
+  const grid = buildCollisionGrid(room, state, world, isWalker);
   assert.equal(room.overhead.length, room.ground.length);
   const spans = new Set();
   for (const [row, line] of room.overhead.entries()) {
@@ -157,6 +162,165 @@ test('each overhead span covers walkable ground', () => {
     }
   }
   assert.deepEqual(spans, new Set(['A', 'v', 'b']));
+});
+
+// --- Stairs (client issue 4) ---------------------------------------------------------
+
+const isStair = (symbol) => symbol === 'S' || symbol === 'e';
+const isOpen = (symbol) => symbol !== undefined && !CITY_TILES[CITY_LEGEND[symbol]].solid;
+
+/** Every flight: a connected run of one kind of stair, as its box in tiles. */
+function flightsOf(ground) {
+  const seen = new Set();
+  const flights = [];
+  ground.forEach((line, r) => [...line].forEach((symbol, c) => {
+    if (!isStair(symbol) || seen.has(`${c},${r}`)) return;
+    const flight = { symbol, c0: c, c1: c, r0: r, r1: r, tiles: 0 };
+    const queue = [[c, r]];
+    seen.add(`${c},${r}`);
+    for (const [x, y] of queue) {
+      flight.tiles++;
+      Object.assign(flight, {
+        c0: Math.min(flight.c0, x), c1: Math.max(flight.c1, x), r0: Math.min(flight.r0, y), r1: Math.max(flight.r1, y),
+      });
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (ground[ny]?.[nx] !== symbol || seen.has(`${nx},${ny}`)) continue;
+        seen.add(`${nx},${ny}`);
+        queue.push([nx, ny]);
+      }
+    }
+    flights.push(flight);
+  }));
+  return flights;
+}
+
+/** The tiles along each side of a flight, and the ground `deep` tiles out from each end. */
+function surroundings(ground, { symbol, c0, c1, r0, r1 }, deep = 2) {
+  const box = (left, right, top, bottom) => {
+    const out = [];
+    for (let r = top; r <= bottom; r++) for (let c = left; c <= right; c++) out.push(ground[r]?.[c]);
+    return out;
+  };
+  return symbol === 'S'
+    ? { sides: [...box(c0 - 1, c0 - 1, r0, r1), ...box(c1 + 1, c1 + 1, r0, r1)],
+      ends: [box(c0, c1, r0 - deep, r0 - 1), box(c0, c1, r1 + 1, r1 + deep)] }
+    : { sides: [...box(c0, c1, r0 - 1, r0 - 1), ...box(c0, c1, r1 + 1, r1 + 1)],
+      ends: [box(c0 - deep, c0 - 1, r0, r1), box(c1 + 1, c1 + deep, r0, r1)] };
+}
+
+for (const [phase, ground] of [['normal', CITY_GROUND], ['changed', CITY_GROUND_CHANGED]]) {
+  const flights = flightsOf(ground);
+  const name = ({ symbol, c0, r0, c1, r1 }) => `${symbol} ${c0},${r0} to ${c1},${r1}`;
+
+  test(`stairs never turn without a landing (${phase})`, () => {
+    ground.forEach((line, r) => [...line].forEach((symbol, c) => {
+      if (symbol !== 'S') return;
+      for (const [x, y] of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]) {
+        assert.notEqual(ground[y]?.[x], 'e', `S at ${c},${r} meets e at ${x},${y}`);
+      }
+    }));
+    for (const flight of flights) {
+      // The bay covers the foot of the seawall steps, and the risen plaza has broken the South Steps.
+      const shut = surroundings(ground, flight, 1).ends.filter((end) => end.every((s) => (s === '~' || s === 'r')));
+      assert.ok(shut.length <= 1, name(flight));
+      if (shut.length) assert.ok(phase === 'normal' ? flight.r0 === 58 : flight.r0 === 49, name(flight));
+      for (const end of surroundings(ground, flight).ends) {
+        if (shut.some(([symbol]) => symbol === end.at(-1) || symbol === end[0])) continue;
+        assert.ok(end.length >= 4 && end.every((s) => isOpen(s) && !isStair(s)), `${name(flight)} has no landing: ${end.join('')}`);
+      }
+    }
+  });
+
+  test(`every flight is walled along both sides (${phase})`, () => {
+    assert.ok(flights.length >= 15);
+    for (const flight of flights) {
+      const { c0, c1, r0, r1, tiles } = flight;
+      assert.equal(tiles, (c1 - c0 + 1) * (r1 - r0 + 1), `${name(flight)} is a plain rectangle`);
+      const { sides } = surroundings(ground, flight);
+      assert.ok(sides.every((s) => s !== undefined && !isOpen(s)), `${name(flight)} can be left sideways: ${sides.join('')}`);
+    }
+  });
+
+  test(`every flight joins two places that are otherwise far apart (${phase})`, () => {
+    const { room, state } = layout(CITY, released, 'from_r00', phase);
+    const grid = buildCollisionGrid(room, state, world, isWalker);
+    const from = feet(room.spawns.from_r00);
+    for (const flight of flights) {
+      const { symbol, c0, c1, r0, r1 } = flight;
+      const [cx, cy] = [Math.floor((c0 + c1) / 2), Math.floor((r0 + r1) / 2)];
+      assert.deepEqual(pointAt(grid, from, center(cx, cy)), center(cx, cy), `${name(flight)} can be climbed`);
+      const [a, b] = symbol === 'S' ? [center(cx, r0 - 1), center(cx, r1 + 1)] : [center(c0 - 1, cy), center(c1 + 1, cy)];
+      if (!isBodyFree(grid, ...a) || !isBodyFree(grid, ...b)) continue; // under water or rubble
+      const shut = { ...grid, solid: grid.solid.slice() };
+      for (let y = r0 * 2; y < (r1 + 1) * 2; y++) shut.solid.fill(1, y * grid.cols + c0 * 2, y * grid.cols + (c1 + 1) * 2);
+      const way = findPath(shut, a, b, { smooth: false });
+      const arrives = way.at(-1)?.join() === b.join();
+      const climb = symbol === 'S' ? r1 - r0 + 2 : c1 - c0 + 2;
+      assert.ok(!arrives || way.length / 2 > climb + 24, `${name(flight)}: ${way.length / 2} tiles round`);
+    }
+  });
+}
+
+test('stairs are climbed at four fifths of the pace, by keys, by clicks and by the townsfolk', () => {
+  const go = (x, y, facing, intents, ticks) => {
+    const { state } = layout(CITY, set('arrival_seen'));
+    Object.assign(state.cheryl, { x, y, facing });
+    const events = Array.from({ length: ticks }, () => step(state, world, intents)).flat();
+    return { state, events };
+  };
+  const [sx, sy] = center(83, 51);
+  const up = go(sx, sy, 'up', { move: { x: 0, y: -1 } }, 32);
+  assert.deepEqual([up.state.cheryl.x, up.state.cheryl.y], [sx, sy - 38]);
+  assert.deepEqual(up.events.filter(({ type }) => type === 'sfx').map(({ id }) => id), ['step_stair', 'step_stair']);
+  const across = go(sx, sy, 'up', { move: { x: -1, y: -1 } }, 16);
+  assert.deepEqual([across.state.cheryl.x, across.state.cheryl.y], [sx - 13, sy - 13]);
+  const flat = go(...center(84, 46), 'left', { move: { x: -1, y: 0 } }, 32);
+  assert.equal(flat.state.cheryl.x, center(84, 46)[0] - 48);
+  assert.ok(flat.events.some(({ id }) => id === 'step_stone') && !flat.events.some(({ id }) => id === 'step_stair'));
+
+  const { state } = layout(CITY, set('arrival_seen'));
+  Object.assign(state.cheryl, { x: sx, y: sy });
+  const camera = cameraFor(state, world);
+  step(state, world, { click: { x: sx - camera.x, y: sy - 40 - camera.y } });
+  assert.equal(state.cheryl.y, sy - 1.1875);
+
+  const errand = CITY + '.stroller_errand';
+  const paces = { true: new Set(), false: new Set() };
+  for (let i = 0; i < 6000; i++) {
+    const { x, y } = state.npcStates[errand] ?? {};
+    step(state, world, {});
+    const now = state.npcStates[errand];
+    if (x === now.x && y !== undefined && Math.abs(now.y - y) > 0.1 && state.movers[errand]) {
+      paces[isOnStairs(state, world, x, y)].add(Math.abs(now.y - y));
+    }
+  }
+  assert.ok(Math.max(...paces.true) <= 0.625 && Math.max(...paces.false) === 0.75, JSON.stringify([[...paces.true], [...paces.false]]));
+});
+
+test('climbing bobs her by one pixel, and walking on the flat does not', () => {
+  setCanvasFactory(createPixelCanvas);
+  configureRenderer({ getRoom, getVisibleEntities, cameraFor, isOnStairs });
+  const { state } = layout(CITY, set('arrival_seen'));
+  /** The first row, on screen, in which Cheryl's sprite differs from the empty street. */
+  const head = (column, row, moveTicks) => {
+    const [x, y] = center(column, row);
+    const draw = (at) => {
+      const surface = createSurface(VIEW_W, VIEW_H);
+      const cheryl = { ...state.cheryl, facing: 'up', moving: true, moveTicks, ...at };
+      render(surface.ctx, { ...state, mode: 'script', cheryl, camera: { x, y } }, world, createViewState());
+      return surface.canvas.data;
+    };
+    const shown = draw({ x, y });
+    const empty = draw({ x: 24, y: 24 });
+    for (let i = 0; i < shown.length; i += 4) {
+      const [px, py] = [(i / 4) % VIEW_W, Math.floor(i / 4 / VIEW_W)];
+      if (Math.abs(px - VIEW_W / 2) < 8 && py > 60 && (shown[i] !== empty[i] || shown[i + 1] !== empty[i + 1])) return py;
+    }
+    return null;
+  };
+  // Compared at the same frame of her walk, so that only the ground differs.
+  const lift = (ticks) => head(83, 45, ticks) - head(83, 50, ticks);
+  assert.deepEqual([0, 4, 8, 12, 16, 24].map(lift), [0, 0, 1, 1, 0, 1]);
 });
 
 test('each of the three quay approaches works alone', () => {
@@ -238,8 +402,9 @@ test('U01 floor cannot reach the mezzanine before the ladder drops', () => {
 });
 
 test('19 ambient walkers follow clear waypoints and stay out of solid cells for 200 seconds', () => {
-  const { state, grid, entities } = layout(CITY, set('arrival_seen'));
-  const walkers = entities.filter(({ routine }) => routine?.some(({ to }) => to));
+  const { room, state, entities } = layout(CITY, set('arrival_seen'));
+  const grid = buildCollisionGrid(room, state, world, isWalker);
+  const walkers = entities.filter(isWalker);
   assert.equal(walkers.length, 19);
   for (const actor of walkers) {
     const waypoints = [feet(actor), ...actor.routine.flatMap(({ to }) => to ? [to] : [])];
@@ -412,9 +577,9 @@ test('five footbridge round trips change music just once per direction', () => {
     () => step(state, world, { move: { x: 0, y } })).flat()
     .filter(({ type }) => type === 'music').map(({ id }) => id);
   for (let i = 0; i < 5; i++) {
-    assert.deepEqual(walk(1, 55), []);
-    assert.deepEqual(walk(1, 11), ['music.harbor']);
-    assert.deepEqual(walk(-1, 11), []);
-    assert.deepEqual(walk(-1, 55), ['music.calavero']);
+    assert.deepEqual(walk(1, 60), []);
+    assert.deepEqual(walk(1, 10), ['music.harbor']);
+    assert.deepEqual(walk(-1, 10), []);
+    assert.deepEqual(walk(-1, 60), ['music.calavero']);
   }
 });

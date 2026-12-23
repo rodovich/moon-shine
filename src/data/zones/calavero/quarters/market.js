@@ -1,5 +1,6 @@
 // R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
 // Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
+import { passerby } from '../passersby.js';
 import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
 
 export const entities = [
@@ -65,7 +66,8 @@ export const entities = [
   { id: 'calavero.city.market_bunting', x: 792, y: 464, solid: false, high: true, sprite: 'market_bunting' },
 
   {
-    id: 'calavero.city.stroller_basket', when: BEFORE_CHANGE, x: 584, y: 472, facing: 'right', solid: false, sprite: 'walker_basket',
+    id: 'calavero.city.stroller_basket', when: BEFORE_CHANGE, x: 584, y: 472, facing: 'right', sprite: 'walker_basket',
+    ...passerby('stroller_basket'),
     routine: [
       { wait: 90 },
       { to: [696, 488], speed: 0.5 }, { wait: 150 },
@@ -77,7 +79,8 @@ export const entities = [
     ],
   },
   {
-    id: 'calavero.city.cat_ginger', x: 728, y: 440, facing: 'down', solid: false, sprite: 'cat_ginger',
+    id: 'calavero.city.cat_ginger', x: 728, y: 440, facing: 'down', sprite: 'cat_ginger',
+    ...passerby('cat_ginger'),
     routine: [
       { wait: 260 },
       { to: [792, 456], speed: 1 }, { face: 'down' }, { wait: 300 },

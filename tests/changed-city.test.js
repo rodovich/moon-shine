@@ -8,7 +8,7 @@ import { createState } from '../src/engine/state.js';
 import { step } from '../src/engine/simulation.js';
 import {
   buildCollisionGrid, createWorld, findEntity, getFootprint, getRoom, getVisibleEntities, isBodyFree,
-  isDoorOpen, isInteractive, rectCenter,
+  isDoorOpen, isInteractive, isWalker, rectCenter,
 } from '../src/engine/world.js';
 import { createViewState, render } from '../src/gfx/renderer.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
@@ -173,7 +173,7 @@ test('those the Change has moved stand where their stories put them', () => {
 test('cats and pigeons keep to clear ground in the changed town for 100 seconds', () => {
   const { state } = changed({ spawn: 'from_r00' });
   const room = getRoom(world, CITY, 'changed');
-  const grid = gridOf(state);
+  const grid = buildCollisionGrid(room, state, world, isWalker);
   const walkers = getVisibleEntities(room, state, world).filter(({ routine }) => routine?.some(({ to }) => to));
   assert.ok(walkers.length >= 4);
   for (let i = 0; i < 6000; i++) {
