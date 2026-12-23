@@ -1,6 +1,257 @@
-export const entities = [];
+// R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
+// Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
+export const entities = [
+  {
+    id: 'calavero.city.cellar_door', name: 'Cellar door',
+    x: 688, y: 408, footprint: [672, 400, 32, 16], solid: true,
+    reach: [[680, 424], [696, 424]],
+    sprite: 'cellar_door', when: { not: { flag: 'calavero.p1_bakery_open' } },
+    interact: 'calavero.cellar_door.look',
+    use: { 'calavero.bakery_cellar_key': 'calavero.cellar_door.unlock' },
+    useAny: 'calavero.cellar_door.look',
+  },
+  {
+    id: 'calavero.city.flour_shelf', name: 'Sourdough shelf',
+    x: 600, y: 408, solid: true, reach: [[600, 424]], sprite: 'flour_shelf',
+    interact: 'calavero.flour_shelf.look', useAny: 'calavero.flour_shelf.look',
+  },
+  {
+    id: 'calavero.city.bakery_oven', name: 'Bakery oven',
+    x: 552, y: 408, solid: true, reach: [[552, 424]], sprite: 'bakery_oven',
+    interact: 'calavero.bakery_oven.look', useAny: 'calavero.bakery_oven.look',
+  },
+  {
+    id: 'calavero.city.bakery_display', name: 'Bread table',
+    x: 584, y: 440, solid: true, sprite: 'bakery_display',
+    interact: 'calavero.bakery_display.look', useAny: 'calavero.bakery_display.look',
+  },
+  {
+    // y is the front of the basin, so that it sorts from its base.
+    id: 'calavero.city.whispering_cistern', name: 'Cistern',
+    x: 752, y: 560, footprint: [720, 512, 64, 48], solid: true,
+    reach: [[744, 568], [760, 504], [712, 536], [792, 536]],
+    sprite: 'whispering_cistern',
+    interact: 'calavero.whispering_cistern.look', useAny: 'calavero.whispering_cistern.look',
+  },
+  {
+    id: 'calavero.city.market_puddle', name: 'Puddle',
+    x: 664, y: 504, solid: false, reach: [[664, 520], [648, 504]], sprite: 'market_puddle',
+    interact: 'calavero.market_puddle.look', useAny: 'calavero.market_puddle.look',
+  },
+  {
+    id: 'calavero.city.olive_stall', name: 'Olive stall',
+    x: 888, y: 504, footprint: [864, 496, 48, 16], solid: true,
+    reach: [[872, 520], [904, 520]],
+    sprite: 'olive_stall',
+    spriteStates: [{ when: { flag: 'calavero.weight_traded' }, sprite: 'olive_stall_plain' }],
+    interact: 'calavero.olive_stall.look', useAny: 'calavero.olive_stall.look',
+  },
+  {
+    id: 'calavero.city.bulletin_board', name: 'Notice board', verb: 'Read',
+    x: 808, y: 408, solid: true, reach: [[808, 424]], sprite: 'bulletin_board',
+    interact: 'calavero.bulletin_board.look', useAny: 'calavero.bulletin_board.look',
+  },
+  {
+    id: 'calavero.city.postbox', name: 'Postbox',
+    x: 568, y: 584, solid: true, reach: [[568, 600], [568, 568]], sprite: 'postbox',
+    interact: 'calavero.postbox.look', useAny: 'calavero.postbox.look',
+  },
+
+  // Scenery. `high` keeps these in front of the things they sit on or hang over.
+  { id: 'calavero.city.bakery_steam', x: 552, y: 392, solid: false, high: true, sprite: 'bakery_steam' },
+  { id: 'calavero.city.cistern_pigeons', x: 728, y: 530, solid: false, high: true, sprite: 'cistern_pigeons' },
+  { id: 'calavero.city.market_bunting', x: 792, y: 464, solid: false, high: true, sprite: 'market_bunting' },
+
+  {
+    id: 'calavero.city.stroller_basket', x: 584, y: 472, facing: 'right', solid: false, sprite: 'walker_basket',
+    routine: [
+      { wait: 90 },
+      { to: [696, 488], speed: 0.5 }, { wait: 150 },
+      { to: [840, 456], speed: 0.5 }, { face: 'down' }, { wait: 210 },
+      { to: [856, 600], speed: 0.5 }, { wait: 120 },
+      { to: [696, 616], speed: 0.5 }, { wait: 180 },
+      { to: [632, 552], speed: 0.5 }, { wait: 90 },
+      { to: [584, 472], speed: 0.5 }, { face: 'up' }, { wait: 240 },
+    ],
+  },
+  {
+    id: 'calavero.city.cat_ginger', x: 728, y: 440, facing: 'down', solid: false, sprite: 'cat_ginger',
+    routine: [
+      { wait: 260 },
+      { to: [792, 456], speed: 1 }, { face: 'down' }, { wait: 300 },
+      { to: [760, 600], speed: 1 }, { wait: 280 },
+      { to: [728, 440], speed: 1 }, { face: 'down' }, { wait: 300 },
+    ],
+  },
+];
+
 export const triggers = [];
-export const npcs = {};
+
+// An NPC's registry name labels the dialog box. The prompt needs a shorter one, which only
+// a sprite state can give it, so this one always applies.
+const ALWAYS = { all: [] };
+
+export const npcs = {
+  'calavero.tommaso': {
+    name: 'Tommaso', portrait: 'tommaso', voice: { wave: 'triangle', pitch: 220, speed: 1.05 },
+    room: 'calavero.city', x: 632, y: 440, facing: 'down', solid: true, sprite: 'npc_tommaso',
+    interact: 'calavero.tommaso.talk',
+    use: { 'calavero.meridian_brass_weight': 'calavero.tommaso.weigh' },
+    useAny: 'calavero.tommaso.talk',
+    routine: [{ wait: 200 }, { face: 'right' }, { wait: 70 }, { face: 'down' }],
+  },
+  'calavero.olive_seller': {
+    name: 'Argumentative Olive-Seller', portrait: 'olive_seller', voice: { wave: 'pulse', pitch: 196, speed: 1.25 },
+    room: 'calavero.city', x: 888, y: 488, facing: 'down', solid: true, sprite: 'npc_olive_seller',
+    reach: [[888, 520]],
+    spriteStates: [{ when: ALWAYS, name: 'Olive-Seller' }],
+    interact: 'calavero.olive_seller.talk',
+    use: { 'calavero.lead_sinker': 'calavero.olive_seller.trade' },
+    useAny: 'calavero.olive_seller.talk',
+    routine: [{ face: 'left' }, { wait: 80 }, { face: 'right' }, { wait: 80 }, { face: 'down' }, { wait: 140 }],
+  },
+  // No routine: he cannot turn his head.
+  'calavero.postman': {
+    name: 'Stiff-Necked Postman', portrait: 'postman', voice: { wave: 'reed', pitch: 233, speed: 0.8 },
+    room: 'calavero.city', x: 600, y: 552, facing: 'left', solid: true, sprite: 'npc_postman',
+    spriteStates: [{ when: ALWAYS, name: 'Postman' }],
+    interact: 'calavero.postman.talk', useAny: 'calavero.postman.talk',
+  },
+};
+
 export const items = {};
-export const scripts = {};
+
+export const scripts = {
+  'calavero.tommaso.talk': [
+    { if: { flag: 'calavero.scale_settled' }, then: [
+      { by: 'calavero.tommaso', say: 'Rising like a cathedral! And the badgers downstairs are very punctual today.' },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.meridian_brass_weight' }, then: [
+      { run: 'calavero.tommaso.weigh' },
+    ], else: [
+      { if: { flag: 'calavero.met_tommaso' }, then: [
+        { by: 'calavero.tommaso', say: 'Still one kilo short. That loudmouth across the square has a brass one. Bring earplugs.' },
+      ], else: [
+        { set: 'calavero.met_tommaso' },
+        { note: 'calavero.note.bakery' },
+        { by: 'calavero.tommaso', say: 'Ah! The new lady from Number Four! Welcome to Calavero. Mind the puddle, it does the little geometric ripples. Probably a very polite eel.' },
+        { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+        { by: 'calavero.tommaso', say: "Oh, don't look at me like that! Grandfather's sourdough rises twice as fast on the shelf over the cellar. You can't argue with ancestral yeast!" },
+        { by: 'calavero.tommaso', say: 'But my one-kilo weight has walked off, and the cellar stays shut till this batch is portioned. The olive-seller across the square has a heavy antique one, if you fancy hearing a man argue with a caper.' },
+      ] },
+    ] },
+  ],
+  // The trade completes even if P1 was opened from below; only the key is skipped.
+  'calavero.tommaso.weigh': [
+    { if: { flag: 'calavero.scale_settled' }, then: [
+      { by: 'calavero.tommaso', say: 'Rising like a cathedral! And the badgers downstairs are very punctual today.' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.scale_settled' },
+    { noteDone: 'calavero.note.bakery' },
+    { if: { not: { flag: 'calavero.p1_bakery_open' } }, then: [{ give: 'calavero.bakery_cellar_key' }] },
+    { sfx: 'pickup' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.tommaso', say: 'One kilo of brass! Let me clear the counter, and... ha! My own weight. Under the flour bin the whole time!' },
+    { by: 'calavero.tommaso', say: 'Keep yours, please. It keeps pointing at my spoons.' },
+    { if: { flag: 'calavero.p1_bakery_open' }, then: [
+      { by: 'calavero.tommaso', say: 'And somebody has had my cellar door open. If you meet the badger, tell it to wipe its feet.' },
+    ], else: [
+      { by: 'calavero.tommaso', say: "Here, the cellar key. If you find what's making that racket, tell it some of us get up at four." },
+    ] },
+    { run: 'calavero.act1.check' },
+  ],
+  'calavero.cellar_door.unlock': [
+    { set: 'calavero.p1_bakery_open' },
+    { sfx: 'padlock_open' },
+    { sfx: 'puzzle_solve' },
+    { say: 'The key turns. Behind the flour sacks there is an iron service grate, and below that a ladder nobody has mentioned.' },
+  ],
+
+  'calavero.olive_seller.talk': [
+    { if: { flag: 'calavero.weight_traded' }, then: [
+      { by: 'calavero.olive_seller', say: "Plain lead! Sits still! That's all I ever asked of a weight, and people call me difficult!" },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.lead_sinker' }, then: [
+      { run: 'calavero.olive_seller.trade' },
+    ], else: [
+      { note: 'calavero.note.plain_lead' },
+      { by: 'calavero.olive_seller', say: "Don't tell me these olives are salty! They're SUPPOSED to be salty!" },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.olive_seller', say: "And don't agree with me either! Look at this weight. Haunted Genoese antique. Slides toward the plaza the moment I turn my back!" },
+      { by: 'calavero.olive_seller', say: 'Give me plain dead lead, like a fisherman uses, and you can have it. Ghost included.' },
+    ] },
+  ],
+  'calavero.olive_seller.trade': [
+    { if: { flag: 'calavero.weight_traded' }, then: [
+      { run: 'calavero.olive_seller.talk' },
+      { end: true },
+    ] },
+    { take: 'calavero.lead_sinker' },
+    { give: 'calavero.meridian_brass_weight' },
+    { set: 'calavero.weight_traded' },
+    { noteDone: 'calavero.note.plain_lead' },
+    { sfx: 'pickup' },
+    { by: 'calavero.olive_seller', say: "Dull! Grey! Motionless! Now THAT is a weight. Take the haunted one, and don't you dare thank me!" },
+  ],
+
+  'calavero.postman.talk': [
+    { if: { not: { flag: 'calavero.postcard_taken' } }, then: [
+      { set: 'calavero.postcard_taken' },
+      { give: 'calavero.auntie_postcard' },
+      { note: 'calavero.note.postcard' },
+      { sfx: 'pickup' },
+      { by: 'calavero.postman', say: "Don't make me turn my head, signora. It goes back on Thursday." },
+      { by: 'calavero.postman', say: 'Brass letters! Who posts brass? And all for an office that shut in 1898. My lumbar has filed a complaint.' },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.postman', say: "You're going up? This is for the lady with the pulley. Spare me those stairs and I'll owe you." },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.envelope_given' }, then: [
+      { by: 'calavero.postman', say: 'Two pounds lighter. I can almost see the sky.' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.postman_delivered' }, then: [
+      { set: 'calavero.envelope_given' },
+      { give: 'calavero.meridian_envelope' },
+      { note: 'calavero.note.envelope' },
+      { sfx: 'pickup' },
+      { by: 'calavero.postman', say: 'You did the stairs? All of them?' },
+      { by: 'calavero.postman', say: "Then take one of the brass ones. Nobody's collecting it, and that's two pounds off my spine." },
+    ], else: [
+      { by: 'calavero.postman', say: 'Upper Terraces, east end. Look for the balcony with an opinion.' },
+    ] },
+  ],
+
+  'calavero.flour_shelf.look': [
+    { say: 'The loaves on this shelf are twice the size of their brothers. The shelf is warm.' },
+  ],
+  'calavero.bakery_oven.look': [
+    { say: 'The fire has been out for hours and the bricks are still warm. The heat is coming up through the floor.' },
+  ],
+  'calavero.bakery_display.look': [
+    { say: 'Round loaves, long loaves, and one the size of an ottoman. The card says BY THE KILO, which is trusting of everybody.' },
+  ],
+  'calavero.whispering_cistern.look': [
+    { sfx: 'cistern_burp' },
+    { say: "A bronze dolphin spitting lukewarm water and faint ozone. The locals toss coins in for luck; judging by the air pressure, it's mostly returning pennies to orbit." },
+  ],
+  'calavero.market_puddle.look': [
+    { say: "Perfect concentric rings every fourteen seconds, dead calm wind. Either there's a metronomic goldfish in the storm drain or the town is sitting on a giant subwoofer." },
+  ],
+  'calavero.olive_stall.look': [
+    { say: 'Nine kinds of olive and one kind of customer service.' },
+  ],
+  'calavero.postbox.look': [
+    { say: 'The slot is whistling. Quietly, but on pitch.' },
+  ],
+  'calavero.bulletin_board.look': [
+    { say: 'LOST: 1 KG WEIGHT, SENTIMENTAL. T., BAKERY.' },
+    { say: "MACHINE OIL LENT, CONVERSATION EXPECTED. CLOCKMAKER'S LANE." },
+    { say: 'THE HUM IS NOT A HUM. BY ORDER, C. BELLINI.' },
+  ],
+};
+
 export const notes = {};
