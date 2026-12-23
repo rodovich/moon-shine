@@ -62,9 +62,9 @@ export const entities = [
     ],
   },
   walker('bell_porter', 'walker_porter', [[75, 10], [77, 11], [75, 14], [72, 16]], { pause: 101 }),
-  { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(73, 14), solid: true },
+  { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(70, 14), solid: true },
   { id: 'calavero.city.bell_olive', sprite: 'olive_urn', ...at(79, 10), solid: true },
-  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 16), solid: false },
+  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 16), solid: true },
 ];
 
 export const triggers = [];

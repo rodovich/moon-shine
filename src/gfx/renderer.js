@@ -183,11 +183,11 @@ const PROPS = {
   'calavero.city.clock_wall': ({ entity, tick }) => {
     const beat = tick % 840;
     const frame = beat < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4;
-    // The case leans on the arch's west pier: in front of the stone, clear of the way through.
-    return [{ name: 'clock_wall', x: entity.x - 12, frame, base: -7 }];
+    // The case hangs on the wall west of the arch, with its edge clear of the way through.
+    return [{ name: 'clock_wall', x: entity.x - 18, frame, base: -7 }];
   },
   'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
-    { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2 },
+    { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2, shadow: 'large' },
   ],
   'calavero.city.skylight_crank': ({ hasFlag, anim, tick }) => {
     const oiled = hasFlag('calavero.crank_oiled') || hasFlag('calavero.p5_conservatory_open');
@@ -219,7 +219,7 @@ const PROPS = {
 const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
 // Art fixed to the face of a wall. It sorts from the back of that wall, because
 // anyone who can overlap it is standing in front, or up on the terrace above.
-const ON_WALLS = new Set(['barber_mirror', 'archive_door', 'drain_arch', 'rain_culvert', 'tower_plaque']);
+const ON_WALLS = new Set(['archive_door', 'drain_arch', 'rain_culvert', 'tower_plaque']);
 const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
 
 const slugOf = (id) => String(id).split('.').pop();

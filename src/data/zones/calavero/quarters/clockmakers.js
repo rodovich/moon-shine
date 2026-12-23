@@ -4,7 +4,7 @@ import { at, promptName, tile, walker } from '../shared.js';
 export const entities = [
   {
     id: 'calavero.city.clock_wall', name: 'Wall of clocks', sprite: 'clock_wall',
-    ...at(12, 28), reach: [tile(12, 29)], solid: false, hitRect: [184, 440, 32, 24],
+    ...at(11, 28), reach: [tile(11, 29)], solid: false, hitRect: [144, 440, 48, 24],
     interact: 'calavero.clock_wall.look', useAny: 'calavero.clock_wall.look',
   },
   {
@@ -15,7 +15,7 @@ export const entities = [
   },
   {
     id: 'calavero.city.barber_mirror', name: "Barber's shelf", sprite: 'barber_mirror',
-    ...at(21, 38), reach: [tile(21, 39)], solid: false, hitRect: [336, 600, 16, 24],
+    ...at(21, 38), footprint: [328, 608, 32, 16], reach: [tile(21, 39)], solid: true, hitRect: [328, 600, 32, 24],
     interact: 'calavero.barber_mirror.look', useAny: 'calavero.barber_mirror.look',
   },
   {
@@ -34,7 +34,7 @@ export const entities = [
   walker('archive_cat', 'cat_grey', [[8, 41], [12, 40], [15, 41], [14, 43]], { speed: 1, pause: 215 }),
   { id: 'calavero.city.archive_olive', sprite: 'olive_urn', ...at(11, 37), solid: true },
   { id: 'calavero.city.archive_bench', sprite: 'stone_bench', ...at(17, 42), solid: true },
-  { id: 'calavero.city.archive_lantern', sprite: 'wall_lantern', ...at(8, 38), solid: false },
+  { id: 'calavero.city.archive_lantern', sprite: 'wall_lantern', ...at(8, 38), solid: true },
 ];
 
 export const triggers = [];

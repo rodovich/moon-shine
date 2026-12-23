@@ -99,6 +99,12 @@ const STOPS = {
   'under-balcony': () => view(pt(53, 17)),
   'blue-facade': () => view({ x: 824, y: 84 }),
   belfry: () => view(pt(77, 9)),
+  'market-south': () => view(pt(44, 38)),
+  'east-arch': () => view(pt(64, 33)),
+  footbridge: () => view(pt(58, 47)),
+  'south-steps': () => view(pt(79, 48)),
+  'quay-west': () => view(pt(22, 55)),
+  'quay-east': () => view(pt(78, 55)),
   saved: () => view(pt(53, 30), { cityPhase: 'saved' }),
   changed: () => view(pt(53, 30), { cityPhase: 'changed' }),
 };

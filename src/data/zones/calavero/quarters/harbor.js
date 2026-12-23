@@ -67,6 +67,14 @@ export const entities = [
   { id: 'calavero.city.quay_barrels', sprite: 'harbor_barrel_stack', ...at(20, 54), solid: true },
   { id: 'calavero.city.quay_rope_crates', sprite: 'mooring_rope_crates', ...at(69, 54), solid: true },
   { id: 'calavero.city.tavern_bench', sprite: 'stone_bench', ...at(24, 56), solid: true },
+  { id: 'calavero.city.quay_wall_barrels', sprite: 'harbor_barrel_stack', ...at(44, 54), solid: true },
+  { id: 'calavero.city.bridge_planter', sprite: 'flower_planter', ...at(55, 53), solid: true },
+  { id: 'calavero.city.bridge_lantern', sprite: 'wall_lantern', ...at(61, 53), solid: true },
+  { id: 'calavero.city.mooring_gear', sprite: 'mooring_rope_crates', ...at(58, 57), solid: true },
+  { id: 'calavero.city.steps_lantern', sprite: 'wall_lantern', ...at(81, 52), solid: true },
+  { id: 'calavero.city.east_quay_bench', sprite: 'stone_bench', ...at(75, 57), solid: true },
+  { id: 'calavero.city.east_quay_barrels', sprite: 'harbor_barrel_stack', ...at(86, 53), solid: true },
+  { id: 'calavero.city.quay_bench', sprite: 'stone_bench', ...at(41, 57), solid: true },
   { id: 'calavero.city.quay_olive', sprite: 'olive_urn', ...at(88, 56), solid: true },
 ];
 

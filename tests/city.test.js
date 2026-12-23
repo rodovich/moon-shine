@@ -259,7 +259,7 @@ test('19 ambient walkers follow clear waypoints and stay out of solid cells for 
 // These sprites are flush with walls, sit on furniture, or lie in the paving.
 const mountedOrFlat = new Set([
   'widow_branch', 'basket_pulley', 'rain_culvert', 'market_puddle', 'quartz_medallion',
-  'awning_crank', 'plaza_awning', 'plaza_rail', 'humming_flagstone', 'clock_wall', 'barber_mirror',
+  'awning_crank', 'plaza_awning', 'plaza_rail', 'humming_flagstone', 'clock_wall',
   'drain_arch', 'conservatory_vines', 'sea_walk_rail', 'seawall_steps',
   'gear_tooth', 'telemetry_card',
 ]);
@@ -285,6 +285,28 @@ for (const roomId of placements) {
     assert.deepEqual([...failures], []);
   });
 }
+
+test('street furniture is solid, and stands clear of the stair treads', () => {
+  const { room, grid, entities } = layout(CITY, {});
+  const furniture = ['lemon_urn', 'olive_urn', 'flower_planter', 'stone_bench', 'cafe_chair',
+    'striped_parasol', 'wall_lantern', 'harbor_barrel_stack', 'mooring_rope_crates', 'barber_mirror'];
+  const placed = entities.filter(({ sprite }) => furniture.includes(sprite));
+  assert.deepEqual(new Set(placed.map(({ sprite }) => sprite)), new Set(furniture));
+  for (const entity of placed) {
+    assert.ok(!isBodyFree(grid, ...feet(entity)), entity.id);
+    const [x, y] = rectCenter(getFootprint(entity, world));
+    const symbol = room.ground[Math.floor(y / 16)][Math.floor(x / 16)];
+    assert.ok(!'Se'.includes(symbol), `${entity.id} is on a stair`);
+    // Beds, garden walls and the glasshouse plinth can carry a pot or a lantern; these cannot.
+    assert.ok(!'#<>~o'.includes(symbol), `${entity.id} stands on retaining wall or water`);
+  }
+});
+
+test('the clock case hangs on solid wall, clear of the arch', () => {
+  const { grid, entities } = layout(CITY, {});
+  const [x, y, w, h] = entities.find(({ id }) => id === CITY + '.clock_wall').hitRect;
+  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) assert.ok(!isBodyFree(grid, px, py), `${px},${py}`);
+});
 
 function cardinalSpots([x, y, w, h]) {
   w = Math.ceil((x + w) / CELL) * CELL - Math.floor(x / CELL) * CELL;

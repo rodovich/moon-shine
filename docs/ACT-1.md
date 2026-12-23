@@ -328,9 +328,9 @@ All ids are `calavero.city.<slug>` and all sprites are named after the slug unle
 
 | Slug | Prompt name | Tile | Solid | Reach | When | Role |
 | --- | --- | --- | --- | --- | --- | --- |
-| `clock_wall` | Wall of clocks | (12,28) | - | (12,29) | always | Look |
+| `clock_wall` | Wall of clocks | (11,28) | - | (11,29) | always | Look |
 | `clock_bench` | Workbench | (16,30) | 16-17,30 | (16,31) (17,31) | always | Look. Cork tray in M3 |
-| `barber_mirror` | Barber's shelf | (21,38) | - | (21,39) | always | Look. Scissors straining at the coil until it is taken |
+| `barber_mirror` | Barber's shelf | (21,38) | 20.5-22.5,38 | (21,39) | always | Look. Scissors straining at the coil until it is taken |
 | `archive_door` | Archive gate | (9,38) | 9-10,38 | (9,39) (10,39) | not `calavero.archive_open` | Look. Opens in PZL-201 |
 | `drain_arch` | Drainage arch | (5,41) | - | (6,41) | always | Look. Becomes door P3 in M3 |
 

@@ -62,7 +62,7 @@ export const entities = [
   },
   walker('terrace_basket', 'walker_basket', [[39, 6], [44, 7], [51, 7], [47, 11]], { pause: 145 }),
   { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(39, 9), solid: true },
-  { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(52, 14), solid: true },
+  { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(50, 15), solid: true },
 ];
 
 export const triggers = [];

@@ -89,7 +89,7 @@ export const entities = [
   { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
-  { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(52, 31), solid: false },
+  { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(52, 31), solid: true },
 ];
 
 export const triggers = [];

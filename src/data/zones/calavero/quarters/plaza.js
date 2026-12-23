@@ -59,9 +59,10 @@ export const entities = [
     ],
   },
   walker('cafe_priest', 'walker_priest', [[83, 44], [86, 42], [88, 38], [85, 36]], { pause: 136 }),
-  { id: 'calavero.city.cafe_chair_east', sprite: 'cafe_chair', ...at(90, 38), solid: true },
-  { id: 'calavero.city.cafe_chair_south', sprite: 'cafe_chair', ...at(87, 42), solid: true },
-  { id: 'calavero.city.cafe_parasol', sprite: 'striped_parasol', ...at(86, 40), solid: true },
+  { id: 'calavero.city.cafe_chair_north', sprite: 'cafe_chair', ...at(85, 38), solid: true },
+  { id: 'calavero.city.cafe_chair_south', sprite: 'cafe_chair', ...at(87, 41), solid: true },
+  // Its pole rises just behind table B, so the canopy shades the table without hiding it.
+  { id: 'calavero.city.cafe_parasol', sprite: 'striped_parasol', x: 1416, y: 650, footprint: [1408, 640, 16, 16], solid: true },
   { id: 'calavero.city.plaza_flowers', sprite: 'flower_planter', ...at(72, 44), solid: true },
 ];
 
