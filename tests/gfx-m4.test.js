@@ -681,6 +681,10 @@ test('the lane has its great dial and the square its canvas, and neither takes a
     assert.ok(y - ay - (512 - 4 - 23) >= 8, `${sprite} leaves the head of anyone behind it in view`);
     for (const hex of [PALETTES.surface.sea[2], PALETTES.surface.sea[3]]) assert.equal(columnsWith(sprite, hex).length, 0, 'turquoise belongs to the cistern');
   }
+  // The olive stall keeps its low 38 px roofline so Cheryl remains visible when walking behind it.
+  for (const name of ['olive_stall', 'olive_stall_lead', 'olive_stall_plain']) {
+    assert.ok(SPRITES[name].h <= 38 && SPRITES[name].ay <= 30, `${name} stays low enough not to hide Cheryl behind the stall`);
+  }
 });
 
 test('the notebook map echoes the dial and the canvas in every phase', () => {

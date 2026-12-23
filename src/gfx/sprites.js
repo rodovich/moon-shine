@@ -1099,12 +1099,6 @@ function paintOliveStall(ctx, P, hasBrassWeight) {
     b(P.ink, 43, 11, 4, 4);
     b(P.iron[2], 44, 12, 2, 2);
   }
-  // Two low gables of the same canvas, to match the other pitches in the square
-  for (let x = 0; x < 52; x++) {
-    const top = Math.floor(Math.abs((x % 26) - 12.5) * 0.5) - 6;
-    b(P.ink, x, top - 1, 1, 1 - top);
-    b(((x / 6) | 0) & 1 ? '#fbf0d2' : P.leaf[(x % 26) < 13 ? 2 : 1], x, top, 1, -top);
-  }
   // Scalloped green-and-cream stall valance at top
   b(P.ink, 0, 0, 52, 8);
   for (let x = 1; x < 51; x += 6) {
@@ -6229,7 +6223,7 @@ export const SPRITES = {
   whispering_cistern: prop(64, 52, 32, 50, paintCistern, 4),
   market_puddle: prop(28, 16, 14, 8, paintPuddle, 4),
   ...Object.fromEntries([['olive_stall', true], ['olive_stall_lead', false], ['olive_stall_plain', false]].map(([name, brass]) => (
-    [name, prop(52, 45, 26, 37, (ctx, P) => { ctx.translate(0, 7); paintOliveStall(ctx, P, brass); })]))),
+    [name, prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, brass))]))),
   bulletin_board: prop(32, 34, 16, 26, paintBulletin),
   postbox: prop(22, 30, 9, 24, paintPostbox),
   quartz_medallion: prop(36, 36, 18, 18, (ctx, P, f) => {
