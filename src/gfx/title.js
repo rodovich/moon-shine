@@ -1,4 +1,4 @@
-// Title / coming-soon screen. A pure function of `tick` (60 per second).
+// Title screen. A pure function of `tick` (60 per second) and the menu shown on it.
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { drawText, measureText } from './font.js';
 
@@ -252,8 +252,41 @@ function drawReflections(ctx, tick, windows) {
   });
 }
 
-/** Draw the whole screen for `tick`. */
-export function drawTitle(ctx, tick) {
+/** Menu button in the skyline's dusk colours, brass-lit when chosen. */
+function drawMenuButton(ctx, { label, rect }, chosen, tick) {
+  const { x, y, w, h } = rect;
+  const fill = (color, d) => {
+    // Corners are clipped one pixel per layer, as on the in-game panels.
+    ctx.fillStyle = color;
+    ctx.fillRect(x + d + 1, y + d, w - d * 2 - 2, h - d * 2);
+    ctx.fillRect(x + d, y + d + 1, w - d * 2, h - d * 2 - 2);
+  };
+  fill(OUTLINE, 0);
+  fill(chosen ? '#fcd98a' : '#c98d63', 1);
+  fill(OUTLINE, 2);
+  fill(chosen ? '#45306e' : '#241c4c', 3);
+  ctx.fillStyle = chosen ? '#6d4480' : '#2f2560';
+  ctx.fillRect(x + 4, y + 3, w - 8, 1);
+  const spacing = 2;
+  const tx = x + ((w - measureText(label, spacing)) >> 1) + (chosen ? 4 : 0);
+  const ty = y + ((h - 7) >> 1);
+  drawText(ctx, label, tx + 1, ty + 1, OUTLINE, spacing);
+  drawText(ctx, label, tx, ty, chosen ? '#fffbe8' : '#dcc3cf', spacing);
+  if (!chosen) return;
+  // A small moon marks the choice, breathing slowly.
+  const mx = tx - 11;
+  const my = ty + (Math.floor(tick / 24) % 2);
+  for (const [dy, dx, mw] of [[0, 2, 3], [1, 1, 3], [2, 0, 3], [3, 0, 3], [4, 0, 3], [5, 1, 4], [6, 2, 4]]) {
+    ctx.fillStyle = MOONLIGHT;
+    ctx.fillRect(mx + dx, my + dy, mw, 1);
+  }
+}
+
+/**
+ * Draw the whole screen for `tick`. `menu` is `{ buttons: [{ label, rect }], cursor }`;
+ * without one the screen announces that the game is on its way.
+ */
+export function drawTitle(ctx, tick, menu = null) {
   backdrop ??= buildBackdrop();
   ctx.drawImage(backdrop.canvas, 0, 0);
   drawStars(ctx, tick);
@@ -266,6 +299,11 @@ export function drawTitle(ctx, tick) {
       ctx.fillRect(w.x, w.y, 3, 4);
     }
   });
+
+  if (menu) {
+    menu.buttons.forEach((button, i) => drawMenuButton(ctx, button, i === menu.cursor, tick));
+    return;
+  }
 
   const label = 'COMING SOON';
   const spacing = 3;
