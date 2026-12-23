@@ -6,7 +6,7 @@ import { SAVE_KEY } from '../src/browser/storage.js';
 
 /** How often a passer-by may step in front of one target before the player gives up on it. */
 export const PASSERBY_LIMIT = 5;
-const PASSERBY = /^calavero\.passerby\.([^.]+)\./;
+const PASSERBY_REACH = 40; // room pixels within which one may have had the tap instead
 
 export const LIVE = 'https://rodovich.github.io/moon-shine/';
 
@@ -166,23 +166,31 @@ export async function createPlayer({
     for (const k of [...held]) if (!keys.includes(k)) { await page.keyboard.up(k); held.delete(k); }
     for (const k of keys) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
   }
-  const slugOf = (id) => id.split('.').at(-1);
+  /** The slug of the passer-by nearest to `id` or to her, if one is close enough to have been in the way. */
+  const passerbyNear = (id) => page.evaluate(([id, reach]) => {
+    const e = window.__e, { state: s, world: w } = window.__g;
+    const target = e.findEntity(s, w, id);
+    const spots = [s.cheryl, ...(target ? [target] : [])];
+    const gap = (walker) => Math.min(...spots.map(({ x, y }) => Math.hypot(walker.x - x, walker.y - y)));
+    const [nearest] = e.getVisibleEntities(e.currentRoom(s, w), s, w).filter((entity) => entity.ambient)
+      .sort((a, b) => gap(a) - gap(b));
+    return nearest && gap(nearest) <= reach ? nearest.id.split('.').at(-1) : null;
+  }, [id, PASSERBY_REACH]);
   /**
-   * Walk to `id` and tap it or press the key. People stroll about, so the one who answers may not be
-   * the one she meant: then hear them out, let them move on and try again.
+   * Walk to `id` and tap it or press the key. People stroll about, and one who gets the tap instead
+   * only shows a bubble: then nothing has opened, so let them move on and try again.
    */
   async function interact(id) {
     for (let met = 0; ;) {
-      const blocker = await attempt(id) ?? PASSERBY.exec((await S()).scene ?? '')?.[1];
-      if (!blocker || blocker === slugOf(id)) return;
+      const blocker = await attempt(id);
+      if (!blocker) return;
       met++;
       log('note', `passer-by ${blocker} stepped in the way of ${id} (${met} of ${PASSERBY_LIMIT})`);
-      await read();
       if (met >= PASSERBY_LIMIT) throw new Error(`passers-by kept getting in the way of ${id}`);
       await sleep(500);
     }
   }
-  /** One try. Returns the slug of a passer-by found standing where the target should be, if any. */
+  /** One try. If nothing came of it, returns the slug of the passer-by who was in the way. */
   async function attempt(id) {
     const origin = (await S()).room;
     const initial = await plan(id);
@@ -234,13 +242,18 @@ export async function createPlayer({
       const s = await S();
       if (s.mode !== 'play') return null; // Turning can press her into a shut door, which answers.
       if (s.focus !== id) {
-        const script = await rect(`e.findEntity(s, window.__g.world, ${JSON.stringify(s.focus)})?.interact`);
-        if (PASSERBY.test(script ?? '')) return slugOf(s.focus);
+        const blocker = await passerbyNear(id);
+        if (blocker) return blocker;
+        throw new Error(`facing ${s.focus}, not ${id}`);
       }
-      if (s.focus !== id) throw new Error(`facing ${s.focus}, not ${id}`);
       await press('Enter');
     }
-    await until(s => s.mode !== 'play' || s.room !== origin, `interaction with ${id}`, 4000);
+    const answered = s => s.mode !== 'play' || s.room !== origin;
+    // Seen at once: by the time nothing has come of it, he may have walked on.
+    const blocker = await passerbyNear(id);
+    for (const end = now() + 1000; now() < end; await sleep(10)) if (answered(await S())) return null;
+    if (blocker) return blocker;
+    await until(answered, `interaction with ${id}`, 3000);
     return null;
   }
   /** Read on until the script ends, a choice opens, or `stop` says so. */

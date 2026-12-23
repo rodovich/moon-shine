@@ -64,6 +64,12 @@ export const entities = [
     ],
   },
   walker('terrace_basket', 'walker_basket', [[39, 6], [44, 7], [51, 7], [47, 11]], { pause: 145 }),
+  {
+    // At the head of the stairs down to the market, clear of the landing.
+    id: 'calavero.city.sign_terraces', name: 'District Signpost', verb: 'Read', sprite: 'signpost',
+    ...at(56, 14), reach: [tile(56, 13), tile(55, 14), tile(57, 14)], solid: true,
+    interact: 'calavero.sign_terraces.read', useAny: 'calavero.sign_terraces.read',
+  },
   { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(39, 9), solid: true },
   { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(50, 15), solid: true },
 ];
@@ -196,6 +202,18 @@ export const scripts = {
       { say: 'The line is dead level. Everything on it used to lean east. Now it leans down.' },
     ),
     { say: 'The line is dead level. Everything on it leans east.' },
+  ],
+  'calavero.sign_terraces.read': [
+    afterSaved(
+      { say: 'WEST: GLASS CONSERVATORY. EAST: BELL-TOWER ALLEY. SOUTH, DOWN THE STAIRS: MARKET SQUARE.' },
+      { say: 'Nothing for north, but I know that one. North is home.' },
+    ),
+    afterChange(
+      { say: 'WEST: GLASS CONSERVATORY. EAST: BELL-TOWER ALLEY. SOUTH, DOWN THE STAIRS: MARKET SQUARE.' },
+      { say: 'The town has moved and the arrows have not. I find that steadying.' },
+    ),
+    { say: 'WEST: GLASS CONSERVATORY. EAST: BELL-TOWER ALLEY. SOUTH, DOWN THE STAIRS: MARKET SQUARE.' },
+    { say: 'Three arrows, three directions, no opinions. The most sensible thing in town.' },
   ],
   'calavero.promenade_bench.look': [
     afterSaved(

@@ -161,28 +161,28 @@ export const items = {
 
 export const notes = {
   'calavero.note.bakery': {
-    text: "Tommaso can't open his humming cellar until he finds a 1 kg weight. The olive-seller has one.",
+    text: "Tommaso the baker can't open his humming cellar until he finds a 1 kg weight. The olive-seller in Market Square has one.",
   },
   'calavero.note.plain_lead': {
-    text: "The olive-seller will swap his 'haunted' weight for plain lead, the kind fishermen use.",
+    text: "The olive-seller in Market Square will swap his 'haunted' weight for plain lead, the kind the fisherman down on Harbor Quay uses.",
   },
   'calavero.note.anise': {
-    text: 'The fisherman wants anise crumbs. The Widow on the Upper Terraces makes them.',
+    text: 'The fisherman on Harbor Quay wants anise crumbs. The Widow up on the Upper Terraces makes them.',
   },
   'calavero.note.skylight': {
-    text: 'The conservatory crank is half jungle, half rust. Shears for one, good oil for the other.',
+    text: 'The skylight crank up in the northwest, in the Glass Conservatory, is half jungle, half rust. Shears for one, good oil for the other.',
   },
   'calavero.note.oil': {
-    text: 'The old clockmaker keeps the best machine oil in town.',
+    text: "The old clockmaker in Clockmaker's Lane keeps the best machine oil in town.",
   },
   'calavero.note.terriers': {
-    text: "Three terriers won't cross a humming stone by the bell tower. Something thick might muffle it.",
+    text: "Three terriers in Bell-Tower Alley won't cross a humming stone. Something thick might muffle it.",
   },
   'calavero.note.postcard': {
-    text: 'Deliver the postcard to the lady with the pulley on the Upper Terraces.',
+    text: 'Deliver the postcard to the Laundry-Auntie with the pulley on the Upper Terraces.',
   },
   'calavero.note.coil': {
-    text: "The girl at the bell tower wants a copper coil. The barber's radio has one.",
+    text: "The girl in Bell-Tower Alley wants a copper coil. The barber in Clockmaker's Lane has one in his radio.",
   },
   'calavero.note.envelope': {
     text: 'A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6.',
@@ -192,42 +192,42 @@ export const notes = {
     text: "Aldo Ferretti's key opens the Records Annex, at the foot of Clockmaker's Lane. The blueprint cabinet has three number dials.",
   },
   'calavero.note.awning': {
-    text: 'Inspector Bellini will not move the plaza awning for anything short of an older bylaw.',
+    text: 'Inspector Bellini, in Mosaic Sun-Dial Plaza, will not move the awning for anything short of an older bylaw.',
   },
   'calavero.note.tourist': {
-    text: "The tourist's bench is in the sweep of the awning crank. The tile-polisher knows a better view.",
+    text: "The tourist's bench in Mosaic Sun-Dial Plaza is in the sweep of the awning crank. The tile-polisher there knows a better view.",
   },
   'calavero.note.stools': {
-    text: "The tavern stools shake their way seaward. The clockmaker's cork pads might settle them.",
+    text: "The tavern stools on Harbor Quay shake their way seaward. Cork pads from the clockmaker in Clockmaker's Lane might settle them.",
   },
   'calavero.note.bell': {
-    text: 'The pier bell needs its clapper. The ferryman is asleep against the capstan, and nothing else wakes him.',
+    text: 'The bell on the Harbor Quay tide-pier needs its clapper. The ferryman is asleep against the capstan beside it, and nothing else wakes him.',
   },
   'calavero.note.blueprint': {
     text: 'SELENOSTAT, 1866: Calavero stands on a hollow sea-arch. Three light shafts, three tuned forks, three pressure pillars. Target: 40 / 40 / 40 bar.',
   },
   // Leads into Act 3, all from the first look at the changed town.
   'calavero.note.plinth': {
-    text: 'Beam A: the plaza has risen on a plinth and its prism mount is cracked. Aldo mends small brass things.',
+    text: "Beam A: Mosaic Sun-Dial Plaza has risen on a plinth and its prism mount is cracked. Aldo in Clockmaker's Lane mends small brass things.",
   },
   'calavero.note.belfry': {
-    text: 'Beams B and C: the belfry shutter has cranked itself open, and Signora Vera knows where the Moon will be.',
+    text: 'Beams B and C: the belfry shutter in Bell-Tower Alley has cranked itself open, and Signora Vera in the Glass Conservatory knows where the Moon will be.',
   },
   'calavero.note.chord': {
-    text: 'The culvert and the cistern are humming three notes. The bronze forks in U02 would want to hear them.',
+    text: 'The culvert on the Upper Terraces and the cistern in Market Square are humming three notes. The bronze forks down in U02 would want to hear them.',
   },
   'calavero.note.seabed': {
-    text: "The harbor floor is dry. Clockmaker's Stairs still reach the quay, and there is a bronze arch in the seawall east of the pier.",
+    text: "The harbor floor is dry. Clockmaker's Stairs still reach Harbor Quay, and steps go on down to the Exposed Sea-Bed. There is a bronze arch in the seawall, east of the pier.",
   },
   // Act 3.
   'calavero.note.sextant': {
-    text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the Conservatory zenith mirror.",
+    text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
   },
   'calavero.note.chord_sketch': {
-    text: 'Surface chord from culvert and cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02.',
+    text: 'Surface chord, from the Upper Terraces culvert and the Market Square cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02.',
   },
   'calavero.note.epilogue': {
-    text: 'Calavero is holding steady under the moon. Walk home to No. 4 Terrace and check the garden cold-box.',
+    text: 'Calavero is holding steady under the moon. Walk home to No. 4 Terrace, at the top of the Upper Terraces, and check the garden cold-box.',
   },
 };
 

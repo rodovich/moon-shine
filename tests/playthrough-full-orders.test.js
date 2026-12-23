@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTENT } from '../src/data/index.js';
 import { deserialize } from '../src/engine/state.js';
-import { controlValue, createWorld, currentRoom, getRoom, isDoorOpen } from '../src/engine/world.js';
+import {
+  controlValue, createWorld, currentRoom, getRoom, getVisibleEntities, isDoorOpen, isInteractive,
+} from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
 import {
   C, CITY, N, RINGS, T, U03, U05, U06, U07, masterLocks, phaseLock, pick, travel, use, walkThrough,
@@ -155,9 +157,12 @@ test('after a whole game, all 17 residents and next door notice the night and no
   ]) assert.match(walkThrough(home, T + slug), words, slug);
 });
 
-test('the animals say nothing of the afternoon when offered something at night', () => {
-  const d = from('epilogue', 'pointer');
-  assert.doesNotMatch(use(d, N + 'oil_can', C + 'cat_ginger'), /afternoon/);
+test('after a whole game the animals are out, and still have nothing to say or take', () => {
+  const d = from('epilogue');
+  const animals = getVisibleEntities(currentRoom(d.state, world), d.state, world).filter(({ ambient }) => ambient);
+  assert.deepEqual(animals.map(({ id }) => id.replace(C, '')).sort(),
+    ['archive_cat', 'cat_ginger', 'cat_grey', 'cat_white', 'glasshouse_pigeons']);
+  for (const animal of animals) assert.ok(animal.solid && !isInteractive(animal), animal.id);
 });
 
 test('after a whole game the harbor is full, the hatches are bolted and only home is open', () => {

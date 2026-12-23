@@ -329,13 +329,16 @@ test('everyone goes to their place for the night, wherever a script or a round l
   }), homes);
 });
 
-test('cats and pigeons keep to clear ground on the saved night, and have something to say about it', () => {
+test('cats and pigeons keep to clear ground on the saved night, and keep themselves to themselves', () => {
   const { state } = start({ phase: 'saved', spawn: 'from_r00' });
   const room = currentRoom(state, world);
   const grid = buildCollisionGrid(room, state, world, isWalker);
   const walkers = getVisibleEntities(room, state, world).filter(isWalker);
   assert.equal(walkers.length, 5);
-  for (const { interact } of walkers) assert.match(interact, /\.night$/);
+  for (const walker of walkers) {
+    assert.ok(['cat', 'pigeons'].includes(walker.ambient) && isSolidEntity(walker, world), walker.id);
+    assert.ok(!isInteractive(walker) && !walker.name && !walker.verb && !walker.spriteStates, walker.id);
+  }
   for (let i = 0; i < 3000; i++) {
     step(state, world, {});
     for (const { id } of walkers) {
