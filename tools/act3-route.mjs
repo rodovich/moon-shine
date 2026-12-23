@@ -62,12 +62,11 @@ export const SEGMENTS = {
   'optical-dome': {
     about: "Beam C: Vera's sextant and the conservatory zenith mirror", seed: 'optical-dome',
     async play(player) {
-      const { look, use, choose, read, check, shot } = player;
+      const { look, choose, read, check, shot } = player;
       let s = await look(N + 'vera');
       check(s.inv.includes(N + 'botanical_sextant'), 'Vera lends the sextant');
       s = await pick(player, C + 'zenith_mirror', '28 DEG SW');
       check(!s.flags[N + 'beam_c_locked'], '28 DEG SW misses the well');
-      await use(N + 'botanical_sextant', C + 'zenith_mirror');
       await shot('dome-choice');
       await choose('34 DEG SW');
       s = await read();
@@ -76,7 +75,7 @@ export const SEGMENTS = {
     },
   },
   'optical-prism': {
-    about: 'Beam A: the cracked prism, to Aldo and back by P4 and P3', seed: 'optical-prism',
+    about: 'Beam A: the cracked prism, to Aldo and back by the Meridian Lens Lift', seed: 'optical-prism',
     async approach(player) {
       await pass(player, C + 'p3_door', U04);
       await pass(player, U04 + '.west_door', U03);
@@ -93,9 +92,8 @@ export const SEGMENTS = {
       s = await use(N + 'cracked_prism', N + 'aldo');
       check(s.inv.includes(N + 'repaired_prism') && !s.inv.includes(N + 'cracked_prism'), 'Aldo mends the prism');
       await shot('aldo');
-      await pass(player, C + 'p3_door', U04);
-      await pass(player, U04 + '.west_door', U03);
-      await pass(player, U03 + '.p4_door', CITY);
+      s = await look(C + 'lens_lift');
+      check(s.flags[N + 'lens_lift_ridden'] && s.mode === 'play', 'the Lens Lift returns Cheryl to the plaza');
       s = await use(N + 'repaired_prism', C + 'mosaic_plinth');
       check(s.flags[N + 'beam_a_locked'] && !s.inv.includes(N + 'repaired_prism'), 'beam A locked');
       await shot('plinth-locked');
@@ -112,7 +110,8 @@ export const SEGMENTS = {
       let s = await pick(player, B + 'azimuth_mirror', 'Detent 2 (Mid Landward)');
       check(!s.flags[N + 'beam_b_locked'], 'detent 2 is one click short');
       await shot('detent-2');
-      s = await pick(player, B + 'azimuth_mirror', 'Detent 3 (Harbor Horizon)');
+      await choose('Detent 3 (Harbor Horizon)');
+      s = await read();
       check(s.flags[N + 'beam_b_locked'], 'beam B locked');
       await shot('detent-3');
       await pass(player, B + 'stair_down', CITY);
@@ -205,17 +204,22 @@ export const SEGMENTS = {
       await pass(player, U04 + '.west_door', U03);
     },
     async play(player) {
-      const { state, look, interact, read, until, sleep, check, shot } = player;
+      const { state, look, interact, choose, read, until, sleep, check, shot } = player;
       check((await state()).flags[S + 'core_iris_open'], 'three green locks have opened the iris');
       await shot('iris');
       await pass(player, U03 + '.south_door', U07, S + 'u07_entered');
       await visit(player, [[U07 + '.lunar_ephemeris', 'lunar-readout']]);
       let s = await look(U07 + '.phaselock_lever');
       check(s.phase === 'changed', 'the lever waits for the rings');
-      for (const [ring, stop] of [
-        ['Outer Ring (Optical)', '34 DEG SW'], ['Middle Ring (Acoustic)', 'III-I-IV'], ['Inner Ring (Hydraulic)', '40 BAR'],
-      ]) s = await pick(player, U07 + '.vernier_console', ring, stop);
-      check(s.flags[S + 'vernier_aligned'], 'all three rings agree');
+      s = await look(U07 + '.vernier_console');
+      for (const [ring, stop] of [['Outer Ring', '34 DEG SW'], ['Middle Ring', 'III-I-IV'], ['Inner Ring', '40 BAR']]) {
+        const option = s.choice?.find((text) => text.startsWith(ring + ':'));
+        check(option, `the console displays the ${ring}`);
+        await choose(option);
+        await choose(stop);
+        s = await read();
+      }
+      check(s.flags[S + 'vernier_aligned'] && s.mode === 'play', 'all three rings agree and the console closes');
       await shot('vernier');
       await interact(U07 + '.phaselock_lever');
       s = await read(LONG, (q) => q.overlay === 'phaselock_orbit');

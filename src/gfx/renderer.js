@@ -1169,10 +1169,17 @@ function drawCityLight(ctx, room, state, cam) {
   }
   const beam = 0.85 + pulse * 0.6;
   for (const { id, x, y } of room.entities ?? []) {
-    if (id === 'calavero.city.zenith_mirror' && flagged(state, 'calavero.beam_c_locked')) {
-      drawRay(ctx, cam, MOON, x, y - 128, x, y - 27, beam, 7);
-      drawGlow(ctx, cam, MOON, x, y - 27, 26, 18, beam);
-      drawGlow(ctx, cam, MOON, x, y + 4, 40, 15, 0.6 + pulse);
+    if (id === 'calavero.city.zenith_mirror') {
+      if (flagged(state, 'calavero.beam_c_locked')) {
+        drawRay(ctx, cam, MOON, x, y - 128, x, y - 27, beam, 7);
+        drawGlow(ctx, cam, MOON, x, y - 27, 26, 18, beam);
+        drawGlow(ctx, cam, MOON, x, y + 4, 40, 15, 0.6 + pulse);
+      } else if (flagged(state, 'calavero.sextant_lent')) {
+        const miss = control(state, 'calavero.conservatory_mirror', '28 DEG SW') === '40 DEG SW' ? 32 : -17;
+        drawRay(ctx, cam, MOON, x, y - 115, x, y - 28, 0.65, 5);
+        drawRay(ctx, cam, MOON, x, y - 28, x + miss, y + 6, 0.65, 5);
+        drawGlow(ctx, cam, MOON, x + miss, y + 6, 20, 12, 0.45 + pulse);
+      }
     } else if (id === 'calavero.city.mosaic_plinth') {
       if (flagged(state, 'calavero.beam_a_locked')) {
         drawRay(ctx, cam, MOON, x - 8, y - 150, x - 8, y - 20, beam, 8);

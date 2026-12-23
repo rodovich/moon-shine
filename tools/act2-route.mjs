@@ -27,6 +27,8 @@ export const SEGMENTS = {
       await choose('(Aim at Auxiliary Power Relay)');
       let s = await read();
       check(!s.flags[S + 'act2_aux_power_on'], 'Mirror A waits for daylight');
+      await choose('(Step back)');
+      await read();
       await door(U03 + '.north_door', U01);
       await door(U01 + '.east_door', U02);
       await door(U02 + '.south_door', U04);

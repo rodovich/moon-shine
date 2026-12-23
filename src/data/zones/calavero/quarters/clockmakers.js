@@ -14,6 +14,13 @@ export const entities = [
     interact: 'calavero.clock_bench.look', useAny: 'calavero.clock_bench.look',
   },
   {
+    id: 'calavero.city.lens_lift', name: 'Lens Lift', verb: 'Ride', sprite: 'lens_lift',
+    ...at(16, 29), hitRect: [247, 430, 34, 42],
+    reach: [tile(16, 28), tile(15, 29)], solid: true,
+    when: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] },
+    interact: 'calavero.lens_lift.ride',
+  },
+  {
     id: 'calavero.city.barber_mirror', name: "Barber's shelf", sprite: 'barber_mirror',
     ...at(21, 38), footprint: [328, 608, 32, 16], reach: [tile(21, 39)], solid: true, hitRect: [328, 600, 32, 24],
     interact: 'calavero.barber_mirror.look', useAny: 'calavero.barber_mirror.look',
@@ -154,6 +161,21 @@ export const scripts = {
     { set: 'calavero.prism_repaired' },
     { sfx: 'pickup' },
     { by: 'calavero.aldo_named', say: 'There. Never thought these old calipers would earn their keep again. Put it back in the square, signora.' },
+    { by: 'calavero.aldo_named', say: 'Grandfather built that brass Meridian Lens Lift into the wall in 1866. It sent freshly ground prisms straight up to Sun-Dial Plaza, safe from the stairs.' },
+    { by: 'calavero.aldo_named', say: 'The ground shifted and now the counterweight is humming again. Try the lift beside my workshop, signora.' },
+  ],
+  'calavero.lens_lift.ride': [
+    { sfx: 'deadbolt_slide' },
+    { wait: 10 },
+    { sfx: 'weight_clunk' },
+    { fade: 1, ticks: 18 },
+    { goto: 'calavero.city', spawn: 'from_lens_lift' },
+    { sfx: 'dispatch_ding' },
+    { fade: 0, ticks: 18 },
+    { if: { not: { flag: 'calavero.lens_lift_ridden' } }, then: [
+      { set: 'calavero.lens_lift_ridden' },
+      { say: 'A hundred-and-sixty-year-old express lift built for one glass lens. The 1866 Commission had priorities.' },
+    ] },
   ],
   'calavero.aldo.recognize': [
     { set: 'calavero.aldo_named' },

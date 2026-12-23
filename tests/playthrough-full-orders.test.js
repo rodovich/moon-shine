@@ -11,7 +11,7 @@ import {
 } from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
 import {
-  C, CITY, N, RINGS, T, U03, U05, U06, U07, masterLocks, phaseLock, pick, travel, use, walkThrough,
+  C, CITY, N, RINGS, T, U03, U05, U06, U07, masterLocks, phaseLock, pick, setVernierRing, travel, use, walkThrough,
 } from './helpers/story.js';
 
 const world = createWorld(CONTENT);
@@ -91,8 +91,13 @@ test('the U07 lever names each ring that is still wrong, and only those', () => 
   for (const [ring, stop] of RINGS) {
     const text = walkThrough(d, U07 + '.phaselock_lever');
     for (const name of ['Outer Ring', 'Middle Ring', 'Inner Ring']) assert.equal(text.includes(name + ': set to'), wrong.has(name), text);
-    pick(d, U07 + '.vernier_console', ring, stop);
-    wrong.delete(ring.split(' (')[0]);
+    walkThrough(d, U07 + '.vernier_console');
+    setVernierRing(d, ring, stop);
+    if (d.state.mode === 'script') {
+      d.choose('(Step back)');
+      d.read();
+    }
+    wrong.delete(ring);
   }
   assert.ok(d.state.flags[S + 'vernier_aligned']);
 });

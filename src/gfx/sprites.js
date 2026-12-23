@@ -5927,6 +5927,31 @@ export const SPRITES = {
     b(P.brass[0], 5, 14, 6, 1);
   }),
   clock_wall: prop(52, 34, 26, 24, paintClockWall, 4),
+  lens_lift: prop(34, 50, 17, 42, (ctx, P) => {
+    const b = brush(ctx);
+    // The arched frame carries a slatted gate and a counterweight in its side track.
+    b(P.ink, 0, 8, 34, 40);
+    b(P.ink, 4, 3, 26, 7);
+    b(P.ink, 9, 0, 16, 5);
+    b(P.brass[1], 2, 9, 30, 36);
+    b(P.brass[2], 5, 5, 24, 36);
+    b(P.brass[3], 10, 2, 14, 3);
+    b(P.brass[3], 5, 8, 24, 2);
+    b(P.ink, 7, 16, 18, 26);
+    b(P.brass[1], 8, 17, 16, 24);
+    for (let x = 9; x < 24; x += 4) {
+      b(P.brass[3], x, 17, 1, 24);
+      b(P.brass[0], x + 1, 17, 2, 24);
+    }
+    b(P.brass[3], 9, 12, 14, 2);
+    b(P.brass[2], 8, 28, 16, 2);
+    b(P.brass[3], 19, 26, 3, 5);
+    b(P.ink, 27, 15, 4, 25);
+    b(P.iron[3], 28, 16, 1, 20);
+    b(P.brass[2], 27, 30, 4, 7);
+    b(P.brass[3], 2, 42, 30, 2);
+    b(P.stone[1], 1, 45, 32, 2);
+  }),
   clock_bench: prop(36, 24, 18, 16, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 1, 4, 34, 16);

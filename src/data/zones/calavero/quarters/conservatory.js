@@ -95,7 +95,8 @@ export const notes = {};
 const misses = (value, say) => ({ text: value, then: [
   { writeControls: [{ id: 'calavero.conservatory_mirror', value }] },
   { sfx: 'mirror_turn' },
-  { say },
+  { say: `${value}. ${say}` },
+  { run: 'calavero.zenith_mirror.choose', tail: true },
 ] });
 
 export const scripts = {
@@ -111,6 +112,9 @@ export const scripts = {
       { end: true },
     ] },
     { say: 'I hold the sextant up to the ring. The fine marks swim together and stop. Declination:' },
+    { run: 'calavero.zenith_mirror.choose' },
+  ],
+  'calavero.zenith_mirror.choose': [
     { choice: [
       misses('28 DEG SW', 'A faint cyan shaft slides down the glass and lands on the near rim of the floor well. Too shallow. A begonia is enjoying it.'),
       { text: '34 DEG SW', then: [

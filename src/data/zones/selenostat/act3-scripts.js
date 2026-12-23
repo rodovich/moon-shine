@@ -79,12 +79,17 @@ const MIRROR_STOPS = [
 function gimbal(letter, { beam, before, dark, lit }) {
   const id = `selenostat.mirror_${letter}`;
   const name = `Gimbal Mirror ${letter.toUpperCase()}`;
+  const choose = `selenostat.u03.mirror_${letter}.choose`;
   return {
     [`selenostat.u03.mirror_${letter}.use`]: [
       onlySay(not({ phase: 'changed' }), before),
       onlySay(flag(OPTICAL), `${name} has latched on Center. Its beam goes into the Phase Comparator without a flicker.`),
+      onlySay(control(id, 'center'), `${name} is set to Center. Its score line runs straight into the Phase Comparator.`),
       { if: flag(beam), then: [{ say: lit }], else: [{ say: dark }] },
       ...MIRROR_STOPS.map(([value, , line]) => ({ if: control(id, value), then: [{ say: line }] })),
+      { run: choose },
+    ],
+    [choose]: [
       { choice: [
         ...MIRROR_STOPS.map(([value, text, line]) => ({ text, then: [
           { writeControls: [{ id, value }] },
@@ -95,8 +100,9 @@ function gimbal(letter, { beam, before, dark, lit }) {
             { say: line },
           ] },
           { run: 'selenostat.act3.check_optical' },
+          ...(value === 'center' ? [] : [{ run: choose, tail: true }]),
         ] })),
-        { text: '(Leave it)', cancel: true, then: [] },
+        { text: '(Step back)', cancel: true, then: [] },
       ] },
     ],
   };
@@ -159,26 +165,29 @@ const inspectPillar = (name) => [
 // --- PZL-304: the vernier rings of U07 ---
 
 const RINGS = [
-  { id: 'selenostat.vernier_outer', name: 'Outer Ring', system: 'Optical', stops: ['28 DEG SW', '34 DEG SW', '40 DEG SW'], target: '34 DEG SW' },
-  { id: 'selenostat.vernier_middle', name: 'Middle Ring', system: 'Acoustic', stops: ['I-III-IV', 'III-I-IV', 'IV-I-III'], target: 'III-I-IV' },
-  { id: 'selenostat.vernier_inner', name: 'Inner Ring', system: 'Hydraulic', stops: ['30 BAR', '40 BAR', '50 BAR'], target: '40 BAR' },
+  { id: 'selenostat.vernier_outer', name: 'Outer Ring', stops: ['28 DEG SW', '34 DEG SW', '40 DEG SW'], target: '34 DEG SW' },
+  { id: 'selenostat.vernier_middle', name: 'Middle Ring', stops: ['I-III-IV', 'III-I-IV', 'IV-I-III'], target: 'III-I-IV' },
+  { id: 'selenostat.vernier_inner', name: 'Inner Ring', stops: ['30 BAR', '40 BAR', '50 BAR'], target: '40 BAR' },
 ];
 
-const ringMenu = ({ id, name, system, stops }) => ({
-  text: `${name} (${system})`,
+const VERNIER_ALIGNED = 'selenostat.vernier_aligned';
+const VERNIER_MENU = 'selenostat.u07.vernier_console.menu';
+const backToRings = { run: VERNIER_MENU, tail: true };
+const ringMenu = ({ id, name, stops, target }) => stops.map((current) => ({
+  text: `${name}: ${current} / target ${target}`,
+  when: control(id, current),
   then: [
-    ...stops.map((stop) => ({ if: control(id, stop), then: [{ say: `The ${name} is set to ${stop}.` }] })),
     { choice: [
       ...stops.map((stop) => ({ text: stop, then: [
         { writeControls: [{ id, value: stop }] },
         { sfx: 'mirror_turn' },
-        { say: `The ${name} clicks round to ${stop}.` },
         { run: 'selenostat.act3.check_vernier' },
+        { if: not(flag(VERNIER_ALIGNED)), then: [backToRings] },
       ] })),
-      { text: '(Step back)', cancel: true, then: [] },
+      { text: '(Back to rings)', cancel: true, then: [backToRings] },
     ] },
   ],
-});
+}));
 
 const ringComplaints = RINGS.flatMap(({ id, name, stops, target }) => stops.filter((stop) => stop !== target)
   .map((stop) => ({ if: control(id, stop), then: [
@@ -237,14 +246,14 @@ export const act3Scripts = {
   // The flag follows the rings both ways, so the lever always agrees with what they show.
   'selenostat.act3.check_vernier': [
     { if: all(...RINGS.map(({ id, target }) => control(id, target))), then: [
-      { if: not(flag('selenostat.vernier_aligned')), then: [
-        { set: 'selenostat.vernier_aligned' },
+      { if: not(flag(VERNIER_ALIGNED)), then: [
+        { set: VERNIER_ALIGNED },
         { sfx: 'beam_lock' },
         { sfx: 'puzzle_solve' },
         { say: 'All three rings agree with the Lunar Readout. The three cyan beams fuse into one white-gold crosshair on the pendulum bob.' },
       ] },
     ], else: [
-      { unset: 'selenostat.vernier_aligned' },
+      { unset: VERNIER_ALIGNED },
     ] },
   ],
 
@@ -421,13 +430,16 @@ export const act3Scripts = {
   ],
   'selenostat.u07.vernier_console.use': [
     { say: 'Master Vernier Console. Three brass rings, one inside the other, each to be set to match the Lunar Readout.' },
+    { run: VERNIER_MENU },
+  ],
+  [VERNIER_MENU]: [
     { choice: [
-      ...RINGS.map(ringMenu),
+      ...RINGS.flatMap(ringMenu),
       { text: '(Step back)', cancel: true, then: [] },
     ] },
   ],
   'selenostat.u07.phaselock_lever.pull': [
-    { if: flag('selenostat.vernier_aligned'), then: [
+    { if: flag(VERNIER_ALIGNED), then: [
       { run: 'selenostat.act3.climax' },
       { end: true },
     ] },
