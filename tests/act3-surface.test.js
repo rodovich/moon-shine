@@ -241,8 +241,9 @@ for (const input of INPUTS) {
     assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
     walkThrough(d, N + 'bellini');
     assert.match(walkThrough(d, N + 'bellini'), /stamped exemption/, 'he says what would move him');
-    assert.match(use(d, N + 'safety_exemption', N + 'bellini'),
-      /Clause Twelve-G.*routine drain clearance.*stands aside.*remarkably interesting lamppost/);
+    const text = use(d, N + 'safety_exemption', N + 'bellini');
+    assert.match(text, /zoning menace returns.*Clause Twelve-G.*routine drain clearance.*stands aside.*remarkably interesting lamppost/);
+    assert.doesNotMatch(text, /Twelve feet of harbor/, 'he has said that already');
     assert.ok(flag(d, 'bellini_outsmarted') && has(d, 'safety_exemption'));
     assert.equal(findEntity(d.state, world, N + 'bellini').facing, 'up');
     const { x, y } = findEntity(d.state, world, C + 'dropped_spanner');
@@ -254,6 +255,15 @@ for (const input of INPUTS) {
     assert.ok(has(d, 'tuning_spanner') && flag(d, 'spanner_taken'));
     assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
     assert.match(walkThrough(d, N + 'bellini'), /leave to the drain people/);
+  });
+
+  test(`Bellini gets his outburst in even when the stamp comes first, by ${input}`, () => {
+    const d = start({ input });
+    const text = use(d, N + 'safety_exemption', N + 'bellini');
+    assert.match(text, /Twelve feet of harbor, gone! My plaza, on a pedestal!.*tampering with civic masonry.*spanner.*Clause Twelve-G.*lamppost/);
+    assert.doesNotMatch(text, /zoning menace returns/);
+    assert.ok(flag(d, 'bellini_blamed_her') && flag(d, 'bellini_outsmarted') && has(d, 'safety_exemption'));
+    assert.match(walkThrough(d, N + 'bellini'), /VERY busy with this lamppost/);
   });
 
   test(`the sluice pin lies beside the tackle-box, by ${input}`, () => {
@@ -424,7 +434,7 @@ for (const input of INPUTS) {
       return events;
     };
     const text = walkThrough(d, T + 'garden_coldbox');
-    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*quiet competence/i);
+    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*rosemary.*turpentine\. Yep\. Definitely Margo\. To Margo, who hung the key where the gulls couldn't swallow it\. To quiet competence/i);
     assert.deepEqual(overlays, [null, 'moonshine_payoff', null, 'moonlit_toast', 'credits_roll']);
     assert.ok(heard(d, 'dispatch_ding') && heard(d, 'cork_pop'));
     assert.equal(d.state.flags[CLAIMED], true);

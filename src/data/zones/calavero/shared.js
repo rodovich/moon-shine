@@ -264,6 +264,7 @@ export const scripts = {
     { camera: [800, 1030], ticks: 110 },
     { wait: 50 },
     { say: 'Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean.' },
+    { say: 'When the next King Tide brings it all back, it lands on a hollow arch -- unless I reset three locks first.' },
     { note: 'calavero.note.chord' },
     { note: 'calavero.note.belfry' },
     { note: 'calavero.note.plinth' },

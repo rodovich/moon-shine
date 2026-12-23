@@ -312,6 +312,7 @@ export const scripts = {
       { note: 'selenostat.note.ballast' },
       { say: 'The 1866 Meridian brass weight settles into the engraved ring with a crisp click. The beam levels out, though the clutch gauge beside it still reads ENGAGED.' },
     ] },
+    { say: 'So this is where Margo got it. Same brass arm, same BALLAST, and hers only ever had to guard one bottle at No. 4.' },
   ],
   'selenostat.u04.clutch_gauge.look': [
     { if: { flag: 'calavero.harbor_capstan_pulled' }, then: [
@@ -432,6 +433,7 @@ export const scripts = {
     { wait: 40 },
     { sfx: 'puzzle_solve' },
     { say: 'The brass diagnostic printer clatters to life: DRY-DOCK CALIBRATION LOCKDOWN ACTIVE.' },
+    { say: 'NEXT KING TIDE WILL BUCKLE THE HOLLOW SEA-ARCH UNLESS ALL THREE LOCKS ARE RESET.' },
     { say: 'Well. That certainly stopped the polite humming. Better check what I just did to the town upstairs.' },
     { camera: null, ticks: 24 },
   ],

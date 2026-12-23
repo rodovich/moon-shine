@@ -132,6 +132,8 @@ Four residents move: Bellini to (57,38) above the barricade, the Fisherman to (7
 `calavero.changed_reveal` runs from a trigger the size of the map, so it plays on the first return by any passage: `P1`, `P3` or `P4`. The camera shows the town, the barricade, the plinth and then the drained bay from pier to steps. It sets its flag first, returns the camera and gives the four Act 3 leads.
 
 > Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean.
+>
+> When the next King Tide brings it all back, it lands on a hollow arch -- unless I reset three locks first.
 
 ## 9. Who says what
 

@@ -66,8 +66,14 @@ for (const input of ['keyboard', 'pointer']) {
     const checkpoint = d.save;
     d.interact(`${T}garden_coldbox`);
     const from = d.state.tick - (input === 'keyboard' ? 1 : 0);
-    d.read();
+    d.until(() => d.state.script.dialog, undefined, "Cheryl's line");
     assert.equal(d.state.tick - from, 390);
+    // The gate is open and in view, and her line stays up until the player moves on. The camera
+    // is aimed at the gate, and stops at the corner of the room.
+    d.idle(600);
+    assert.match(d.state.script.dialog.lines.join(' '), /So much for a quiet afternoon\./);
+    assert.deepEqual([d.state.camera, d.state.screen.wrongness, has('terrace_gate_open')], [{ x: 256, y: 212 }, 0, true]);
+    d.confirm();
     assert.notEqual(d.save, checkpoint);
     assert.deepEqual([d.state.mode, d.state.currentRoom, d.state.screen.overlay], ['play', 'terrace.r00', null]);
     assert.equal(d.state.camera, null);

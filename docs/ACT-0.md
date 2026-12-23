@@ -57,16 +57,17 @@ Successful item use deselects the item. Failed uses of unrelated items preserve 
 
 ## Cutscene and end of slice
 
-Run one modal script after the successful lid interaction. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks and sum to 390 ticks before the final card.
+Run one modal script after the successful lid interaction. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks and sum to 390 ticks before Cheryl's line, which waits for the player.
 
 | Ticks | Picture and state |
 | --- | --- |
 | 0-59 | Pan to the box with Cheryl in frame. Lift the lid and clearly show the green bottle and "MOONSHINE '74" label. |
 | 60-119 | Cheryl reaches for the bottle. Begin the tremor. Animate the basin water running uphill along the pipe and ferrous fittings snapping, with a low shake and brief sound if audio is available. |
 | 120-299 | Bottle and shelf drop. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
-| 300-329 | Iron shutter closes over the shaft. Show Cheryl's brief thought, "...Right. So much for a quiet afternoon." Pan toward the south gate as the chain snaps. |
-| 330-389 | Hold on the open gate and exposed descending stairs, then clear camera and screen effects. Set `terrace_gate_open` and `act0_complete`, complete the quiet-drink lead, and add "Find Margo's bottle and see what's under Calavero." |
-| 390 onward | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
+| 300-329 | Iron shutter closes over the shaft. Pan toward the south gate as the chain snaps. |
+| 330-389 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
+| 390, until Z or tap | Clear the Wrongness, then show Cheryl's thought over the gate: "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the quiet-drink lead, and add "Find Margo's bottle and see what's under Calavero." |
+| After the line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
 
 Visual cues carry every beat. Use the canvas effects in Architecture. Autosave only stable states, so a reload during the cutscene restores the previous playable checkpoint.
 

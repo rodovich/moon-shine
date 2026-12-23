@@ -253,6 +253,7 @@ All scripts live in `src/data/zones/selenostat/scripts.js`.
 - **`selenostat.u04.trim_pan.place`** (`use` of `calavero.meridian_brass_weight` on `selenostat.u04.trim_pan`):
   - Takes `calavero.meridian_brass_weight`, sets `selenostat.trim_weight_placed`, plays `lever_latch`, and calls `selenostat.act2.check_ballast`.
   - Order-independent with `calavero.harbor_capstan_pulled`: whichever happens second flips `selenostat.act2_ballast_ready` to true.
+  - Cheryl recognizes the brass arm and BALLAST plate from Margo's cold-box, in either order.
 
 ### 6.4 `PZL-204` (Emergency Vent & Ballast Drop -- The Great City Change)
 
@@ -263,7 +264,7 @@ All scripts live in `src/data/zones/selenostat/scripts.js`.
     1. `lever_latch` + `wrongness_thrum` + `shake: 0.35` (24 ticks) -- red lever clanks down, gauges snap amber.
     2. Camera pans to counterweight shaft `[216, 136]` (35 ticks) -- `shaft_drop` + `shake: 0.75` + `wrongness: 0.55` (48 ticks) -- twin counterweights plunge eighty feet.
     3. Camera pans to south brine sump `[336, 360]` (35 ticks) -- `shutter_slam` + `shake: 0.45` + `wrongness: 0.25` (32 ticks) -- `writeControls` sets `selenostat.mirror_a = 'lunar'`, `{ phase: 'changed' }` flips `state.cityPhase` to `'changed'` (draining the sump rows 22-23 from `w` to `v` live on camera!), sets `selenostat.act2_complete`, ticks off `critical` and `deeper`, and logs `selenostat.note.dry_dock`.
-    4. Camera pans to Control Gallery printer `[472, 136]` (30 ticks) -- `magnetic_clack` + `puzzle_solve` -- ticker prints `DRY-DOCK CALIBRATION LOCKDOWN ACTIVE`.
+    4. Camera pans to Control Gallery printer `[472, 136]` (30 ticks) -- `magnetic_clack` + `puzzle_solve` -- ticker prints `DRY-DOCK CALIBRATION LOCKDOWN ACTIVE`, then what the next King Tide will do to the hollow sea-arch.
     5. Camera returns to Cheryl (`camera: null, ticks: 24`).
 
 ### 6.5 M3 Underground Frontier Doors (ready for M4)

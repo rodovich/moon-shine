@@ -9,6 +9,7 @@ const SPANNER = 'calavero.tuning_spanner';
 const OPTICAL = 'selenostat.act3_optical_locked';
 const ACOUSTIC = 'selenostat.act3_acoustic_locked';
 const HYDRAULIC = 'selenostat.act3_hydraulic_locked';
+const VANE_LOG_READ = 'selenostat.vane_log_4_read';
 
 const flag = (id) => ({ flag: id });
 const not = (condition) => ({ not: condition });
@@ -230,6 +231,14 @@ export const act3Scripts = {
       { sfx: 'hydraulic_equalize' },
       { sfx: 'puzzle_solve' },
       { say: 'Forty, forty, forty. The valves latch, and overhead the cracks fade from amber to a quiet blue-gray. The arch has stopped holding its breath.' },
+      // Everyone hears the heart of her last log. The rest of it stays on the lectern.
+      { if: flag(VANE_LOG_READ), then: [
+        { say: 'Forty bar, Doctor, just as you asked. And not a word to anybody.' },
+      ], else: [
+        { say: "Under the fig roots, an engraved plate catches the cyan light. Dr. Vane's last." },
+        { by: VANE, say: 'A town that fears the stone beneath its feet stops being a home. Tell nobody.' },
+        { say: '...Right, Doctor. Not a word.' },
+      ] },
       { run: 'selenostat.act3.check_iris' },
     ] },
   ],
@@ -375,6 +384,7 @@ export const act3Scripts = {
     { camera: null, ticks: 40 },
   ],
   'selenostat.u06.vane_log_4.read': [
+    { set: VANE_LOG_READ },
     { by: VANE, say: '19 October 1898. The harbor warehouse burned last night, taking our surface records with it. The Council will forget us by spring.' },
     { by: VANE, say: 'That is as it should be. Let them argue over olive prices beneath their fig trees. A town that fears the stone beneath its feet stops being a home.' },
     { by: VANE, say: 'If you are reading this beneath the roots, stranger, then the arch has finally asked for another pair of hands. Keep the three pillars at forty bar, trust the Moon, and tell nobody. -- H. Vane.' },
@@ -422,6 +432,10 @@ export const act3Scripts = {
     { camera: [288, 208], ticks: 50 },
     { wait: 40 },
     { say: 'A forty-foot pendulum, swinging over a brass map of the Moon. It is off its line, and it knows it.' },
+    { sfx: 'wrongness_thrum' },
+    { shake: 0.3, ticks: 30 },
+    { say: 'Something enormous hammers on the outer sea-gates. The King Tide Gauge jumps, and its needle pins against the red stop.' },
+    { say: 'That will be the King Tide, at the outer gates. It can wait its turn.' },
     { camera: null, ticks: 30 },
   ],
   'selenostat.u07.lunar_ephemeris.read': [
