@@ -35,6 +35,7 @@ export default {
     from_p5: { x: 440, y: 72, facing: 'left' },
     from_p5_mezz: { x: 440, y: 72, facing: 'left' }, // the same landing, by its longer name
     from_u02: { x: 472, y: 216, facing: 'left' },
+    from_u03: { x: 248, y: 312, facing: 'up' },
   },
   doors: [
     {
@@ -48,6 +49,12 @@ export default {
       rect: [496, 208, 16, 32], to: 'selenostat.u02', spawn: 'from_u01',
       reach: [[488, 216], [488, 232]], when: { flag: 'calavero.u02_bulkhead_open' },
       blocked: 'selenostat.east_door.look',
+    },
+    {
+      id: 'selenostat.u01.south_door', name: 'Prism Vault',
+      rect: [240, 336, 32, 16], to: 'selenostat.u03', spawn: 'from_u01',
+      reach: [[248, 328], [264, 328]], when: { flag: 'selenostat.u03_door_open' },
+      blocked: 'selenostat.u01.u03_wheel.turn',
     },
   ],
   // `useAny` repeats `interact` throughout, so a selected item never gets in the way of a release.
@@ -124,10 +131,11 @@ export default {
       interact: 'selenostat.vane_log_1.read', useAny: 'selenostat.vane_log_1.read',
     },
     {
-      id: 'selenostat.u01.u03_wheel', name: 'Wheel door', verb: 'Try',
+      id: 'selenostat.u01.u03_wheel', name: 'Wheel door', verb: 'Turn',
       x: 256, y: 344, reach: [[248, 328], [264, 328]], solid: true,
       footprint: [240, 336, 32, 16], hitRect: [240, 336, 32, 16], sprite: 'u03_wheel',
-      interact: 'selenostat.frontier.look', useAny: 'selenostat.frontier.look',
+      when: { not: { flag: 'selenostat.u03_door_open' } },
+      interact: 'selenostat.u01.u03_wheel.turn', useAny: 'selenostat.u01.u03_wheel.turn',
     },
   ],
   triggers: [
