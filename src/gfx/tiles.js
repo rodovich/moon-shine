@@ -3477,11 +3477,14 @@ export function bakeRoom(room, P = PALETTES.surface) {
     drawDapple(ctx, box.c0 * TILE, box.r0 * TILE, (box.c1 - box.c0 + 1) * TILE, (box.r1 - box.r0 + 1) * TILE + 8, P);
   }
 
-  // R00 Walls
+  // R00 Walls (and stone masonry perimeter walls for the Sea-Beacon Belfry)
+  const isBelfry = room.id === 'calavero.belfry';
+  const isWallCell = (k) => k === 'wall' || (isBelfry && (k === 'retaining_wall' || k === 'conservatory_frame'));
+  const isSolidRoomWall = (k) => solidWall(k) || (isBelfry && (k === 'retaining_wall' || k === 'conservatory_frame'));
   forEachCell(at, (k, c, r) => {
-    if (k !== 'wall') return;
-    if (solidWall(at(c, r + 1))) {
-      if (at(c, r + 1) === 'wall') cell(ctx, atlas, `wall_side${variant(c, r, 4)}`, c * TILE, r * TILE);
+    if (!isWallCell(k)) return;
+    if (isSolidRoomWall(at(c, r + 1))) {
+      if (isWallCell(at(c, r + 1))) cell(ctx, atlas, `wall_side${variant(c, r, 4)}`, c * TILE, r * TILE);
       else cell(ctx, atlas, `wall_front${variant(c, r, 4)}`, c * TILE, r * TILE);
       return;
     }
@@ -3489,10 +3492,11 @@ export function bakeRoom(room, P = PALETTES.surface) {
     cell(ctx, atlas, `wall_front${variant(c, r, 4)}`, c * TILE, r * TILE - (last ? 4 : 0));
   });
   forEachCell(at, (k, c, r) => {
-    if (k === 'wall' && at(c - 1, r) && !solidWall(at(c - 1, r)) && at(c, r + 1) === 'wall') {
+    if (isWallCell(k) && at(c - 1, r) && !isSolidRoomWall(at(c - 1, r)) && isWallCell(at(c, r + 1))) {
       brush(ctx, c * TILE, r * TILE)(P.shadow, -3, 0, 3, TILE);
     }
   });
+  if (isBelfry) bakeDoorRecesses(ctx, at, P);
 
   if (inCity) {
     edgeStairs(ctx, at, P, rises);
