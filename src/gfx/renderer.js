@@ -2676,7 +2676,7 @@ function paintCreditsBay(ctx) {
   }
 }
 
-function drawCredits(ctx, t) {
+function drawCredits(ctx, t, showHint = true) {
   ctx.drawImage(plate('credits bay', VIEW_W, VIEW_H, paintCreditsBay), 0, 0);
   const x0 = (VIEW_W - CREDITS_W) >> 1;
   drawStars(ctx, t, 90, BAY_MOON, (x) => (x < 96 ? 118 : 140), (x) => x > x0 - 7 && x < x0 + CREDITS_W + 6);
@@ -2699,10 +2699,12 @@ function drawCredits(ctx, t) {
   }
   strip(12, h - 12, 1);
   ctx.restore();
-  const hint = 'Press Z or tap to continue';
-  const w = measureText(hint) + 24;
-  drawPanel(ctx, { x: (VIEW_W - w) >> 1, y: 191, w, h: 20 }, Math.floor(t / 30) % 2 ? 'active' : 'indigo');
-  drawText(ctx, hint, (VIEW_W - w >> 1) + 12, 197, UI.text);
+  if (showHint) {
+    const hint = 'Press Z or tap to continue';
+    const w = measureText(hint) + 24;
+    drawPanel(ctx, { x: (VIEW_W - w) >> 1, y: 191, w, h: 20 }, Math.floor(t / 30) % 2 ? 'active' : 'indigo');
+    drawText(ctx, hint, (VIEW_W - w >> 1) + 12, 197, UI.text);
+  }
 }
 
 const OVERLAYS = {
@@ -2716,8 +2718,8 @@ const OVERLAYS = {
 };
 
 /** Draw an authored overlay by name. Unknown names draw nothing. */
-export function drawOverlay(ctx, name, tick) {
-  if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick);
+export function drawOverlay(ctx, name, tick, options = {}) {
+  if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick, options.showHint);
 }
 
 // --- Frame ------------------------------------------------------------------------------
@@ -2801,7 +2803,7 @@ export function render(ctx, state, world, viewState = createViewState()) {
   if (overlay) {
     ctx.save();
     ctx.translate(dx, dy);
-    drawOverlay(ctx, overlay, overlayTick);
+    drawOverlay(ctx, overlay, overlayTick, { showHint: !state.script?.choice });
     ctx.restore();
   }
   if (fade > 0) dim(ctx, clamp(fade, 0, 1));

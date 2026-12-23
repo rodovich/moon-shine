@@ -343,11 +343,6 @@ export const scripts = {
       { say: 'Half a turn, and the clutch lets go with a thud I feel in both knees. The pointer says DISENGAGED. Whatever it was holding back still wants balancing.' },
     ] },
   ],
-  'calavero.sluice_arch.look': [
-    { note: 'calavero.note.seabed' },
-    { say: 'A riveted bronze arch in the foot of the seawall: TIDAL INTAKE, P6. An hour ago this was twelve feet under water, and nobody up there knows it exists.' },
-    { say: 'The gate stands a hand open, dripping, and it is breathing. That tunnel is as far as Calavero goes for now.' },
-  ],
   'calavero.bella_fortuna.look': [
     { say: "The 'Bella Fortuna,' resting gracefully at forty-five degrees in wet kelp. On the bright side, nobody has to pay mooring fees in the mud." },
   ],

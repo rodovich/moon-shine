@@ -511,7 +511,7 @@ export function drawUI(ctx, state, world, view = {}) {
   if (!staged) drawMute(ctx, view.muted);
   if (state.mode === 'play' && !staged) drawPrompt(ctx, state);
   if (state.mode === 'script') {
-    drawDialog(ctx, state);
+    if (state.screen?.overlay !== 'credits_roll') drawDialog(ctx, state);
     drawChoices(ctx, state);
   }
   if (state.mode === 'inventory') drawInventory(ctx, state, world);

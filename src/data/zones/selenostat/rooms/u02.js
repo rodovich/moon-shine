@@ -1,17 +1,25 @@
 import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
-/** After the Change the spanner tunes a fork, in hand or simply carried. */
-const baffle = (slug, name, place) => {
+/** After the Change the spanner tunes a fork, in hand or simply carried. Each notch moves the
+ * solid fork, highlight, and reach tiles right along the rail with its sprite. */
+const NOTCHES = ['I', 'II', 'III', 'IV'];
+const baffle = (slug, name, west, rest) => {
   const id = `selenostat.u02.baffle_${slug}`;
+  const control = `selenostat.baffle_${slug}`;
+  const canTune = { all: [
+    { phase: 'changed' }, { item: 'calavero.tuning_spanner' }, { not: { flag: 'selenostat.act3_acoustic_locked' } },
+  ] };
+  const place = (i) => {
+    const x = west + i * 32;
+    return { x, reach: [[x, 168], [x, 136]] };
+  };
   return {
-    id, name, ...place, y: 152, solid: true, sprite: `baffle_${slug}`,
-    spriteStates: [{
-      when: { all: [
-        { phase: 'changed' }, { item: 'calavero.tuning_spanner' }, { not: { flag: 'selenostat.act3_acoustic_locked' } },
-      ] },
-      verb: 'Tune',
-    }],
+    id, name, ...place(NOTCHES.indexOf(rest)), y: 152, solid: true, sprite: `baffle_${slug}`,
+    spriteStates: NOTCHES.flatMap((notch, i) => [
+      { when: { all: [{ control, equals: notch }, canTune] }, ...place(i), verb: 'Tune' },
+      { when: { control, equals: notch }, ...place(i) },
+    ]),
     interact: `${id}.use`,
     use: { 'calavero.tuning_spanner': `${id}.tune` },
     useAny: `${id}.use`,
@@ -90,9 +98,9 @@ export default {
       interact: 'selenostat.chute_mouth.look', useAny: 'selenostat.chute_mouth.look',
     },
     // The forks stand at notches I, II and III of their tracks until PZL-302 tunes them.
-    baffle('low', 'Bass baffle', { x: 72, reach: [[72, 168], [88, 168]] }),
-    baffle('mid', 'Tenor baffle', { x: 200, reach: [[200, 168], [216, 168]] }),
-    baffle('high', 'Treble baffle', { x: 360, reach: [[360, 168], [344, 168]] }),
+    baffle('low', 'Bass baffle', 40, 'I'),
+    baffle('mid', 'Tenor baffle', 168, 'II'),
+    baffle('high', 'Treble baffle', 296, 'III'),
     {
       id: 'selenostat.u02.horn_cluster', name: 'Acoustic horns',
       x: 216, y: 40, reach: [[216, 56]], solid: true, sprite: 'horn_cluster',

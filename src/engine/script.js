@@ -384,7 +384,9 @@ const STEPS = {
     const dialog = openDialog({ state, world, events }, step);
     state.script.dialog = dialog;
     // A timed line is short-lived, so show it whole to leave all its time for reading.
+    // On the scrolling credits the dialog box is hidden, so reveal immediately for one-press continue.
     if (step.ticks) typeOn({ events }, dialog, dialog.total);
+    else if (state.screen.overlay === 'credits_roll') dialog.revealed = dialog.total;
     return { type: 'say', left: step.ticks ?? null };
   },
   walk(ctx, step) {

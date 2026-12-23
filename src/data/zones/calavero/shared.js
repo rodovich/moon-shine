@@ -164,7 +164,7 @@ export const notes = {
     text: "Tommaso can't open his humming cellar until he finds a 1 kg weight. The olive-seller has one.",
   },
   'calavero.note.plain_lead': {
-    text: 'The olive-seller will swap his haunted weight for plain lead, the kind fishermen use.',
+    text: "The olive-seller will swap his 'haunted' weight for plain lead, the kind fishermen use.",
   },
   'calavero.note.anise': {
     text: 'The fisherman wants anise crumbs. The Widow on the Upper Terraces makes them.',

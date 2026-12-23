@@ -335,3 +335,37 @@ test('the credits thank everyone in printable ASCII, scroll a whole pixel at a t
   assert.equal(new Set(citizens).size, 12);
   for (const tick of [400, 1000, 2000, 5000]) overlay('credits_roll', tick);
 });
+
+test('credits_roll stays unobstructed by dialog and hides its hint badge once choices open', () => {
+  const pure = overlay('credits_roll', 180);
+  const s = createSurface(VIEW_W, VIEW_H);
+  const state = stateIn('terrace.r00', { phase: 'saved', mode: 'script' });
+  state.screen.overlay = 'credits_roll';
+  state.screen.overlayTick = 180;
+  state.script = {
+    dialog: { speaker: null, name: null, portrait: null, text: 'MOONSHINE', revealed: 9, total: 9, pages: [['MOONSHINE']], page: 0 },
+    choice: null,
+  };
+  render(s.ctx, state, REAL, createViewState());
+  assert.equal(differing(s.canvas.data, pure), 0, 'dialog box must not cover credits_roll');
+
+  // Opening the Return/Stay choice menu removes the bottom hint badge cleanly.
+  const withoutHint = createSurface(VIEW_W, VIEW_H);
+  drawOverlay(withoutHint.ctx, 'credits_roll', 180, { showHint: false });
+  assert.ok(differing(pure, withoutHint.canvas.data) > 500, 'showHint=false hides the continue badge');
+});
+
+test('U02 tuning forks match their drawn sprite x at all 12 notch positions', () => {
+  const room = worldModule.getRoom(REAL, 'selenostat.u02', 'changed');
+  for (const slug of ['low', 'mid', 'high']) {
+    for (const notch of ['I', 'II', 'III', 'IV']) {
+      const state = stateIn('selenostat.u02', {
+        phase: 'changed',
+        controls: { [`selenostat.baffle_${slug}`]: notch },
+      });
+      const entity = worldModule.getVisibleEntities(room, state, REAL).find((e) => e.id === `selenostat.u02.baffle_${slug}`);
+      const [fork] = propsFor(entity, state);
+      assert.equal(entity.x, fork.x, `baffle_${slug} at ${notch}: entity.x=${entity.x} vs sprite.x=${fork.x}`);
+    }
+  }
+});
