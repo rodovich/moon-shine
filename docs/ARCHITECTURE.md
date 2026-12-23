@@ -174,13 +174,14 @@ Each builder owns whole zone folders. Runtime IDs consist of the owning zone fol
 
 | Design reference | Runtime rule | Example |
 | --- | --- | --- |
-| Room `R00` | `<zone>.<lowercase room code>` | `terrace.r00` |
+| Room `R00` or `U01` | `<zone>.<lowercase room code>` | `terrace.r00` |
+| Surface quarters `R01`-`R08` | all on the one map `calavero.city` | `calavero.city.pier_bell` |
 | Room entity, trigger or door endpoint | `<room id>.<local slug>` | `terrace.r00.laundry_pulley` |
 | Item or flag | `<owning zone>.<design slug>` | `terrace.pruning_shears`, `terrace.pulley_freed` |
 | Script or notebook entry | `<owning zone>.<noun>.<action or topic>` | `terrace.laundry_pulley.pull`, `terrace.note.coldbox` |
 | Track `BGM_TERRACE` | `music.<lowercase slug without BGM_>` | `music.terrace` |
 
-Zone ownership is fixed by room: `terrace` owns R00, `calavero` owns R01-R08, and `selenostat` owns U01-U07. Items and flags keep the zone of their first authored source or setter wherever they are used. For a door opened from either side, the surface endpoint owns the shared latch flag, except P3, whose U04 deadbolt owns it. For example, P1 uses `calavero.p1_bakery_open` on both sides. Use the same fully qualified ID in definitions, scripts, saves and tests. Spawns are room-local snake_case keys. P0-P6 and PZL numbers are design labels. The puzzle spec uses short slugs as shorthand for these runtime IDs.
+Zone ownership is fixed by room: `terrace` owns R00, `calavero` owns R01-R08 (the map `calavero.city` and the later `calavero.belfry`), and `selenostat` owns U01-U07. Items and flags keep the zone of their first authored source or setter wherever they are used. For a door opened from either side, the surface endpoint owns the shared latch flag, except P3, whose U04 deadbolt owns it. For example, P1 uses `calavero.p1_bakery_open` on both sides. Use the same fully qualified ID in definitions, scripts, saves and tests. Spawns are room-local snake_case keys. P0-P6 and PZL numbers are design labels. The puzzle spec uses short slugs as shorthand for these runtime IDs.
 
 `state.cityPhase` is the only source for phase gates and variants. Use `{ phase: 'changed' }` and `{ phase: 'saved' }` for the transformation and epilogue.
 
@@ -217,6 +218,8 @@ export default {
 - Tile definitions set solidity as `solid: true | false`, or as four quadrants `'1100'` (top-left, top-right, bottom-left, bottom-right).
 - Tall objects are entities, not fringe tiles, so that they sort by `y` against actors. Use `overhead` for arches, awnings and bridges she walks under.
 - `variants[cityPhase]` replaces top-level fields when the phase changes. If only one entity differs, use `when` on that entity instead.
+- Milestone 2 adds two optional room fields, specified in [ACT-1](ACT-1.md#34-music-zones-and-district-banners): `musicZones`, which lets a large map change track by position, and `districts`, which shows a banner on entering a named area. Neither is built yet.
+- A large map may have its entities, NPCs and scripts split over several files in the zone folder, joined by the zone's `index.js`. The city has one file per quarter.
 - `when` hides an entity or trigger. A door with a false `when` still exists, and runs its `blocked` script when tried.
 - `oneWay: true` states that the missing way back is intended. The validator requires every other door to have a return.
 - A phase swap must never leave Cheryl inside something solid. Do it behind a fade, and move her to a spawn.

@@ -26,7 +26,7 @@
 
 ### 1.4 Core Gameplay Loop
 ```
-EXPLORE surface & underground rooms (2.5D depth-sorted movement)
+EXPLORE one continuous town & the works beneath it (2.5D depth-sorted movement)
    │
    ▼
 OBSERVE quirky symptoms, landmarks & eccentric NPCs (Examine / Talk)
@@ -51,7 +51,7 @@ DISCOVER hidden passages, cross-layer payoffs & dramatic world state shifts
 - **2.5D Oblique Top-Down Projection (SNES RPG Standard):**
   - Walls show a vertical front face (`24–32 px` high) plus a walkable/cap top face, giving immediate architectural volume and clear stair elevation.
   - **Y-Sorted Entity Rendering:** Cheryl (`16×24` sprite, `8×8` ground footprint hitbox), NPCs, potted fig trees, laundry posts, and brass machinery depth-sort cleanly by base Y coordinate, allowing Cheryl to walk *behind* awnings, balustrades, pendulum arches, and doorways.
-  - **Smooth Camera Follow:** Rooms span `28×20` to `38×26` tiles (`448×320` to `608×416` px), giving gentle camera scrolling clamped to room edges without bloated empty walks.
+  - **Smooth Camera Follow:** The opening terrace is `28×20` tiles, barely more than a screen. Calavero is a single `96×72` map (`1536×1152` px, 4 screens by 5.3), and underground chambers run `32×22` to `36×28`. The camera follows Cheryl and clamps to the map's edges. Neighboring quarters of the town are about 4 to 9 seconds apart on foot.
   - **Layer Stack (Back to Front):**
     1. Parallax Backdrop (distant bay horizon / subterranean abyss)
     2. Ground & Floor Tiles (limestone cobbles, glazed tilework, basalt grates)
@@ -98,13 +98,15 @@ Synthesized via WebAudio with authentic SNES SPC700 constraints (8-channel sampl
 | Track ID | Areas | Time / Tempo | Instrumentation & Mood | Post-Change Variation |
 |---|---|---|---|---|
 | `BGM_TERRACE` | `R00` No. 4 Terrace | 6/8, 92 BPM | Nylon guitar arpeggios, soft marimba, gentle surf noise | Quieter solo guitar + distant foghorn drone |
-| `BGM_CALAVERO` | `R01`, `R02`, `R03`, `R05` | 3/4, 112 BPM | Plucked mandolin, breezy accordion melody, upright pizzicato bass, crisp woodblock | **Minor-key, 86 BPM**, detuned accordion, low pulsing C-sharp cistern drone |
-| `BGM_HARBOR` | `R04`, `R06`, `R07` | 4/4, 104 BPM | Lilting concertina, muted trumpet swells, brushed snare, wooden harbor creaks | Hollow wind howl, metallic beacon grinding, slow minor bassline |
+| `BGM_CALAVERO` | Upper town: `R01`–`R06` (music zone `upper`) | 3/4, 112 BPM | Plucked mandolin, breezy accordion melody, upright pizzicato bass, crisp woodblock | **Minor-key, 86 BPM**, detuned accordion, low pulsing C-sharp cistern drone |
+| `BGM_HARBOR` | Waterfront: `R07` (music zone `waterfront`) | 4/4, 104 BPM | Lilting concertina, muted trumpet swells, brushed snare, wooden harbor creaks | Hollow wind howl, metallic beacon grinding, slow minor bassline |
 | `BGM_SEABED` | `R08` Exposed Sea-Bed | 4/4, 72 BPM | *(Post-Change only)* Sparse glassy harp harmonics, wet dripping percussion, deep sub-bass | N/A |
 | `BGM_SELENOSTAT` | `U01`, `U02`, `U03`, `U04` | 7/8, 96 BPM | Echoing brass clockwork tick, celesta fifths, hollow contrabass synth pad, pneumatic hiss | Intensified tempo (104 BPM) + rhythmic pressure-valve pulse |
 | `BGM_DEEP_ARCH` | `U05`, `U06` | 5/4, 76 BPM | Sub-oceanic drone, slow resonant bronze bell tolls, limestone creaks | N/A (Act 3 spaces) |
 | `BGM_CORE` | `U07` Selenostat Core | 6/4, 118 BPM | Sweeping orchestral-synth strings, driving pendulum chime ostinato, shimmering lunar choir pad | Resolves seamlessly into `BGM_MOONLIT_FINALE` upon Phase-Lock |
 | `BGM_MOONLIT_FINALE` | Epilogue (`R02` → `R00`) | 3/4, 96 BPM | Warm acoustic guitar, celesta lullaby counter-melody, gentle waves | Peaceful, triumphant, cozy |
+
+**Music zones:** Calavero is one map, so its music follows Cheryl's position. The upper town and the waterfront are zones with a five-row band between them where the current track carries on. Crossing the band crossfades, and loitering on the stairs changes nothing. After the Change, the drained sea-bed is a third zone.
 
 **Diegetic Audio & Accessibility Rule:** Every puzzle involving sound (the humming culvert in `R01`, the Whispering Cistern chord in `R02`, the acoustic baffles in `U02`, Nina's antenna) **always pairs audio with explicit visual indicators** (numbered harmonic ripple rings, animated meter bars, and automatic Notebook notation) so deaf or muted players have 100% parity.
 
@@ -159,21 +161,55 @@ Meanwhile, locals notice bizarre, concrete symptoms and rationalize every single
 
 ---
 
-## 4. Room-by-Room Map Atlas (16 Rooms)
+## 4. Map Atlas
 
-### 4.1 Complete Room Directory
+The game has **16 locations on 10 maps**. `R01` to `R08` are quarters of one continuous town, not rooms:
 
-| ID | Room Name | Layer | Dimensions (Tiles / Px) | Landmarks & Key Features | Great City Change Alterations |
+| Map | Size (tiles) | Holds |
+|---|---|---|
+| `terrace.r00` | `28×20` | `R00` |
+| `calavero.city` | `96×72` | `R01`–`R08`: the whole surface town and, after the Change, the harbor floor |
+| `calavero.belfry` | `16×12` | The tower's lantern room, part of `R04`. Opens in Act 3 |
+| `selenostat.u01` – `u07` | `32×22` to `36×28` | One chamber each |
+
+**Why one map.** The first act walls Cheryl into a small terrace, so stepping out should open the whole town at once. On one map the streets can wind, meet and form loops with no fade between quarters, and draining the harbor uncovers ground the player has been walking beside all along. The engine already handles a larger map than this. The bakery, Aldo's workshop, the barber's, the tavern and the archive are open fronts and courtyards on the street, so no errand needs an interior room.
+
+The [Act 1 build sheet](ACT-1.md) has the tile map, coordinates, sightlines, music zones and ambient life.
+
+**The shape of the town.** The land falls from north to south, with the sea on the west, south and south-east:
+
+```
+ WEST SEA                       [R00 gate]
+    |                                |
+    |  R06 GLASS CONSERVATORY -- R01 UPPER TERRACES --- R04 BELL-TOWER ALLEY
+    |        |          \        /      \ switchback           |
+    |        |         CISTERN STAIR      \                    |
+    |        |          /        \         \                   |
+    |  R05 CLOCKMAKER'S LANE ---- R02 MARKET SQUARE ------------+
+    |        |                         |        \ arch          |
+    |        |                         |         R03 MOSAIC SUN-DIAL PLAZA
+    |   stairs (stay open)      East Footbridge           South Steps
+    |        |                   [X Change]                [X Change]
+    |  R07 HARBOR QUAY ----------------+-------------------------+
+    |                      seawall steps    pier
+    ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  R08 the bay, then the exposed sea-bed ~ ~ ~
+```
+
+### 4.1 Complete Location Directory
+
+For `R01`–`R08` the size is the quarter's extent within the city map.
+
+| ID | Name | Layer | Dimensions (Tiles / Px) | Landmarks & Key Features | Great City Change Alterations |
 |---|---|---|---|---|---|
 | **`R00`** | No. 4 Terrace (Aunt Margo's Cottage & Garden) | Intro / Surface | `28×20` (`448×320`) | Cottage porch, fig trellis, brass laundry pulley, rainwater catch-basin, **Garden Cold-Box (`P0`)**, iron outer gate | Copper dusk sky; chimney vents cool mist; west parapet shows dramatic view of drained harbor below |
-| **`R01`** | Upper Terraces & Fig-Tree Steps | Surface | `32×22` (`512×352`) | Limestone switchbacks, overhead laundry pulley lines, tiled overlook bench, bronze rainwater culvert | Laundry sags with mist; culvert emits unmistakable **3-pitch harmonic chord** (visual ripple rings + audio clue for `PZL-302`) |
-| **`R02`** | Market Square & Whispering Cistern | Surface | `38×26` (`608×416`) | **Whispering Cistern Fountain**, Tommaso's Bakery & Cellar (**Passage `P1`**), Olive Stall, bulletin board, East Sea-Wall Footbridge | Fountain stops spurting water & hums C-sharp; **East Footbridge (`R02`↔`R07`) BLOCKED** by Inspector Bellini's wooden barricade |
-| **`R03`** | Mosaic Sun-Dial Plaza | Surface | `34×24` (`544×384`) | Giant cobalt-and-quartz compass rose (**Optical Shaft A**), café tables & striped awning, brass-polishing kiosk, South Steps | **Central quartz medallion elevates 3 ft on hydraulic plinth!** Exposes **Passage `P4` (Plinth Crawl-Hatch)**; cracked eastern curb **BLOCKS South Steps (`R03`↔`R07`)**; cracked prism carrier exposed for repair |
-| **`R04`** | Bell-Tower Alley & Sea-Beacon | Surface | `30×28` (`480×448`) | Steep stepped lane, humming flagstone, striped **Sea-Beacon Bell-Tower**, vestibule with **One-Way Chute `P2`**, upper lantern room (**Optical Shaft B**) | Previously sealed **Upper Belfry Brass Shutter cranks open**, letting Cheryl climb to the Azimuth Collimator Mirror! Faint cyan beam cuts through the dusk mist |
-| **`R05`** | Old Clockmaker's Lane & Municipal Archive | Surface | `32×22` (`512×352`) | Aldo's horology workshop, Magnetic Barber's portico, **Municipal Records Annex (1866)**, mossy drainage arch (**Passage `P3`**) | Remains **OPEN** as the sole surface route down to Harbor Quay (`R07`); hanging brass pendulums sway synchronously in the mist |
-| **`R06`** | The Glass Conservatory | Surface | `32×24` (`512×384`) | Iron-and-glass Victorian citrus dome (**Optical Shaft C**), overgrown rosemary gear-box, skylight crank, glass root-cellar grate (**One-Way Drop `P5`**) | Dome rotates slowly with brass clicks; **Passage `P5` VACUUM-SEALED SHUT** by lockdown pressure; dome prism shines faint cyan |
-| **`R07`** | Harbor Quay & Iron Tide-Pier | Surface | `36×24` (`576×384`) | Timber pier, fishing skiffs, Pier Bell, **Iron Tide-Pier Capstan**, Harbor Tavern patio, seawall steps | **HARBOR DRAINS 12 FEET!** Boats lean at 45° in wet mud; seawall steps now descend directly onto newly accessible **`R08` Exposed Sea-Bed**! (`R02` & `R03` stairs closed; `R05` open) |
-| **`R08`** | The Exposed Sea-Bed & Sluice Arch | Surface *(Act 3)* | `34×20` (`544×320`) | **Submerged / Inaccessible Pre-Change.** Exposed glistening silt, tilted skiffs, driftwood pile, barnacle-crusted seawall, riveted bronze **Sluice Arch (`P6`)** | **NEWLY OPENED!** Walkable ocean floor leading directly into **Passage `P6`** (`U05` Tidal Intake Siphon) |
+| **`R01`** | Upper Terraces & Fig-Tree Steps | Surface | `30×12` quarter | Promenade and lower terrace joined by two stairs, overhead laundry pulley lines, overlook bench with a view over the whole town, bronze rainwater culvert, Grand Switchback down to the market | Laundry sags with mist; culvert emits unmistakable **3-pitch harmonic chord** (visual ripple rings + audio clue for `PZL-302`) |
+| **`R02`** | Market Square & Whispering Cistern | Surface | `28×14` quarter | **Whispering Cistern Fountain**, Tommaso's Bakery & Cellar (**Passage `P1`**), Olive Stall, bulletin board, East Sea-Wall Footbridge | Fountain stops spurting water & hums C-sharp; **East Footbridge (`R02`↔`R07`) BLOCKED** by Inspector Bellini's wooden barricade |
+| **`R03`** | Mosaic Sun-Dial Plaza | Surface | `26×15` quarter | Giant cobalt-and-quartz compass rose (**Optical Shaft A**), café tables & striped awning, brass-polishing kiosk, South Steps | **Central quartz medallion elevates 3 ft on hydraulic plinth!** Exposes **Passage `P4` (Plinth Crawl-Hatch)**; cracked eastern curb **BLOCKS South Steps (`R03`↔`R07`)**; cracked prism carrier exposed for repair |
+| **`R04`** | Bell-Tower Alley & Sea-Beacon | Surface | `29×17` quarter, plus the belfry room (`16×12`) | Steep stepped lane, humming flagstone, striped **Sea-Beacon Bell-Tower**, vestibule with **One-Way Chute `P2`**, upper lantern room (**Optical Shaft B**) | Previously sealed **Upper Belfry Brass Shutter cranks open**, letting Cheryl climb to the Azimuth Collimator Mirror! Faint cyan beam cuts through the dusk mist |
+| **`R05`** | Old Clockmaker's Lane & Municipal Archive | Surface | `22×15` quarter | Aldo's horology workshop, Magnetic Barber's portico, **Municipal Records Annex (1866)**, mossy drainage arch (**Passage `P3`**) | Remains **OPEN** as the sole surface route down to Harbor Quay (`R07`); hanging brass pendulums sway synchronously in the mist |
+| **`R06`** | The Glass Conservatory | Surface | `23×15` quarter | Iron-and-glass Victorian citrus dome (**Optical Shaft C**), overgrown rosemary gear-box, skylight crank, glass root-cellar grate (**One-Way Drop `P5`**) | Dome rotates slowly with brass clicks; **Passage `P5` VACUUM-SEALED SHUT** by lockdown pressure; dome prism shines faint cyan |
+| **`R07`** | Harbor Quay & Iron Tide-Pier | Surface | `81×7` waterfront, plus the pier | Timber pier, fishing skiffs, Pier Bell, **Iron Tide-Pier Capstan**, Harbor Tavern patio, seawall steps | **HARBOR DRAINS 12 FEET!** Boats lean at 45° in wet mud; the seawall steps that used to vanish under the water now lead down onto the **`R08` Exposed Sea-Bed**, with no loading! (`R02` & `R03` stairs closed; `R05` open) |
+| **`R08`** | The Exposed Sea-Bed & Sluice Arch | Surface *(Act 3)* | `53×12` quarter, under the bay until the Change | **Submerged / Inaccessible Pre-Change.** Exposed glistening silt, tilted skiffs, driftwood pile, barnacle-crusted seawall, riveted bronze **Sluice Arch (`P6`)** | **NEWLY OPENED!** Walkable ocean floor leading directly into **Passage `P6`** (`U05` Tidal Intake Siphon) |
 | **`U01`** | The Pneumatic Relay Hall | Underground | `32×22` (`512×352`) | Vaulted basalt hall, brass pneumatic tube banks (including **Hatch #0 glass manifold** holding Aunt Margo's trapped bottle!), status board, maintenance desk, isolated **Upper Mezzanine** + folding ladder, **Passage `P1`** ladder, **Passage `P5`** ceiling drop | Ceiling drop `P5` seals with iron shutter; emergency amber lamps pulse; status board prints *"DRY-DOCK CALIBRATION MODE ACTIVE"* |
 | **`U02`** | The Acoustic Dampener Gallery | Underground | `34×22` (`544×352`) | Three 12-ft bronze **Resonance Tuning Baffles** on brass rails, ceiling acoustic horns, bulkhead door to `U01`, landing alcove for **One-Way Chute `P2`** | Baffles vibrate visibly out of sync with loud red harmonic arcs until tuned in `PZL-302` |
 | **`U03`** | The Optical Prism Vault | Underground | `34×26` (`544×416`) | Three vertical light-wells (`A`, `B`, `C`), rotating floor brass gimbal reflectors, central **Selenium Phase Comparator**, grand bronze **Iris Door** to `U07`, ceiling hatch for **Passage `P4`** | **Passage `P4` Plinth Hatch OPENS** overhead; Shafts B & C open to dusk sky awaiting surface mirror alignment |
@@ -196,14 +232,15 @@ Meanwhile, locals notice bizarre, concrete symptoms and rationalize every single
 
 ### 4.3 Traversable Edges
 
-Every edge in the table is bidirectional unless marked with an arrow. A room code may include a subarea. P0 carries the bottle only.
+Every edge in the table is bidirectional unless marked with an arrow. A location code may include a subarea. P0 carries the bottle only. Edges between two of `R01`–`R08` are streets on the city map, walked without a transition. `R01`, `R02`, `R05` and `R06` all meet at the Cistern Stair, and `R02`, `R03` and `R04` meet at the foot of the tower alley. Every other edge crosses between maps.
 
 | Edge | Normal | Changed |
 |---|---|---|
 | R00-R01 | After the terrace gate opens | Open |
 | R01-R02, R01-R04, R01-R05, R01-R06, R02-R03, R02-R04, R02-R05, R02-R06, R03-R04, R05-R06, R05-R07 | Open | Open |
 | R02-R07 East Footbridge, R03-R07 South Steps | Open | Blocked in both directions |
-| R07-R08 | Submerged | Open |
+| R07-R08 seawall steps | Submerged | Open |
+| R04 vestibule-Belfry | Shutter closed | Open |
 | P1, R02-U01 main floor | Cellar key or U01 crash bar | Same latch, retains progress |
 | P2, R04 vestibule -> U02 east alcove | After Nina opens the vestibule | Same latch, retains progress |
 | P3, U04-R05 | U04 deadbolt | Open after deadbolt is released |
@@ -219,7 +256,7 @@ Every edge in the table is bidirectional unless marked with an arrow. A room cod
 | U05-U06 | Shut | After the intake gear is freed |
 | U03-U07 | Shut | After all three master alignments lock |
 
-The terriers gate the tower vestibule only. Surface through routes and exit spawns always remain clear. When Cheryl saves Calavero, the finale script takes her directly to a safe R02 spawn behind a fade. The curtain call keeps R02-R01-R00 and the other original surface streets available. The restored harbor covers R08 and surface service entrances close for the epilogue.
+The terriers gate the tower vestibule only. Surface through routes and exit spawns always remain clear. The two blockers fill their streets from wall to wall, and the town stays one connected piece around them. The Change always fires while Cheryl is underground, so no ground can move under her feet. When Cheryl saves Calavero, the finale script takes her directly to a safe R02 spawn behind a fade. The curtain call keeps R02-R01-R00 and the other original surface streets available. The restored harbor covers R08 and surface service entrances close for the epilogue.
 
 ---
 
@@ -236,7 +273,7 @@ The terriers gate the tower vestibule only. Surface through routes and exit spaw
 
 ### Act 1 — Wider City & First Descent: *"Pure Moonshine"* (Milestone 2)
 - **Locations:** Surface Calavero (`R01`–`R07`) → First Underground Chambers (`U01`, `U02`).
-- **Structure:** **Genuinely Nonlinear.** Cheryl steps out onto `R01` Upper Terraces and can explore all 7 surface zones freely, encountering quirky symptoms (rippling puddles, magnetized barber scissors, slow clocks, barking terriers, burping fountains) and an eccentric cast who dismiss all of it.
+- **Structure:** **Genuinely Nonlinear.** Cheryl steps out onto `R01` Upper Terraces, the camera pans down across the entire town to the sea, and she can walk to all 7 quarters without a single transition, encountering quirky symptoms (rippling puddles, magnetized barber scissors, slow clocks, barking terriers, burping fountains) and an eccentric cast who dismiss all of it.
 - **Three Parallel Threads Open Simultaneously:**
   - **Thread 1A (Market & Bakery):** Trade favors across the Widow (`R01`), Damp Fisherman (`R07`), Argumentative Olive-Seller (`R02`), and **Tommaso** (`R02`) to earn the **Bakery Cellar Key** (`P1`) and keep the mysteriously magnetic **1866 Meridian Brass Weight**.
   - **Thread 1B (Conservatory):** Help **Signora Vera** (`R06`) prune and oil her jammed skylight crank (borrowing **Aldo's** oil can from `R05`) to unlock **One-Way Passage `P5`** onto `U01`'s Upper Mezzanine.
@@ -256,12 +293,12 @@ The terriers gate the tower vestibule only. Surface through routes and exit spaw
   - The central **Mosaic Plaza** rises 3 feet on a hydraulic plinth (opening `P4`, cracking the South Steps).
   - The **Bell-Tower Oculus Shutter** grinds open; `P5` Conservatory Grate vacuum-seals shut.
   - Cold subterranean mist billows from every street grate, turning the sunlit coastal afternoon into an eerie copper-violet dusk while the town music shifts into a haunting minor-key dirge.
-  - The sequence starts underground with the pressure surge. The first return to any surface room completes the reveal with a harbor vista insert, then returns the camera to a clear arrival spawn.
+  - The sequence starts underground with the pressure surge. The first return to the surface, by any passage, completes the reveal with a harbor vista insert, then returns the camera to a clear arrival spawn.
   - Inspector Bellini ropes off the East Footbridge (`R02`↔`R07`) and blames Cheryl for *"tampering with civic masonry."* Locals react with absurd panic and misplaced theories.
   - Cheryl stares out over the tilted, mud-stranded fishing boats and thinks: *"Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean."*
 
 ### Act 3 — Endgame, Saving Calavero & Unexpected Resolution: *"Last Call at High Tide"* (Milestone 4)
-- **Locations:** All 16 rooms (including newly exposed **`R08` Sea-Bed**, **`U05` Tidal Intake**, **`U06` Limestone Arch Vault**, and **`U07` Selenostat Core**).
+- **Locations:** All 16 locations (including newly exposed **`R08` Sea-Bed**, **`U05` Tidal Intake**, **`U06` Limestone Arch Vault**, and **`U07` Selenostat Core**).
 - **Discovery:** Reading `U04`'s newly printed diagnostic scroll, Cheryl realizes the machine didn't break—it gave her a single **Dry-Dock Calibration Window** before tonight's Perigee King Tide hits. To unlock **`U07` (The Selenostat Core)** and achieve true Lunar Phase-Lock, she must complete **three parallel master alignments** across the transformed town and deepest caverns:
   1. **Complete the 3-Beam Lunar Optical Array (`PZL-301`):** Have Aldo repair the cracked Mosaic Plinth prism (`R03`); climb the newly opened Bell-Tower belfry and coordinate with **Nina** (`R04`) to aim Beam B; borrow **Signora Vera's** botanical sextant (`R06`) to angle Beam C; converge all three cyan beams inside `U03`!
   2. **Tune the Acoustic Resonance Baffles (`PZL-302`):** Read the post-Change 3-pitch chord pulsing from `R01`'s culvert & `R02`'s cistern; wave the **1866 Safety Exemption Stamp** at **Inspector Bellini** so he stiffly "accidentally drops" the confiscated **Municipal Tuning Spanner**; slide the three bronze baffles in `U02` into harmonic counter-phase!
@@ -283,16 +320,16 @@ The terriers gate the tower vestibule only. Surface through routes and exit spaw
 
 ## 6. Milestone Breakdown (Iterative Shippable Roadmap)
 
-The [Act 0 build sheet](ACT-0.md) defines the Milestone 1 room, interactions and cutscene.
+The [Act 0 build sheet](ACT-0.md) defines the Milestone 1 room, interactions and cutscene. The [Act 1 build sheet](ACT-1.md) defines Milestone 2.
 
 Every milestone delivers a **complete, polished, playable, deployable build** on the web with clear boundaries for engineering, art, and QA.
 
-| Milestone | Scope & Playable Experience | Rooms Built | Puzzles & Systems Shipped | Quality Bar / Exit Criteria |
+| Milestone | Scope & Playable Experience | Locations Built | Puzzles & Systems Shipped | Quality Bar / Exit Criteria |
 |---|---|---|---|---|
 | **Milestone 1 — Vertical Slice (Act 0)** | Complete playable **No. 4 Terrace** opening from title screen through the Cold-Box drop & gate reveal, ending on a polished *"To Be Continued in Calavero..."* teaser card (removed in M2). | `R00` (1 room) | Core `384×216` 2.5D engine, Y-sorting, smooth camera, tile collisions, Interact/Examine/Inventory/Notebook UI, SPC700 WebAudio synth (`BGM_TERRACE`), `PZL-001` to `PZL-003`, Act 0 tremor cutscene & pixel overlays and particles. | Plays smoothly at 60fps in desktop & mobile browsers; full keyboard and click/tap support; zero console errors; passes automated Act 0 walkthrough test. |
-| **Milestone 2 — Surface City & First Descent (Act 1)** | Full sunlit **Calavero** surface exploration (`R01`–`R07`), surface cast and available Act 1 interactions, all three nonlinear Act 1 threads, and the dramatic **First Descent** into `U01` & `U02` via `P1`, `P2`, or `P5`. | `R00`–`R07`, `U01`, `U02` (10 rooms) | Multi-room transitions & persistent world state, save/load (`localStorage`), full dialog system (silent Cheryl reactions), `BGM_CALAVERO`, `BGM_HARBOR`, `BGM_SELENOSTAT`, `PZL-101` to `PZL-103`, Passages `P1`, `P2` (1-way), `P5` (1-way). | All 3 Act 1 threads completable in any order; entering `U01` via `P5` or `U02` via `P2` before `P1` verified softlock-free via automated tests. |
-| **Milestone 3 — Deep Underground & The Great City Change (Act 2)** | Complete Act 2 back-and-forth exploration across `U01`–`U04`, Municipal Archive, Harbor Capstan, Awning showdown with Inspector Bellini, and the **Great City Change** world-overhaul event! | Adds `U03`, `U04`, `R08` (previewed) (12 playable rooms + full Post-Change palette/map variants for `R00`–`R07`) | Dynamic world-state layer swap (`cityPhase: changed`), Post-Change minor-key music variants, copper-dusk mist overlay, route blocking (`R02`↔`R07`, `R03`↔`R07`, `P5` seal) & route opening (`P3`, `P4`, `P6` preview), `PZL-201` to `PZL-204`, Post-Change NPC dialog set. | Triggering the Great City Change transforms every surface room cleanly with zero visual glitches; post-Change surface detours and open underground exits verified in the M3 slice. |
-| **Milestone 4 — Endgame, Finale & Polish (Act 3)** | Complete game from Start to Credits! Exposed Sea-Bed (`R08`), Tidal Intake (`U05`), Limestone Arch Vault (`U06`), Selenostat Core (`U07`), Epilogue curtain-call, and Aunt Margo's Moonshine payoff. | Makes `R08` playable and adds `U05`, `U06`, `U07` (All **16 rooms**) | `BGM_SEABED`, `BGM_DEEP_ARCH`, `BGM_CORE`, `BGM_MOONLIT_FINALE`, `PZL-301` to `PZL-304`, Phase-Lock climax sequence, Post-Ending NPC dialog & Epilogue stroll, Credits & Play-Again / Chapter Select. | Full end-to-end automated QA walkthrough (Start → Credits) passes; zero softlocks across all permutation tests; accessibility visual cues verified with audio muted. |
+| **Milestone 2 — Surface City & First Descent (Act 1)** | Full sunlit **Calavero** as one continuous scrolling town (`R01`–`R07` on a `96×72` map) with strolling townsfolk, cats and overlooks, surface cast and available Act 1 interactions, all three nonlinear Act 1 threads, and the dramatic **First Descent** into `U01` & `U02` via `P1`, `P2`, or `P5`. | `R00`–`R07`, `U01`, `U02` (10 locations on 4 maps) | Music zones, district banners, ambient walkers, persistent world state, migration of M1 saves, save/load (`localStorage`), full dialog system (silent Cheryl reactions), `BGM_CALAVERO`, `BGM_HARBOR`, `BGM_SELENOSTAT`, `PZL-101` to `PZL-103`, Passages `P1`, `P2` (1-way), `P5` (1-way). | All 3 Act 1 threads completable in any order; entering `U01` via `P5` or `U02` via `P2` before `P1` verified softlock-free via automated tests. The M1 end card is gone: finishing Act 1 plays a short closing moment and the town stays open. |
+| **Milestone 3 — Deep Underground & The Great City Change (Act 2)** | Complete Act 2 back-and-forth exploration across `U01`–`U04`, Municipal Archive, Harbor Capstan, Awning showdown with Inspector Bellini, and the **Great City Change** world-overhaul event! | Adds `U03`, `U04`, `R08` (previewed) (12 playable locations + Post-Change palette and ground variants for `R00` and the city map) | Dynamic world-state layer swap (`cityPhase: changed`), Post-Change minor-key music variants, copper-dusk mist overlay, route blocking (`R02`↔`R07`, `R03`↔`R07`, `P5` seal) & route opening (`P3`, `P4`, `P6` preview), `PZL-201` to `PZL-204`, Post-Change NPC dialog set. | Triggering the Great City Change transforms the whole surface cleanly with zero visual glitches; post-Change surface detours and open underground exits verified in the M3 slice. |
+| **Milestone 4 — Endgame, Finale & Polish (Act 3)** | Complete game from Start to Credits! Exposed Sea-Bed (`R08`), Tidal Intake (`U05`), Limestone Arch Vault (`U06`), Selenostat Core (`U07`), Epilogue curtain-call, and Aunt Margo's Moonshine payoff. | Makes `R08` playable and adds `U05`, `U06`, `U07` and the belfry (all **16 locations**, 10 maps) | `BGM_SEABED`, `BGM_DEEP_ARCH`, `BGM_CORE`, `BGM_MOONLIT_FINALE`, `PZL-301` to `PZL-304`, Phase-Lock climax sequence, Post-Ending NPC dialog & Epilogue stroll, Credits & Play-Again / Chapter Select. | Full end-to-end automated QA walkthrough (Start → Credits) passes; zero softlocks across all permutation tests; accessibility visual cues verified with audio muted. |
 
 ---
 
