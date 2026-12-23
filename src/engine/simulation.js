@@ -119,6 +119,9 @@ function updateEndCard(state, world) {
   if (!isSliceOver(state, world) || state.screen.overlay === END_CARD) return;
   state.screen.overlay = END_CARD;
   state.screen.overlayTick = 0;
+  // Hold the view on what the ending revealed, on resume as well.
+  const { camera } = world.verticalSliceEnd;
+  if (camera) state.camera = { x: camera[0], y: camera[1] };
 }
 
 function returnToTitle(ctx) {
@@ -126,6 +129,7 @@ function returnToTitle(ctx) {
   sfx(ctx, 'ui_confirm');
   state.mode = 'title';
   state.path = null;
+  state.camera = null;
   state.equippedItem = null;
   markStanding(state.cheryl);
   Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
@@ -604,12 +608,8 @@ function interactWith(ctx, target) {
   const item = state.equippedItem;
   if (item !== null) {
     const script = entity.use?.[item];
-    if (script) {
-      state.equippedItem = null;
-      startScript(ctx, script);
-    } else {
-      startScript(ctx, entity.useAny ?? refusal(state, world, 'use'));
-    }
+    if (script) startScript(ctx, script, { item });
+    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'));
     return;
   }
   if (!entity.interact) return;

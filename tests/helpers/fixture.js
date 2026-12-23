@@ -43,7 +43,7 @@ const RECHECK = {
 export const testContent = () => ({
   start: { room: 'lab.yard', spawn: 'start', notebook: ['lab.note.drink'] },
   tilesets: { lab: { floor: { solid: false }, wall: { solid: true }, ledge: { solid: '1100' } } },
-  verticalSliceEnd: { flag: 'lab.done' },
+  verticalSliceEnd: { flag: 'lab.done', camera: [328, 280] },
   rooms: {
     'lab.yard': {
       name: 'The Yard',
@@ -132,7 +132,7 @@ export const testContent = () => ({
     'lab.drain.look': [{ say: 'An open drain.' }],
     'lab.drain.plug': [{ take: 'lab.plug' }, { set: 'lab.plugged' }, { say: 'It fits.' }],
     'lab.basin.pour': [
-      { if: { not: { flag: 'lab.can_full' } }, then: [{ say: 'The can is empty.' }, { end: true }] },
+      { if: { not: { flag: 'lab.can_full' } }, then: [{ say: 'The can is empty.' }, { end: true, success: false }] },
       { unset: 'lab.can_full' },
       { if: { flag: 'lab.plugged' },
         then: [{ set: 'lab.basin_filled' }, { say: 'It holds.' }, { run: 'lab.recheck' }],

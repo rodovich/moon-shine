@@ -761,7 +761,9 @@ function playThrough(world, input) {
   act('lab.yard.can');
   act('lab.yard.plug');
   assert.deepEqual(use('lab.can', 'lab.yard.drain'), ['The can is empty.']);
+  assert.equal(d.state.equippedItem, 'lab.can', 'a use that reports failure keeps the item in hand');
   use('lab.can', 'lab.yard.tap');
+  assert.equal(d.state.equippedItem, null, 'kept in the bag but no longer in hand');
   assert.deepEqual(use('lab.can', 'lab.yard.basin'), ['It all ran out.']);
   use('lab.plug', 'lab.yard.drain');
   use('lab.can', 'lab.yard.tap');
@@ -794,6 +796,7 @@ for (const input of ['keyboard', 'pointer']) {
     d.resume();
     d.idle(1);
     assert.equal(d.state.screen.overlay, END_CARD, 'the card comes from the saved flag');
+    assert.deepEqual(cameraFor(d.state, world), { x: 96, y: 72 }, 'looking at the authored spot');
     d.idle(40);
     dismiss();
     d.start();

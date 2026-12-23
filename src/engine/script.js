@@ -372,7 +372,10 @@ const STEPS = {
   run({ state, world }, step) {
     pushFrame(state, world, step.run);
   },
-  end({ state }) {
+  end({ state }, step) {
+    // A use that turned out not to help leaves the item in hand for another try.
+    const { item } = state.script;
+    if (step.success === false && state.inventory.includes(item)) state.equippedItem = item;
     state.script.stack = [];
   },
 };
@@ -387,14 +390,19 @@ function pushFrame(state, world, id) {
   state.script.stack.push({ id, at: [0] });
 }
 
-/** Begin a script and run it up to its first wait. Queued movement is dropped. */
-export function startScript(ctx, id) {
+/**
+ * Begin a script and run it up to its first wait. Queued movement is dropped.
+ * `item` is the item whose use started it; it is deselected unless the script
+ * finishes with `{ end: true, success: false }`.
+ */
+export function startScript(ctx, id, { item = null } = {}) {
   const { state, world } = ctx;
   state.mode = 'script';
   state.path = null;
   state.ui.combineWith = null;
   markStanding(state.cheryl);
-  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [] };
+  if (item !== null) state.equippedItem = null;
+  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [], item };
   pushFrame(state, world, id);
   run(ctx);
 }
