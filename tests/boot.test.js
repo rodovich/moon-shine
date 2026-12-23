@@ -6,6 +6,7 @@ import { createPixelCanvas } from '../tools/pixel-canvas.js';
 
 const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('index.html', root), 'utf8');
+const bootScript = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
 
 test('index.html uses relative URLs that exist, so it works under /moon-shine/', () => {
   const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('data:'));
@@ -86,4 +87,89 @@ test('main.js boots with a stale save, scales by whole device pixels, and starts
   assert.notEqual(Buffer.compare(titleSnapshot, Buffer.from(pixels.data)), 0, 'pressing Enter transitions from title to gameplay');
   assert.equal(removedSave, false);
   assert.deepEqual(JSON.parse(stored.get('moonshine.save')).inventory, []);
+});
+
+/** Execute index.html's inline boot script against a mock DOM, storage, location, and dynamic import. */
+async function runBoot({ load, session = new Map(), throwStorage = false }) {
+  assert.ok(bootScript, 'index.html must contain the inline boot module script');
+  let reloads = 0;
+  let focused = false;
+  let clickHandler = null;
+  const elements = {
+    game: { hidden: false },
+    'boot-error': { hidden: true },
+    'boot-retry': {
+      addEventListener(event, fn) { if (event === 'click') clickHandler = fn; },
+      focus() { focused = true; },
+    },
+  };
+  const document = { getElementById: (id) => elements[id] };
+  const location = { reload() { reloads++; } };
+  const sessionStorage = throwStorage
+    ? {
+      getItem() { throw new Error('blocked'); },
+      setItem() { throw new Error('blocked'); },
+      removeItem() { throw new Error('blocked'); },
+    }
+    : {
+      getItem: (k) => (session.has(k) ? session.get(k) : null),
+      setItem: (k, v) => session.set(k, String(v)),
+      removeItem: (k) => session.delete(k),
+    };
+  let localTouched = false;
+  const localStorage = new Proxy({}, {
+    get() { localTouched = true; throw new Error('boot script must not touch localStorage'); },
+  });
+
+  const body = bootScript.replace("import('./src/main.js')", 'loadMain()');
+  const fn = new Function('document', 'location', 'sessionStorage', 'localStorage', 'loadMain', body);
+  fn(document, location, sessionStorage, localStorage, load);
+  await new Promise((r) => setTimeout(r, 0));
+
+  return {
+    reloads: () => reloads,
+    focused: () => focused,
+    elements,
+    session,
+    localTouched: () => localTouched,
+    clickRetry: () => clickHandler?.(),
+  };
+}
+
+test('boot recovery loads ./src/main.js normally, clears any prior retry flag, and never touches saves', async () => {
+  const session = new Map([['moonshine.boot.retried', '1']]);
+  const res = await runBoot({ load: () => Promise.resolve({}), session });
+  assert.equal(res.reloads(), 0);
+  assert.equal(res.elements.game.hidden, false);
+  assert.equal(res.elements['boot-error'].hidden, true);
+  assert.equal(session.has('moonshine.boot.retried'), false);
+  assert.equal(res.localTouched(), false);
+});
+
+test('boot recovery auto-reloads once on a first module failure, then shows the fallback without looping', async () => {
+  const session = new Map();
+  const first = await runBoot({ load: () => Promise.reject(new TypeError('503')), session });
+  assert.equal(first.reloads(), 1);
+  assert.equal(session.get('moonshine.boot.retried'), '1');
+  assert.equal(first.elements['boot-error'].hidden, true);
+  assert.equal(first.localTouched(), false);
+
+  const second = await runBoot({ load: () => Promise.reject(new TypeError('503')), session });
+  assert.equal(second.reloads(), 0);
+  assert.equal(second.elements.game.hidden, true);
+  assert.equal(second.elements['boot-error'].hidden, false);
+  assert.equal(second.focused(), true);
+  assert.equal(second.localTouched(), false);
+
+  second.clickRetry();
+  assert.equal(second.reloads(), 1);
+});
+
+test('boot recovery never loops when sessionStorage is blocked', async () => {
+  const res = await runBoot({ load: () => Promise.reject(new TypeError('503')), throwStorage: true });
+  assert.equal(res.reloads(), 0);
+  assert.equal(res.elements.game.hidden, true);
+  assert.equal(res.elements['boot-error'].hidden, false);
+  assert.equal(res.focused(), true);
+  assert.equal(res.localTouched(), false);
 });

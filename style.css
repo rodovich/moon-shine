@@ -23,3 +23,42 @@ body {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+#game[hidden],
+#boot-error[hidden] {
+  display: none;
+}
+
+#boot-error {
+  max-width: 24rem;
+  margin: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: #1b1640;
+  border: 2px solid #d9a94f;
+  text-align: center;
+  line-height: 1.5;
+}
+
+#boot-error p {
+  margin: 0 0 0.75rem;
+}
+
+#boot-error .boot-detail {
+  color: #d6cbb3;
+  font-size: 0.9rem;
+}
+
+#boot-retry {
+  font: inherit;
+  padding: 0.5rem 1.1rem;
+  background: #2f2766;
+  color: #fff3c9;
+  border: 2px solid #d9a94f;
+  cursor: pointer;
+}
+
+#boot-retry:hover,
+#boot-retry:focus-visible {
+  background: #43378c;
+  outline: none;
+}

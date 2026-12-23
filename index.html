@@ -8,12 +8,39 @@
   <title>Moonshine</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23fff3c9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./src/main.js"></script>
+  <link rel="modulepreload" href="./src/main.js">
 </head>
 <body>
   <canvas id="game" width="384" height="216" tabindex="0" aria-label="Moonshine, a 16-bit style browser adventure game.">
     Moonshine needs a browser with canvas support.
   </canvas>
+  <div id="boot-error" role="alert" hidden>
+    <p>Moonshine could not finish loading.</p>
+    <p class="boot-detail">A game file did not arrive from the server. Your saved progress is safe.</p>
+    <button id="boot-retry" type="button">Try again</button>
+  </div>
   <noscript>Moonshine needs JavaScript to run.</noscript>
+  <script type="module">
+    const RETRY_KEY = 'moonshine.boot.retried';
+    const box = document.getElementById('boot-error');
+    const retry = document.getElementById('boot-retry');
+    retry.addEventListener('click', () => location.reload());
+    import('./src/main.js').then(() => {
+      try { sessionStorage.removeItem(RETRY_KEY); } catch {}
+    }, () => {
+      let retried = true;
+      try {
+        retried = sessionStorage.getItem(RETRY_KEY) === '1';
+        if (!retried) sessionStorage.setItem(RETRY_KEY, '1');
+      } catch {}
+      if (!retried) {
+        location.reload();
+        return;
+      }
+      document.getElementById('game').hidden = true;
+      box.hidden = false;
+      retry.focus();
+    });
+  </script>
 </body>
 </html>
