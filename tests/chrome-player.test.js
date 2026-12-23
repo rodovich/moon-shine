@@ -54,8 +54,8 @@ test('a new game says that it has no seed, and what it started', async () => {
 // --- Passers-by ---
 
 const PORTER = 'calavero.city.stroller_porter';
-// Whom she is after, and where she starts. The bell has set places to stand, which win over anyone nearby
-// when she uses the keys, so only a tap can miss it. The postman can be missed by key.
+// Whom she is after, and where she starts. A passer-by never takes the key from anyone, so only a tap can
+// miss: whoever covers the target gets it, shows a bubble and opens nothing.
 const SOUGHT = {
   touch: { id: 'calavero.city.pier_bell', script: 'calavero.pier_bell.look', from: { x: 1064, y: 1064 } },
   keyboard: { id: 'calavero.postman', script: 'calavero.postman.talk', from: { x: 564, y: 556 } },
@@ -63,7 +63,7 @@ const SOUGHT = {
 const STEP = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const AWAY = { x: 184, y: 888 };
 
-/** Cheryl close to what she is after. The porter jumps in just ahead of each of her first `times` tries at it. */
+/** Cheryl close to what she is after. The porter jumps in just ahead of each of her first `times` tries, and takes the tap. */
 async function onThePier(mode, times) {
   const chrome = createFakeChrome();
   const lines = [];
@@ -81,28 +81,30 @@ async function onThePier(mode, times) {
   let left = times;
   const stepIn = () => {
     const { mode: now, cheryl } = chrome.state();
-    if (now !== 'play' || times === 0) return;
+    if (now !== 'play' || times === 0) return false;
     const [dx, dy] = STEP[cheryl.facing] ?? STEP.up;
     // On a screen he covers the bell. By key he is what she faces.
     const inTheWay = mode === 'touch' ? { x: 1064, y: 1034 } : { x: cheryl.x + dx * 9, y: cheryl.y + dy * 9 };
-    putPorter(left-- > 0 ? inTheWay : AWAY);
+    const isIn = left-- > 0;
+    putPorter(isIn ? inTheWay : AWAY);
+    return isIn;
   };
   const { touchscreen, keyboard } = player.page;
   const { tap } = touchscreen;
   const { press } = keyboard;
-  touchscreen.tap = (...at) => { stepIn(); return tap(...at); };
+  touchscreen.tap = async (...at) => { if (!stepIn()) await tap(...at); };
   keyboard.press = (code, options) => { if (code === 'Enter') stepIn(); return press(code, options); };
   return { chrome, player, putPorter, notes: () => lines.filter((line) => /stepped in the way/.test(line)) };
 }
 
 for (const mode of ['keyboard', 'touch']) {
-  for (const times of [0, 1, 2]) {
+  for (const times of mode === 'touch' ? [0, 1, 2] : [0, 1, 2, Infinity]) {
     test(`she gets to what she is after although a passer-by steps in ${times} times, by ${mode}`, async () => {
       const { chrome, player, notes } = await onThePier(mode, times);
       try {
         await player.interact(SOUGHT[mode].id);
         assert.equal(chrome.state().script?.stack[0].id, SOUGHT[mode].script);
-        assert.equal(notes().length, times, notes().join('\n'));
+        assert.equal(notes().length, mode === 'touch' ? times : 0, notes().join('\n'));
         for (const line of notes()) assert.ok(line.includes(`passer-by stroller_porter stepped in the way of ${SOUGHT[mode].id}`), line);
         assert.equal((await player.read()).mode, 'play');
       } finally {
@@ -110,28 +112,14 @@ for (const mode of ['keyboard', 'touch']) {
       }
     });
   }
-
-  test(`a passer-by who never gives way is reported in the end, by ${mode}`, async () => {
-    const { player, notes } = await onThePier(mode, Infinity);
-    try {
-      await assert.rejects(player.interact(SOUGHT[mode].id), /passers-by kept getting in the way of calavero/);
-      assert.equal(notes().length, PASSERBY_LIMIT);
-    } finally {
-      await player.finish();
-    }
-  });
-
-  test(`greeting a passer-by on purpose is not mistaken for one in the way, by ${mode}`, async () => {
-    const { chrome, player, putPorter, notes } = await onThePier(mode, 0);
-    try {
-      // Straight ahead of her: turning into him would make him step aside.
-      Object.assign(chrome.state().cheryl, { x: 1036, y: 1052, facing: 'down' });
-      putPorter({ x: 1036, y: 1084 });
-      await player.interact(PORTER);
-      assert.equal(chrome.state().script?.stack[0].id, 'calavero.passerby.stroller_porter.greet');
-      assert.equal(notes().length, 0);
-    } finally {
-      await player.finish();
-    }
-  });
 }
+
+test('a passer-by who never gives way to a tap is reported in the end', async () => {
+  const { player, notes } = await onThePier('touch', Infinity);
+  try {
+    await assert.rejects(player.interact(SOUGHT.touch.id), /passers-by kept getting in the way of calavero/);
+    assert.equal(notes().length, PASSERBY_LIMIT);
+  } finally {
+    await player.finish();
+  }
+});

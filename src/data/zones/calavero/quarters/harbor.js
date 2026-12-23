@@ -69,6 +69,12 @@ export const entities = [
   },
   walker('quay_maid', 'walker_maid', [[33, 55], [47, 55], [52, 56], [44, 57]], { pause: 103 }),
   walker('quay_basket', 'walker_basket', [[81, 54], [76, 56], [69, 55], [87, 55]], { pause: 116 }),
+  {
+    // Against the seawall at the foot of Clockmaker's Stairs.
+    id: 'calavero.city.sign_quay', name: 'District Signpost', verb: 'Read', sprite: 'signpost',
+    ...at(21, 52), reach: [tile(20, 52), tile(22, 52), tile(21, 53)], solid: true,
+    interact: 'calavero.sign_quay.read', useAny: 'calavero.sign_quay.read',
+  },
   { id: 'calavero.city.quay_barrels', sprite: 'harbor_barrel_stack', ...at(20, 54), solid: true },
   { id: 'calavero.city.quay_rope_crates', sprite: 'mooring_rope_crates', ...at(69, 54), solid: true },
   { id: 'calavero.city.tavern_bench', sprite: 'stone_bench', ...at(24, 56), solid: true },
@@ -343,6 +349,18 @@ export const scripts = {
       { note: 'selenostat.note.ballast' },
       { say: 'Half a turn, and the clutch lets go with a thud I feel in both knees. The pointer says DISENGAGED. Whatever it was holding back still wants balancing.' },
     ] },
+  ],
+  'calavero.sign_quay.read': [
+    afterSaved(
+      { say: "NORTH, UP THE STAIRS: CLOCKMAKER'S LANE. EAST: TAVERN, TIDE-PIER AND SOUTH STEPS." },
+      { say: 'All present and correct, including the harbor.' },
+    ),
+    afterChange(
+      { say: "NORTH, UP THE STAIRS: CLOCKMAKER'S LANE. EAST: TAVERN, TIDE-PIER AND SOUTH STEPS." },
+      { say: 'The South Steps have come down in the world. The seawall steps, east of the tavern, now go all the way to the sea-bed. Nobody has made an arrow for that.' },
+    ),
+    { say: "NORTH, UP THE STAIRS: CLOCKMAKER'S LANE. EAST: TAVERN, TIDE-PIER AND SOUTH STEPS." },
+    { say: 'Somebody has scratched a small fish under EAST. It looks doubtful.' },
   ],
   'calavero.bella_fortuna.look': [
     { say: "The 'Bella Fortuna,' resting gracefully at forty-five degrees in wet kelp. On the bright side, nobody has to pay mooring fees in the mud." },

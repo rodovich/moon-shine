@@ -1,5 +1,5 @@
 // The people and animals who only pass through Calavero: they are solid, they give way, and
-// every one of them answers (client issue 5).
+// nothing about them asks to be read (client issue 5).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
@@ -8,7 +8,7 @@ import { step } from '../src/engine/simulation.js';
 import { DIRECTIONS, createState, deserialize, random, serialize } from '../src/engine/state.js';
 import {
   bodiesTouch, buildCollisionGrid, cameraFor, createWorld, currentRoom, findEntity, getHitRect, getVisibleEntities,
-  isBodyFree, isSolidEntity, isWalker, rectCenter, targetAt,
+  isBodyFree, isInteractive, isSolidEntity, isWalker, rectCenter, targetAt,
 } from '../src/engine/world.js';
 import { hitTestUI } from '../src/engine/ui-layout.js';
 
@@ -25,43 +25,40 @@ function town(phase = 'normal') {
 const walkersIn = (state) => getVisibleEntities(currentRoom(state, world), state, world).filter(isWalker);
 const streets = (state) => buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
 const place = (state, x, y, facing = 'down') => Object.assign(state.cheryl, { x, y, facing });
-const lineOf = (state) => state.script?.dialog?.pages.flat().join(' ');
-const NAMES = {
-  walker_basket: 'Busy Local', walker_couple: 'Strolling Couple', walker_priest: 'Hurrying Priest', walker_child: 'Hoop Kid',
-  walker_maid: 'Errand Girl', walker_porter: 'Harbor Porter', cat_ginger: 'Busy Cat', cat_grey: 'Busy Cat', cat_white: 'Busy Cat',
-  cistern_pigeons: 'Busy Pigeons',
+const KINDS = {
+  walker_basket: 'busy', walker_couple: 'busy', walker_priest: 'busy', walker_child: 'busy', walker_maid: 'busy', walker_porter: 'busy',
+  cat_ginger: 'cat', cat_grey: 'cat', cat_white: 'cat', cistern_pigeons: 'pigeons',
 };
 
-/** Run until the talk is over, confirming each line. */
-function finishTalk(state) {
-  for (let i = 0; state.mode === 'script'; i++) {
-    assert.ok(i < 400, 'the talk ends');
-    step(state, world, { interact: i % 2 === 0 });
-  }
+/** She is still free to walk, and nothing on the screen is about this walker. */
+function assertIgnored(state, id) {
+  assert.deepEqual([state.mode, state.script], ['play', null], `${id} opens no dialog`);
+  assert.notEqual(state.ui.focusTarget, id, `${id} takes no focus`);
+  if (state.ui.focusTarget === null) assert.equal(state.ui.prompt, null, `${id} has no prompt`);
 }
 
-test('every passer-by is solid, has a name that says they are busy, and has something to say', () => {
-  const walkers = walkersIn(town());
-  assert.equal(walkers.length, 19);
-  const lines = new Set();
-  for (const walker of walkers) {
-    assert.ok(isSolidEntity(walker, world), walker.id);
-    assert.equal(walker.name, NAMES[walker.sprite], walker.id);
-    assert.ok(['Greet', 'Pet'].includes(walker.verb), walker.id);
-    const [{ then: [after], else: [before] }] = world.scripts[walker.interact];
-    assert.notEqual(before.say, after.say, walker.id);
-    for (const { say } of [before, after]) {
-      assert.ok(say.length <= 100, `${say} is one line in passing`);
-      lines.add(say);
+test('every passer-by is solid scenery: a kind of bubble, and nothing to read or use', () => {
+  assert.equal(walkersIn(town()).length, 19);
+  for (const phase of ['normal', 'changed', 'saved']) {
+    for (const walker of walkersIn(town(phase))) {
+      assert.ok(isSolidEntity(walker, world), walker.id);
+      assert.equal(walker.solid, true, walker.id);
+      assert.equal(walker.ambient, KINDS[walker.sprite], walker.id);
+      assert.ok(!isInteractive(walker), walker.id);
+      for (const key of ['interact', 'use', 'useAny', 'name', 'verb', 'spriteStates']) assert.ok(!(key in walker), `${walker.id} has ${key}`);
     }
   }
-  assert.equal(lines.size, 38, 'no two are alike');
+  for (const registry of [world.npcs, world.scripts]) {
+    assert.deepEqual(Object.keys(registry).filter((id) => id.startsWith('calavero.passerby.')), []);
+  }
 });
 
-for (const phase of ['normal', 'changed']) {
-  test(`the interact key greets each of them, who stops, turns round and then goes on (${phase})`, () => {
+for (const phase of ['normal', 'changed', 'saved']) {
+  test(`face to face, by key and with an item in hand, none of them says a word, and each goes on (${phase})`, () => {
+    let pressed = 0;
     for (const { id } of walkersIn(town(phase))) {
       const state = town(phase);
+      state.inventory = ['calavero.oil_can'];
       // Some are waiting by now and some are in the middle of a leg.
       for (let i = 0; i < 330; i++) step(state, world, {});
       const walker = findEntity(state, world, id);
@@ -74,19 +71,19 @@ for (const phase of ['normal', 'changed']) {
       const [dx, dy] = DIRECTIONS[side];
       place(state, walker.x - dx * 11, walker.y - dy * 11, side);
       step(state, world, {});
-      assert.equal(state.ui.prompt, `${walker.verb} ${walker.name}`, id);
-      const talks = state.stats.talks;
-      step(state, world, { interact: true });
-      assert.equal(state.mode, 'script', id);
-      const [{ then, else: before }] = world.scripts[walker.interact];
-      assert.equal(lineOf(state), (phase === 'changed' ? then : before)[0].say, id);
-      assert.equal(state.stats.talks, talks, 'not one of the residents with a story');
-      const { x, y, facing } = findEntity(state, world, id);
-      assert.deepEqual(DIRECTIONS[facing], [-dx, -dy].map((v) => v + 0), `${id} looks at her`);
-      for (let i = 0; i < 60; i++) step(state, world, {});
-      const listening = findEntity(state, world, id);
-      assert.deepEqual([listening.x, listening.y, listening.facing], [x, y, facing], `${id} stands still for it`);
-      finishTalk(state);
+      assertIgnored(state, id);
+      const { talks } = state.stats;
+      for (const equipped of [null, 'calavero.oil_can']) {
+        state.equippedItem = equipped;
+        // The key belongs to whatever else is in reach, if anything is.
+        if (state.ui.focusTarget !== null) continue;
+        step(state, world, { interact: true });
+        assertIgnored(state, id);
+        pressed++;
+      }
+      assert.equal(state.stats.talks, talks, id);
+      assert.deepEqual(state.inventory, ['calavero.oil_can'], id);
+      const { x, y } = findEntity(state, world, id);
       place(state, 760, 104);
       let moved = false;
       for (let i = 0; i < 700 && !moved; i++) {
@@ -96,10 +93,11 @@ for (const phase of ['normal', 'changed']) {
       }
       assert.ok(moved, `${id} goes on`);
     }
+    assert.ok(pressed >= walkersIn(town(phase)).length, `${pressed} presses`);
   });
 }
 
-test('a click on any of them is answered, even in mid-stride, and she never overlaps them', () => {
+test('a click on any of them, even in mid-stride, opens nothing, and she never overlaps them', () => {
   for (const { id } of walkersIn(town())) {
     const state = town();
     for (let i = 0; i < 2000 && !(i > 250 && state.movers[id]); i++) step(state, world, {});
@@ -124,35 +122,17 @@ test('a click on any of them is answered, even in mid-stride, and she never over
       const camera = cameraFor(state, world);
       const [x, y] = rectCenter(getHitRect(walker, world)).map(Math.floor);
       const click = { x: x - camera.x, y: y - camera.y };
-      if (hitTestUI(click.x, click.y, state, world) || targetAt(state, world, x, y)?.id !== id) continue;
+      if (hitTestUI(click.x, click.y, state, world) || ![undefined, id].includes(targetAt(state, world, x, y)?.id)) continue;
       step(state, world, { click });
       clicked = true;
       break;
     }
     assert.ok(clicked, `${id} can be clicked`);
-    for (let i = 0; state.mode === 'play'; i++) {
-      assert.ok(i < 240, `${id} was reached`);
+    for (let i = 0; i < 240; i++) {
       step(state, world, {});
+      assertIgnored(state, id);
       for (const other of walkersIn(state)) assert.ok(!bodiesTouch(other, state.cheryl), `${other.id} overlaps her`);
     }
-    assert.equal(state.script.partner, id);
-    assert.ok(lineOf(state).length > 20, id);
-  }
-});
-
-test('offering any of them an item gets a line, and the item stays in hand', () => {
-  for (const { id, x, y } of walkersIn(town())) {
-    const state = town();
-    state.inventory = ['calavero.oil_can'];
-    state.equippedItem = 'calavero.oil_can';
-    const grid = streets(state);
-    const side = Object.keys(DIRECTIONS).slice(0, 4)
-      .find((dir) => isBodyFree(grid, x - DIRECTIONS[dir][0] * 12, y - DIRECTIONS[dir][1] * 12));
-    place(state, x - DIRECTIONS[side][0] * 12, y - DIRECTIONS[side][1] * 12, side);
-    step(state, world, { interact: true });
-    assert.equal(lineOf(state), world.scripts[`${id.replace('city', 'passerby')}.offer`][0].say, id);
-    finishTalk(state);
-    assert.deepEqual([state.inventory, state.equippedItem], [['calavero.oil_can'], 'calavero.oil_can'], id);
   }
 });
 
@@ -176,7 +156,7 @@ test('nobody can stop her: whoever is leaned on in any lane steps out of the way
         for (; gone() < goal; ticks++) {
           assert.ok(ticks < 120, `${id} at ${x},${y} blocks her going ${dx},${dy}`);
           step(state, world, { move: { x: dx, y: dy } });
-          if (state.mode === 'script') finishTalk(state);
+          assert.equal(state.mode, 'play', `${id} opens no dialog`);
           const walker = findEntity(state, world, id);
           assert.ok(!bodiesTouch(walker, state.cheryl), `${id} overlaps her`);
           assert.ok(isBodyFree(grid, walker.x, walker.y), `${id} is in a wall at ${walker.x},${walker.y}`);

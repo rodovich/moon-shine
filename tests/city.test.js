@@ -6,7 +6,7 @@ import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_TILES } from '../sr
 import { facingToward, findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
-import { UI_LAYOUT } from '../src/engine/ui-layout.js';
+import { UI_LAYOUT, notebookLines } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
   cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter,
@@ -659,6 +659,87 @@ test('the visibility audit would have caught the lantern that hid the dog-walker
     assert.ok(pixels > 100, `${pixels} pixels`);
   } finally {
     Object.assign(lantern, { x, y });
+  }
+});
+
+// --- Finding the way (client issue 6) ---------------------------------------------------
+
+const SIGNS = {
+  sign_terraces: [/WEST: GLASS CONSERVATORY/, /EAST: BELL-TOWER ALLEY/, /SOUTH.*: MARKET SQUARE/],
+  sign_market_west: [/EAST: MARKET SQUARE/, /WEST: CLOCKMAKER'S LANE/, /HARBOR QUAY/, /NORTH: GLASS CONSERVATORY/],
+  sign_market_bridge: [/WEST: MARKET SQUARE/, /EAST: MOSAIC SUN-DIAL PLAZA/, /SOUTH: /],
+  sign_quay: [/NORTH.*: CLOCKMAKER'S LANE/, /EAST: TAVERN, TIDE-PIER AND SOUTH STEPS/],
+};
+const AFTER = { sign_market_bridge: /taped CLOSED over the harbor arrow/, sign_quay: /seawall steps, east of the tavern/ };
+
+for (const phase of ['normal', 'changed', 'saved']) {
+  test(`four signposts stand at the forks and can be read from every open side (${phase})`, () => {
+    const { room, state, entities } = layout(CITY, set('arrival_seen', 'changed_reveal_seen'), 'from_r00', phase);
+    const signs = entities.filter(({ sprite }) => sprite === 'signpost');
+    assert.deepEqual(signs.map(({ id }) => id.replace(CITY + '.', '')).sort(), Object.keys(SIGNS).sort());
+    const grid = buildCollisionGrid(room, state, world, isWalker);
+    const from = feet(room.spawns.from_r00);
+    for (const sign of signs) {
+      const slug = sign.id.replace(CITY + '.', '');
+      assert.deepEqual([sign.name, sign.verb, sign.solid, sign.useAny], ['District Signpost', 'Read', true, sign.interact]);
+      const [column, row] = [Math.floor(sign.x / 16), Math.floor(sign.y / 16)];
+      const ground = (c, r) => room.ground[r][c];
+      assert.ok(isOpen(ground(column, row)) && !isStair(ground(column, row)), `${slug} is on paving`);
+      const sides = [[column, row - 1, 'down'], [column, row + 1, 'up'], [column - 1, row, 'right'], [column + 1, row, 'left']]
+        .filter(([c, r]) => isBodyFree(grid, ...center(c, r)));
+      assert.ok(sides.length >= 3, `${slug} fills no passage`);
+      assert.deepEqual(sides.map(([c, r]) => center(c, r).join()).sort(), sign.reach.map(String).sort(), slug);
+      for (const [c, r, facing] of sides) {
+        assert.ok(!isStair(ground(c, r)), `${slug} is clear of the stairs`);
+        assert.deepEqual(pointAt(grid, from, center(c, r)), center(c, r), slug);
+        const d = createDriver(world, { room: CITY, startMode: 'play' });
+        d.state.cityPhase = phase;
+        Object.assign(d.state.flags, set('arrival_seen', 'changed_reveal_seen'));
+        const [x, y] = center(c, r);
+        Object.assign(d.state.cheryl, { x, y, facing });
+        d.idle();
+        assert.equal(d.state.ui.prompt, 'Read District Signpost', `${slug} facing ${facing}`);
+        d.press('interact');
+        const text = d.read().join(' ');
+        for (const arrow of SIGNS[slug]) assert.match(text, arrow, slug);
+        if (AFTER[slug]) assert.equal(AFTER[slug].test(text), phase === 'changed', slug);
+        assert.equal(d.state.mode, 'play');
+      }
+      // The 16x24 art stands on the bottom of its tile. Nobody is behind it.
+      for (const { id, x, y } of entities.filter(({ id }) => residents.includes(id))) {
+        assert.ok(Math.abs(x - sign.x) >= 16 || y > sign.y || y < sign.y - 40, `${slug} hides ${id}`);
+      }
+      for (const { id, x, y, w } of entities.filter(({ high, w }) => high && w)) {
+        assert.ok(Math.abs(x - sign.x) >= w / 2 + 8 || Math.abs(y - sign.y) >= 40, `${id} hangs over ${slug}`);
+      }
+    }
+  });
+}
+
+test('every lead names the district of whoever or whatever it is about, and still fits the notebook', () => {
+  const [TERRACES, MARKET, PLAZA, ALLEY, LANE, GLASS, QUAY, SEA_BED] = ['Upper Terraces', 'Market Square', 'Mosaic Sun-Dial Plaza',
+    'Bell-Tower Alley', "Clockmaker's Lane", 'Glass Conservatory', 'Harbor Quay', 'Exposed Sea-Bed'];
+  const banners = getRoom(world, CITY).districts.map(({ name }) => name.replace(/^The /, ''));
+  assert.deepEqual(new Set(banners), new Set([TERRACES, MARKET, PLAZA, ALLEY, LANE, GLASS, QUAY, SEA_BED]));
+  const leads = {
+    bakery: [MARKET], plain_lead: [MARKET, QUAY], anise: [QUAY, TERRACES], skylight: [GLASS], oil: [LANE], terriers: [ALLEY],
+    postcard: [TERRACES], coil: [ALLEY, LANE], archive: [LANE], awning: [PLAZA], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
+    plinth: [PLAZA, LANE], belfry: [ALLEY, GLASS], chord: [TERRACES, MARKET], seabed: [QUAY, SEA_BED], sextant: [GLASS],
+    chord_sketch: [TERRACES, MARKET], epilogue: [TERRACES],
+  };
+  // These two are about an object in the bag and a drawing, and say what to do with neither.
+  const placeless = ['envelope', 'blueprint'];
+  const own = Object.keys(world.notes).filter((id) => id.startsWith(N + 'note.')).map((id) => id.replace(N + 'note.', ''));
+  assert.deepEqual(own.sort(), [...Object.keys(leads), ...placeless].sort());
+  const all = {
+    ...Object.fromEntries(Object.entries(leads).map(([slug, names]) => [N + 'note.' + slug, names])),
+    'selenostat.note.aux_power': [PLAZA], 'selenostat.note.ballast': [QUAY], 'selenostat.note.sluice': [SEA_BED, QUAY],
+  };
+  for (const [id, names] of Object.entries(all)) {
+    for (const name of names) assert.ok(world.notes[id].text.includes(name), `${id}: ${name}`);
+    const lines = notebookLines({ notebook: [{ id }] }, world).filter((line) => line.id === id);
+    assert.ok(lines.length <= 5, `${id} takes ${lines.length} lines`);
+    for (const { text } of lines) assert.ok(measureText(text) <= UI_LAYOUT.notebook.list.w - UI_LAYOUT.notebook.indent, text);
   }
 });
 

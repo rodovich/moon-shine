@@ -3,7 +3,8 @@
 import { DIRECTIONS, createState, deserialize, serialize } from '../../src/engine/state.js';
 import { step } from '../../src/engine/simulation.js';
 import {
-  buildCollisionGrid, cameraFor, currentRoom, findEntity, getFootprint, getHitRect, isDoorOpen, rectCenter, targetAt,
+  buildCollisionGrid, cameraFor, currentRoom, findEntity, getFootprint, getHitRect, getVisibleEntities, inRect, isDoorOpen,
+  rectCenter, targetAt,
 } from '../../src/engine/world.js';
 import { findPath, findPathToEntity } from '../../src/engine/pathfinding.js';
 import {
@@ -290,6 +291,10 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
       if (at.x < 0 || at.y < 0 || at.x >= VIEW_W || at.y >= VIEW_H) continue;
       if (hitTestUI(at.x, at.y, driver.state, world)) continue;
       if (targetAt(driver.state, world, at.x + camera.x, at.y + camera.y)) continue;
+      // A click on a passer-by goes nowhere, so click beside them, as anyone would.
+      const isCovered = getVisibleEntities(currentRoom(driver.state, world), driver.state, world)
+        .some((e) => e.ambient && inRect(getHitRect(e, world), at.x + camera.x, at.y + camera.y));
+      if (isCovered) continue;
       driver.click(at.x, at.y);
       return;
     }

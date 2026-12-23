@@ -90,6 +90,18 @@ export const entities = [
   },
   // One tile clear of the spawn from_epilogue.
   walker('market_child', 'walker_child', [[45, 36], [49, 37], [53, 36], [55, 33]], { pause: 62 }),
+  {
+    // Between the stairs up to the conservatory and the stairs down to the lane.
+    id: 'calavero.city.sign_market_west', name: 'District Signpost', verb: 'Read', sprite: 'signpost',
+    ...at(33, 31), reach: [tile(33, 30), tile(32, 31), tile(34, 31)], solid: true,
+    interact: 'calavero.sign_market_west.read', useAny: 'calavero.sign_market_west.read',
+  },
+  {
+    // Beside the stairs down to the footbridge, on the way through to the plaza.
+    id: 'calavero.city.sign_market_bridge', name: 'District Signpost', verb: 'Read', sprite: 'signpost',
+    ...at(61, 37), reach: [tile(61, 36), tile(60, 37), tile(61, 38)], solid: true,
+    interact: 'calavero.sign_market_bridge.read', useAny: 'calavero.sign_market_bridge.read',
+  },
   { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
@@ -359,6 +371,30 @@ export const scripts = {
     { say: 'LOST: 1 KG WEIGHT, SENTIMENTAL. T., BAKERY.' },
     { say: "MACHINE OIL LENT, CONVERSATION EXPECTED. CLOCKMAKER'S LANE." },
     { say: 'THE HUM IS NOT A HUM. BY ORDER, C. BELLINI.' },
+  ],
+  'calavero.sign_market_west.read': [
+    afterSaved(
+      { say: "NORTH: GLASS CONSERVATORY. EAST: MARKET SQUARE. WEST: CLOCKMAKER'S LANE, AND HARBOR QUAY BY CLOCKMAKER'S STAIRS." },
+      { say: 'Every arrow still points at something. After today I do not take that for granted.' },
+    ),
+    afterChange(
+      { say: "NORTH: GLASS CONSERVATORY. EAST: MARKET SQUARE. WEST: CLOCKMAKER'S LANE, AND HARBOR QUAY BY CLOCKMAKER'S STAIRS." },
+      { say: 'Somebody has underlined CLOCKMAKER\'S STAIRS twice, in chalk. That is the way down to the water, or to the lack of it.' },
+    ),
+    { say: "NORTH: GLASS CONSERVATORY. EAST: MARKET SQUARE. WEST: CLOCKMAKER'S LANE, AND HARBOR QUAY BY CLOCKMAKER'S STAIRS." },
+    { say: 'The long way to the harbor, then. My knees have made a note of it.' },
+  ],
+  'calavero.sign_market_bridge.read': [
+    afterSaved(
+      { say: 'WEST: MARKET SQUARE. EAST: MOSAIC SUN-DIAL PLAZA. SOUTH: HARBOR QUAY, VIA FOOTBRIDGE.' },
+      { say: 'The tape is gone from the harbor arrow, apart from one corner. Nobody will ever mention it.' },
+    ),
+    afterChange(
+      { say: 'WEST: MARKET SQUARE. EAST: MOSAIC SUN-DIAL PLAZA. SOUTH: CLOSED.' },
+      { say: "Somebody has taped CLOSED over the harbor arrow, dead level, with a ruler. It will have to be Clockmaker's Stairs, west of the market." },
+    ),
+    { say: 'WEST: MARKET SQUARE. EAST: MOSAIC SUN-DIAL PLAZA. SOUTH: HARBOR QUAY, VIA FOOTBRIDGE.' },
+    { say: 'The harbor arrow leans a little toward the plaza. So does everything else here.' },
   ],
   'calavero.footbridge_barricade.look': [
     { note: 'calavero.note.seabed' },
