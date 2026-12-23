@@ -1,6 +1,178 @@
-export const entities = [];
+// R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
+// Items, notes and the named speaker calavero.nina_named live in ../shared.js.
+export const entities = [
+  {
+    id: 'calavero.city.humming_flagstone', name: 'Humming flagstone',
+    x: 1288, y: 200, solid: false, reach: [[1272, 200]], sprite: 'humming_flagstone',
+    spriteStates: [{ when: { flag: 'calavero.felt_mat_placed' }, sprite: 'humming_flagstone_matted', name: 'Quiet flagstone' }],
+    interact: 'calavero.humming_flagstone.look',
+    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
+    useAny: 'calavero.humming_flagstone.look',
+  },
+  {
+    // The steps to the forecourt only. The piazza and the alley south stay open.
+    id: 'calavero.city.terriers', name: 'Three terriers',
+    x: 1312, y: 208, footprint: [1296, 192, 32, 32], solid: true, reach: [[1288, 216]],
+    sprite: 'terriers', when: { not: { flag: 'calavero.felt_mat_placed' } },
+    interact: 'calavero.terriers.look',
+    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
+    useAny: 'calavero.terriers.look',
+  },
+  {
+    id: 'calavero.city.terriers_resting',
+    x: 1224, y: 232, footprint: [1208, 224, 32, 16], solid: true,
+    sprite: 'terriers_resting', when: { flag: 'calavero.felt_mat_placed' },
+  },
+
+  // The doors share the tower's y and sort after it by id, so they are drawn on its face.
+  { id: 'calavero.city.bell_tower', x: 1392, y: 160, solid: false, sprite: 'bell_tower' },
+  {
+    id: 'calavero.city.tower_door', name: 'Tower door',
+    x: 1392, y: 160, footprint: [1376, 144, 32, 16], solid: true, reach: [[1384, 168], [1400, 168]],
+    sprite: 'tower_door', when: { not: { flag: 'calavero.p2_tower_chute_open' } },
+    interact: 'calavero.tower_door.look', useAny: 'calavero.tower_door.look',
+  },
+  {
+    // An entity with a choice rather than a door, so nobody falls in by brushing past.
+    id: 'calavero.city.p2_chute', name: 'Brass chute',
+    x: 1392, y: 160, footprint: [1376, 144, 32, 16], solid: true, reach: [[1384, 168], [1400, 168]],
+    sprite: 'p2_chute', when: { flag: 'calavero.p2_tower_chute_open' },
+    interact: 'calavero.p2_chute.use', useAny: 'calavero.p2_chute.use',
+  },
+  {
+    id: 'calavero.city.tower_plaque', name: 'Tower plaque', verb: 'Read',
+    x: 1336, y: 152, solid: true, reach: [[1336, 168]], sprite: 'tower_plaque',
+    interact: 'calavero.tower_plaque.look', useAny: 'calavero.tower_plaque.look',
+  },
+  { id: 'calavero.city.tower_pigeons', x: 1376, y: 96, solid: false, high: true, sprite: 'tower_pigeons' },
+  { id: 'calavero.city.tower_windsock', x: 1424, y: 64, solid: false, high: true, sprite: 'tower_windsock' },
+
+  {
+    id: 'calavero.city.stroller_priest', x: 1112, y: 184, facing: 'down', solid: false, sprite: 'walker_priest',
+    routine: [
+      { wait: 210 },
+      { to: [1192, 392], speed: 0.5 }, { wait: 90 },
+      { to: [1192, 536], speed: 0.5 }, { face: 'down' }, { wait: 240 },
+      { to: [1016, 568], speed: 0.5 }, { wait: 120 },
+      { to: [1016, 424], speed: 0.5 }, { wait: 180 },
+      { to: [1192, 328], speed: 0.5 }, { wait: 90 },
+      { to: [1112, 184], speed: 0.5 }, { face: 'right' }, { wait: 270 },
+    ],
+  },
+];
+
 export const triggers = [];
-export const npcs = {};
+
+// An NPC's registry name labels the dialog box. The prompt needs a shorter one, which only
+// a sprite state can give it, so this one always applies.
+const ALWAYS = { all: [] };
+
+export const npcs = {
+  'calavero.dog_walker': {
+    name: 'Suspicious Dog-Walker', portrait: 'dog_walker', voice: { wave: 'reed', pitch: 440, speed: 1.05 },
+    room: 'calavero.city', x: 1272, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
+    spriteStates: [{ when: ALWAYS, name: 'Dog-Walker' }],
+    interact: 'calavero.dog_walker.talk',
+    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
+    useAny: 'calavero.dog_walker.talk',
+    routine: [{ wait: 220 }, { face: 'up' }, { wait: 60 }, { face: 'right' }],
+  },
+  'calavero.nina': {
+    name: 'The Bell-Tower Girl', portrait: 'nina', voice: { wave: 'sine', pitch: 659, speed: 1.4 },
+    room: 'calavero.city', x: 1368, y: 184, facing: 'left', solid: true, sprite: 'npc_nina',
+    spriteStates: [
+      { when: { flag: 'calavero.p2_tower_chute_open' }, name: 'Nina' },
+      { when: ALWAYS, name: 'Bell-Tower Girl' },
+    ],
+    interact: 'calavero.nina.talk',
+    use: { 'calavero.copper_coil': 'calavero.nina.coil' },
+    useAny: 'calavero.nina.talk',
+    routine: [{ face: 'down' }, { wait: 180 }, { face: 'left' }, { wait: 80 }, { face: 'right' }, { wait: 80 }],
+  },
+};
+
 export const items = {};
-export const scripts = {};
+
+export const scripts = {
+  'calavero.humming_flagstone.look': [
+    { if: { flag: 'calavero.felt_mat_placed' }, then: [
+      { say: 'Not a murmur. The mat has earned its keep.' },
+    ], else: [
+      { note: 'calavero.note.terriers' },
+      { sfx: 'stone_hum' },
+      { say: 'One paving stone, humming. The gravel on it is walking in circles. Something thick would settle it.' },
+    ] },
+  ],
+  'calavero.humming_flagstone.muffle': [
+    { take: 'calavero.felt_mat' },
+    { set: 'calavero.felt_mat_placed' },
+    { noteDone: 'calavero.note.terriers' },
+    { sfx: 'mat_thud' },
+    { sfx: 'puzzle_solve' },
+    { say: 'The hum goes out like a lamp.' },
+    { by: 'calavero.dog_walker', say: "Barnaby! He's walking! At last, somebody in this town understands underfloor manners!" },
+  ],
+  'calavero.terriers.look': [
+    { note: 'calavero.note.terriers' },
+    { say: 'Three terriers, one opinion. They are looking at that flagstone the way I look at a time-share.' },
+  ],
+  'calavero.dog_walker.talk': [
+    { if: { flag: 'calavero.felt_mat_placed' }, then: [
+      { by: 'calavero.dog_walker', say: "They've gone to sit in the sun. They so rarely approve of anything." },
+    ], else: [
+      { note: 'calavero.note.terriers' },
+      { by: 'calavero.dog_walker', say: "Look at Barnaby's ears! He simply cannot abide sloppy masonry." },
+      { by: 'calavero.dog_walker', say: "They'll not cross that stone, and I'll not drag them. A good thick pad over the dreadful thing might settle their paws." },
+    ] },
+  ],
+
+  'calavero.nina.talk': [
+    { if: { flag: 'calavero.p2_tower_chute_open' }, then: [
+      { by: 'calavero.nina_named', say: "Don't wake the whale, lady. Just poke its ribs gently." },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.copper_coil' }, then: [
+      { run: 'calavero.nina.coil' },
+    ], else: [
+      { note: 'calavero.note.coil' },
+      { by: 'calavero.nina', say: "Hey! Watch where you put your sensible shoes! You're on my acoustic perimeter!" },
+      { by: 'calavero.nina', say: "This is a sea-monster listening post. Nobody goes in, not without a proper copper coil. The barber's got one in his radio and he HATES it." },
+    ] },
+  ],
+  'calavero.nina.coil': [
+    { take: 'calavero.copper_coil' },
+    { set: 'calavero.p2_tower_chute_open' },
+    { noteDone: 'calavero.note.coil' },
+    { sfx: 'pickup' },
+    { by: 'calavero.nina', say: 'Whoa. Is that real triple-wound copper? Hand it here, let me clip it on the sardine can...' },
+    // The renderer draws three rings for this animation, so the thump reads without sound.
+    { sfx: 'whale_thump' },
+    { anim: 'calavero.nina', play: 'pulse_rings', ticks: 60 },
+    { by: 'calavero.nina', say: "Thump, thump, HISS! See? I KNEW it! They all say it's pure moonshine, but there's a giant clockwork whale under the cobbles and its stomach's upset!" },
+    { anim: 'cheryl', play: 'nod', ticks: 30 },
+    { sfx: 'puzzle_solve' },
+    { by: 'calavero.nina_named', say: "Name's Nina. You've got good quiet-spy energy. Tower's open. There's a slick brass slide inside, if you're brave." },
+    { run: 'calavero.act1.check' },
+  ],
+
+  'calavero.tower_door.look': [
+    { say: 'Locked, with a hand-lettered sign: DANGER, WHALE. It is the most honest notice in town.' },
+  ],
+  'calavero.p2_chute.use': [
+    { say: 'A brass chute, greased with tallow and polished by falling weights. Down only, by the look of it.' },
+    { choice: [
+      { text: '(Slide down)', then: [
+        { sfx: 'chute_slide' },
+        { fade: 1, ticks: 16 },
+        { goto: 'selenostat.u02', spawn: 'from_p2' },
+        { fade: 0, ticks: 16 },
+      ] },
+      { text: '(Not yet)', cancel: true, then: [] },
+    ] },
+  ],
+  'calavero.tower_plaque.look': [
+    { say: 'SEA-BEACON, GIFT OF THE MERIDIAN COMMISSION, 1871. Generous people. They gave this town a remarkable number of holes.' },
+  ],
+};
+
 export const notes = {};
