@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
-import { buildCollisionGrid, createWorld, getItem, getRoom, getVisibleEntities, isBodyFree, targetAt } from '../src/engine/world.js';
+import {
+  buildCollisionGrid, createWorld, getFootprint, getItem, getRoom, getVisibleEntities, isBodyFree, isInteractive, targetAt,
+} from '../src/engine/world.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
 import { step } from '../src/engine/simulation.js';
-import { findPathToEntity } from '../src/engine/pathfinding.js';
+import { findPath, findPathToEntity } from '../src/engine/pathfinding.js';
 import { END_CARD, UI_LAYOUT, notebookLines } from '../src/engine/ui-layout.js';
 import { measureText } from '../src/gfx/font.js';
 import { createDriver } from './helpers/driver.js';
@@ -119,7 +121,7 @@ test('every terrace entity can be reached and clicked from the start', () => {
   const state = createState(world, { startMode: 'play' });
   const room = getRoom(world, 'terrace.r00');
   const grid = buildCollisionGrid(room, state, world);
-  for (const entity of getVisibleEntities(room, state, world)) {
+  for (const entity of getVisibleEntities(room, state, world).filter(isInteractive)) {
     const path = findPathToEntity(grid, [state.cheryl.x, state.cheryl.y], entity);
     assert.ok(path.reached, entity.id);
     const [x, y] = entity.reach[0];
@@ -127,7 +129,7 @@ test('every terrace entity can be reached and clicked from the start', () => {
     assert.notEqual(targetAt(state, world, x, y)?.id, entity.id, `${entity.id} leaves its reach point clickable`);
   }
   for (const { name: item } of Object.values(world.items)) {
-    for (const { name } of room.entities) {
+    for (const { name } of room.entities.filter(isInteractive)) {
       const prompt = `Use ${item} on ${name}`;
       assert.ok(measureText(prompt) <= UI_LAYOUT.prompt.w - 12, `${measureText(prompt)}px: ${prompt}`);
     }
@@ -260,4 +262,100 @@ test('lifting the lid from the far side walks Cheryl round, never through the bo
   assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [344, 200, 'down']);
   d.read();
   assert.equal(d.state.screen.overlay, END_CARD);
+});
+
+const SIDES = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] }; // and the way she faces from there
+const touches = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+
+/** Every spot flush against one side of a footprint with her centre inside its span, not on a neighbour's edge. */
+function spotsBeside([x, y, w, h], [dx, dy]) {
+  const spots = [];
+  if (dx) for (let at = y + 1; at < y + h; at++) spots.push([dx > 0 ? x - 4 : x + w + 4, at]);
+  else for (let at = x + 1; at < x + w; at++) spots.push([at, dy > 0 ? y - 4 : y + h + 4]);
+  return spots;
+}
+
+test('every terrace entity answers the keyboard from every side she can stand on', () => {
+  const sidesOf = (flags) => {
+    const base = Object.assign(createState(world, { startMode: 'play' }), { flags });
+    const room = getRoom(world, 'terrace.r00');
+    const grid = buildCollisionGrid(room, base, world);
+    const entities = getVisibleEntities(room, base, world).filter(isInteractive);
+    const result = {};
+    for (const entity of entities) {
+      const rect = getFootprint(entity, world);
+      // Parts of one object share its sides: any may answer, but each must answer somewhere.
+      const parts = entities.filter((e) => touches(getFootprint(e, world), rect)).map((e) => e.id);
+      const sides = [];
+      let answered = false;
+      for (const [side, [x, y]] of Object.entries(SIDES)) {
+        const spots = spotsBeside(rect, [x, y]).filter((at) => isBodyFree(grid, ...at) &&
+          (findPath(grid, [104, 104], at).at(-1) ?? [104, 104]).join() === at.join());
+        if (spots.length > 0) sides.push(side);
+        for (const [sx, sy] of spots) {
+          const state = structuredClone(base);
+          Object.assign(state.cheryl, { x: sx, y: sy, facing: { north: 'up', south: 'down', west: 'left', east: 'right' }[side] });
+          step(state, world, { move: { x, y } });
+          step(state, world, {});
+          const where = `${entity.id} from the ${side} at ${sx},${sy}`;
+          const focus = state.ui.focusTarget;
+          assert.ok(parts.includes(focus), `${where} offers ${focus}`);
+          assert.ok(state.ui.prompt, where);
+          step(state, world, { interact: true });
+          assert.equal(state.mode, 'script', where);
+          assert.equal(state.script.stack[0].id, entities.find((e) => e.id === focus).interact, where);
+          answered ||= focus === entity.id;
+        }
+      }
+      assert.ok(answered, `${entity.id} is never the one offered`);
+      result[entity.id.slice(T.length)] = sides.join(' ');
+    }
+    return result;
+  };
+
+  // Written out so that a side cannot quietly drop out of the check.
+  const fresh = {
+    porch_table_note: 'south west east', rubber_stopper: 'south', watering_can: 'north south west east',
+    pruning_shears: 'north south west east', trellis_vine: 'north west east', laundry_pulley: 'north south west east',
+    terrace_tap: 'north south west', catch_basin: 'north south west east', basin_drain: 'north south west east',
+    garden_coldbox: 'north south west east', coldbox_padlock: 'north south east', terrace_gate: 'north',
+    fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south', copper_pipe: 'north south west east',
+  };
+  assert.deepEqual(sidesOf({}), fresh);
+  // With the parts gone, the planter and the box must answer for themselves.
+  const { watering_can: can, pruning_shears: shears, coldbox_padlock: lock, ...late } = fresh;
+  assert.deepEqual(sidesOf(Object.fromEntries(
+    ['got_can', 'got_shears', 'got_stopper', 'got_key', 'pulley_freed', 'coldbox_padlock_open'].map((f) => [I + f, true]),
+  )), late);
+});
+
+test('nothing standing on the terrace can be walked through, from any direction', () => {
+  // The vine hangs overhead and the pipe is set in the paving. Everything else is in the way.
+  const passable = [`${T}trellis_vine`, `${T}copper_pipe`];
+  const state = createState(world, { startMode: 'play' });
+  const room = getRoom(world, 'terrace.r00');
+  const grid = buildCollisionGrid(room, state, world);
+  let pushes = 0;
+  for (const entity of getVisibleEntities(room, state, world).filter((e) => !passable.includes(e.id))) {
+    const rect = getFootprint(entity, world);
+    const [x, y, w, h] = rect;
+    const body = (bx, by) => [bx - 4, by - 4, 8, 8];
+    for (let by = y - 3; by < y + h + 4; by++) {
+      for (let bx = x - 3; bx < x + w + 4; bx++) assert.ok(!isBodyFree(grid, bx, by), `${entity.id} at ${bx},${by}`);
+    }
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) {
+        const from = [x + w / 2 - dx * (w / 2 + 12), y + h / 2 - dy * (h / 2 + 12)];
+        if ((dx === 0 && dy === 0) || !isBodyFree(grid, ...from)) continue;
+        pushes++;
+        const walker = structuredClone(state);
+        Object.assign(walker.cheryl, { x: from[0], y: from[1] });
+        for (let i = 0; i < 60; i++) {
+          step(walker, world, { move: { x: dx, y: dy } });
+          assert.ok(!touches(body(walker.cheryl.x, walker.cheryl.y), rect), `${entity.id} pushed by ${dx},${dy}`);
+        }
+      }
+    }
+  }
+  assert.ok(pushes > 50, `${pushes} approaches`);
 });

@@ -253,6 +253,15 @@ function paintTable(ctx, P, read) {
   }
 }
 
+/** A corner post of the trellis. Its top is hidden by the front beam. */
+function paintTrellisPost(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 6, 34);
+  b(P.wood[2], 1, 0, 4, 33);
+  b(P.wood[3], 1, 0, 1, 33);
+  b(P.wood[1], 4, 0, 1, 33);
+}
+
 function paintJug(ctx, P, stopper) {
   const b = brush(ctx);
   b(P.ink, 2, 4, 10, 13);
@@ -972,6 +981,7 @@ export const SPRITES = {
   cider_jug: prop(14, 18, 7, 15, (ctx, P) => { ctx.translate(0, 1); paintJug(ctx, P, true); }),
   cider_jug_open: prop(14, 18, 7, 15, (ctx, P) => { ctx.translate(0, 1); paintJug(ctx, P, false); }),
   fig_planter: prop(30, 55, 15, 47, paintPlanter),
+  trellis_post: prop(6, 34, 2, 32, paintTrellisPost),
   shears_on_lip: prop(16, 16, 8, 12, (ctx) => stamp(ctx, SHEARS, ICON_KEY, 0, 0)),
   vine_snag: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, false)),
   vine_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),

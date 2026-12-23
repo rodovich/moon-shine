@@ -12,7 +12,7 @@ Runtime room `terrace.r00`, module `src/data/zones/terrace/rooms/r00.js`, music 
 | Outer ring at columns 0 and 27 or rows 0 and 19 | Honey limestone wall, solid. West wall is a low parapet with a painted bay beyond it. South gate at columns 20-21, row 19 replaces the wall there. |
 | 2-12, 1-3 | Cottage front and roof, solid. Kitchen sill faces the porch at row 4. |
 | 2-12, 4-7 | Porch flagstones, walkable. No height change for collision. |
-| 17-24, 3-6 | Garden paving with fig planter and trellis props. The trellis canopy goes overhead. |
+| 17-24, 3-6 | Garden paving with fig planter and trellis props. The trellis canopy goes overhead. The foot of each trellis post is solid. |
 | 15-21, 9-10, then 21, 11-12 | Copper pipe on paving, walkable. Runs from the basin's east side toward the latch and can be followed on screen. |
 | 20-21, 14-18 | Broad limestone steps and inset threshold, walkable to the gate. |
 

@@ -263,7 +263,7 @@ test('No. 4 Terrace has a route from the start to every authored reach point', (
       queue.push(next);
     }
   }
-  for (const entity of room.entities) {
+  for (const entity of room.entities.filter(e => e.interact)) {
     assert.ok(entity.reach.length > 0, entity.id);
     for (const point of entity.reach) assert.ok(reached.has(point.join(',')), `${entity.id}: ${point}`);
   }

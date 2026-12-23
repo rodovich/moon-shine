@@ -37,13 +37,15 @@ export const ROOM = {
   },
   ground: grid(groundChar),
   overhead: grid((c, r) => (inside(c, r, [17, 3, 23, 4]) ? 't' : ' ')),
-  entities: ENTITIES.map(([slug, c, r]) => ({
+  entities: [...['west', 'east'].map((side, i) => ({
+    id: `terrace.r00.trellis_post_${side}`, sprite: 'trellis_post', x: [276, 378][i], y: 92,
+  })), ...ENTITIES.map(([slug, c, r]) => ({
     id: `terrace.r00.${slug}`,
     sprite: slug,
     x: c * 16 + 8,
     y: r * 16 + 8,
     ...(PICKUPS[slug] && { when: { not: { flag: PICKUPS[slug] } } }),
-  })),
+  }))],
 };
 
 export const ITEMS = {

@@ -186,6 +186,15 @@ export default {
       sprite: 'fig_planter', hitRect: [288, 88, 16, 8],
       interact: 'terrace.fig_planter.look', useAny: 'terrace.use.refuse',
     },
+    // Scenery: only the foot of each post blocks the way.
+    {
+      id: 'terrace.r00.trellis_post_west', x: 276, y: 92,
+      solid: true, footprint: [272, 88, 8, 8], sprite: 'trellis_post',
+    },
+    {
+      id: 'terrace.r00.trellis_post_east', x: 378, y: 92,
+      solid: true, footprint: [376, 88, 8, 8], sprite: 'trellis_post',
+    },
     {
       id: 'terrace.r00.sea_parapet', name: 'Sea parapet',
       x: 8, y: 120, reach: [[24, 120]], solid: false,

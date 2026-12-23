@@ -902,7 +902,7 @@ function decorateWalls(ctx, atlas, at, P) {
   });
 }
 
-/** Timber frame and fig canopy over each trellis area. */
+/** Beams and fig canopy over each trellis area. The posts are entities, so Cheryl can pass before or behind. */
 export function drawTrellis(ctx, x, top, w, h, P) {
   const y = top - 10;
   const depth = Math.min(26, h);
@@ -914,13 +914,6 @@ export function drawTrellis(ctx, x, top, w, h, P) {
     b(P.wood[1], bx + 1, by + 4, bw - 2, 1);
     for (let i = 6; i < bw - 6; i += 11) b(P.wood[1], bx + i, by + 2, 4, 1);
   };
-  // Corner posts reach the ground behind the front beam.
-  for (const px of [2, w - 8]) {
-    b(P.ink, px, depth - 4, 6, 34);
-    b(P.wood[2], px + 1, depth - 4, 4, 33);
-    b(P.wood[3], px + 1, depth - 4, 1, 33);
-    b(P.wood[1], px + 4, depth - 4, 1, 33);
-  }
   beam(-4, -10, w + 8);
   for (let rx = 5; rx < w - 4; rx += 15) {
     b(P.ink, rx - 1, -12, 5, depth + 12);
