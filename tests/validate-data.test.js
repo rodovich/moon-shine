@@ -84,6 +84,18 @@ function walkable(room, x, y) {
   return !(room.entities ?? []).some(entity => entity.solid && !entity.when && overlaps(body, solidRect(entity)));
 }
 
+function validateObjectReferences(object, id) {
+  condition(object.when, id);
+  for (const key of ['interact', 'useAny', 'blocked', 'run']) {
+    if (object[key] !== undefined) reference(scripts, object[key], id);
+  }
+  for (const [item, script] of Object.entries(object.use ?? {})) {
+    reference(items, item, id);
+    reference(scripts, script, id);
+  }
+  for (const variant of object.spriteStates ?? []) validateObjectReferences(variant, id);
+}
+
 function validateRoom(room, phase) {
   const context = `${room.id} (${phase})`;
   const tileDefinitions = reference(tilesets, room.tileset, context);
@@ -117,18 +129,12 @@ function validateRoom(room, phase) {
     assert.ok(object.id.startsWith(`${room.id}.`), `Wrong room namespace: ${object.id}`);
     assert.ok(!localIds.has(object.id), `Duplicate room object: ${object.id}`);
     localIds.add(object.id);
-    condition(object.when, object.id);
-    for (const point of object.reach ?? []) {
-      assert.ok(walkable(room, ...point), `${context}: blocked reach ${object.id} at ${point}`);
+    validateObjectReferences(object, object.id);
+    for (const appearance of [object, ...(object.spriteStates ?? [])]) {
+      for (const point of appearance.reach ?? []) {
+        assert.ok(walkable(room, ...point), `${context}: blocked reach ${object.id} at ${point}`);
+      }
     }
-    for (const key of ['interact', 'useAny', 'blocked', 'run']) {
-      if (object[key] !== undefined) reference(scripts, object[key], object.id);
-    }
-    for (const [id, script] of Object.entries(object.use ?? {})) {
-      reference(items, id, object.id);
-      reference(scripts, script, object.id);
-    }
-    for (const variant of object.spriteStates ?? []) condition(variant.when, object.id);
   }
   for (const door of room.doors ?? []) {
     const destination = roomFor(door.to, phase);
@@ -192,13 +198,13 @@ function validateSteps(steps, context) {
 test('content contains only plain data and printable ASCII strings', () => {
   function visit(value, path) {
     if (typeof value === 'string') {
-      assert.match(value, /^[\x20-\x7e]*$/, path);
+      assert.doesNotMatch(value, /[^\x20-\x7e]/, path);
     } else if (Array.isArray(value)) {
       for (const [index, child] of value.entries()) visit(child, `${path}[${index}]`);
     } else if (value !== null && typeof value === 'object') {
       assert.equal(Object.getPrototypeOf(value), Object.prototype, path);
       for (const [key, child] of Object.entries(value)) {
-        assert.match(key, /^[\x20-\x7e]+$/, path);
+        assert.doesNotMatch(key, /[^\x20-\x7e]/, path);
         visit(child, `${path}.${key}`);
       }
     } else {
@@ -224,6 +230,7 @@ test('script, item and notebook references resolve', () => {
     for (const id of Object.keys(registry)) assert.match(id, idPattern);
   }
   for (const [id, steps] of Object.entries(scripts)) validateSteps(steps, id);
+  for (const [id, npc] of Object.entries(npcs)) validateObjectReferences(npc, id);
   for (const [id, item] of Object.entries(items)) {
     assert.equal(typeof item.name, 'string', id);
     assert.equal(typeof item.look, 'string', id);

@@ -201,8 +201,8 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.act0.climax': [
-    { walk: 'cheryl', to: [344, 200] },
-    { face: 'cheryl', dir: 'down' },
+    // Keyboard confirmation can occur a few pixels from the lid's reach point.
+    { npc: 'cheryl', patch: { x: 344, y: 200, facing: 'down' } },
     // Each wait is the span from this beat to the next.
     { camera: [344, 216], ticks: 30, async: true },
     { anim: 'terrace.r00.garden_coldbox', play: 'lid_lift' },

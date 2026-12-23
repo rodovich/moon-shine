@@ -70,27 +70,29 @@ export default {
   doors: [],
   entities: [
     {
-      id: 'terrace.r00.porch_table_note', name: "Margo's note",
+      id: 'terrace.r00.porch_table_note', name: "Margo's note", verb: 'Read',
       x: 104, y: 72, reach: [[104, 88]], solid: true,
       sprite: 'porch_table_note',
       spriteStates: [{ when: { flag: 'terrace.margo_note_read' }, sprite: 'porch_table_note_read' }],
       interact: 'terrace.porch_table_note.read', useAny: 'terrace.use.refuse',
     },
     {
-      id: 'terrace.r00.rubber_stopper', name: 'Cider jug',
+      id: 'terrace.r00.rubber_stopper', name: 'Rubber stopper', verb: 'Pick up',
       x: 168, y: 56, reach: [[168, 72]], solid: false,
       sprite: 'rubber_stopper',
-      spriteStates: [{ when: { flag: 'terrace.got_stopper' }, sprite: 'cider_jug' }],
+      spriteStates: [{
+        when: { flag: 'terrace.got_stopper' }, sprite: 'cider_jug', name: 'Cider jug', verb: 'Examine',
+      }],
       interact: 'terrace.rubber_stopper.pickup', useAny: 'terrace.use.refuse',
     },
     {
-      id: 'terrace.r00.watering_can', name: 'Tin watering can',
+      id: 'terrace.r00.watering_can', name: 'Tin watering can', verb: 'Pick up',
       x: 312, y: 104, reach: [[312, 120]], solid: false,
       sprite: 'watering_can', when: { not: { flag: 'terrace.got_can' } },
       interact: 'terrace.watering_can.pickup', useAny: 'terrace.use.refuse',
     },
     {
-      id: 'terrace.r00.pruning_shears', name: 'Pruning shears',
+      id: 'terrace.r00.pruning_shears', name: 'Pruning shears', verb: 'Pick up',
       x: 296, y: 88, reach: [[296, 104]], solid: false,
       sprite: 'pruning_shears', when: { not: { flag: 'terrace.got_shears' } },
       hitRect: [288, 79, 16, 9],
@@ -106,7 +108,7 @@ export default {
       useAny: 'terrace.trellis_vine.look',
     },
     {
-      id: 'terrace.r00.laundry_pulley', name: 'Laundry pulley',
+      id: 'terrace.r00.laundry_pulley', name: 'Laundry pulley', verb: 'Pull',
       x: 392, y: 88, reach: [[392, 104]], solid: true,
       sprite: 'laundry_pulley',
       spriteStates: [{ when: { flag: 'terrace.got_key' }, sprite: 'laundry_pulley_empty' }],
@@ -123,7 +125,7 @@ export default {
     {
       id: 'terrace.r00.catch_basin', name: 'Catch-basin',
       x: 232, y: 152, reach: [[216, 152]], solid: true,
-      sprite: 'catch_basin', hitRect: [224, 137, 16, 10],
+      sprite: 'catch_basin', hitRect: [218, 137, 28, 14],
       spriteStates: [{ when: { flag: 'terrace.basin_filled' }, sprite: 'catch_basin_full' }],
       interact: 'terrace.catch_basin.look',
       use: {
@@ -135,7 +137,7 @@ export default {
     {
       id: 'terrace.r00.basin_drain', name: 'Basin drain',
       x: 232, y: 152, reach: [[232, 168]], solid: false,
-      sprite: 'basin_drain', hitRect: [226, 147, 12, 7],
+      sprite: 'basin_drain', hitRect: [227, 151, 11, 9],
       spriteStates: [{ when: { flag: 'terrace.basin_plugged' }, sprite: 'basin_drain_plugged' }],
       interact: 'terrace.basin_drain.look',
       use: {
@@ -147,12 +149,12 @@ export default {
     {
       id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box',
       x: 352, y: 216, reach: [[344, 200]], solid: true,
-      footprint: [336, 208, 32, 16], hitRect: [336, 204, 32, 10],
+      footprint: [336, 208, 32, 16], hitRect: [332, 183, 40, 17],
       sprite: 'garden_coldbox',
       spriteStates: [
-        { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter', hitRect: [336, 204, 32, 16] },
-        { when: { flag: 'terrace.coldbox_unlatched' }, sprite: 'garden_coldbox_unlatched', hitRect: [336, 204, 32, 16] },
-        { when: { flag: 'terrace.coldbox_padlock_open' }, sprite: 'garden_coldbox_ballast', hitRect: [336, 204, 32, 16] },
+        { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
+        { when: { flag: 'terrace.coldbox_unlatched' }, sprite: 'garden_coldbox_unlatched', verb: 'Lift' },
+        { when: { flag: 'terrace.coldbox_padlock_open' }, sprite: 'garden_coldbox_ballast' },
       ],
       interact: 'terrace.garden_coldbox.lift',
       use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },
@@ -161,7 +163,7 @@ export default {
     {
       id: 'terrace.r00.coldbox_padlock', name: 'Brass padlock',
       x: 360, y: 216, reach: [[360, 200]], solid: false,
-      sprite: 'coldbox_padlock', hitRect: [352, 214, 16, 6],
+      sprite: 'coldbox_padlock', hitRect: [353, 201, 14, 13],
       when: { not: { flag: 'terrace.coldbox_padlock_open' } },
       interact: 'terrace.coldbox_padlock.look',
       use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },

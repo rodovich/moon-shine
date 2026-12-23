@@ -30,5 +30,5 @@ export const CONTENT = {
     spawn: 'start',
     notebook: ['terrace.note.quiet_drink'],
   },
-  verticalSliceEnd: { flag: 'terrace.act0_complete' },
+  verticalSliceEnd: { flag: 'terrace.act0_complete', camera: [328, 312] },
 };
