@@ -6,7 +6,7 @@ import { PixelContext, createPixelCanvas } from '../tools/pixel-canvas.js';
 import { ROOM, WORLD, makeState } from '../tools/m1-room.js';
 import { setCanvasFactory, createSurface, VIEW_W, VIEW_H } from '../src/gfx/surface.js';
 import { PALETTES, RAMPS, paletteFor } from '../src/gfx/palette.js';
-import { bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
+import { STREET_GRATES, bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
 import { CHERYL_FRAMES, SPRITES, getSpriteAtlas, iconName } from '../src/gfx/sprites.js';
 import { PORTRAITS, PORTRAIT_SIZE, getPortrait, portraitFor } from '../src/gfx/portraits.js';
 import { FALLBACK_LAYOUT, titleMenu, wrapText } from '../src/gfx/ui.js';
@@ -22,9 +22,9 @@ import u03Room from '../src/data/zones/selenostat/rooms/u03.js';
 import u04Room from '../src/data/zones/selenostat/rooms/u04.js';
 import { SELENOSTAT_TILES } from '../src/data/zones/selenostat/tileset.js';
 import { CONTENT } from '../src/data/index.js';
-import { createWorld } from '../src/engine/world.js';
+import { createWorld, getRoom, getVisibleEntities } from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
-import { CITY_GROUND, CITY_LEGEND, CITY_OVERHEAD, CITY_TILES } from '../src/data/zones/calavero/map.js';
+import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_OVERHEAD, CITY_TILES } from '../src/data/zones/calavero/map.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -760,4 +760,187 @@ test('U03 and U04 draw full frames from every corner, within budget', () => {
       }
     }
   }
+});
+
+// --- Milestone 3 surface: the changed city ------------------------------------------
+const CITY = 'calavero.city';
+const REAL = createWorld(CONTENT);
+const changedCity = getRoom(REAL, CITY, 'changed');
+const inTown = (slug, patch = {}) => {
+  const state = makeState({ currentRoom: CITY, ...patch });
+  const room = patch.cityPhase === 'changed' ? changedCity : cityRoom;
+  const entity = room.entities.find((e) => e.id === `${CITY}.${slug}`);
+  assert.ok(entity, `${slug} is not on the map`);
+  return propsFor(entity, state);
+};
+const TOWN_FLAGS = [
+  AWNING, 'calavero.tourist_moved', 'calavero.ferryman_awake', 'calavero.archive_open', 'calavero.archive_cabinet_open',
+  'calavero.harbor_capstan_pulled', 'calavero.bell_clapper_fitted', 'calavero.p5_conservatory_open', 'calavero.felt_mat_placed',
+];
+const spriteArt = (name, frame = 0, P = PALETTES.changed) => {
+  const { canvas, cells } = getSpriteAtlas(P);
+  const { x, y } = cells[name][frame];
+  return cellPixels(canvas, x, y, SPRITES[name].w, SPRITES[name].h);
+};
+
+test('every item in the game has an icon of its own', () => {
+  const seen = new Map();
+  assert.ok(Object.keys(CONTENT.items).length >= 19);
+  for (const [itemId, item] of Object.entries(CONTENT.items)) {
+    const name = iconName(item, itemId);
+    assert.notEqual(name, 'icon_unknown', `${itemId} draws a crate`);
+    assert.deepEqual([SPRITES[name].w, SPRITES[name].h], [16, 16], name);
+    const art = spriteArt(name).join();
+    assert.ok(!seen.has(art), `${itemId} looks just like ${seen.get(art)}`);
+    seen.set(art, itemId);
+  }
+});
+
+test('nobody and nothing in Calavero draws a crate, in any phase, whatever Act 2 has done', () => {
+  for (const cityPhase of ['normal', 'changed', 'saved']) {
+    const room = getRoom(REAL, CITY, cityPhase);
+    for (const flagged of [[], TOWN_FLAGS, ...TOWN_FLAGS.map((f) => [f])]) {
+      const state = makeState({ currentRoom: CITY, cityPhase, flags: on(...flagged), tick: 77 });
+      const visible = getVisibleEntities(room, state, REAL);
+      assert.ok(visible.length > 60);
+      for (const entity of visible) {
+        for (const p of propsFor(entity, state)) assert.ok(SPRITES[p.name] && p.name !== 'icon_unknown', `${entity.id} draws ${p.name}`);
+      }
+    }
+  }
+});
+
+test('what the Change brings up has its own art, not the stand-ins', () => {
+  const own = {
+    footbridge_barricade: 'footbridge_barricade', mosaic_plinth: 'mosaic_plinth', tower_shutter: 'tower_shutter', sluice_arch: 'sluice_arch',
+    skiff_bella_fortuna: 'skiff_aground_bella', skiff_pier_aground: 'skiff_aground_teal', skiff_east_aground: 'skiff_aground_ochre',
+    tackle_box: 'tackle_box', archive_cabinet: 'archive_cabinet',
+  };
+  for (const [slug, name] of Object.entries(own)) {
+    assert.deepEqual(inTown(slug, { cityPhase: 'changed' }).map((p) => p.name), [name]);
+    assert.notEqual(changedCity.entities.find((e) => e.id === `${CITY}.${slug}`).sprite, name, 'the content still names the stand-in');
+  }
+  assert.ok(SPRITES.footbridge_barricade.w >= 64, 'the barricade spans the deck');
+  assert.ok(SPRITES.mosaic_plinth.w >= 48 && SPRITES.mosaic_plinth.h >= 48);
+  assert.ok(SPRITES.sluice_arch.w >= 32);
+  for (const name of ['mosaic_plinth', 'tower_shutter', 'sluice_arch']) {
+    assert.equal(new Set([0, 1, 2, 3].map((f) => spriteArt(name, f).join())).size, name === 'mosaic_plinth' ? 4 : SPRITES[name].frames, name);
+  }
+  assert.equal(inTown('archive_cabinet', { flags: on('calavero.archive_cabinet_open') })[0].name, 'archive_cabinet_open');
+  assert.equal(inTown('p5_grate', { cityPhase: 'changed', flags: on('calavero.p5_conservatory_open') })[0].name, 'p5_grate_sealed');
+});
+
+test('the ferryman wakes, faces every way, and stays awake after the Change', () => {
+  const name = (facing, patch) => propsFor({ id: 'calavero.ferryman', sprite: 'npc_ferryman', x: 0, y: 0, facing }, makeState(patch))[0].name;
+  assert.equal(name('down', {}), 'npc_ferryman_down');
+  for (const facing of ['down', 'up', 'left', 'right']) {
+    assert.equal(name(facing, { flags: on('calavero.ferryman_awake') }), `npc_ferryman_awake_${facing}`);
+    assert.equal(name(facing, { cityPhase: 'changed' }), `npc_ferryman_awake_${facing}`);
+  }
+  assert.notDeepEqual(spriteArt('npc_ferryman_down'), spriteArt('npc_ferryman_awake_down'));
+});
+
+test('the awning rolls up as the crank turns, and the crank keeps drawing it once it has gone', () => {
+  const cranking = (age, ...flagged) => ({ tick: 500 + age, flags: on(...flagged), npcStates: { [`${CITY}.awning_crank`]: { anim: 'crank_turn', animTick: 500 } } });
+  assert.deepEqual(inTown('plaza_awning').map((p) => p.name), ['plaza_awning_shade', 'plaza_awning']);
+  const rolled = [15, 25, 38, 49].map((age) => inTown('plaza_awning', cranking(age))[0]);
+  for (const p of rolled) assert.equal(p.name, 'plaza_awning_roll');
+  assert.ok(rolled[0].frame < rolled.at(-1).frame);
+  assert.deepEqual(inTown('awning_crank').map((p) => p.name), ['awning_crank']);
+  assert.ok(new Set([0, 4, 8, 12, 16, 20, 24, 28].map((age) => inTown('awning_crank', cranking(age))[0].frame)).size === 8);
+  const awning = cityRoom.entities.find((e) => e.id === `${CITY}.plaza_awning`);
+  for (const cityPhase of ['normal', 'changed']) {
+    const [crank, bar] = inTown('awning_crank', { cityPhase, tick: 9000, flags: on(AWNING) });
+    assert.equal(crank.frame, 0);
+    assert.deepEqual([bar.name, bar.frame, bar.high, bar.x, bar.y], ['plaza_awning_roll', 3, true, awning.x, awning.y]);
+  }
+});
+
+test('the pier bell swings and settles, and the capstan stops half a turn on', () => {
+  const FITTED = 'calavero.bell_clapper_fitted';
+  const PULLED = 'calavero.harbor_capstan_pulled';
+  const playing = (slug, anim, age, flag) => inTown(slug, { tick: 500 + age, flags: on(flag), npcStates: { [`${CITY}.${slug}`]: { anim, animTick: 500 } } })[0];
+  assert.equal(inTown('pier_bell')[0].name, 'pier_bell');
+  assert.deepEqual([inTown('pier_bell', { flags: on(FITTED) })[0].name, inTown('pier_bell', { flags: on(FITTED) })[0].frame], ['pier_bell_fitted', 0]);
+  const swing = Array.from({ length: 200 }, (_, age) => playing('pier_bell', 'bell_swing', age, FITTED).frame);
+  assert.ok(swing.some((f) => f > 0 && f <= 5) && swing.some((f) => f > 5), 'it goes both ways');
+  assert.ok(Math.max(...swing) < SPRITES.pier_bell_fitted.frames);
+  assert.ok(swing.slice(110).every((f) => f === 0), 'and comes to rest');
+
+  const turn = Array.from({ length: 100 }, (_, age) => playing('harbor_capstan', 'capstan_turn', age, PULLED).frame);
+  assert.equal(new Set(turn).size, 8);
+  assert.deepEqual([inTown('harbor_capstan')[0].frame, turn.at(-1), inTown('harbor_capstan', { flags: on(PULLED) })[0].frame], [0, 4, 4]);
+});
+
+test('the broken steps are masonry, and the sea-bed is silt, weed and barnacles', () => {
+  const { ground } = bakeRoom(changedCity, PALETTES.changed);
+  const colours = (x, y, w, h) => {
+    const data = cellPixels(ground, x, y, w, h);
+    const seen = new Set();
+    for (let i = 0; i < data.length; i += 4) seen.add(`#${[0, 1, 2].map((c) => data[i + c].toString(16).padStart(2, '0')).join('')}`);
+    return seen;
+  };
+  const rubble = colours(78 * 16, 48 * 16, 128, 16);
+  const seaBed = colours(66 * 16, 62 * 16, 256, 96);
+  for (const silt of ['#2e2f26', '#45432f', '#565139']) {
+    assert.ok(!rubble.has(silt), `${silt} silt on the plaza stairs`);
+    assert.ok(seaBed.has(silt), silt);
+  }
+  assert.ok(rubble.has(PALETTES.changed.stone[3]) && rubble.has('#fffbe8'));
+  assert.ok(!rubble.has(PALETTES.changed.slate[2]), 'no boulders among the marble');
+  for (const weed of ['#2f6b4a', '#58a070', '#e8dcc8']) assert.ok(seaBed.has(weed), weed);
+});
+
+test('vapor climbs from grates, cistern and plinth after the Change only, within budget', () => {
+  for (const [c, r] of STREET_GRATES) {
+    for (const rows of [CITY_GROUND, CITY_GROUND_CHANGED]) assert.equal(CITY_LEGEND[rows[r][c]], 'street_paving', `grate at ${c},${r}`);
+  }
+  const draw = (cityPhase, x, y, tick) => frame({
+    currentRoom: CITY, cityPhase, mode: 'script', camera: { x, y }, screen: { overlay: 'none' }, tick, flags: on(...TOWN_FLAGS),
+    cheryl: { x: 24, y: 24, facing: 'down', moving: false },
+  }, createViewState(), REAL);
+  // Cool pixels in a box of room pixels, with the view centred on (x, y). Paving is always warm.
+  const cool = (cityPhase, x, y, [bx, by, w, h]) => {
+    let most = 0;
+    for (const tick of [60, 71, 82]) {
+      const data = draw(cityPhase, x, y, tick);
+      let n = 0;
+      for (let r = by - (y - VIEW_H / 2); r < by - (y - VIEW_H / 2) + h; r++) {
+        for (let c = bx - (x - VIEW_W / 2); c < bx - (x - VIEW_W / 2) + w; c++) {
+          const i = (r * VIEW_W + c) * 4;
+          if (data[i + 1] > data[i] + 15 && data[i + 2] > data[i] + 15) n++;
+        }
+      }
+      most = Math.max(most, n);
+    }
+    return most;
+  };
+  const overGrate = [73 * 16, 12 * 16 - 14, 16, 14];
+  assert.ok(cool('changed', 1168, 200, overGrate) > 12, 'vapor over the grate');
+  assert.equal(cool('normal', 1168, 200, overGrate), 0, 'and none before the Change');
+  assert.ok(cool('changed', 752, 520, [728, 484, 48, 26]) > 12, 'vapor over the cistern');
+  assert.ok(cool('changed', 1256, 632, [1244, 568, 28, 10]) > 4, 'vapor over the plinth');
+  for (const [x, y] of [[752, 520], [1256, 632], [1384, 200], [1232, 980], [944, 700], [200, 660]]) {
+    const first = draw('changed', x, y, 60);
+    calls = 0;
+    assert.notDeepEqual(draw('changed', x, y, 71), first);
+    assert.ok(calls < 1500, `${calls} canvas calls at ${x},${y}`);
+  }
+});
+
+test('Cheryl can be seen over the barricade and in front of everything new', () => {
+  const only = (slug) => ({ ...changedCity, variants: undefined, entities: changedCity.entities.filter((e) => e.id === `${CITY}.${slug}`) });
+  for (const [slug, tiles] of Object.entries({
+    footbridge_barricade: [[57, 43], [58, 43], [59, 43], [60, 43], [58, 45], [59, 45]],
+    mosaic_plinth: [[76, 39], [78, 41], [80, 39]],
+    archive_cabinet: [[9, 39], [10, 39]], tackle_box: [[74, 66], [73, 65]],
+  })) {
+    for (const [c, r] of tiles) {
+      const showing = headShowing(only(slug), c * 16 + 8, r * 16 + 8, { cityPhase: 'changed', flags: on('calavero.archive_open') });
+      assert.ok(showing > 0.85, `${slug} hides her at ${c},${r}: ${Math.round(showing * 100)}%`);
+    }
+  }
+  // The sluice lights whoever stands at it, so its pixels say little. It is drawn before her.
+  const [arch] = inTown('sluice_arch', { cityPhase: 'changed' });
+  assert.ok(!arch.high && arch.sort < 60 * 16);
 });

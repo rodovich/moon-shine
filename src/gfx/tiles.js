@@ -352,50 +352,76 @@ function paintMosaicTile(ctx, P) {
   b(P.sea[3], 7, 7, 2, 2);
 }
 
-/** Wet olive-brown harbor silt with ripple marks & kelp (M3 ready). */
+const WET_SILT = ['#2e2f26', '#45432f', '#565139', '#6b6547'];
+const KELP = ['#1f4a3c', '#2f6b4a', '#58a070'];
+
+/** Wet olive harbor silt: broken ripples the tide left, each with a glint on its crest. */
 function paintSilt(ctx, P) {
   const b = brush(ctx);
-  const [kelp, dark, mid, lit] = P.silt;
-  b(mid, 0, 0, MACRO, MACRO);
-  for (let y = 0; y < MACRO; y += 2) {
-    for (let x = 0; x < MACRO; x += 2) {
-      const wave = Math.sin(x * 0.22 + Math.sin(y * 0.18) * 1.6);
-      if (wave > 0.55) b(lit, x, y, 2, 1);
-      else if (wave < -0.55) b(dark, x, y, 2, 2);
+  const a = (Math.PI * 2) / MACRO; // whole turns only, so the pattern meets itself
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const bend = Math.sin(x * a) * 2.2 + Math.sin(x * a * 2 + 1.3) * 1.1;
+      const ripple = Math.sin((y + bend) * a * 8);
+      const patch = Math.sin(x * a + Math.cos(y * a) * 1.4) + Math.cos(y * a * 2 + Math.sin(x * a) * 1.2);
+      const d = (dither(x, y) - 0.5) * 0.5;
+      let tone = patch + d > 0.55 ? 2 : 1;
+      if (patch + d > -0.35) tone += ripple > 0.72 ? 1 : ripple < -0.7 ? -1 : 0;
+      b(WET_SILT[tone], x, y);
     }
   }
-  for (let i = 0; i < 10; i++) {
-    const kx = Math.floor(hash(i, 301) * 56);
-    const ky = Math.floor(hash(i, 302) * 56);
-    b(kelp, kx, ky, 5, 2);
-    b(kelp, kx + 3, ky + 1, 4, 2);
+  for (let i = 0; i < 20; i++) {
+    const x = Math.floor(hash(i, 301) * 56);
+    const y = Math.floor(hash(i, 302) * MACRO);
+    b(P.silt[3], x, y, 3 + (i % 4), 1);
+    if (i % 3 === 0) b(P.sea[3], x + 1, y, 2, 1);
+    if (i % 5 === 0) b('#fff0c0', x + 1, y, 1, 1);
+  }
+  // Worm casts.
+  for (let i = 0; i < 7; i++) {
+    const x = 2 + Math.floor(hash(i, 303) * 58);
+    const y = 2 + Math.floor(hash(i, 304) * 58);
+    b(WET_SILT[0], x, y + 1, 3, 1);
+    b(P.silt[3], x, y, 2, 1);
   }
 }
 
-/** Barnacle-crusted coastal boulder on silt (M3 ready). */
-function paintBarnacleRock(ctx, P) {
+/** Barnacle-crusted boulder with weed on its shoulder. It stands on whatever is under it. */
+function paintBarnacleRock(ctx, P, v = 0) {
   const b = brush(ctx);
-  b(P.silt[2], 0, 0, 16, 16);
-  disc(ctx, 8, 9, 7, 6, P.ink);
-  disc(ctx, 8, 8, 6, 5, P.slate[1]);
-  disc(ctx, 7, 7, 4, 3, P.slate[2]);
-  for (const [x, y] of [[5, 6], [9, 5], [11, 9], [6, 10]]) {
-    b(P.stone[3], x, y, 2, 2);
-    b(P.slate[0], x + 1, y + 1, 1, 1);
+  const cx = v ? 8 : 7;
+  disc(ctx, 8, 12, 8, 4, WET_SILT[0]);
+  disc(ctx, cx + 1, 8, 7, 7, P.ink);
+  disc(ctx, cx + 1, 8, 6, 6, (x, y) => (x + y * 1.4 < -4 ? P.slate[3] : x + y * 1.4 < 1 ? P.slate[2] : x + y < 6 ? P.slate[1] : P.slate[0]));
+  b(P.ink, cx + (v ? 3 : -1), 6, 1, 5);
+  b(P.slate[0], cx + (v ? 4 : 0), 9, 1, 3);
+  for (let i = 0; i < 6; i++) b(KELP[i % 2 ? 1 : 2], v ? 3 + i : 13 - i, 3 + ((i * 5) % 4), 1, 2 + (i % 3));
+  for (const [x, y] of v ? [[4, 9], [6, 11], [10, 10], [12, 8]] : [[4, 5], [8, 10], [10, 11], [5, 11]]) {
+    b('#e8dcc8', x, y, 2, 2);
+    b(P.ink, x + 1, y + 1);
   }
+  b(P.sea[3], 3, 14, 4, 1);
 }
 
-/** Pier piling down into exposed silt (M3 ready). */
+/** Tarred pier post, bared to its foot: weed at the old waterline and barnacles below it. */
 function paintPierPiling(ctx, P) {
   const b = brush(ctx);
-  b(P.silt[1], 0, 0, 16, 16);
-  b(P.ink, 3, 0, 10, 15);
-  b(P.wood[1], 4, 0, 8, 14);
-  b(P.wood[2], 5, 0, 3, 14);
-  b(P.wood[0], 10, 0, 2, 14);
-  b(P.silt[0], 4, 10, 8, 4);
-  b(P.stone[3], 5, 11, 2, 1);
-  b(P.stone[3], 9, 12, 2, 1);
+  disc(ctx, 8, 14, 7, 2, WET_SILT[0]);
+  b(P.ink, 2, 0, 12, 15);
+  b(P.wood[1], 3, 0, 10, 14);
+  b(P.wood[2], 4, 0, 4, 14);
+  b(P.wood[3], 5, 0, 1, 14);
+  b(P.wood[0], 10, 0, 3, 14);
+  b(P.iron[0], 3, 1, 10, 2);
+  b(P.iron[3], 4, 1, 4, 1);
+  for (let i = 0; i < 10; i++) {
+    const n = 2 + ((i * 7) % 5);
+    b(KELP[i % 3], 3 + i, 5, 1, n);
+  }
+  for (const [x, y] of [[3, 9], [5, 11], [8, 9], [10, 11], [11, 8], [7, 12]]) {
+    b('#e8dcc8', x, y, 2, 2);
+    b(P.ink, x + 1, y + 1);
+  }
 }
 
 // --- Selenostat underground tile painters ------------------------------------
@@ -905,6 +931,7 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('bridge_planks', 416, 64, 16, 16, (c) => paintBridge(c, P));
   put('mosaic_tile', 432, 64, 16, 16, (c) => paintMosaicTile(c, P));
   put('barnacle_rock', 448, 64, 16, 16, (c) => paintBarnacleRock(c, P));
+  put('barnacle_rock_b', 480, 64, 16, 16, (c) => paintBarnacleRock(c, P, 1));
   put('pier_piling', 464, 64, 16, 16, (c) => paintPierPiling(c, P));
   for (let f = 0; f < 4; f++) put(`outfall${f}`, 400 + f * 16, 84, 16, 16, (c) => paintOutfall(c, P, f));
 
@@ -2590,6 +2617,188 @@ function decorateCityPipes(ctx, P) {
   hSeg(66 * TILE + 7, 74 * TILE, 39 * TILE + 6);
 }
 
+// --- After the Great City Change ----------------------------------------------------
+
+/** Small iron grates in the paving, by tile. Vapor comes up through them once the city changes. */
+export const STREET_GRATES = [[47, 31], [57, 33], [12, 41], [10, 32],[72, 37], [88, 35], [84, 13], [73, 12]];
+
+function bakeStreetGrates(ctx, at, P) {
+  for (const [c, r] of STREET_GRATES) {
+    if (at(c, r) !== 'paving') continue;
+    const b = brush(ctx, c * TILE, r * TILE);
+    b(P.stone[0], 0, 2, 16, 12);
+    b(P.stone[3], 0, 2, 16, 1);
+    b(P.ink, 1, 3, 14, 10);
+    b('#0d1624', 2, 4, 12, 8);
+    for (let x = 2; x < 14; x += 3) { b(P.iron[1], x, 4, 2, 8); b(P.iron[3], x, 4, 1, 8); }
+    b(P.iron[2], 2, 7, 12, 1);
+  }
+}
+
+const SEA_BED = new Set(['harbor_silt', 'barnacle_rock', 'pier_piling', 'water']);
+/** Solid rock with neither sea-bed above nor below it is masonry that has come down on a street. */
+const isRubble = (at, c, r) => at(c, r) === 'barnacle_rock' && !SEA_BED.has(at(c, r - 1)) && !SEA_BED.has(at(c, r + 1));
+
+/** The harbor wall down to its footings, tide-marked, and what the bay has left on its floor. */
+function bakeSeaBed(ctx, at, P) {
+  let top = null;
+  forEachCell(at, (k, c, r) => { if (k === 'harbor_silt' && top === null) top = r; });
+  if (top === null) return;
+  const wall = (k) => k === 'retaining_wall' || k === 'door_recess';
+  const [d0, d1, d2, d3] = P.slate;
+  for (let c = 0; c < at.cols; c++) {
+    let foot = top;
+    if (at(c, foot - 1) === 'pier_piling') foot--;
+    if (!SEA_BED.has(at(c, foot)) || !wall(at(c, foot - 1))) continue;
+    let head = foot;
+    while (wall(at(c, head - 1)) && foot - head < 2) head--;
+    const x = c * TILE;
+    const b = brush(ctx, x, head * TILE);
+    const h = (foot - head) * TILE;
+    // Great blocks, dry at the top, black with wet at the foot.
+    b(P.ink, 0, 0, 16, h);
+    for (let y = 5, row = 0; y < h; y += 9, row++) {
+      const damp = y > 14;
+      const [lo, mid, hi] = damp ? [P.ink, d0, d1] : [d0, d1, d2];
+      const seam = (c + row) % 2 ? 15 : -1; // two tiles to a block, staggered
+      const tall = Math.min(8, h - y);
+      b(hash(c + row, y, 651) > 0.7 ? hi : mid, 0, y, 16, tall);
+      b(hi, 0, y, 16, 1);
+      b(lo, 0, y + tall - 1, 16, 1);
+      if (seam > 0) b(P.ink, seam, y, 1, tall);
+      if (damp) {
+        b(P.sea[2], 2 + Math.floor(hash(c, row, 652) * 9), y + 2, 1, 4); // running wet
+        b(P.sea[3], 2 + Math.floor(hash(c, row, 652) * 9), y + 2, 1, 1);
+      }
+    }
+    // Coping.
+    b(P.stone[3], 0, 0, 16, 3);
+    b(CREAM, 0, 0, 16, 1);
+    b(P.stone[1], (c * 7) & 15, 0, 1, 3);
+    b(P.stone[0], 0, 3, 16, 1);
+    b(d3, 0, 5, 16, 1);
+    // High-water mark, then weed hanging from it.
+    for (let i = 0; i < 16; i++) {
+      const n = 2 + Math.floor(hash(x + i, 653) * 5) + (hash((x + i) >> 2, 654) > 0.72 ? 7 : 0);
+      b(KELP[Math.floor(hash(x + i, 655) * 3)], i, 13, 1, Math.min(n, h - 13));
+    }
+    for (let i = 0; i < 5; i++) {
+      const bx = Math.floor(hash(c, i, 656) * 14);
+      const by = Math.min(h - 3, 20 + Math.floor(hash(c, i, 657) * 9));
+      if (by < 14) continue;
+      b('#e8dcc8', bx, by, 2, 2);
+      b(P.ink, bx + 1, by + 1);
+    }
+    b(P.ink, 0, h - 1, 16, 1);
+    if (at(c, foot) === 'harbor_silt') { b(WET_SILT[0], 0, h, 16, 3); b(P.shadow, 0, h + 3, 16, 3); }
+  }
+
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'harbor_silt') return;
+    const x = c * TILE;
+    const y = r * TILE;
+    const b = brush(ctx, x, y);
+    // Where the last of the bay still laps.
+    if (at(c, r + 1) === 'water') { b(WET_SILT[0], 0, 11, 16, 5); b(P.sea[3], (c * 5) & 3, 14, 11, 1); b(CREAM, (c * 7) & 7, 15, 6, 1); }
+    if (at(c, r - 1) === 'water') { b(WET_SILT[0], 0, 0, 16, 4); b(P.sea[3], (c * 5) & 3, 0, 10, 1); }
+    if (at(c - 1, r) === 'water') { b(WET_SILT[0], 0, 0, 4, 16); b(P.sea[3], 0, (r * 5) & 3, 1, 11); }
+    if (at(c + 1, r) === 'water') { b(WET_SILT[0], 12, 0, 4, 16); b(P.sea[3], 15, (r * 5) & 3, 1, 11); }
+    const n = hash(c, r, 661);
+    const dry = (dc, dr) => at(c + dc, r + dr) === 'harbor_silt';
+    const roomy = dry(1, 0) && dry(-1, 0) && dry(0, 1) && dry(0, -1) && dry(1, 1) && dry(-1, 1);
+    if (n > 0.87 && roomy) {
+      // A pool, holding a piece of the copper sky.
+      const rx = 9 + Math.floor(hash(c, r, 662) * 7);
+      const arm = hash(c, r, 665) > 0.5 ? 1 : -1;
+      const lobes = [[8, 8, rx, 4 + (c % 2)], [8 + arm * (rx - 2), 8 + (r % 2 ? 3 : -3), 7, 3]];
+      for (const [px, py, lx, ly] of lobes) disc(ctx, x + px, y + py, lx + 1, ly + 1, WET_SILT[0]);
+      for (const [px, py, lx, ly] of lobes) disc(ctx, x + px, y + py, lx, ly, (_, dy) => (dy < -1 ? P.sea[1] : (dy + 8) % 3 === 0 ? P.sea[2] : P.sea[1]));
+      b(P.sea[3], 8 - rx + 5, 5, rx - 2, 1);
+      b(P.sea[3], 9, 10, 5, 1);
+      b(CREAM, 8 - rx + 7, 5, 4, 1);
+    } else if (n > 0.7 && roomy) {
+      // Eelgrass and kelp, combed over by the water as it left.
+      const tuft = 3 + Math.floor(hash(c, r, 663) * 4);
+      disc(ctx, x + 8, y + 12, 6, 2, WET_SILT[0]);
+      for (let i = 0; i < tuft; i++) {
+        const tall = 5 + Math.floor(hash(c, r, 670 + i) * 6);
+        for (let j = 0; j < tall; j++) b(KELP[j > tall - 3 ? 2 : i % 2], 4 + i * 2 + Math.round((j * j) / 26) + (j % 4 === 2 ? 1 : 0), 12 - j, j < 2 ? 2 : 1, 1);
+      }
+    } else if (n > 0.64 && roomy) {
+      const star = hash(c, r, 664) > 0.6;
+      if (star) for (const [sx, sy, w, h] of [[7, 5, 1, 3], [4, 8, 7, 1], [5, 9, 5, 1], [5, 10, 2, 2], [8, 10, 2, 2], [4, 12, 1, 1], [10, 12, 1, 1]]) b(sy < 9 ? '#e8965c' : '#b8583c', sx, sy, w, h);
+      else { b(P.ink, 5, 7, 6, 4); b('#e8dcc8', 6, 7, 4, 3); b(P.stone[1], 7, 8, 1, 2); b(P.stone[1], 9, 8, 1, 2); }
+    }
+  });
+}
+
+/** A slab lying as it fell: tipped by `angle`, with a lit top face, a broken end and a vein. */
+function drawSlab(ctx, cx, cy, half, thick, angle, ramp, P, seed) {
+  const [s0, s1, s2, s3] = ramp;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const reach = half + thick + 2;
+  const shade = (x, y) => {
+    const u = (x + 0.5) * cos + (y + 0.5) * sin;
+    const v = (y + 0.5) * cos - (x + 0.5) * sin;
+    const ragged = half - hash(Math.floor(v + 32), seed, 686) * 3;
+    if (Math.abs(u) > (u > 0 ? ragged : half) || Math.abs(v) > thick) return null;
+    if (v < -thick + 1.1) return CREAM;
+    if (v < -thick * 0.1) return Math.abs(v + u * 0.3 + (seed % 5) - 2) < 0.5 ? P.sea[2] : s3;
+    if (v < 0.6) return s2;
+    return u > half - 4 ? s0 : s1;
+  };
+  const b = brush(ctx, cx, cy);
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const color = shade(x, y);
+      if (color) b(color, x, y);
+      else if (shade(x - 1, y) || shade(x + 1, y) || shade(x, y - 1) || shade(x, y + 1)) b(P.ink, x, y);
+    }
+  }
+}
+
+/** Stairs sheared off across their whole width, and lying where they fell. */
+function bakeRubble(ctx, at, P) {
+  for (const { c0, c1, r0 } of regions(at, 'barnacle_rock')) {
+    if (!isRubble(at, c0, r0)) continue;
+    const w = (c1 - c0 + 1) * TILE;
+    const x0 = c0 * TILE;
+    const y0 = r0 * TILE;
+    const b = brush(ctx, x0, y0);
+    // The break: a ragged drop with cold light a long way down it.
+    for (let x = 0; x < w; x++) {
+      const up = Math.round(hash(x >> 2, 682) * 4);
+      const down = Math.round(hash(x >> 2, 683) * 3);
+      b(P.stone[3], x, -up - 1, 1, 1);
+      b(P.ink, x, -up, 1, 16 + up + down);
+      b(P.stone[0], x, -up + 1, 1, 3);
+      for (let y = 9; y < 14; y++) if (dither(x, y) < (y - 8) / 12) b(P.lunar[0], x, y);
+    }
+    // Honey stone, and here and there the marble that faced it.
+    const ramps = [P.stone, P.stucco, P.stone, P.ochre];
+    const layer = (n, y, seed) => {
+      for (let i = 0; i < n; i++) {
+        const half = 5 + Math.floor(hash(i, seed, 1) * 8);
+        const angle = (hash(i, seed, 2) - 0.5) * 1.5;
+        const cx = Math.round(Math.min(w - half - 1, Math.max(half + 1, ((i + 0.5) / n) * w + (hash(i, seed, 3) - 0.5) * 8)));
+        const drop = Math.round((hash(i, seed, 4) - 0.5) * 7);
+        drawSlab(ctx, x0 + cx, y0 + y + drop, half, 3 + Math.floor(hash(i, seed, 5) * 3), angle, ramps[Math.floor(hash(i, seed, 6) * 4)], P, i * 7 + seed);
+      }
+    };
+    layer(7, 2, 691);
+    layer(9, 10, 698);
+    // Chips and dust thrown clear, north and south.
+    for (let i = 0; i < 46; i++) {
+      const x = Math.floor(hash(i, 684) * (w - 4));
+      const y = i % 2 ? 17 + Math.floor(hash(i, 685) * 6) : -8 + Math.floor(hash(i, 685) * 5);
+      b(P.ink, x, y + 1, 3, 2);
+      b(P.stone[2], x, y, 3, 2);
+      b(CREAM, x, y, 1 + (i % 2), 1);
+    }
+  }
+}
+
 // --- Rooms -------------------------------------------------------------------
 // E7: Exact tile names checked BEFORE pattern matching!
 const EXACT_KINDS = {
@@ -2843,7 +3052,14 @@ export function bakeRoom(room, P = PALETTES.surface) {
       }
     } else if (k === 'plaza_mosaic') {
       cell(ctx, atlas, 'mosaic_tile', x, y);
-    } else if (k === 'barnacle_rock' || k === 'pier_piling' || k === 'ladder_well' || k === 'door_recess_dark' || k === 'baffle_track') {
+    } else if (k === 'barnacle_rock' || k === 'pier_piling') {
+      // Both stand in the silt. Rubble on dry stairs is laid later, over the stairs.
+      if (isRubble(at, c, r)) cell(ctx, atlas, 'treads', x, y);
+      else {
+        macroTile(ctx, atlas, 'harbor_silt', c, r, x, y);
+        cell(ctx, atlas, k === 'barnacle_rock' && hash(c, r, 641) > 0.5 ? 'barnacle_rock_b' : k, x, y);
+      }
+    } else if (k === 'ladder_well' || k === 'door_recess_dark' || k === 'baffle_track') {
       cell(ctx, atlas, k, x, y);
     } else if (k === 'iron_grating') {
       live[r * at.cols + c] = 5;
@@ -2981,6 +3197,9 @@ export function bakeRoom(room, P = PALETTES.surface) {
     bakeHouses(ctx, at, P, life);
     bakeGlasshouse(ctx, at, P);
     bakeDoorRecesses(ctx, at, P);
+    bakeStreetGrates(ctx, at, P);
+    bakeSeaBed(ctx, at, P);
+    bakeRubble(ctx, at, P);
   }
 
   decorateWalls(ctx, atlas, at, P);

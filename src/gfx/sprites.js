@@ -649,6 +649,7 @@ const MICRO = {
   '1': ['.#.', '##.', '.#.', '.#.', '###'], '3': ['###', '..#', '.##', '..#', '###'],
   '6': ['###', '#..', '###', '#.#', '###'], '7': ['###', '..#', '.#.', '.#.', '.#.'],
   '8': ['###', '#.#', '###', '#.#', '###'], '.': ['...', '...', '...', '...', '.#.'],
+  D: ['##.', '#.#', '#.#', '#.#', '##.'], R: ['##.', '#.#', '##.', '#.#', '#.#'],
   '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
 };
 
@@ -1254,9 +1255,37 @@ function paintP5Grate(ctx, P, mode, frame) {
   b(P.stone[2], 1, 1, 34, 32);
   b(P.ink, 3, 3, 30, 28);
   if (mode === 'sealed') {
-    b(P.iron[1], 4, 4, 28, 26);
-    for (let y = 8; y < 28; y += 5) b(P.iron[0], 4, y, 28, 1);
-    b(P.vermilion[1], 15, 14, 6, 4);
+    // A cover plate, sucked down onto its gasket and dogged at eight points.
+    b(P.vermilion[0], 3, 3, 30, 28);
+    b(P.ink, 4, 4, 28, 26);
+    b(P.iron[1], 5, 5, 26, 24);
+    b(P.iron[2], 5, 5, 26, 2);
+    b(P.iron[2], 5, 5, 2, 24);
+    b(P.iron[0], 29, 7, 2, 22);
+    b(P.iron[0], 7, 27, 24, 2);
+    for (const [x, y] of [[7, 7], [17, 6], [27, 7], [6, 16], [28, 16], [7, 25], [17, 26], [27, 25]]) {
+      b(P.ink, x - 1, y - 1, 4, 4);
+      b(P.iron[3], x, y, 2, 2);
+      b(GLINT, x, y);
+    }
+    // The locking wheel, spokes and all.
+    disc(ctx, 18, 17, 9, 8, P.ink);
+    disc(ctx, 18, 17, 8, 7, P.brass[2]);
+    disc(ctx, 18, 16, 7, 6, P.brass[3]);
+    disc(ctx, 18, 17, 6, 5, P.ink);
+    disc(ctx, 18, 17, 5, 4, P.iron[0]);
+    b(P.brass[2], 12, 16, 12, 2);
+    b(P.brass[2], 17, 11, 2, 12);
+    disc(ctx, 18, 17, 3, 3, P.ink);
+    disc(ctx, 18, 17, 2, 2, P.vermilion[1]);
+    b(P.vermilion[3], 17, 16);
+    // Frost creeping in from the seam.
+    for (let i = 0; i < 34; i++) {
+      const edge = i % 4;
+      const t = Math.floor(hash(i, 631) * 26);
+      const d = Math.floor(hash(i, 632) * 4);
+      b(i % 3 ? P.lunar[3] : P.lunar[2], edge === 0 ? 5 + t : edge === 1 ? 5 + d : edge === 2 ? 5 + t : 30 - d, edge === 0 ? 5 + d : edge === 2 ? 28 - d : 5 + Math.min(23, t));
+    }
     return;
   }
   // Deep glowing subterranean preview beneath the glass!
@@ -1295,46 +1324,6 @@ function paintLemonTree(ctx, P) {
     b('#f5c76b', lx, ly, 3, 2);
     b('#fff6a8', lx, ly, 2, 1);
   }
-}
-
-/** Harbor Iron Tide-Pier Capstan (harbor-blue painted cast-bronze winch!). */
-function paintCapstan(ctx, P) {
-  const b = brush(ctx);
-  // Heavy bolted octagonal baseplate
-  disc(ctx, 14, 26, 12, 5, P.ink);
-  disc(ctx, 14, 25, 11, 4, P.iron[1]);
-  disc(ctx, 14, 24, 9, 3, P.iron[2]);
-  // Waist drum painted peeling harbor-blue over cast bronze
-  b(P.ink, 7, 8, 14, 17);
-  b(P.sea[1], 8, 9, 12, 15);
-  b(P.sea[2], 8, 9, 6, 15);
-  // Flaking paint showing machined cast bronze underneath!
-  b(P.brass[2], 13, 13, 4, 6);
-  b(P.brass[3], 14, 14, 2, 3);
-  // Capstan crown & protruding vernier clutch lever
-  disc(ctx, 14, 8, 9, 4, P.ink);
-  disc(ctx, 14, 7, 8, 3, P.brass[2]);
-  disc(ctx, 14, 6, 6, 2, P.brass[3]);
-  b(P.ink, 18, 6, 10, 4);
-  b(P.brass[3], 19, 7, 8, 2);
-}
-
-/** Mounted Harbor Pier Bell (hollow, missing its clapper!). */
-function paintPierBell(ctx, P) {
-  const b = brush(ctx);
-  // Timber gallows post
-  b(P.ink, 3, 2, 5, 31);
-  b(P.wood[2], 4, 3, 3, 29);
-  b(P.ink, 3, 2, 18, 5);
-  b(P.wood[3], 4, 3, 16, 2);
-  // Hanging bronze harbor bell
-  b(P.ink, 11, 7, 10, 13);
-  b(P.brass[1], 12, 8, 8, 11);
-  b(P.brass[2], 12, 8, 5, 10);
-  b(P.brass[3], 13, 9, 2, 7);
-  b(P.ink, 10, 18, 12, 3);
-  b(P.brass[3], 11, 19, 10, 1);
-  b('#0d0b10', 13, 20, 6, 2); // empty mouth — no clapper!
 }
 
 /** Bobbing wooden harbor skiff on the sparkling bay. */
@@ -2887,6 +2876,580 @@ function paintU05Ladder(ctx, P, dry, frame) {
   }
 }
 
+// --- Act 2: the changed city ---------------------------------------------------
+
+/** Fill a w x h cell from `colorAt(x, y)` and ink whatever the shape touches. */
+function outlined(ctx, w, h, ink, colorAt) {
+  const b = brush(ctx);
+  const cells = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => colorAt(x, y)));
+  const full = (x, y) => Boolean(cells[y]?.[x]);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (cells[y][x]) b(cells[y][x], x, y);
+      else if (full(x - 1, y) || full(x + 1, y) || full(x, y - 1) || full(x, y + 1)) b(ink, x, y);
+    }
+  }
+}
+
+/** An inked bar from one point to another, lit along its upper left. */
+function strut(ctx, x0, y0, x1, y1, thick, ramp, ink) {
+  const b = brush(ctx);
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  const dots = Array.from({ length: n + 1 }, (_, i) => [Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n)]);
+  for (const [x, y] of dots) b(ink, x - 1, y - 1, thick + 2, thick + 2);
+  for (const [x, y] of dots) b(ramp[1], x, y, thick, thick);
+  for (const [x, y] of dots) b(ramp[3], x, y);
+}
+
+const KELP = ['#1f4a3c', '#2f6b4a', '#58a070'];
+const VERDIGRIS = ['#23453f', '#3b7466', '#6aa88c', '#a8d6b0'];
+
+/** Two municipal sawhorses, roped together, and a sign somebody painted in a hurry. */
+function paintBarricade(ctx, P) {
+  const b = brush(ctx);
+  const red = P.vermilion[1];
+  const redDark = P.vermilion[0];
+  const white = '#fdf4dc';
+  for (const x0 of [2, 46]) {
+    // Splayed legs, then two striped boards across them.
+    for (const [a, c] of [[x0 + 4, x0], [x0 + 5, x0 + 8], [x0 + 18, x0 + 15], [x0 + 19, x0 + 23]]) strut(ctx, a, 11, c, 36, 2, P.wood, P.ink);
+    for (const y of [12, 23]) {
+      b(P.ink, x0 - 2, y - 1, 28, 8);
+      for (let y1 = 0; y1 < 6; y1++) {
+        for (let x = 0; x < 26; x++) {
+          const stripe = Math.floor((x + y1) / 5) % 2;
+          b(y1 === 5 ? (stripe ? redDark : '#c9a98c') : stripe ? red : white, x0 - 1 + x, y + y1);
+        }
+      }
+      b('#fffdf2', x0 - 1, y, 26, 1);
+      for (const x of [x0 + 4, x0 + 19]) { b(P.ink, x, y + 2, 2, 2); b(P.iron[3], x, y + 2, 1, 1); }
+    }
+  }
+  // Rope in yellow and red, tied from rail to rail and sagging between.
+  const rope = (x0, x1, y, sag) => {
+    for (let x = x0; x <= x1; x++) {
+      const t = (x - x0) / (x1 - x0);
+      const ry = y + Math.round(4 * sag * t * (1 - t));
+      b(P.ink, x, ry - 1, 1, 4);
+      b(Math.floor(x / 3) % 2 ? '#f5c76b' : red, x, ry, 1, 2);
+    }
+  };
+  rope(0, 36, 19, 9);
+  rope(36, 71, 19, 9);
+  // The sign hangs a pixel out of true, which is how you know it is official.
+  strut(ctx, 35, 26, 35, 37, 2, P.wood, P.ink);
+  for (let x = 0; x < 33; x++) {
+    const y = 9 + Math.floor(x / 17);
+    b(P.ink, 20 + x, y - 1, 1, 21);
+    if (x === 0 || x === 32) continue;
+    b(P.wood[2], 20 + x, y, 1, 19);
+    if (x > 1 && x < 31) b(x < 28 ? white : '#dfc394', 20 + x, y + 1, 1, 17);
+  }
+  micro(ctx, 'BRIDGE', 25, 12, '#43302f');
+  micro(ctx, 'CLOSED', 25, 19, red);
+  b(red, 25, 26, 17, 1);
+  b(red, 45, 25, 1, 3); // a drip that got away
+  // A watchman's lamp on the left-hand horse.
+  b(P.ink, 5, 2, 7, 10);
+  b(P.brass[2], 6, 3, 5, 1);
+  b('#f5c76b', 7, 5, 3, 5);
+  b('#fff6d0', 8, 6, 1, 3);
+  b(P.brass[1], 6, 10, 5, 1);
+}
+
+/**
+ * The middle of the sun-dial, three feet up on brass rams. The disc matches the lens baked into
+ * the mosaic, slid 20 px north, so every column below it is the side of a true cylinder.
+ */
+function paintPlinth(ctx, P, frame) {
+  const b = brush(ctx);
+  const cx = 32;
+  const top = 36;
+  const R = 24;
+  const lift = 20;
+  const pulse = [0, 1, 2, 1][frame];
+  // The torn socket it came out of, and the shade it throws east.
+  disc(ctx, cx + 5, top + lift + 3, R + 3, R + 2, P.shadow);
+  disc(ctx, cx, top + lift + 1, R + 3, R + 3, P.ink);
+  for (let i = 0; i < 26; i++) {
+    const a = 0.12 + (i / 25) * (Math.PI - 0.24);
+    const x = Math.round(cx + Math.cos(a) * (R + 2.5));
+    const y = Math.round(top + lift + 1 + Math.sin(a) * (R + 2.5));
+    const chip = hash(i, 611);
+    b(P.ink, x - 1, y - 1, 5, 4);
+    b(chip > 0.6 ? P.sea[1] : chip > 0.35 ? P.brass[2] : P.stone[2], x, y, 3, 2);
+    b(chip > 0.35 ? P.stone[3] : '#fffbe8', x, y, 2, 1);
+  }
+  // Side wall, one column at a time: brass lip, marble slab, then the rams in the gap.
+  const RAMS = [-17, -4, 10];
+  for (let dx = -R; dx < R; dx++) {
+    const y0 = top + Math.round(Math.sqrt(R * R - (dx + 0.5) ** 2));
+    const x = cx + dx;
+    const t = (dx + 0.5) / R;
+    const shade = t < -0.5 ? 3 : t < 0.15 ? 2 : t < 0.65 ? 1 : 0;
+    const ram = RAMS.find((at) => dx >= at && dx < at + 8);
+    b(P.ink, x, y0, 1, lift + 2);
+    b(P.brass[Math.max(1, shade)], x, y0, 1, 2);
+    b(P.stone[shade], x, y0 + 3, 1, 5);
+    b(P.stone[Math.min(3, shade + 1)], x, y0 + 3, 1, 1);
+    if ((dx + 48) % 9 === 0) b(P.stone[0], x, y0 + 3, 1, 5);
+    if (ram === undefined) {
+      const glow = pulse > 1 ? P.lunar[2] : P.lunar[1];
+      b(P.lunar[0], x, y0 + 10, 1, 9);
+      b(dither(x, frame) > 0.45 ? glow : P.lunar[0], x, y0 + 13, 1, 5);
+      continue;
+    }
+    const k = dx - ram; // 0..7 across the ram
+    const metal = [P.ink, P.brass[1], P.brass[3], P.brass[3], P.brass[2], P.brass[2], P.brass[1], P.ink][k];
+    if (k > 1 && k < 6) b(['#dfe6e2', '#f7fbf4', '#a9b4b8', '#6d7880'][k - 2], x, y0 + 9, 1, 5);
+    b(metal, x, y0 + 13, 1, 7);
+    if (k > 0 && k < 7) {
+      b(P.brass[3], x, y0 + 13, 1, 1);
+      b(P.brass[0], x, y0 + 15, 1, 1);
+      if (k === 2 || k === 5) b('#fff0c0', x, y0 + 17, 1, 1);
+    }
+  }
+  // The dial itself.
+  disc(ctx, cx, top, R + 1, R + 1, P.ink);
+  disc(ctx, cx, top, R, R, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    const a = Math.atan2(y + 0.5, x + 0.5);
+    if (r > 22) return x + y < 4 ? '#fff0c0' : P.brass[3];
+    if (r > 21) return P.ink;
+    if (r > 16) {
+      const hour = (((a + Math.PI) / (Math.PI * 2)) * 24) % 1;
+      if (hour < 0.16) return '#fffbe8';
+      return Math.floor(((a + Math.PI) / Math.PI) * 12) % 2 ? P.sea[0] : P.brass[2];
+    }
+    if (r > 15) return P.ink;
+    const petal = Math.abs(((((a / Math.PI) * 4) + 8) % 1) - 0.5) * 2;
+    if (petal > r / 20) return x + y < 0 ? P.brass[3] : P.brass[1];
+    // Light spilling out of the prism.
+    return 1.15 - r / 16 + pulse * 0.08 > dither(x + 32, y + 32) ? P.lunar[2] : P.lunar[0];
+  });
+  // Cracks in the glaze, running out from the mount.
+  for (const [x, y, sx, n] of [[8, -9, 1, 9], [-9, 8, -1, 8], [7, 9, 1, 7]]) {
+    for (let i = 0; i < n; i++) b(P.ink, cx + x + i * sx, top + y + Math.round((i * (y > 0 ? 0.7 : -0.6)) + (i % 3 === 1 ? 1 : 0)));
+  }
+  // The brass mount, and the quartz standing in it.
+  disc(ctx, cx, top + 5, 11, 5, P.ink);
+  disc(ctx, cx, top + 4, 10, 4, P.brass[2]);
+  disc(ctx, cx, top + 3, 9, 3, P.brass[0]);
+  const lit = [P.lunar[2], P.lunar[3], '#ffffff', P.lunar[3]][frame];
+  for (let y = 0; y < 32; y++) {
+    const half = y < 10 ? 1 + Math.floor(y * 0.7) : y < 26 ? 8 : 8 - Math.floor((y - 25) / 2);
+    const chipped = y < 9 ? 2 : 0; // the east shoulder has broken away
+    b(P.ink, cx - half - 1, top - 26 + y, half * 2 + 2 - chipped);
+    b(P.lunar[3], cx - half, top - 26 + y, Math.ceil(half * 0.7));
+    b(P.lunar[2], cx - half + Math.ceil(half * 0.7), top - 26 + y, Math.ceil(half * 0.7));
+    b(P.lunar[1], cx - half + Math.ceil(half * 0.7) * 2, top - 26 + y, Math.max(0, half * 2 - Math.ceil(half * 0.7) * 2 - chipped));
+  }
+  b('#ffffff', cx - 6, top - 14, 1, 12);
+  b('#ffffff', cx - 3, top - 21, 1, 4);
+  // One long crack, dark at the edges and lit from inside.
+  [[3, -24], [2, -23], [2, -22], [1, -21], [2, -20], [3, -19], [2, -18], [1, -17], [0, -16], [-1, -15], [0, -14], [1, -13], [2, -12], [1, -11],
+    [0, -10], [-1, -9], [-2, -8], [-1, -7], [0, -6], [1, -5], [0, -4], [-1, -3], [-2, -2], [-1, -1], [0, 0]].forEach(([x, y]) => {
+    b(P.ink, cx + x, top + y, 2, 1);
+    b(lit, cx + x + 2, top + y);
+  });
+  for (const [x, y, s] of [[3, -12, 1], [4, -13, 1], [5, -13, 1], [6, -14, 1], [-3, -8, 1], [-4, -7, 1], [-5, -7, 1], [-6, -6, 1]]) b(P.ink, cx + x, top + y, s, 1);
+  // Claws hold what is left.
+  for (const x of [-9, -2, 6]) {
+    b(P.ink, cx + x - 1, top - 1, 5, 8);
+    b(P.brass[3], cx + x, top, 2, 6);
+    b(P.brass[1], cx + x + 2, top, 1, 6);
+  }
+
+  // P4: a riveted hood on the west face, with its hatch folded back against the paving.
+  b(P.ink, 5, 45, 20, 23);
+  disc(ctx, 15, 46, 10, 7, P.ink);
+  disc(ctx, 15, 46, 9, 6, P.brass[2]);
+  b(P.brass[2], 6, 46, 18, 21);
+  b(P.brass[3], 6, 45, 2, 22);
+  b(P.brass[1], 21, 46, 3, 21);
+  b(P.brass[3], 9, 41, 9, 1);
+  disc(ctx, 15, 51, 7, 6, P.ink);
+  b(P.ink, 8, 51, 14, 16);
+  disc(ctx, 15, 52, 6, 5, '#0b1220');
+  b('#0b1220', 9, 52, 12, 15);
+  // Rungs going down into the vault's own light.
+  for (let y = 0; y < 6; y++) for (let x = 9; x < 21; x++) if (dither(x, y + frame) < (y + 1 + pulse) / 8) b(y > 3 ? P.lunar[2] : P.lunar[1], x, 61 + y);
+  for (const y of [55, 59, 63]) { b(P.brass[1], 11, y + 1, 8, 1); b(P.brass[3], 11, y, 8, 1); }
+  for (const [x, y] of [[7, 47], [7, 53], [7, 59], [7, 65], [22, 47], [22, 53], [22, 59], [22, 65], [11, 42], [18, 42]]) { b(P.brass[0], x, y + 1); b('#fff0c0', x, y); }
+  b(P.ink, 0, 47, 6, 22);
+  b(P.brass[1], 1, 48, 4, 19);
+  b(P.brass[3], 1, 48, 1, 19);
+  b(P.brass[0], 4, 50, 1, 15);
+  b(P.lunar[2], 2, 56, 2, 3); // its porthole
+  for (const y of [49, 65]) b(P.ink, 5, y, 3, 2);
+}
+
+/** The belfry's middle arch, cranked wide: folded iron, and the collimator for beam B. */
+function paintTowerShutter(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 36, 33);
+  b(P.stone[3], 1, 1, 34, 3);
+  b(P.stone[1], 1, 3, 34, 1);
+  b('#0d1020', 2, 5, 32, 26);
+  for (let y = 0; y < 26; y++) for (let x = 8; x < 28; x++) if (dither(x, y) < (y - 8) / 34) b('#2a2348', x, 5 + y);
+  // Slats rolled up under the lintel.
+  for (let y = 0; y < 3; y++) { b(P.iron[1 + (y % 2)], 3, 5 + y * 2, 30, 1); b(P.iron[0], 3, 6 + y * 2, 30, 1); }
+  b(P.iron[3], 3, 5, 30, 1);
+  // Two heavy leaves folded back.
+  for (const x of [2, 28]) {
+    b(P.ink, x, 5, 6, 26);
+    b(P.iron[1], x + 1, 6, 4, 24);
+    b(P.iron[3], x + 1, 6, 1, 24);
+    for (const y of [9, 17, 25]) { b(P.iron[0], x + 1, y + 1, 4, 2); b(P.iron[2], x + 1, y, 4, 1); b(P.vermilion[2], x + 3, y); }
+  }
+  // Yoke and mirror.
+  b(P.ink, 15, 26, 6, 6);
+  b(P.brass[2], 16, 27, 4, 4);
+  b(P.ink, 11, 29, 14, 3);
+  b(P.brass[3], 12, 30, 12, 1);
+  disc(ctx, 18, 19, 10, 10, P.ink);
+  tiltRing(ctx, 17, 18, 8, 8, 0, P.brass, P.ink);
+  disc(ctx, 18, 19, 7, 7, P.ink);
+  facetedMirror(ctx, 18, 19, 7, 6, -0.7, GLASS_MOON, P.ink);
+  for (const x of [8, 26]) { b(P.ink, x - 1, 17, 4, 5); b(P.brass[3], x, 18, 2, 3); }
+  // Dusk slides across the glass, and catches once a round.
+  for (let i = -4; i < 5; i++) b('#e4ffff', 15 + frame * 2 - Math.round(i / 2), 19 + i, 1, 1);
+  if (frame === 2) {
+    b(P.lunar[3], 14, 14, 9, 1);
+    b(P.lunar[3], 18, 10, 1, 9);
+    b('#ffffff', 16, 14, 5, 1);
+    b('#ffffff', 18, 12, 1, 5);
+  } else b('#ffffff', 15, 14, 2, 2);
+}
+
+/** P6, the tidal intake of 1866: a riveted bronze ring with its gate a hand open. */
+function paintSluiceArch(ctx, P, frame) {
+  const b = brush(ctx);
+  const cx = 24;
+  const cy = 24;
+  const bronze = ['#4a2c1c', '#8a5528', '#c98a3e', '#f2c873'];
+  // Tunnel, gate and the light behind it.
+  b('#070a12', 11, 12, 26, 28);
+  disc(ctx, cx, cy, 14, 14, '#070a12');
+  for (let y = 26; y < 40; y++) for (let x = 11; x < 37; x++) if (dither(x, y + frame) < (y - 27) / 15) b(y > 35 ? P.lunar[2] : P.lunar[0], x, y);
+  for (let x = 12; x < 36; x += 4) {
+    const crown = Math.round(cy - Math.sqrt(Math.max(0, 196 - (x + 1.5 - cx) ** 2)));
+    b(P.ink, x - 1, crown, 4, 34 - crown);
+    b(bronze[1], x, crown, 2, 33 - crown);
+    b(bronze[2], x, crown, 1, 33 - crown);
+    b(bronze[3], x, 32, 1, 2); // the teeth
+  }
+  for (const y of [19, 27]) { b(P.ink, 11, y - 1, 26, 4); b(bronze[1], 11, y, 26, 2); b(bronze[3], 11, y, 26, 1); }
+  // The ring: wedges, each with its rivet.
+  disc(ctx, cx, cy, 22, 22, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    if (y >= 0 || r < 13.5) return null;
+    if (r > 20.8 || r < 14.4) return P.ink;
+    const a = (Math.atan2(y + 0.5, x + 0.5) + Math.PI) / Math.PI;
+    const u = (a * 9) % 1;
+    if (u < 0.07) return P.ink;
+    if (r > 19.4) return bronze[3];
+    if (r < 15.6) return bronze[0];
+    if (Math.abs(u - 0.5) < 0.12 && Math.abs(r - 17.4) < 1.1) return y + x < -2 ? '#fff0c0' : bronze[3];
+    return x < -3 ? bronze[2] : x < 9 ? bronze[1] : bronze[0];
+  });
+  for (const x of [2, 37]) {
+    b(P.ink, x, cy, 9, 17);
+    b(bronze[x < 9 ? 2 : 1], x + 1, cy, 7, 15);
+    b(bronze[3], x + 1, cy, 1, 15);
+    b(bronze[0], x + 6, cy, 2, 15);
+    for (const y of [cy + 1, cy + 8]) { b(P.ink, x + 1, y + 5, 7, 1); b(bronze[0], x + 3, y + 2, 3, 2); b('#fff0c0', x + 3, y + 1, 2, 2); }
+  }
+  // Verdigris where the sea used to stand, barnacles, and weed off the crown.
+  for (const [x, y, n] of [[5, 20, 7], [9, 12, 5], [39, 25, 9], [42, 19, 6], [3, 31, 5], [33, 7, 4]]) {
+    b(VERDIGRIS[1], x, y, 2, n);
+    b(VERDIGRIS[2], x, y, 1, n - 2);
+  }
+  for (const [x, y] of [[3, 37], [6, 36], [39, 37], [43, 35], [42, 38], [4, 33]]) { b('#e8dcc8', x, y, 2, 2); b(P.ink, x + 1, y + 1); }
+  for (const [x, y, n] of [[12, 9, 9], [34, 10, 11], [38, 14, 7]]) for (let i = 0; i < n; i++) b(KELP[i % 3 ? 1 : 2], x + ((i >> 1) % 2), y + i, 2, 1);
+  // Keystone plate.
+  b(P.ink, 16, 0, 16, 11);
+  b(bronze[2], 17, 1, 14, 9);
+  b(bronze[3], 17, 1, 14, 1);
+  micro(ctx, 'P6', 20, 3, '#2a1710');
+  for (const x of [18, 29]) b(bronze[0], x, 8);
+  // Drips, and the trickle out over the sill.
+  b(P.lunar[1], 11, 40, 26, 2);
+  b(P.lunar[3], 13 + frame * 5, 40, 5, 1);
+  for (const [x, at] of [[15, 0], [23, 2], [31, 1]]) b(P.lunar[3], x, 33 + ((frame + at) % 4) * 2, 1, 2);
+}
+
+/**
+ * A fishing skiff the tide has left behind, stern down and heeled right over. The boat is drawn
+ * upright in its own frame (u along the keel, v down) and then laid over by `heel`.
+ */
+function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null, seed = 1 }) {
+  const w = 68;
+  const h = 66;
+  const b = brush(ctx);
+  const cos = Math.cos(heel);
+  const sin = Math.sin(heel);
+  const [cx, cy] = [34, 41];
+  const at = (x) => (flip ? w - 1 - x : x);
+  // A wet hollow scoured in the silt round it.
+  disc(ctx, at(32), 54, 31, 9, P.silt[1]);
+  disc(ctx, at(30), 55, 25, 6, '#2e2f26');
+  disc(ctx, at(29), 56, 20, 4, P.sea[1]);
+  for (const [x, y, n] of [[14, 55, 9], [30, 58, 12], [22, 53, 6], [44, 56, 5]]) b(P.sea[3], flip ? w - x - n : x, y, n, 1);
+  const colorAt = (px, py) => {
+    const dx = at(px) - cx;
+    const dy = py - cy;
+    const u = dx * cos - dy * sin;
+    const v = dx * sin + dy * cos;
+    // Mast, with the sail furled along it.
+    if (v < -2 && v > -31 && Math.abs(u - 3) < 1.2) return u < 3 ? P.wood[3] : P.wood[1];
+    if (sail && v < -8 && v > -27 && u > 3 && u < 7 + Math.sin(v * 0.9)) return Math.floor(v) % 6 === 0 ? P.wood[0] : u < 5 ? sail[1] : sail[0];
+    const t = u / 24;
+    if (Math.abs(t) > 1) return null;
+    const body = t > 0 ? 1 - t ** 2.4 : 1 - Math.abs(t) ** 7 * 0.55;
+    const sheer = -3 * t * t;
+    const rim = 6 * body;
+    const inner = (v - sheer) / rim;
+    if (inner < -1) return null;
+    if (inner < 1) {
+      // Looking down into her: gunwale, ribs, thwarts and bilge water.
+      if (Math.abs(inner) > 0.74) return inner < 0 ? hull[3] : trim[1];
+      if (Math.abs(u + 9) < 2 || Math.abs(u - 9) < 2) return inner < 0 ? P.wood[3] : P.wood[2];
+      if (inner > 0.3 && u < 2) return P.sea[0];
+      return Math.round(u + 48) % 6 === 0 ? P.wood[2] : P.wood[0];
+    }
+    const deep = v - sheer - rim;
+    const draft = 9 * body + 1;
+    if (deep > draft) return deep < draft + 2 && t < 0.8 ? P.wood[0] : null; // keel
+    if (deep < 2) return trim[0];
+    if (deep > draft - 3) return Math.round(u * 1.7 + v) % 5 === 0 ? '#e8dcc8' : KELP[0]; // weed and barnacles below the waterline
+    return Math.floor(deep) % 3 === 2 ? hull[0] : deep < 5 ? hull[2] : hull[1];
+  };
+  outlined(ctx, w, h, P.ink, colorAt);
+  // Silt banked over the quarter she is lying on.
+  for (let x = 0; x < 30; x++) {
+    const y = 57 - Math.round(6 * Math.sin((x / 30) * Math.PI) + hash(x >> 1, seed, 621) * 1.6);
+    b(x % 7 < 2 ? '#3d3b2a' : '#4b4834', at(6 + x), y, 1, 61 - y);
+    b(x % 5 < 2 ? '#c9b98a' : P.silt[3], at(6 + x), y, 1, 1);
+  }
+  // Oars folded beside her, and kelp over the side.
+  strut(ctx, at(24), 61, at(54), 57, 1, P.wood, P.ink);
+  b(P.ink, at(56) - 3, 54, 7, 4);
+  b(P.wood[3], at(56) - 2, 55, 5, 2);
+  for (const [x, y, n] of [[24, 40, 11], [27, 41, 7], [41, 32, 12]]) {
+    for (let i = 0; i < n; i++) b(KELP[(i >> 1) % 2 ? 1 : 2], at(x + ((i >> 1) % 2)), y + i, 2, 1);
+  }
+}
+
+/** Three years under the bay have turned it green. The clasps still shut. */
+function paintTackleBox(ctx, P) {
+  const b = brush(ctx);
+  const [v0, v1, v2, v3] = VERDIGRIS;
+  disc(ctx, 12, 16, 12, 4, P.silt[1]);
+  disc(ctx, 12, 16, 10, 3, '#2e2f26');
+  b(P.sea[3], 3, 17, 4, 1);
+  b(P.ink, 8, 0, 9, 4);
+  b(P.brass[3], 9, 1, 7, 1);
+  b('#2e2f26', 10, 2, 5, 2);
+  b(P.ink, 2, 3, 21, 14);
+  b(v2, 3, 4, 19, 4);
+  b(v3, 3, 4, 19, 1);
+  b(P.ink, 3, 8, 19, 1);
+  b(v1, 3, 9, 19, 7);
+  b(v0, 3, 14, 19, 2);
+  for (const x of [3, 20]) { b(P.brass[2], x, 4, 2, 12); b(P.brass[3], x, 4, 1, 12); }
+  for (const x of [7, 15]) { b(P.ink, x - 1, 6, 5, 6); b(P.brass[3], x, 7, 3, 4); b('#fff6d0', x, 7, 2, 1); b(P.brass[0], x + 1, 9); }
+  for (const [x, y] of [[5, 11], [12, 12], [18, 11]]) b('#e8dcc8', x, y, 1, 1);
+  // His old float, still tied on.
+  b(P.iron[3], 22, 13, 2, 1);
+  disc(ctx, 25, 15, 3, 3, P.ink);
+  b('#fdf4dc', 23, 15, 4, 2);
+  b(P.vermilion[1], 23, 13, 4, 2);
+  b(KELP[1], 2, 13, 2, 4);
+  b(KELP[2], 1, 15, 2, 2);
+}
+
+/** The Records Annex's blueprint cabinet, in the doorway where the gate was. */
+function paintArchiveCabinet(ctx, P, open) {
+  const b = brush(ctx);
+  b(P.ink, 1, 1, 38, 38);
+  b(P.stone[2], 2, 2, 36, 36);
+  b(P.stone[3], 2, 2, 36, 3);
+  b(P.ink, 4, 5, 32, 34);
+  const [s0, s1, s2, s3] = ['#2b3540', '#4c5b68', '#768794', '#b4c2c8'];
+  b(s2, 5, 6, 30, 32);
+  b(s3, 5, 6, 30, 1);
+  b(s3, 5, 6, 1, 32);
+  b(s1, 33, 7, 2, 31);
+  // Maker's plate.
+  b(P.ink, 11, 7, 18, 7);
+  b(P.brass[3], 12, 8, 16, 5);
+  micro(ctx, '1866', 13, 8, '#43302f');
+  if (open) {
+    b(P.ink, 6, 15, 28, 22);
+    b('#12101c', 7, 16, 26, 20);
+    for (const y of [22, 29, 35]) b(s1, 7, y, 26, 1);
+    // Rolled drawings, and the gap where three things were.
+    for (const [x, y] of [[9, 18], [13, 18], [11, 25], [15, 25], [24, 25], [9, 31], [20, 31], [24, 31]]) {
+      b(P.ink, x - 1, y - 1, 5, 5);
+      b('#3a6ea8', x, y, 3, 4);
+      b('#cfe4f4', x, y, 1, 4);
+    }
+    for (const x of [1, 33]) { b(P.ink, x, 14, 6, 25); b(s2, x + 1, 15, 4, 23); b(s3, x + 1, 15, 1, 23); b(P.brass[3], x + 2, 25, 2, 3); }
+    return;
+  }
+  // Three combination dials: a knurled ring, a white face and a pointer each.
+  [[10, 0], [20, 2], [30, 1]].forEach(([x, turn]) => {
+    disc(ctx, x, 21, 5, 5, P.ink);
+    disc(ctx, x, 21, 4, 4, (dx, dy) => (Math.hypot(dx + 0.5, dy + 0.5) > 3 ? ((dx + dy) & 1 ? P.brass[1] : P.brass[3]) : '#fdf4dc'));
+    const [px, py] = [[0, -2], [1, -1], [-2, 0]][turn];
+    b(P.vermilion[1], x + Math.min(0, px), 21 + Math.min(0, py), Math.max(1, Math.abs(px)), Math.max(1, Math.abs(py)));
+    b(P.ink, x - 1, 20, 2, 2);
+    b(P.vermilion[1], x, 15, 1, 1); // index mark
+  });
+  // Drawers below, with a bar handle, and rivets all round.
+  b(P.ink, 7, 28, 26, 1);
+  b(s1, 7, 29, 26, 8);
+  b(s2, 7, 29, 26, 2);
+  b(P.ink, 13, 31, 14, 4);
+  b(P.brass[3], 14, 32, 12, 1);
+  b(P.brass[1], 14, 33, 12, 1);
+  for (const [x, y] of [[7, 8], [32, 8], [7, 13], [32, 13], [7, 26], [15, 26], [24, 26], [32, 26], [8, 35], [31, 35]]) { b(s0, x, y + 1); b('#f2f7f4', x, y); }
+}
+
+const AWNING_ROLL = [0.72, 0.46, 0.2, 0];
+
+/** The plaza canopy on its way back to the roller. Its last frame is the bare bar, neatly rolled. */
+function paintAwningRoll(ctx, P, frame) {
+  const b = brush(ctx);
+  const reach = Math.round(36 * AWNING_ROLL[frame]);
+  const roll = 7 + frame;
+  const stripe = (x) => (((x >> 3) & 1) === 0 ? [P.roof[1], P.roof[2], P.roof[3]] : ['#dfc394', '#fbf0d2', '#fffdf2']);
+  for (const x of [0, 140]) { b(P.ink, x, 0, 4, 46); b(P.iron[2], x + 1, 1, 2, 44); b(P.iron[3], x + 1, 1, 1, 44); }
+  b(P.ink, 2, 1, 140, roll + 2 + reach + 5);
+  for (let x = 3; x < 141; x++) {
+    const [dark, mid, light] = stripe(x);
+    if (reach) {
+      b(mid, x, roll + 2, 1, reach);
+      b(dark, x, roll + 1 + reach, 1, 1);
+    }
+    b((x & 7) > 0 && (x & 7) < 7 ? mid : P.ink, x, roll + 3 + reach, 1, 3);
+    b(dark, x, 2, 1, roll);
+    b(mid, x, 2, 1, roll - 2);
+    b(light, x, 3, 1, 2);
+  }
+  // Tapes tie it, and brass caps the bar.
+  if (!reach) for (const x of [34, 70, 106]) { b(P.ink, x, 1, 5, roll + 4); b(P.brass[2], x + 1, 2, 3, roll + 1); b(P.brass[3], x + 1, 2, 1, roll + 1); }
+  for (const x of [0, 139]) {
+    b(P.ink, x, 0, 5, roll + 4);
+    b(P.brass[2], x + 1, 1, 3, roll + 2);
+    b(P.brass[3], x + 1, 1, 1, roll + 2);
+  }
+}
+
+const CRANK_FRAMES = 8;
+
+/** Cast post, toothed wheel and a long handle. Frame 0 is at rest; the rest are one turn. */
+function paintAwningCrank(ctx, P, frame) {
+  const b = brush(ctx);
+  const a = (frame / CRANK_FRAMES) * Math.PI * 2 - 0.6;
+  b(P.ink, 7, 28, 16, 5);
+  b(P.iron[1], 8, 29, 14, 3);
+  b(P.iron[3], 8, 29, 14, 1);
+  b(P.ink, 10, 13, 10, 17);
+  b(P.brass[1], 11, 14, 8, 15);
+  b(P.brass[2], 11, 14, 5, 15);
+  b(P.brass[3], 12, 14, 2, 15);
+  for (let i = 0; i < 10; i++) {
+    const t = a + (i / 10) * Math.PI * 2;
+    b(P.ink, 14 + Math.round(Math.cos(t) * 8), 11 + Math.round(Math.sin(t) * 8), 3, 3);
+    b(P.brass[2], 14 + Math.round(Math.cos(t) * 7), 11 + Math.round(Math.sin(t) * 7), 2, 2);
+  }
+  disc(ctx, 15, 12, 7, 7, P.ink);
+  disc(ctx, 15, 12, 6, 6, (x, y) => (x + y < -3 ? P.brass[3] : x + y < 4 ? P.brass[2] : P.brass[1]));
+  const hx = 14 + Math.round(Math.cos(a) * 10);
+  const hy = 11 + Math.round(Math.sin(a) * 9);
+  strut(ctx, 14, 11, hx, hy, 2, P.iron, P.ink);
+  b(P.ink, hx - 1, hy - 2, 5, 7);
+  b(P.wood[2], hx, hy - 1, 3, 5);
+  b(P.wood[3], hx, hy - 1, 1, 5);
+  disc(ctx, 15, 12, 2, 2, P.brass[0]);
+  b(GLINT, 14, 11);
+}
+
+// Swing in pixels at the lip of the bell. Frame 0 hangs still, then five each way.
+const BELL_SWING = [0, 1, 2, 3, 4, 5, -1, -2, -3, -4, -5];
+
+/** The pier bell on its gallows. `fitted` hangs the clapper, which lags behind the swing. */
+function paintSwingBell(ctx, P, fitted, frame) {
+  const b = brush(ctx);
+  const swing = BELL_SWING[frame];
+  b(P.ink, 3, 2, 5, 31);
+  b(P.wood[2], 4, 3, 3, 29);
+  b(P.wood[3], 4, 3, 1, 29);
+  b(P.ink, 3, 2, 21, 5);
+  b(P.wood[3], 4, 3, 19, 1);
+  b(P.wood[2], 4, 4, 19, 2);
+  strut(ctx, 8, 13, 13, 7, 1, P.wood, P.ink);
+  b(P.ink, 14, 6, 4, 3);
+  b(P.iron[3], 15, 6, 2, 2);
+  if (fitted) {
+    const x = 15 - Math.round(swing * 0.4);
+    b(P.ink, x - 1, 20, 4, 6);
+    b(P.brass[1], x, 20, 2, 4);
+    b(P.brass[3], x, 23, 2, 2);
+  } else b('#0d0b10', 13, 20, 6, 2);
+  const half = [2, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7];
+  half.forEach((n, i) => {
+    const x = 16 + Math.round((swing * i) / 12);
+    const y = 8 + i;
+    b(P.ink, x - n - 1, y, n * 2 + 2, 1);
+    b(P.brass[1], x - n, y, n * 2, 1);
+    b(P.brass[2], x - n, y, Math.ceil(n * 1.3), 1);
+    b(P.brass[3], x - n + 1, y, i === 11 ? n * 2 - 2 : 2, 1);
+  });
+  b(P.ink, 16 + swing - 8, 21, 16, 1);
+  b(P.ink, 15, 7, 3, 1);
+}
+
+const CAPSTAN_FRAMES = 8;
+
+/** Harbor-blue over cast bronze. The bar and the whelps on the drum go round together. */
+function paintTurningCapstan(ctx, P, frame) {
+  const b = brush(ctx);
+  const cx = 20;
+  const a = (frame / CAPSTAN_FRAMES) * Math.PI * 2;
+  disc(ctx, cx, 29, 13, 5, P.ink);
+  disc(ctx, cx, 28, 12, 4, P.iron[1]);
+  disc(ctx, cx, 27, 10, 3, P.iron[2]);
+  for (const x of [-10, -4, 3, 9]) b(P.iron[3], cx + x, 30 - (Math.abs(x) > 8 ? 1 : 0));
+  const bar = (front) => {
+    if (Math.sin(a) >= 0 !== front) return;
+    const x = cx - 1 + Math.round(Math.cos(a) * 16);
+    const y = 9 + Math.round(Math.sin(a) * 6);
+    strut(ctx, cx - 1, 9, x, y, 2, P.brass, P.ink);
+    b(P.ink, x - 1, y - 1, 4, 4);
+    b(P.vermilion[1], x, y, 2, 2);
+  };
+  bar(false);
+  b(P.ink, cx - 7, 11, 14, 17);
+  b(P.sea[1], cx - 6, 12, 12, 15);
+  b(P.sea[2], cx - 6, 12, 5, 15);
+  for (let i = 0; i < 6; i++) {
+    const t = a + (i / 6) * Math.PI * 2;
+    if (Math.sin(t) < 0.15) continue;
+    const x = cx + Math.round(Math.cos(t) * 5);
+    b(P.sea[0], x, 12, 1, 15);
+    b(P.sea[3], x - 1, 13, 1, 12);
+    if (i === 1) { b(P.brass[2], x - 2, 16, 3, 6); b(P.brass[3], x - 2, 17, 1, 3); } // where the paint has gone
+  }
+  disc(ctx, cx, 11, 10, 5, P.ink);
+  disc(ctx, cx, 10, 9, 4, P.brass[2]);
+  disc(ctx, cx, 9, 7, 3, P.brass[3]);
+  disc(ctx, cx, 9, 2, 1, P.brass[0]);
+  bar(true);
+}
+
 // --- Item Icons (16x16) ------------------------------------------------------
 const ICON_KEY = {
   k: '#261e24', w: '#e6ece6', m: '#9aa4a8', d: '#5a636c', r: '#d94130', R: '#8e2a22', q: '#f6a08a',
@@ -2971,6 +3534,135 @@ const ICON_TELEMETRY_CARD = [
   '.kyykkYYYYkkbbk.', '.kyyYYYYkkYYbbk.', '.kyykkYYYYYYbbk.', '.kyyYYYYkkYYbbk.',
   '.kYbbbbbbbbbbbk.', '..kkkkkkkkkkkk..', '................', '................',
 ];
+
+// Act 2's six items.
+const K = '#261e24';
+
+/** Mint brass, upright, with a wide bow and a red records ribbon: unlike the two older keys. */
+function iconArchiveKey(ctx) {
+  const b = brush(ctx);
+  b(K, 6, 7, 4, 9);
+  b('#d0a04a', 7, 7, 2, 8);
+  b('#fffbe8', 7, 8, 1, 6);
+  b(K, 9, 9, 4, 6);
+  b('#f6dc8a', 9, 10, 3, 1);
+  b('#d0a04a', 9, 11, 2, 1);
+  b('#f6dc8a', 9, 13, 3, 1);
+  disc(ctx, 8, 4, 6, 4, K);
+  disc(ctx, 8, 4, 5, 3, (x, y) => (x + y < -1 ? '#f6dc8a' : '#d0a04a'));
+  disc(ctx, 8, 4, 3, 1, K);
+  b('#fffbe8', 5, 1, 4, 1);
+  // Ribbon through the bow, both ends hanging.
+  b(K, 1, 6, 5, 9);
+  b('#d94130', 2, 6, 3, 8);
+  b('#f6a08a', 2, 6, 1, 5);
+  b(K, 3, 12, 1, 2);
+}
+
+/** Three folds of the town, and three stars at the top of it. */
+function iconPhotoMap(ctx) {
+  const b = brush(ctx);
+  for (const [x, dy, face, dim] of [[1, 1, '#fdf4dc', '#dfc394'], [5, 2, '#dfc394', '#c4a474'], [10, 1, '#fdf4dc', '#dfc394']]) {
+    b(K, x - 1, 1 + dy, 7, 13);
+    b(face, x, 2 + dy, 5, 11);
+    b(dim, x, 12 + dy, 5, 1);
+  }
+  b('#4ea8a8', 10, 9, 5, 5);
+  b('#9bd9d2', 11, 10, 3, 1);
+  b('#6f9954', 1, 9, 4, 4);
+  b('#6f9954', 5, 11, 4, 3);
+  for (const [x, y] of [[2, 11], [4, 10], [6, 9], [7, 7], [9, 6]]) b('#d94130', x, y);
+  b('#d94130', 11, 5, 3, 1);
+  b('#d94130', 12, 4, 1, 3);
+  for (const x of [2, 5, 8]) { b('#a86a4a', x, 4, 2, 2); b('#f0ae26', x, 4, 1, 1); }
+  b(K, 5, 3, 1, 12);
+  b(K, 9, 3, 1, 12);
+}
+
+/** A parchment roll with the sun on it and a ribboned seal. */
+function iconSunlightCovenant(ctx) {
+  const b = brush(ctx);
+  b(K, 2, 2, 12, 11);
+  b('#fdf4dc', 3, 3, 10, 9);
+  b('#dfc394', 11, 3, 2, 9);
+  for (const y of [0, 11]) {
+    b(K, 0, y, 16, 4);
+    b('#f4e4c1', 1, y + 1, 14, 2);
+    b('#c4a474', 1, y + 2, 14, 1);
+    b('#8a6430', 1, y + 1, 1, 2);
+    b('#8a6430', 14, y + 1, 1, 2);
+  }
+  b('#f0ae26', 6, 5, 4, 4);
+  b('#fff7b8', 7, 6, 2, 2);
+  for (const [x, y] of [[7, 4], [8, 9], [5, 7], [10, 6], [5, 4], [10, 4], [5, 9]]) b('#d98a2c', x, y);
+  b('#927457', 4, 10, 4, 1);
+  b(K, 10, 8, 6, 6);
+  b('#d94130', 11, 9, 4, 4);
+  b('#f6a08a', 11, 9, 2, 1);
+  b('#8e2a22', 13, 11, 2, 2);
+  b('#d94130', 11, 13, 1, 3);
+  b('#8e2a22', 14, 13, 1, 3);
+}
+
+/** The stamp itself, and the green seal it has just left behind. */
+function iconSafetyExemption(ctx) {
+  const b = brush(ctx);
+  b(K, 0, 9, 16, 7);
+  b('#fdf4dc', 1, 10, 14, 5);
+  b('#dfc394', 1, 14, 14, 1);
+  b('#927457', 2, 11, 4, 1);
+  b('#927457', 2, 13, 3, 1);
+  b('#3f6338', 8, 11, 6, 3);
+  b('#6f9954', 9, 11, 4, 1);
+  b('#fdf4dc', 10, 12, 2, 1);
+  b(K, 4, 0, 6, 5);
+  b('#a86a4a', 5, 1, 4, 3);
+  b('#e0a878', 5, 1, 2, 2);
+  b(K, 5, 4, 4, 4);
+  b('#8a6430', 6, 4, 2, 3);
+  b(K, 2, 6, 10, 4);
+  b('#d0a04a', 3, 7, 8, 1);
+  b('#8a6430', 3, 8, 8, 1);
+  b('#f6dc8a', 3, 7, 4, 1);
+}
+
+/** A stack of three neat rounds, with a fourth leaning on it. */
+function iconCorkPads(ctx) {
+  const b = brush(ctx);
+  // Each pad is a band of edge; only the top one shows its face.
+  b(K, 0, 5, 11, 10);
+  for (const y of [6, 9, 12]) {
+    b('#b07c48', 1, y, 9, 2);
+    b('#d2a068', 1, y, 6, 1);
+    b('#8a5938', 8, y, 2, 2);
+    b('#8a5938', 2 + (y % 4), y + 1, 1, 1);
+  }
+  disc(ctx, 5, 5, 6, 3, K);
+  disc(ctx, 5, 5, 5, 2, '#d2a068');
+  b('#f0cc98', 2, 3, 5, 1);
+  b('#8a5938', 4, 5);
+  b('#8a5938', 7, 4);
+  disc(ctx, 11, 10, 5, 6, K);
+  disc(ctx, 11, 10, 4, 5, '#d2a068');
+  b('#f0cc98', 9, 6, 3, 1);
+  b('#f0cc98', 8, 7, 1, 5);
+  b('#b07c48', 13, 9, 2, 4);
+  for (const [x, y] of [[10, 9], [12, 7], [11, 12], [13, 11], [9, 13]]) b('#8a5938', x, y);
+}
+
+/** Bronze eye, thick rod and a heavy ball. */
+function iconBellClapper(ctx) {
+  const b = brush(ctx);
+  b(K, 0, 0, 6, 6);
+  b('#d98a55', 1, 1, 4, 4);
+  b('#f6dc8a', 1, 1, 3, 1);
+  b(K, 2, 2, 2, 2);
+  for (let i = 0; i < 6; i++) b(K, 3 + i, 3 + i, 4, 4);
+  for (let i = 0; i < 6; i++) { b('#a86a34', 4 + i, 4 + i, 2, 2); b('#f6dc8a', 4 + i, 4 + i); }
+  disc(ctx, 11, 11, 5, 5, K);
+  disc(ctx, 11, 11, 4, 4, (x, y) => (x + y < -3 ? '#f6dc8a' : x + y < 2 ? '#d08a44' : '#8a5530'));
+  b('#fffbe8', 9, 9, 2, 1);
+}
 
 function iconStopper(ctx) {
   const b = brush(ctx);
@@ -3195,6 +3887,7 @@ function paintHumanoid(ctx, cfg, dir, frame) {
       px(k, 5, hy + 7, 2, 1);
       px(k, 9, hy + 7, 2, 1);
     } else {
+      if (cfg.wideAwake) for (const x of [4, 9]) { px('#fffdf2', x, hy + 6, 3, 2); px(h1, x, hy + 5, 3, 1); }
       px(k, 5, hy + 6, 1, 2);
       px(k, 10, hy + 6, 1, 2);
     }
@@ -3299,6 +3992,15 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   } else if (cfg.prop === 'snore' && idle) {
     px('#fffdf2', 12, hy + 2, 3, 3);
     px('#9bd9d2', 13, hy + 3, 1, 1);
+  } else if (cfg.prop === 'watch') {
+    // Checking the 6:15 on a chain across his coat.
+    if (facing === 'down') { px('#e8c568', 5, ty + 4, 6, 1); px('#fff0c0', 7, ty + 5, 2, 1); }
+    if (facing !== 'up') {
+      const [wx, wy] = facing === 'left' ? [2, idle ? ty : ty + 4] : [11, idle ? ty : ty + 5];
+      px(k, wx, wy, 4, 4);
+      px('#e8c568', wx + 1, wy + 1, 2, 2);
+      px('#fffdf2', wx + 1, wy + 1, 1, 1);
+    }
   } else if (cfg.prop === 'basket') {
     px(k, 11, ty + 2, 5, 6);
     px('#c8965c', 12, ty + 3, 3, 4);
@@ -3446,6 +4148,10 @@ const NPC_CONFIGS = {
   npc_ferryman: {
     skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
     asleep: true, hat: 'cap', capColor: '#182c48', prop: 'snore', pants: ['#142034', '#223452'],
+  },
+  npc_ferryman_awake: {
+    skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
+    hat: 'cap', capColor: '#182c48', prop: 'watch', wideAwake: true, pants: ['#142034', '#223452'],
   },
   // 6 Strolling Ambient Townsfolk
   walker_basket: {
@@ -3753,7 +4459,8 @@ export const SPRITES = {
   }, 2),
   plaza_awning: prop(144, 46, 72, 44, paintPlazaAwning),
   plaza_awning_shade: prop(144, 56, 72, 8, paintAwningShade),
-  awning_crank: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'oiled', f), 2),
+  plaza_awning_roll: prop(144, 46, 72, 44, paintAwningRoll, AWNING_ROLL.length),
+  awning_crank: prop(30, 34, 15, 26, paintAwningCrank, CRANK_FRAMES),
   cafe_table: prop(24, 24, 12, 18, paintCafeTable),
   cafe_table_a: prop(24, 24, 12, 18, paintCafeTable),
   cafe_table_b: prop(24, 24, 12, 18, paintCafeTable),
@@ -3867,8 +4574,9 @@ export const SPRITES = {
       b(P.wood[1], sx, 10 + creep, 3, 5);
     }
   }, 2),
-  pier_bell: prop(24, 34, 12, 26, paintPierBell),
-  harbor_capstan: prop(28, 32, 14, 24, paintCapstan),
+  pier_bell: prop(30, 34, 12, 26, (ctx, P) => paintSwingBell(ctx, P, false, 0)),
+  pier_bell_fitted: prop(30, 34, 12, 26, (ctx, P, f) => paintSwingBell(ctx, P, true, f), BELL_SWING.length),
+  harbor_capstan: prop(40, 35, 20, 27, paintTurningCapstan, CAPSTAN_FRAMES),
   seawall_steps: prop(32, 20, 16, 10, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.sea[2], 2, 4, 28, 12);
@@ -3889,6 +4597,24 @@ export const SPRITES = {
   mosaic_floor_medallion: prop(48, 38, 24, 19, paintFloorMedallion),
   harbor_barrel_stack: prop(32, 34, 16, 27, paintBarrels),
   mooring_rope_crates: prop(38, 32, 19, 25, paintRopeCrates),
+
+  // Act 2: what the Change brings up, lays bare or shuts
+  footbridge_barricade: prop(72, 40, 36, 32, paintBarricade),
+  mosaic_plinth: prop(64, 88, 40, 56, paintPlinth, 4),
+  tower_shutter: prop(36, 33, 18, 17, paintTowerShutter, 4),
+  sluice_arch: prop(48, 42, 24, 32, paintSluiceArch, 4),
+  skiff_aground_bella: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
+    hull: [P.vermilion[0], '#a83a30', P.vermilion[1], '#fdf4dc'], trim: ['#fdf4dc', P.brass[3]], heel: 0.66, sail: ['#d9c4a4', '#fdf4dc'], seed: 1,
+  })),
+  skiff_aground_teal: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
+    hull: ['#1b4a56', '#2a7080', '#4ea8a8', '#c4e6da'], trim: ['#f5c76b', '#c8965c'], heel: 0.72, flip: true, seed: 2,
+  })),
+  skiff_aground_ochre: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
+    hull: ['#7a4a2c', '#b0702e', '#e0a040', '#fff0c0'], trim: ['#286f82', '#c8965c'], heel: 0.62, sail: ['#7e3b3a', '#a8524a'], seed: 3,
+  })),
+  tackle_box: prop(30, 20, 13, 14, paintTackleBox),
+  archive_cabinet: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, false)),
+  archive_cabinet_open: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, true)),
 
   // Fixed Animated Ambient City Props (centered anchors + City East/West exact aliases!)
   laundry_line: prop(112, 26, 56, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 4),
@@ -4203,6 +4929,12 @@ export const SPRITES = {
   icon_meridian_envelope: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_ENVELOPE, ICON_KEY, 0, 0)),
   icon_gear_tooth: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0)),
   icon_telemetry_card: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_TELEMETRY_CARD, ICON_KEY, 0, 0)),
+  icon_archive_key: prop(16, 16, 0, 0, iconArchiveKey),
+  icon_photo_map: prop(16, 16, 0, 0, iconPhotoMap),
+  icon_sunlight_covenant: prop(16, 16, 0, 0, iconSunlightCovenant),
+  icon_safety_exemption: prop(16, 16, 0, 0, iconSafetyExemption),
+  icon_cork_pads: prop(16, 16, 0, 0, iconCorkPads),
+  icon_bell_clapper: prop(16, 16, 0, 0, iconBellClapper),
   icon_unknown: prop(16, 16, 0, 0, (ctx) => {
     const b = brush(ctx);
     b('#261e24', 2, 3, 12, 11);

@@ -6,7 +6,7 @@ import { writePNG } from './png-writer.js';
 import { setCanvasFactory, createSurface, VIEW_W, VIEW_H } from '../src/gfx/surface.js';
 import { PALETTES } from '../src/gfx/palette.js';
 import { TILE } from '../src/gfx/tiles.js';
-import { SPRITES, drawSprite, getSpriteAtlas } from '../src/gfx/sprites.js';
+import { SPRITES, drawSprite, getSpriteAtlas, iconName } from '../src/gfx/sprites.js';
 import { configureRenderer, createViewState, render } from '../src/gfx/renderer.js';
 import * as worldModule from '../src/engine/world.js';
 import * as layout from '../src/engine/ui-layout.js';
@@ -79,6 +79,42 @@ function propSheet() {
   return s.canvas;
 }
 
+/** A row of sprite cells, `[name, frame]`, at `zoom` times life size on one flat colour. */
+function sheet(cells, P, { cell: [w, h], columns, zoom = 1, ground }) {
+  const s = createSurface(columns * w * zoom, Math.ceil(cells.length / columns) * h * zoom);
+  s.ctx.fillStyle = ground;
+  s.ctx.fillRect(0, 0, s.width, s.height);
+  const { canvas, cells: at } = getSpriteAtlas(P);
+  cells.forEach(([name, frame = 0], i) => {
+    const { w: sw, h: sh, frames } = SPRITES[name];
+    const { x, y } = at[name][frame % frames];
+    const dx = ((i % columns) * w + ((w - sw) >> 1)) * zoom;
+    const dy = (Math.floor(i / columns) * h + ((h - sh) >> 1)) * zoom;
+    s.ctx.drawImage(canvas, x, y, sw, sh, dx, dy, sw * zoom, sh * zoom);
+  });
+  return s.canvas;
+}
+
+/** Every item in the game, Act 2's six first. */
+function iconSheet() {
+  const act2 = ['archive_key', 'photo_map', 'sunlight_covenant', 'safety_exemption', 'cork_pads', 'bell_clapper'];
+  const rest = Object.entries(CONTENT.items).map(([id, item]) => iconName(item, id)).filter((name) => !act2.includes(name.slice(5)));
+  return sheet([...act2.map((name) => [`icon_${name}`]), ...rest.map((name) => [name])], PALETTES.surface, { cell: [22, 22], columns: 6, zoom: 2, ground: '#3a2f6e' });
+}
+
+const changedSheet = () => sheet([
+  ['footbridge_barricade'], ['mosaic_plinth'], ['mosaic_plinth', 2], ['tower_shutter'], ['tower_shutter', 2],
+  ['sluice_arch'], ['skiff_aground_bella'], ['skiff_aground_teal'], ['skiff_aground_ochre'], ['tackle_box'],
+  ['archive_cabinet'], ['archive_cabinet_open'], ['p5_grate_sealed'], ['npc_ferryman_awake_down'], ['npc_ferryman_awake_down', 3],
+], PALETTES.changed, { cell: [78, 92], columns: 5, ground: PALETTES.changed.paving[2] });
+
+const machineSheet = () => sheet([
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((f) => ['awning_crank', f]),
+  ...[0, 1, 3, 5, 6, 8, 10].map((f) => ['pier_bell_fitted', f]), ['pier_bell'],
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((f) => ['harbor_capstan', f]),
+  ['npc_ferryman_down', 3], ...['down', 'left', 'right', 'up'].map((dir) => [`npc_ferryman_awake_${dir}`, 3]),
+], PALETTES.surface, { cell: [44, 40], columns: 8, ground: PALETTES.surface.paving[2] });
+
 // The town as Act 2 leaves it.
 const CHANGED = {
   cityPhase: 'changed',
@@ -124,11 +160,17 @@ const STOPS = {
   'changed-tide-pier': () => view(pt(63, 63), CHANGED),
   'changed-sea-bed': () => view(pt(75, 62), CHANGED),
   'changed-sea-bed-east': () => view(pt(82, 65), CHANGED),
+  'changed-market': () => view(pt(50, 33), CHANGED),
+  'changed-conservatory': () => view(pt(18, 13), CHANGED),
+  'awning-retracted': () => view(pt(84, 38), { flags: { 'calavero.awning_retracted': true, 'calavero.tourist_moved': true } }),
 };
 
 const VIEWS = {
   overview: [1, overview],
   props: [3, propSheet],
+  'act2-icons': [4, iconSheet],
+  'act2-props': [3, changedSheet],
+  'act2-machines': [3, machineSheet],
   ...Object.fromEntries(Object.entries(STOPS).map(([name, draw]) => [name, [3, draw]])),
 };
 

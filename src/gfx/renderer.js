@@ -4,7 +4,7 @@
 // still layers are one cropped copy each, and animated cells and props are culled.
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
-import { TILE, bakeRoom, brush, disc, dither, drawWaterCell, getTileAtlas, hash } from './tiles.js';
+import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, getTileAtlas, hash } from './tiles.js';
 import { SPRITES, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
@@ -91,6 +91,32 @@ const INTERLOCKS = ['selenostat.act2_aux_power_on', 'selenostat.act2_telemetry_o
 // Lamp centres on the console, from its anchor.
 const LAMP_X = [-20, 0, 20];
 const LAMP_Y = -24;
+
+const AWNING_CRANK = 'calavero.city.awning_crank';
+const AWNING_AT = { x: 1256, y: 558 };
+const CRANK_TICKS = 50; // the script retracts the awning this long after the crank starts
+/** Ticks since the waiter took hold of the crank, or null when nobody is turning it. */
+function crankAge(state) {
+  const { anim, age } = animOf(state, AWNING_CRANK);
+  return anim === 'crank_turn' && age >= 0 && age < CRANK_TICKS + 10 ? age : null;
+}
+
+const BELL_TICKS = 110;
+/** Frame of the pier bell: a swing that dies away. */
+function bellFrame({ anim, age }) {
+  if (anim !== 'bell_swing' || age < 0 || age >= BELL_TICKS) return 0;
+  const swing = Math.round(5 * Math.sin(age / 5) * (1 - age / BELL_TICKS));
+  return swing >= 0 ? swing : 5 - swing;
+}
+
+/** Half a turn is where the clutch lets go, so the bar goes once round and then on to there. */
+function capstanFrame({ anim, age }, pulled) {
+  if (anim === 'capstan_turn' && age >= 0 && age < 48) return Math.floor(age / 4) % 8;
+  return pulled ? 4 : 0;
+}
+
+/** Skiffs rock on the water. Aground, each has its own paint and its own way of lying. */
+const aground = (paint) => () => [{ name: `skiff_aground_${paint}` }];
 
 const PROPS = {
   porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
@@ -187,10 +213,42 @@ const PROPS = {
     name: entity.sprite === 'olive_stall_plain' || hasFlag('calavero.weight_traded') ? 'olive_stall_plain' : 'olive_stall',
     shadow: 'large',
   }],
-  'calavero.city.plaza_awning': ({ entity }) => [
-    { name: 'plaza_awning_shade', high: false, floor: true },
-    { name: 'plaza_awning', x: entity.x, y: entity.y, high: true },
+  'calavero.city.plaza_awning': ({ state }) => {
+    if (state.flags['calavero.awning_retracted']) return [{ name: 'plaza_awning_roll', frame: 3, high: true }];
+    const age = crankAge(state);
+    const step = age === null ? -1 : Math.min(2, Math.floor((age / CRANK_TICKS) * 4) - 1);
+    if (step >= 0) return [{ name: 'plaza_awning_roll', frame: step, high: true }];
+    return [{ name: 'plaza_awning_shade', high: false, floor: true }, { name: 'plaza_awning', high: true }];
+  },
+  // The awning leaves the room when it is wound back, so the crank draws what is left on the bar.
+  [AWNING_CRANK]: ({ state, hasFlag }) => {
+    const age = crankAge(state);
+    return [
+      { name: 'awning_crank', frame: age === null ? 0 : Math.floor(age / 4) % 8, shadow: 'small' },
+      ...(hasFlag('calavero.awning_retracted') ? [{ name: 'plaza_awning_roll', frame: 3, ...AWNING_AT, high: true }] : []),
+    ];
+  },
+  'calavero.city.pier_bell': ({ hasFlag, anim }) => [
+    hasFlag('calavero.bell_clapper_fitted') ? { name: 'pier_bell_fitted', frame: bellFrame(anim) } : { name: 'pier_bell' },
   ],
+  'calavero.city.harbor_capstan': ({ hasFlag, anim }) => [
+    { name: 'harbor_capstan', frame: capstanFrame(anim, hasFlag('calavero.harbor_capstan_pulled')) },
+  ],
+  'calavero.ferryman': ({ entity, state, hasFlag }) => actorProps(
+    hasFlag('calavero.ferryman_awake') || cityChanged(state) ? 'npc_ferryman_awake' : 'npc_ferryman', entity, state),
+  'calavero.city.archive_cabinet': ({ hasFlag }) => [
+    { name: hasFlag('calavero.archive_cabinet_open') ? 'archive_cabinet_open' : 'archive_cabinet' },
+  ],
+
+  // The changed town
+  'calavero.city.footbridge_barricade': () => [{ name: 'footbridge_barricade' }],
+  'calavero.city.mosaic_plinth': ({ tick }) => [{ name: 'mosaic_plinth', frame: Math.floor(tick / 18) % 4 }],
+  'calavero.city.tower_shutter': ({ tick }) => [{ name: 'tower_shutter', frame: Math.floor(tick / 22) % 4 }],
+  'calavero.city.sluice_arch': ({ tick }) => [{ name: 'sluice_arch', frame: Math.floor(tick / 11) % 4 }],
+  'calavero.city.skiff_bella_fortuna': aground('bella'),
+  'calavero.city.skiff_pier_aground': aground('teal'),
+  'calavero.city.skiff_east_aground': aground('ochre'),
+  'calavero.city.tackle_box': () => [{ name: 'tackle_box' }],
   'calavero.city.wax_kiosk': ({ tick }) => {
     const beat = tick % 840;
     const frame = beat < 120 ? Math.min(3, Math.floor(beat / 30)) : 0;
@@ -289,7 +347,7 @@ const PROPS = {
 const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
 // Art fixed to the face of a wall. It sorts from the back of that wall, because
 // anyone who can overlap it is standing in front, or up on the terrace above.
-const ON_WALLS = new Set(['archive_door', 'drain_arch', 'rain_culvert', 'tower_plaque']);
+const ON_WALLS = new Set(['archive_door', 'archive_cabinet', 'drain_arch', 'sluice_arch', 'rain_culvert', 'tower_plaque']);
 const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
 
 const slugOf = (id) => String(id).split('.').pop();
@@ -307,6 +365,15 @@ const STREET_SHADOWS = {
   striped_parasol: 'large', wall_lantern: 'small', harbor_barrel_stack: 'large', mooring_rope_crates: 'large',
 };
 
+/** Someone who walks: facing picks the sprite, movement the frame. */
+function actorProps(sprite, entity, state) {
+  return [{
+    name: `${sprite}_${cardinalFacing(entity.facing)}`,
+    frame: actorFrame(state.tick, Boolean(entity.moving), entity.moveTicks ?? 0, sprite.startsWith('cat_')),
+    shadow: 'feet',
+  }];
+}
+
 /** What to draw for an entity: `[{ name, x, y, frame, sort, high, floor, shadow }]`. */
 export function propsFor(entity, state) {
   const slug = slugOf(entity.id);
@@ -322,13 +389,7 @@ export function propsFor(entity, state) {
     });
   } else if (entity.sprite && SPRITES[`${entity.sprite}_${cardinalFacing(entity.facing)}`]) {
     // E6: Directional walking & idle sprites for npc_*, walker_*, cat_* (and any directional actor).
-    const dir = cardinalFacing(entity.facing);
-    const isCat = entity.sprite.startsWith('cat_');
-    list = [{
-      name: `${entity.sprite}_${dir}`,
-      frame: actorFrame(state.tick, Boolean(entity.moving), entity.moveTicks ?? 0, isCat),
-      shadow: 'feet',
-    }];
+    list = actorProps(entity.sprite, entity, state);
   } else if (entity.sprite === 'laundry_line' && entity.w) {
     const name = entity.w <= 80 ? 'laundry_line_64' : entity.w >= 200 ? 'laundry_line_208' : entity.w >= 160 ? 'laundry_line_192' : 'laundry_line';
     list = [{ name, frame: sway(state.tick), high: true, base: LINE_BASE }];
@@ -672,12 +733,73 @@ function drawGalleryLight(ctx, room, state, cam) {
   if (printer && cityChanged(state)) drawGlow(ctx, cam, AMBER, printer.x, printer.y, 24, 20, 0.45 + pulse);
 }
 
+/** Sun on the bared compass by day; after the Change, the Selenostat showing through the town. */
+function drawCityLight(ctx, room, state, cam) {
+  const pulse = Math.sin(state.tick / 26) * 0.1;
+  if (state.cityPhase !== 'changed') {
+    if (!cityChanged(state) && state.flags['calavero.awning_retracted']) drawGlow(ctx, cam, SUN, 1256, 632, 46, 42, 0.5 + pulse);
+    return;
+  }
+  for (const { id, x, y } of room.entities ?? []) {
+    if (id === 'calavero.city.mosaic_plinth') {
+      drawGlow(ctx, cam, MOON, x - 8, y - 30, 34, 28, 0.42 + pulse);
+      drawGlow(ctx, cam, MOON, x - 36, y + 12, 16, 10, 0.4 - pulse);
+    } else if (id === 'calavero.city.tower_shutter') drawGlow(ctx, cam, MOON, x, y + 2, 24, 18, 0.35 + pulse);
+    else if (id === 'calavero.city.sluice_arch') drawGlow(ctx, cam, MOON, x, y + 10, 30, 14, 0.5 + pulse);
+  }
+}
+
+// Where cold vapor finds a way up, from each entity's anchor. Street grates are in the paving.
+// P5 is not here: its cover plate is vacuum-tight.
+const VENTS = {
+  'calavero.city.whispering_cistern': [[-16, -34], [0, -38], [15, -34]],
+  'calavero.city.rain_culvert': [[0, 0]],
+  'calavero.city.market_puddle': [[2, -2]],
+  'calavero.city.drain_arch': [[2, 0]],
+  'calavero.city.mosaic_plinth': [[-26, 0], [-20, 16], [-4, -40], [13, 8]],
+  'calavero.city.cracked_steps': [[-44, 4], [-6, 2], [38, 4]],
+  'calavero.city.sluice_arch': [[-7, 4], [8, 6]],
+};
+const WISP_STEPS = 15;
+
+/** Threads of optical-cyan vapor, curling as they rise and thinning out overhead. */
+function drawVents(ctx, room, state, cam) {
+  const wisp = (x, y, seed) => {
+    if (!onScreen(x - 12 - cam.x, y - WISP_STEPS * 3 - cam.y, 24, WISP_STEPS * 3 + 4)) return;
+    const breath = 0.7 + 0.3 * Math.sin(state.tick / 37 + seed * 1.9);
+    for (let i = 0; i < WISP_STEPS; i++) {
+      const k = i / WISP_STEPS;
+      // Gaps travel up the thread, which is what makes it seem to climb.
+      if ((((i - state.tick / 5 + seed * 3) % 7) + 7) % 7 < 1.6) continue;
+      const curl = Math.sin(i / 2.6 - state.tick / 19 + seed * 2.3) * (0.6 + k * 6);
+      const px = Math.round(x + curl + k * 3) - cam.x;
+      const py = y - i * 3 - cam.y;
+      ctx.globalAlpha = (0.95 * (1 - k) ** 1.1 + 0.06) * breath;
+      ctx.fillStyle = i < 5 ? RAMPS.lunar[3] : RAMPS.lunar[2];
+      ctx.fillRect(px, py, k < 0.3 ? 2 : 3, 3);
+      ctx.globalAlpha *= 0.32;
+      ctx.fillRect(px - 2, py + 1, k < 0.3 ? 6 : 8, 2);
+    }
+  };
+  ctx.save();
+  for (const { id, x, y } of room.entities ?? []) {
+    (VENTS[id] ?? []).forEach(([dx, dy], i) => wisp(x + dx, y + dy, i + x));
+  }
+  STREET_GRATES.forEach(([c, r], i) => {
+    for (const side of [-4, 3]) wisp(c * TILE + 8 + side, r * TILE + 7, i * 5 + side);
+  });
+  ctx.restore();
+}
+
+const LIT_ROOMS = new Set(['selenostat.u03', 'selenostat.u04', 'calavero.city']);
+
 function drawRoomLight(ctx, room, state, cam) {
-  if (room.id !== 'selenostat.u03' && room.id !== 'selenostat.u04') return;
+  if (!LIT_ROOMS.has(room.id)) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   if (room.id === 'selenostat.u03') drawVaultLight(ctx, state, cam);
-  else drawGalleryLight(ctx, room, state, cam);
+  else if (room.id === 'selenostat.u04') drawGalleryLight(ctx, room, state, cam);
+  else drawCityLight(ctx, room, state, cam);
   ctx.restore();
 }
 
@@ -1319,6 +1441,7 @@ function drawWorld(ctx, state, world, cam) {
   }
   if (room.id === 'calavero.city') {
     if (calm) drawCitySmoke(ctx, sprites, cam, state.tick, lifeOf(baked).chimneys);
+    else drawVents(ctx, room, state, cam);
   }
   drawRoomLight(ctx, room, state, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
