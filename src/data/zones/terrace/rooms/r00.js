@@ -103,6 +103,7 @@ export default {
     {
       id: 'terrace.r00.watering_can', name: 'Tin watering can', verb: 'Pick up',
       x: 312, y: 104, reach: [[312, 120]], solid: true, // blocks its whole tile, spout included
+      hitRect: [303, 90, 21, 20],
       sprite: 'watering_can', when: { not: { flag: 'terrace.got_can' } },
       interact: 'terrace.watering_can.pickup', useAny: 'terrace.use.refuse',
     },
@@ -110,12 +111,13 @@ export default {
       id: 'terrace.r00.pruning_shears', name: 'Pruning shears', verb: 'Pick up',
       x: 296, y: 88, reach: [[296, 104]], solid: false,
       sprite: 'pruning_shears', when: { not: { flag: 'terrace.got_shears' } },
-      hitRect: [288, 79, 16, 9],
+      hitRect: [288, 76, 16, 12],
       interact: 'terrace.pruning_shears.pickup', useAny: 'terrace.use.refuse',
     },
     {
       id: 'terrace.r00.trellis_vine', name: 'Trellis vine',
       x: 296, y: 72, reach: [[280, 72]], solid: false,
+      hitRect: [284, 51, 25, 25],
       sprite: 'trellis_vine',
       spriteStates: [{ when: { flag: 'terrace.pulley_freed' }, sprite: 'trellis_vine_cut' }],
       interact: 'terrace.trellis_vine.look',
@@ -125,6 +127,7 @@ export default {
     {
       id: 'terrace.r00.laundry_pulley', name: 'Laundry pulley', verb: 'Pull',
       x: 392, y: 88, reach: [[392, 104]], solid: true,
+      hitRect: [384, 57, 18, 39],
       sprite: 'laundry_pulley',
       spriteStates: [{ when: { flag: 'terrace.got_key' }, sprite: 'laundry_pulley_empty' }],
       interact: 'terrace.laundry_pulley.pull', useAny: 'terrace.use.refuse',
@@ -132,6 +135,7 @@ export default {
     {
       id: 'terrace.r00.terrace_tap', name: 'Terrace tap',
       x: 424, y: 136, reach: [[408, 136]], solid: true,
+      hitRect: [414, 110, 20, 34],
       sprite: 'terrace_tap',
       interact: 'terrace.terrace_tap.look',
       use: { 'terrace.watering_can': 'terrace.terrace_tap.fill' },
@@ -140,7 +144,7 @@ export default {
     {
       id: 'terrace.r00.catch_basin', name: 'Catch-basin',
       x: 232, y: 152, reach: [[216, 152]], solid: true,
-      sprite: 'catch_basin', hitRect: [218, 137, 28, 14],
+      sprite: 'catch_basin', hitRect: [217, 132, 30, 19],
       spriteStates: [{ when: { flag: 'terrace.basin_filled' }, sprite: 'catch_basin_full' }],
       interact: 'terrace.catch_basin.look',
       use: {
@@ -164,7 +168,7 @@ export default {
     {
       id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box',
       x: 352, y: 216, reach: [[344, 200]], solid: true,
-      footprint: [336, 208, 32, 16], hitRect: [332, 201, 40, 23],
+      footprint: [336, 208, 32, 16], hitRect: [332, 201, 40, 25],
       sprite: 'garden_coldbox',
       spriteStates: [
         { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
@@ -178,7 +182,7 @@ export default {
     {
       id: 'terrace.r00.coldbox_padlock', name: 'Brass padlock',
       x: 360, y: 216, reach: [[360, 200]], solid: false,
-      sprite: 'coldbox_padlock', hitRect: [353, 201, 14, 13],
+      sprite: 'coldbox_padlock', hitRect: [353, 201, 15, 21],
       when: { not: { flag: 'terrace.coldbox_padlock_open' } },
       interact: 'terrace.coldbox_padlock.look',
       use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },
@@ -187,7 +191,7 @@ export default {
     {
       id: 'terrace.r00.terrace_gate', name: 'Terrace gate',
       x: 336, y: 312, reach: [[328, 296]], solid: true,
-      footprint: [320, 304, 32, 16], hitRect: [320, 300, 32, 20],
+      footprint: [320, 304, 32, 16], hitRect: [316, 297, 40, 23],
       sprite: 'terrace_gate',
       when: { not: { flag: 'terrace.terrace_gate_open' } },
       interact: 'terrace.terrace_gate.look', useAny: 'terrace.terrace_gate.look',
@@ -199,7 +203,7 @@ export default {
     {
       id: 'terrace.r00.fig_planter', name: 'Fig tree',
       x: 296, y: 88, reach: [[312, 88]], solid: true,
-      sprite: 'fig_planter', hitRect: [288, 88, 16, 8],
+      sprite: 'fig_planter', hitRect: [282, 88, 20, 8],
       interact: 'terrace.fig_planter.look', useAny: 'terrace.use.refuse',
     },
     {

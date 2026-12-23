@@ -68,6 +68,8 @@ export function changeRoom(ctx, to, spawnName) {
   const spawn = room.spawns?.[spawnName];
   if (!spawn) throw new Error(`Unknown spawn: ${to} ${spawnName}`);
   state.currentRoom = to;
+  state.visitedRooms ??= [];
+  if (!state.visitedRooms.includes(to)) state.visitedRooms.push(to);
   if (from !== to) state.musicZone = null;
   Object.assign(state.cheryl, { x: spawn.x, y: spawn.y, facing: spawn.facing ?? state.cheryl.facing });
   markStanding(state.cheryl);

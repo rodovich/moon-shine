@@ -2,6 +2,7 @@
 // gfx/ui.js draws from them, so what is drawn and what is clickable cannot disagree.
 import { VIEW_W, VIEW_H } from '../gfx/surface.js';
 import { measureText } from '../gfx/font.js';
+import { evaluateCondition } from './world.js';
 
 export { VIEW_W, VIEW_H };
 
@@ -77,6 +78,22 @@ export const UI_LAYOUT = Object.freeze({
 
 export const contains = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
+/** Shorten to fit, ending in three dots. */
+function fitText(text, width) {
+  if (measureText(text) <= width) return text;
+  let s = text;
+  while (s && measureText(`${s}...`) > width) s = s.slice(0, -1);
+  return `${s.trimEnd()}...`;
+}
+
+/** Centred pill rectangle for the bottom interaction prompt, matching drawPrompt. */
+export function promptRect(text) {
+  const area = UI_LAYOUT.prompt;
+  const label = fitText(text, area.w - 30);
+  const w = measureText(label) + 30;
+  return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+}
+
 /** Break text into lines no wider than `width`, splitting only between words. */
 export function wrapText(text, width) {
   const lines = [];
@@ -137,6 +154,13 @@ export function inventorySlotRect(i) {
   return rect(slot.x + (i % columns) * slot.pitchX, slot.y + Math.floor(i / columns) * slot.pitchY, slot.w, slot.h);
 }
 
+/** Resolve a note's display text, applying the first matching `states` entry if present. */
+export function noteText(note, state, world, fallback = '') {
+  if (!note) return fallback;
+  const match = note.states?.find((s) => evaluateCondition(s.when, state, world));
+  return match?.text ?? note.text ?? note.title ?? fallback;
+}
+
 /**
  * Every row of the notebook, before scrolling by `ui.noteScroll`:
  * `{ kind: 'heading' | 'note' | 'blank', text, id?, done?, first? }`. Newest leads come first.
@@ -152,7 +176,7 @@ export function notebookLines(state, world) {
     if (notes.length === 0) out.push({ kind: 'note', text: 'Nothing pressing. Enjoy it.', first: false, done: false });
     for (const { id } of notes) {
       const note = world.notes[id];
-      wrapText(note?.text ?? note?.title ?? id, list.w - indent)
+      wrapText(noteText(note, state, world, id), list.w - indent)
         .forEach((text, i) => out.push({ kind: 'note', id, done, text, first: i === 0 }));
     }
   }
@@ -222,5 +246,9 @@ export function hitTestUI(x, y, state, world) {
   const hasHud = !isMenuMode(state.mode) || state.ui.returnMode !== 'title';
   const button = hasHud ? hitButtons('hud', hud, x, y) : null;
   if (button && (button.id !== 'equipped' || state.equippedItem !== null)) return button;
+  if (state.mode === 'play' && !state.screen.overlay && state.ui?.prompt) {
+    const r = promptRect(state.ui.prompt);
+    if (contains(r, x, y)) return { area: 'prompt', rect: r };
+  }
   return isMenuMode(state.mode) ? { area: 'outside' } : null;
 }

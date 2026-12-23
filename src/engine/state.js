@@ -42,6 +42,7 @@ const defaultState = () => ({
   rng: 1,
   mode: 'title',
   currentRoom: '',
+  visitedRooms: [],
   roomLayouts: {},
   musicZone: null,
   cheryl: defaultCheryl(),
@@ -84,6 +85,7 @@ export function createState(world, opts = {}) {
   state.mode = opts.startMode ?? 'title';
   if (!MODES.includes(state.mode)) throw new Error(`Unknown mode: ${state.mode}`);
   state.currentRoom = currentRoom;
+  state.visitedRooms = [currentRoom];
   state.roomLayouts = { ...world.roomLayouts };
   state.cheryl.x = spawn.x;
   state.cheryl.y = spawn.y;
@@ -162,7 +164,7 @@ function isUsable(s) {
     isObject(s.roomLayouts) && Object.values(s.roomLayouts).every((revision) => typeof revision === 'string') &&
     (s.musicZone === null || (typeof s.musicZone === 'string' && s.musicZone !== '')) &&
     Number.isFinite(s.cheryl.x) && Number.isFinite(s.cheryl.y) && FACINGS.includes(s.cheryl.facing) &&
-    isStrings(s.inventory) && isStrings(s.insideTriggers) &&
+    isStrings(s.inventory) && isStrings(s.insideTriggers) && isStrings(s.visitedRooms) &&
     (s.equippedItem === null || s.inventory.includes(s.equippedItem)) &&
     isObject(s.flags) && isObject(s.controls) && isObject(s.npcStates) && isObject(s.movers) &&
     Object.values(s.npcStates).every(isObject) &&

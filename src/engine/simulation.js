@@ -394,7 +394,7 @@ function stepPlay(ctx, intents) {
   if (hit?.id === 'equipped' || (intents.cancel && state.equippedItem !== null)) unequip(ctx);
   else if (intents.cancel) state.path = null;
 
-  if (intents.interact) {
+  if (intents.interact || hit?.area === 'prompt') {
     const target = nearbyTarget(state, world);
     if (target) {
       interactWith(ctx, target);
@@ -416,9 +416,10 @@ function stepPlay(ctx, intents) {
   const move = onward(state, intents.move);
   const heading = headingOf(state, move);
   let arrived = null;
+  let nudgeBlocker = null;
   if (move.x || move.y) {
     state.path = null;
-    walkByKeys(ctx, grid, move);
+    nudgeBlocker = walkByKeys(ctx, grid, move);
   } else if (state.path) {
     arrived = walkPath(ctx, grid);
   } else {
@@ -427,7 +428,7 @@ function stepPlay(ctx, intents) {
   }
 
   if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
-  updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null);
+  updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null, nudgeBlocker);
   if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
@@ -455,11 +456,11 @@ function headingOf({ cheryl, path }, move) {
 }
 
 /** Walkers wait for Cheryl, so when she leans on one it is they who must move, or neither ever would. */
-function updatePush(ctx, grid, heading) {
+function updatePush(ctx, grid, heading, nudgeBlocker = null) {
   const { state } = ctx;
   const { cheryl } = state;
   const at = heading && { x: cheryl.x + heading[0] * 2, y: cheryl.y + heading[1] * 2 };
-  const walker = at && grid.walkers.find((other) => bodiesTouch(other, at));
+  const walker = (at && grid.walkers.find((other) => bodiesTouch(other, at))) ?? (heading && nudgeBlocker);
   if (!walker) {
     state.push = null;
     return;
@@ -482,16 +483,21 @@ function walkByKeys(ctx, grid, move) {
   const { straight, diagonal } = paceOf(ctx.state, ctx.world);
   const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
+  let blocker = null;
   turnByKeys(cheryl, move);
 
   cheryl.x = slide(grid, cheryl.x, move.x * speed, (at) => [at, cheryl.y]);
   cheryl.y = slide(grid, cheryl.y, move.y * speed, (at) => [cheryl.x, at]);
   if (cheryl.x === x && cheryl.y === y) {
-    if (move.y === 0) cheryl.y = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at]);
-    else if (move.x === 0) cheryl.x = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]);
+    if (move.y === 0) {
+      ({ at: cheryl.y, blocker } = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at]));
+    } else if (move.x === 0) {
+      ({ at: cheryl.x, blocker } = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]));
+    }
   }
   if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx);
   else markStanding(cheryl);
+  return cheryl.x === x && cheryl.y === y ? blocker : null;
 }
 
 /** Face the held direction. Nobody lifts two keys on the same tick, so a diagonal lingers briefly. */
@@ -513,9 +519,8 @@ function turnByKeys(cheryl, move) {
 const walkerBetween = (grid, [x, y], [tx, ty]) =>
   grid.walkers.find((walker) => bodiesTouch(walker, { x: tx, y: ty }) && !bodiesTouch(walker, { x, y }));
 
-/** Whether moving a body from one place to another enters a walker or a solid cell it was not already in. */
-function isBlocked(grid, from, to) {
-  if (walkerBetween(grid, from, to)) return true;
+/** Whether moving a body from one place to another enters a solid cell it was not already in. */
+function isSolidBlocked(grid, from, to) {
   if (isBodyFree(grid, to[0], to[1])) return false;
   for (let cy = Math.floor((to[1] - BODY) / CELL); cy < (to[1] + BODY) / CELL; cy++) {
     for (let cx = Math.floor((to[0] - BODY) / CELL); cx < (to[0] + BODY) / CELL; cx++) {
@@ -526,6 +531,11 @@ function isBlocked(grid, from, to) {
     }
   }
   return false;
+}
+
+/** Whether moving a body from one place to another enters a walker or a solid cell it was not already in. */
+function isBlocked(grid, from, to) {
+  return Boolean(walkerBetween(grid, from, to)) || isSolidBlocked(grid, from, to);
 }
 
 /** Move along one axis by `delta`, stopping flush against whatever is in the way. */
@@ -546,12 +556,15 @@ function nudge(grid, at, ahead, here) {
     .map((aligned) => aligned - at)
     .filter((d) => d !== 0 && Math.abs(d) <= NUDGE)
     .sort((a, b) => Math.abs(a) - Math.abs(b));
+  let blocker = null;
   for (const d of options) {
     const next = at + Math.sign(d) * Math.min(1, Math.abs(d));
-    if (isBodyFree(grid, ...ahead(at + d)) && !walkerBetween(grid, here(at), ahead(at + d)) &&
-      !isBlocked(grid, here(at), here(next))) return next;
+    if (!isBodyFree(grid, ...ahead(at + d)) || isSolidBlocked(grid, here(at), here(next))) continue;
+    const walker = walkerBetween(grid, here(at), here(next)) ?? walkerBetween(grid, here(at), ahead(at + d));
+    if (!walker) return { at: next, blocker: null };
+    blocker ??= walker;
   }
-  return at;
+  return { at, blocker };
 }
 
 // Paths -----------------------------------------------------------------------------------
