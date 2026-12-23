@@ -1,0 +1,900 @@
+// Draws one frame from the game state. Reads state, never writes it.
+//
+// All work per frame depends on the 384x216 view, not on the size of the room:
+// still layers are one cropped copy each, and animated cells and props are culled.
+import { createSurface, VIEW_W, VIEW_H } from './surface.js';
+import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
+import { TILE, bakeRoom, brush, disc, dither, drawWaterCell, getTileAtlas, hash } from './tiles.js';
+import { SPRITES, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { drawText, measureText } from './font.js';
+import { drawTitle } from './title.js';
+import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
+
+// --- Wiring --------------------------------------------------------------------
+// The glue passes the engine's own query functions, so that what is drawn always
+// matches what is simulated. The defaults let art be rendered with no engine.
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const engine = {
+  getRoom(world, id, phase) {
+    const room = world.rooms[id];
+    return room?.variants?.[phase] ? { ...room, ...room.variants[phase] } : room;
+  },
+  getVisibleEntities: (room, state, world) => (room.entities ?? []).filter((e) => holds(e.when, state, world)),
+  cameraFor(state, world) {
+    const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
+    const w = room.ground[0].length * TILE;
+    const h = room.ground.length * TILE;
+    const focus = state.camera ?? state.cheryl;
+    const axis = (size, view, at) => (size <= view ? Math.floor((size - view) / 2) : clamp(Math.round(at - view / 2), 0, size - view));
+    return { x: axis(w, VIEW_W, focus.x), y: axis(h, VIEW_H, focus.y) };
+  },
+};
+
+/**
+ * Connect the renderer to the engine. Call once at boot:
+ * `configureRenderer({ ...worldModule, layout: uiLayoutModule })`.
+ */
+export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, evaluateCondition, layout } = {}) {
+  if (getRoom) engine.getRoom = getRoom;
+  if (getVisibleEntities) engine.getVisibleEntities = getVisibleEntities;
+  if (cameraFor) engine.cameraFor = cameraFor;
+  configureUI({ ...layout, evaluateCondition });
+}
+
+/** Cosmetic state only. Losing it restarts the room banner and nothing else. */
+export function createViewState() {
+  return { muted: false, room: null, bannerTick: 0 };
+}
+
+// --- Props -----------------------------------------------------------------------
+// Each slug maps the state to what is drawn. `high` props hang above Cheryl's head.
+const WIRE = { x0: 300, x1: 392, y: 64 };
+const KEY_REST = 52;
+const KEY_HOME = 82;
+const KEY_SLIDE_TICKS = 24;
+
+/** The animation playing on an entity and how long ago it began. */
+function animOf(state, id) {
+  const { anim = null, animTick = state.tick } = state.npcStates?.[id] ?? {};
+  return { anim, age: state.tick - animTick };
+}
+
+const PROPS = {
+  porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
+  rubber_stopper: ({ flag }) => [{ name: flag('got_stopper') ? 'cider_jug_open' : 'cider_jug' }],
+  fig_planter: () => [{ name: 'fig_planter', shadow: 'large' }],
+  pruning_shears: () => [{ name: 'shears_on_lip', lift: 1 }],
+  watering_can: () => [{ name: 'watering_can', shadow: 'small' }],
+  trellis_vine: ({ flag, entity }) => [
+    { name: 'laundry_wire', x: entity.x + 4, y: entity.y - 10, high: true },
+    { name: flag('pulley_freed') ? 'vine_cut' : 'vine_snag', high: true },
+  ],
+  laundry_pulley: ({ flag, anim, tick, entity }) => {
+    const list = [{ name: 'pulley_post', shadow: 'small' }];
+    const wireX = entity.x - (WIRE.x1 - WIRE.x0);
+    const wireY = entity.y - 24;
+    if (flag('got_key')) list.push({ name: 'empty_hook', x: wireX + KEY_HOME, y: wireY + 1, high: true });
+    else {
+      const t = anim.anim === 'key_slide' ? Math.min(1, anim.age / KEY_SLIDE_TICKS) : 0;
+      const x = wireX + Math.round(KEY_REST + (KEY_HOME - KEY_REST) * t * t);
+      const beat = Math.floor(tick / 7) % 14;
+      list.push({ name: 'hanging_key', x, y: wireY + 2, frame: beat < 4 ? beat : 0, high: true });
+    }
+    return list;
+  },
+  terrace_tap: ({ tick }) => {
+    const t = tick % 84;
+    return [{ name: 'terrace_tap', frame: t < 52 ? 0 : t < 66 ? 1 : t < 74 ? 2 : 3, shadow: 'large' }];
+  },
+  catch_basin: ({ flag, anim, tick }) => {
+    const { age } = anim;
+    let name = flag('basin_filled') ? 'basin_filled' : flag('basin_plugged') ? 'basin_plugged' : 'basin_open';
+    if (anim.anim === 'water_spill' && age < 100) name = 'basin_spill';
+    if (anim.anim === 'float_drop' && age < 14) name = 'basin_filling';
+    if (anim.anim === 'water_uphill') name = 'basin_uphill';
+    return [{ name, frame: Math.floor(tick / 12), shadow: 'large' }];
+  },
+  basin_drain: () => [],
+  garden_coldbox: ({ flag, anim, tick }) => {
+    let name = 'coldbox_locked';
+    if (flag('coldbox_padlock_open')) name = 'coldbox_latched';
+    if (flag('coldbox_unlatched')) name = anim.anim === 'latch_release' && anim.age < 14 ? 'coldbox_latched' : 'coldbox_unlatched';
+    if (anim.anim === 'lid_lift') name = 'coldbox_open';
+    if (flag('coldbox_shutter_closed') || flag('act0_complete')) name = 'coldbox_shutter';
+    return [{ name, frame: Math.floor(tick / 10), shadow: 'large' }];
+  },
+  coldbox_padlock: () => [],
+  terrace_gate: ({ flag }) => [{ name: flag('terrace_gate_open') || flag('act0_complete') ? 'gate_open' : 'gate_chained' }],
+};
+const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
+
+const slugOf = (id) => String(id).split('.').pop();
+
+/** What to draw for an entity: `[{ name, x, y, frame, sort, high, shadow }]`. */
+export function propsFor(entity, state) {
+  const slug = slugOf(entity.id);
+  const zone = String(entity.id).split('.')[0];
+  const make = PROPS[slug];
+  let list;
+  if (make) {
+    list = make({
+      entity, tick: state.tick, anim: animOf(state, entity.id),
+      flag: (name) => Boolean(state.flags[`${zone}.${name}`]),
+    });
+  } else if (SPRITES[entity.sprite]) list = [{ name: entity.sprite, frame: Math.floor(state.tick / 12) }];
+  // An entity that names art we lack shows a crate; one with no sprite is painted scenery.
+  else list = entity.sprite && !SCENERY.has(slug) ? [{ name: 'icon_unknown', x: entity.x - 8, y: entity.y - 8 }] : [];
+  return list.map((p) => ({
+    x: entity.x, y: entity.y, frame: 0, ...p, sort: entity.y + (p.lift ?? 0) * 0.1, id: entity.id,
+  }));
+}
+
+const onScreen = (x, y, w, h) => x < VIEW_W && y < VIEW_H && x + w > 0 && y + h > 0;
+
+// --- World ------------------------------------------------------------------------
+/** Copy the visible part of a room-sized canvas. */
+function copyLayer(ctx, layer, cam, width, height) {
+  const sx = Math.max(0, cam.x);
+  const sy = Math.max(0, cam.y);
+  const w = Math.min(width, cam.x + VIEW_W) - sx;
+  const h = Math.min(height, cam.y + VIEW_H) - sy;
+  if (w > 0 && h > 0) ctx.drawImage(layer, sx, sy, w, h, sx - cam.x, sy - cam.y, w, h);
+}
+
+function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
+  const c0 = Math.max(0, Math.floor(cam.x / TILE));
+  const r0 = Math.max(0, Math.floor(cam.y / TILE));
+  const c1 = Math.min(baked.cols - 1, Math.floor((cam.x + VIEW_W - 1) / TILE));
+  const r1 = Math.min(baked.tileRows - 1, Math.floor((cam.y + VIEW_H - 1) / TILE));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const v = baked.live[r * baked.cols + c];
+      if (!v) continue;
+      const x = c * TILE - cam.x;
+      const y = r * TILE - cam.y;
+      if (v < 16) drawWaterCell(ctx, tiles, v === 2 ? 'parapet' : 'water', c, r, x, y, state.tick);
+      else if (uphill) drawCreep(ctx, v - 16, x, y, state.tick);
+    }
+  }
+}
+
+/** Water that has escaped the basin and is climbing along the pipe. */
+function drawCreep(ctx, mask, x, y, tick) {
+  const [, mid, lit, foam] = RAMPS.sea;
+  const b = brush(ctx, x, y);
+  const across = mask & 10;
+  const shift = Math.floor(tick / 2) % 8;
+  for (let i = 0; i < 16; i++) {
+    const wave = (i + 16 - shift) % 8;
+    const h = wave < 4 ? 3 : 2;
+    if (across) {
+      b(mid, i, 5 - h, 1, h);
+      b(wave === 1 ? foam : lit, i, 5 - h, 1, 1);
+    } else {
+      b(mid, 11, i, h, 1);
+      b(wave === 1 ? foam : lit, 10 + h, i, 1, 1);
+    }
+  }
+}
+
+function drawActors(ctx, sprites, room, state, world, cam) {
+  const low = [];
+  const high = [];
+  for (const entity of engine.getVisibleEntities(room, state, world)) {
+    if (entity.x == null) continue;
+    for (const p of propsFor(entity, state)) (p.high ? high : low).push(p);
+  }
+  const { cheryl } = state;
+  const cx = Math.round(cheryl.x);
+  const cy = Math.round(cheryl.y);
+  const reaching = state.mode === 'script' && /^reach/.test(cheryl.anim ?? '');
+  // Props are wider than the tile they block, so level with one she stands in front.
+  low.push({
+    name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet',
+    frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, reaching ? 'reach' : null),
+  });
+  low.sort((a, b) => a.sort - b.sort || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  const visible = (p) => {
+    const s = SPRITES[p.name];
+    return onScreen(p.x - s.ax - cam.x, p.y - s.ay - cam.y, s.w, s.h);
+  };
+  const drawn = low.filter(visible);
+  for (const p of drawn) {
+    if (p.shadow === 'feet') drawSprite(ctx, sprites, 'shadow_small', p.x - cam.x, p.y - cam.y);
+    else if (p.shadow) drawSprite(ctx, sprites, `shadow_${p.shadow}`, p.x + 2 - cam.x, p.y + 6 - cam.y);
+  }
+  for (const p of drawn) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  return high.filter(visible);
+}
+
+// --- Atmosphere ---------------------------------------------------------------------
+const beamCache = new Map();
+
+/** Slanting light, dithered so that it stays within the palette's feel. */
+function beams(P) {
+  if (!beamCache.has(P.name)) {
+    const s = createSurface(VIEW_W * 2, VIEW_H);
+    s.ctx.fillStyle = P.sun;
+    for (let y = 0; y < VIEW_H; y++) {
+      for (let x = 0; x < VIEW_W * 2; x++) {
+        // The pattern repeats every VIEW_W so that it can scroll without a seam.
+        const u = (((x + y * 0.75) % VIEW_W) + VIEW_W) % VIEW_W;
+        let v = 0;
+        for (const [at, w] of [[60, 26], [118, 12], [250, 34], [330, 10]]) v = Math.max(v, 1 - Math.abs(u - at) / w);
+        if (v * (1 - y / (VIEW_H * 1.15)) > dither(x, y) * 0.8 + 0.08) s.ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    beamCache.set(P.name, s.canvas);
+  }
+  return beamCache.get(P.name);
+}
+
+function drawAtmosphere(ctx, P, cam, tick) {
+  if (P.name !== 'underground') {
+    const drift = (Math.floor(tick / 24) + Math.floor(cam.x / 2)) % VIEW_W;
+    ctx.globalAlpha = 0.72 + 0.2 * Math.sin(tick / 190);
+    ctx.drawImage(beams(P), (drift + VIEW_W) % VIEW_W, 0, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
+    ctx.globalAlpha = 1;
+  }
+  // Pollen by day, cold vapour once the city has changed.
+  const vapour = P.name === 'changed';
+  const span = VIEW_W + 24;
+  const drop = VIEW_H + 24;
+  for (let i = 0; i < 22; i++) {
+    const speed = 0.08 + hash(i, 1) * 0.14;
+    const wx = hash(i, 2) * span + tick * speed - cam.x * (0.8 + hash(i, 3) * 0.4);
+    const wy = hash(i, 4) * drop + (vapour ? -1 : 0.35) * tick * speed + Math.sin(tick / 50 + i) * 5 - cam.y;
+    const x = Math.floor(((wx % span) + span) % span) - 12;
+    const y = Math.floor(((wy % drop) + drop) % drop) - 12;
+    const lit = Math.sin(tick / 34 + i * 1.7);
+    if (lit < -0.5) continue;
+    if (vapour) {
+      ctx.fillStyle = VAPOUR;
+      ctx.fillRect(x, y, 14, 3);
+      ctx.fillRect(x + 4, y - 3, 12, 3);
+    } else {
+      ctx.fillStyle = lit > 0.6 ? 'rgba(255,251,224,0.9)' : 'rgba(255,240,190,0.5)';
+      ctx.fillRect(x, y, 1, 1);
+      if (i % 6 === 0 && lit > 0.8) ctx.fillRect(x + 1, y, 1, 1);
+    }
+  }
+}
+
+/** Corner brackets around the target and a bobbing arrow over it. */
+function drawHighlight(ctx, room, state, world, cam) {
+  if (state.screen.overlay) return;
+  const id = state.ui?.hoverTarget ?? state.ui?.focusTarget;
+  if (!id || state.mode !== 'play') return;
+  const target = engine.getVisibleEntities(room, state, world).find((e) => e.id === id) ?? room.doors?.find((d) => d.id === id);
+  if (!target) return;
+  // Without a hitRect the engine accepts clicks from 8 px above the footprint.
+  const [fx, fy, fw, fh] = target.rect ?? target.footprint ?? [target.x - 8, target.y - 8, 16, 16];
+  const [ex, ey, w, h] = target.hitRect ?? (target.rect ? target.rect : [fx, fy - 8, fw, fh + 8]);
+  const pulse = Math.floor(state.tick / 16) % 2;
+  const x0 = ex - cam.x - 3 - pulse;
+  const y0 = ey - cam.y - 3 - pulse;
+  const x1 = ex + w - cam.x + 2 + pulse;
+  const y1 = ey + h - cam.y + 2 + pulse;
+  const b = brush(ctx);
+  for (const [color, d] of [[UI.outline, 1], [UI.cursor, 0]]) {
+    for (const [x, y, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+      b(color, Math.min(x, x + sx * 3) - d, y - d, 4 + d * 2, 1 + d * 2);
+      b(color, x - d, Math.min(y, y + sy * 3) - d, 1 + d * 2, 4 + d * 2);
+    }
+  }
+  const ax = Math.round((x0 + x1) / 2);
+  const ay = Math.max(2, y0 - 11 + (Math.floor(state.tick / 10) % 4 === 0 ? 1 : 0));
+  for (let i = 0; i < 5; i++) b(UI.outline, ax - 5 + i, ay + i - 1, 11 - i * 2, 3);
+  for (let i = 0; i < 4; i++) b(i ? UI.accent : '#fff6d0', ax - 3 + i, ay + i, 7 - i * 2, 1);
+}
+
+/** Where a click-to-walk is heading. */
+function drawDestination(ctx, state, cam) {
+  const end = state.path?.points?.at(-1);
+  if (!end || state.path.target) return;
+  const b = brush(ctx, Math.round(end[0]) - cam.x, Math.round(end[1]) - cam.y);
+  const s = 4 + (Math.floor(state.tick / 8) % 3);
+  for (const [x, y] of [[-s, 0], [s - 1, 0], [0, -(s >> 1)], [0, s >> 1]]) {
+    b(UI.outline, x - 1, y - 1, 4, 3);
+    b(UI.cursor, x, y, 2, 1);
+  }
+}
+
+// --- Whole-screen effects -------------------------------------------------------------
+let scratch = null;
+
+/** The Wrongness: rows slip sideways in rings, and cold light runs down the screen. */
+function drawWrongness(ctx, frame, amount, tick) {
+  const band = 3;
+  for (let y = 0; y < VIEW_H; y += band) {
+    const wave = Math.sin(y / 11 - tick / 6) * Math.sin(y / 47 + tick / 23);
+    const dx = Math.round(wave * 5 * amount);
+    ctx.drawImage(frame, 0, y, VIEW_W, band, dx, y, VIEW_W, band);
+    // Fill the exposed edge with the frame's own edge column.
+    if (dx > 0) ctx.drawImage(frame, 0, y, 1, band, 0, y, dx, band);
+    if (dx < 0) ctx.drawImage(frame, VIEW_W - 1, y, 1, band, VIEW_W + dx, y, -dx, band);
+  }
+  ctx.save();
+  ctx.globalAlpha = clamp(amount, 0, 1) * 0.36;
+  ctx.fillStyle = RAMPS.lunar[2];
+  for (let y = tick % 4; y < VIEW_H; y += 4) ctx.fillRect(0, y, VIEW_W, 1);
+  const scan = (tick * 3) % (VIEW_H + 40) - 20;
+  ctx.fillRect(0, scan, VIEW_W, 9);
+  ctx.fillRect(0, scan + 3, VIEW_W, 3);
+  ctx.restore();
+}
+
+function shakeOffset(amount, tick) {
+  if (!amount) return [0, 0];
+  const reach = Math.ceil(clamp(amount, 0, 1) * 5);
+  const t = Math.floor(tick / 2);
+  return [Math.round((hash(t, 7) * 2 - 1) * reach), Math.round((hash(t, 8) * 2 - 1) * reach)];
+}
+
+// --- Cutscene overlays ------------------------------------------------------------------
+const plates = new Map();
+
+/** Draw something once and keep it. */
+function plate(key, w, h, paint) {
+  if (!plates.has(key)) {
+    const s = createSurface(w, h);
+    paint(s.ctx);
+    plates.set(key, s.canvas);
+  }
+  return plates.get(key);
+}
+
+export function clearRendererCaches() {
+  plates.clear();
+  beamCache.clear();
+  scratch = null;
+}
+
+/** Double brass frame around a rectangle, for authored close-ups. */
+function closeUpFrame(ctx, x, y, w, h) {
+  const b = brush(ctx, x, y);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const ring = (d, color) => {
+    b(color, -d, -d, w + d * 2, 1);
+    b(color, -d, h + d - 1, w + d * 2, 1);
+    b(color, -d, -d, 1, h + d * 2);
+    b(color, w + d - 1, -d, 1, h + d * 2);
+  };
+  [UI.outline, b1, b3, b2, b0, UI.outline].forEach((color, i) => ring(i + 1, color));
+  for (const [cx, cy] of [[-4, -4], [w + 3, -4], [-4, h + 3], [w + 3, h + 3]]) {
+    disc(ctx, x + cx, y + cy, 6, 6, UI.outline);
+    disc(ctx, x + cx, y + cy, 5, 5, b2);
+    disc(ctx, x + cx, y + cy, 3, 3, b1);
+    b(b3, cx - 3, cy - 3, 3, 1);
+    b(b3, cx - 3, cy - 3, 1, 3);
+  }
+}
+
+const BOTTLE = { w: 208, h: 172 };
+
+function paintBottleScene(ctx) {
+  const { w, h } = BOTTLE;
+  const [s0, s1, s2, s3] = RAMPS.limestone;
+  const cx = w >> 1;
+  // Inside the cold-box: damp stone, lit by daylight falling past the lid.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const beam = 1 - Math.abs(x - cx - (y - 40) * 0.22) / 92;
+      const v = beam * 1.15 - y / 420 + (dither(x, y) - 0.5) * 0.18;
+      ctx.fillStyle = v > 0.86 ? '#2f7a5e' : v > 0.62 ? '#1f5c4c' : v > 0.34 ? '#17433f' : '#102c30';
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const b = brush(ctx);
+  for (let r = 0; r < 7; r++) {
+    for (let x = (r & 1) * -18; x < w; x += 38) {
+      b('#0c2328', x, r * 22, 38, 1);
+      b('#0c2328', x, r * 22, 1, 22);
+      b('rgba(155,217,210,0.16)', x + 2, r * 22 + 2, 32, 1);
+    }
+  }
+  // Stone shelf with a brass rail: the carrier of something rather larger.
+  b(UI.outline, 0, h - 28, w, 28);
+  b(s2, 0, h - 26, w, 8);
+  b(s3, 0, h - 26, w, 2);
+  b(s1, 0, h - 18, w, 18);
+  b(s0, 0, h - 18, w, 2);
+  for (let x = 14; x < w; x += 44) b(s0, x, h - 16, 1, 16);
+  b(UI.outline, 0, h - 9, w, 5);
+  b(RAMPS.brass[2], 0, h - 8, w, 3);
+  b(RAMPS.brass[3], 0, h - 8, w, 1);
+  disc(ctx, cx + 6, h - 22, 48, 5, 'rgba(20,40,36,0.55)');
+  disc(ctx, cx - 2, h - 23, 34, 3, 'rgba(111,214,138,0.5)');
+
+  // The bottle: (row, half-width) profile, shaded as glass.
+  const foot = h - 23;
+  const half = (y) => {
+    if (y < 6) return 10; // wax cap
+    if (y < 10) return 11;
+    if (y < 36) return 9;
+    if (y < 62) return 9 + Math.round(25 * Math.sin(((y - 36) / 26) * (Math.PI / 2)) ** 1.6);
+    if (y > 122) return 34 - Math.round(((y - 122) / 5) ** 2 * 3);
+    return 34;
+  };
+  const top = foot - 128;
+  for (let y = 0; y < 128; y++) {
+    const r = half(y);
+    b(UI.outline, cx - r - 1, top + y, r * 2 + 2);
+  }
+  b(UI.outline, cx - 10, top - 1, 20);
+  for (let y = 0; y < 127; y++) {
+    const r = half(y);
+    for (let x = -r; x < r; x++) {
+      const t = (x + 0.5) / r;
+      const d = (dither(x + 64, y) - 0.5) * 0.16;
+      let color;
+      if (y < 10) color = t < -0.45 ? '#e6a84c' : t < 0.35 + d ? '#d96b43' : t < 0.75 ? '#a84228' : '#7e2f1e';
+      else {
+        const v = Math.abs(t + 0.1) + d + (y > 104 ? 0.1 : 0);
+        color = v > 0.92 ? '#0f3a2c' : v > 0.72 ? '#1a5c3c' : v > 0.42 ? '#2f8f57' : v > 0.2 ? '#43ad68' : '#6fd68a';
+        // Cordial, a finger below the shoulder.
+        if (y < 44 && y > 10) color = v > 0.7 ? '#1a5c3c' : v > 0.35 ? '#2f8f57' : '#58bd78';
+        if (y === 44) color = '#c8ffd0';
+      }
+      b(color, cx + x, top + y);
+    }
+  }
+  b('#7e2f1e', cx - 10, top + 6, 20, 1);
+  // Reflections: a long window on the left, a thin rim on the right.
+  b('#c8ffd0', cx - 6, top + 13, 2, 26);
+  b('#f2fff0', cx - 6, top + 15, 1, 14);
+  for (let y = 60; y < 120; y++) b(y < 80 ? '#e4ffe2' : '#a4efb0', cx - 30, top + y, 3);
+  for (let y = 46; y < 58; y++) b('#c8ffd0', cx - half(y) + 4, top + y, 3);
+  for (let y = 64; y < 118; y++) b('#58bd78', cx + 31, top + y, 1);
+
+  // Label, hand-lettered and slightly proud of itself.
+  const lx = cx - 33;
+  const ly = top + 67;
+  b(UI.outline, lx - 1, ly - 1, 68, 44);
+  b('#fdf4dc', lx, ly, 66, 42);
+  b('#f4e4c1', lx + 48, ly, 18, 42);
+  b('#dfc394', lx + 60, ly, 6, 42);
+  b('#fffdf2', lx, ly, 12, 42);
+  for (const y of [2, 39]) b('#a84228', lx + 2, ly + y, 62, 1);
+  for (const x of [2, 63]) b('#a84228', lx + x, ly + 2, 1, 38);
+  const word = 'MOONSHINE';
+  drawText(ctx, word, cx - (measureText(word) >> 1), ly + 7, '#7e2f1e');
+  ctx.save();
+  ctx.translate(cx - measureText("'74"), ly + 18);
+  ctx.scale(2, 2);
+  drawText(ctx, "'74", 0, 0, '#43302f');
+  ctx.restore();
+  // Quince and rosemary either side of the year.
+  disc(ctx, lx + 11, ly + 27, 5, 5, '#7e2f1e');
+  disc(ctx, lx + 11, ly + 27, 4, 4, '#e6a84c');
+  b('#fff0c0', lx + 8, ly + 24, 2, 2);
+  b('#3f6338', lx + 11, ly + 20, 1, 3);
+  b('#6f9954', lx + 12, ly + 20, 3, 1);
+  for (let i = 0; i < 6; i++) {
+    b('#3f6338', lx + 51 + i, ly + 32 - i * 2, 1, 2);
+    b('#6f9954', lx + 49 + i, ly + 31 - i * 2, 2, 1);
+    b('#6f9954', lx + 53 + i, ly + 30 - i * 2, 2, 1);
+  }
+  // Condensation.
+  for (let i = 0; i < 34; i++) {
+    const x = cx - 30 + Math.floor(hash(i, 21) * 60);
+    const y = top + 52 + Math.floor(hash(i, 22) * 70);
+    if (x > lx - 2 && x < lx + 67 && y > ly - 3 && y < ly + 44) continue;
+    b('#c8ffd0', x, y);
+    b('#1a5c3c', x, y + 1);
+  }
+}
+
+function drawSparkle(ctx, x, y, size, color = '#ffffff') {
+  const b = brush(ctx, x, y);
+  b('#c8ffd0', -size, 0, size * 2 + 1, 1);
+  b('#c8ffd0', 0, -size, 1, size * 2 + 1);
+  b(color, -(size >> 1), 0, (size >> 1) * 2 + 1, 1);
+  b(color, 0, -(size >> 1), 1, (size >> 1) * 2 + 1);
+}
+
+// ACT-0 gives the bottle 60 ticks, then the tremor plays out on the terrace itself.
+const BOTTLE_TICKS = 60;
+
+function drawBottleReveal(ctx, t) {
+  const closing = clamp((t - BOTTLE_TICKS) / 12, 0, 1);
+  if (closing === 1) return;
+  dim(ctx, Math.min(0.72, t / 14) * (1 - closing));
+  const { w, h } = BOTTLE;
+  const art = plate('bottle', w, h, paintBottleScene);
+  // The frame opens from a slot, like a lid.
+  const ease = (1 - (1 - Math.min(1, t / 16)) ** 3) * (1 - closing ** 2);
+  const open = Math.min(h, 10 + Math.round(ease * (h - 10)));
+  const x = (VIEW_W - w) >> 1;
+  const y = (VIEW_H - open) >> 1;
+  ctx.drawImage(art, 0, (h - open) >> 1, w, open, x, y, w, open);
+  closeUpFrame(ctx, x, y, w, open);
+  if (open < h) return;
+  const beats = [[-27, 60, 0], [-6, 20, 22], [24, 50, 40], [8, 4, 58]];
+  for (const [dx, dy, at] of beats) {
+    const k = (t - 14 - at + 960) % 80;
+    if (t >= 14 + at && k < 18) drawSparkle(ctx, (VIEW_W >> 1) + dx, y + h - 151 + dy, k < 5 || k > 12 ? 2 : 5);
+  }
+}
+
+// The shaft view looks straight down: rings of masonry shrinking to a lit gallery.
+const SHAFT_R = 98;
+const HUB_R = 58;
+const GYRO_FRAMES = 24;
+
+function paintShaft(ctx) {
+  const c = SHAFT_R + 2;
+  const [d0, d1, d2, d3] = RAMPS.basalt;
+  // Light from below catches the lower edge of every course.
+  const rings = [98, 90, 82, 75, 69, 64, HUB_R];
+  for (let y = -SHAFT_R; y < SHAFT_R; y++) {
+    for (let x = -SHAFT_R; x < SHAFT_R; x++) {
+      const r = Math.hypot(x + 0.5, y + 0.5);
+      if (r >= SHAFT_R) continue;
+      const a = Math.atan2(y + 0.5, x + 0.5) / (Math.PI * 2) + 0.5;
+      let color = '#05070c';
+      const ring = rings.findIndex((o, i) => r < o && r >= (rings[i + 1] ?? 0));
+      if (r >= HUB_R) {
+        const inner = rings[ring + 1];
+        const blocks = 26 - ring;
+        const u = (a * blocks + (ring & 1) * 0.5) % 1;
+        const lit = Math.cos((a - 0.62) * Math.PI * 2);
+        const edge = r - inner;
+        color = lit > 0.35 + dither(x + 128, y + 128) * 0.4 ? d2 : d1;
+        if (hash(Math.floor(a * blocks + (ring & 1) * 0.5), ring, 3) > 0.7) color = color === d2 ? d1 : d0;
+        if (u < 0.05 || edge > rings[ring] - inner - 1.2) color = '#05070c';
+        else if (edge < 1.3) color = ring > 3 ? RAMPS.lunar[1] : ring > 1 ? RAMPS.lunar[0] : d3;
+      } else {
+        // The gallery floor far below: grated walkways over a cyan glow.
+        const glow = 1 - r / HUB_R + (dither(x + 128, y + 128) - 0.5) * 0.22;
+        color = glow > 0.72 ? '#1d7a91' : glow > 0.42 ? '#144a5c' : glow > 0.16 ? '#10283a' : '#0b1522';
+        const spoke = Math.abs(((a * 8) % 1) - 0.5) * r;
+        if (spoke < 0.42 && r > 14) color = d1;
+        if (Math.abs(r - 34) < 1.4 || Math.abs(r - 50) < 1.2) color = d2;
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(c + x, c + y, 1, 1);
+    }
+  }
+  const b = brush(ctx, c, c);
+  // Service ladder down the near wall.
+  for (let i = 0; i < 7; i++) {
+    const y = -95 + i * 6 - (i >> 2);
+    const w = 10 - (i >> 1);
+    b('#05070c', -w, y - 1, w * 2, 4);
+    b(d3, -w + 1, y, w * 2 - 2, 1);
+    b(RAMPS.brass[1], -w + 1, y + 1, w * 2 - 2, 1);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 38; i++) {
+    b('#05070c', s * (10 - (i >> 3)) - 1, -96 + i, 3, 1);
+    b(RAMPS.brass[2], s * (10 - (i >> 3)), -96 + i, 1, 1);
+  }
+  // Guide rails for the carrier that has just left.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 39; i++) {
+      const x = s * (96 - i);
+      b('#05070c', x, -4, 1, 9);
+      b(RAMPS.brass[i % 9 === 0 ? 3 : 2], x, -2, 1, 2);
+      b(RAMPS.brass[0], x, 0, 1, 3);
+    }
+  }
+}
+
+/** A gimbal ring seen turning about an axis at angle `axis`. `flat` is its foreshortening. */
+function plotRing(ctx, c, R, flat, axis, thick, front) {
+  const steps = Math.round(R * 7);
+  const ca = Math.cos(axis);
+  const sa = Math.sin(axis);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const dots = [];
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const depth = Math.sin(t); // sign: near or far half of the ring
+    if (front !== depth > 0) continue;
+    const u = Math.cos(t) * R;
+    const v = Math.sin(t) * R * flat;
+    dots.push([Math.round(c + u * ca - v * sa), Math.round(c + u * sa + v * ca), t]);
+  }
+  ctx.fillStyle = '#07090f';
+  for (const [x, y] of dots) ctx.fillRect(x - 1, y - 1, thick + 2, thick + 2);
+  for (const [x, y, t] of dots) {
+    const lit = Math.cos(t - 2.4 + axis);
+    ctx.fillStyle = front ? (lit > 0.45 ? b3 : lit > -0.35 ? b2 : b1) : (lit > 0 ? b1 : b0);
+    ctx.fillRect(x, y, thick, thick);
+  }
+  if (!front) return;
+  for (const [x, y, t] of dots) {
+    if (Math.cos(t - 2.4 + axis) < 0.7) continue;
+    ctx.fillStyle = '#fff0c0';
+    ctx.fillRect(x, y, 1, 1);
+  }
+}
+
+/** One frame of the great gyroscope: three nested rings round a spinning rotor. */
+function paintGyro(ctx, frame) {
+  const c = 54;
+  const p = (frame / GYRO_FRAMES) * Math.PI * 2;
+  const rings = [
+    [49, Math.sin(p) * 0.92, 0.5, 4],
+    [37, Math.cos(p) * 0.9, 2.2, 3],
+    [26, Math.sin(p * 2 + 1) * 0.88, 1.2, 3],
+  ];
+  for (const [R, flat, axis, thick] of rings) plotRing(ctx, c, R, flat, axis, thick, false);
+  // Rotor: a brass wheel with a cyan heart and blurred spokes.
+  disc(ctx, c, c, 15, 15, '#07090f');
+  disc(ctx, c, c, 14, 14, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    const a = Math.atan2(y + 0.5, x + 0.5);
+    if (r > 11) return Math.cos(a + 2.3) > 0.2 ? RAMPS.brass[3] : Math.cos(a + 2.3) > -0.5 ? RAMPS.brass[2] : RAMPS.brass[1];
+    if (r > 10) return '#07090f';
+    if (r < 4.5) return r < 2.5 ? '#ffffff' : RAMPS.lunar[3];
+    if (r < 5.6) return RAMPS.lunar[2];
+    const spoke = (((a / (Math.PI * 2)) * 6 + (frame / GYRO_FRAMES) * 6) % 1 + 1) % 1;
+    return spoke < 0.3 ? RAMPS.brass[2] : spoke < 0.5 ? RAMPS.brass[1] : RAMPS.lunar[0];
+  });
+  for (const [R, flat, axis, thick] of rings) plotRing(ctx, c, R, flat, axis, thick, true);
+}
+
+function paintLamp(ctx, level) {
+  const c = 12;
+  const [l0, l1, l2, l3] = RAMPS.lunar;
+  const r = 7 + level * 2;
+  disc(ctx, c, c, r, r, (x, y) => {
+    const g = 1 - Math.hypot(x + 0.5, y + 0.5) / r;
+    return g * 0.9 > dither(x + 32, y + 32) ? (g > 0.5 ? l2 : level ? l1 : l0) : null;
+  });
+  disc(ctx, c, c, 5, 5, '#07090f');
+  disc(ctx, c, c, 4, 4, RAMPS.brass[2]);
+  disc(ctx, c, c, 3, 3, level === 0 ? l1 : level === 1 ? l2 : l3);
+  if (level) brush(ctx)(level === 2 ? '#ffffff' : l3, c - 2, c - 2, 2, 2);
+}
+
+/** Opaque surround with a round hole, ringed in riveted brass. */
+function paintPorthole(ctx) {
+  const cx = VIEW_W >> 1;
+  const cy = VIEW_H >> 1;
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  for (let y = 0; y < VIEW_H; y++) {
+    for (let x = 0; x < VIEW_W; x++) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const r = Math.hypot(dx, dy);
+      if (r < 94) continue;
+      // An octagonal plate behind the ring.
+      const oct = Math.max(Math.abs(dx), Math.abs(dy), (Math.abs(dx) + Math.abs(dy)) * 0.7071);
+      const lit = (-dx - dy) / r;
+      let color;
+      if (r < 95.2) color = '#05070c';
+      else if (r < 97) color = lit > 0 ? b1 : b3;
+      else if (r < 101) color = lit > 0.6 ? b3 : lit > -0.6 ? b2 : b1;
+      else if (r < 102.4) color = lit > 0 ? b2 : b0;
+      else if (r < 103.6) color = '#05070c';
+      else if (oct < 116) color = lit > 0.5 + dither(x, y) * 0.5 ? '#3e4f6b' : lit > -0.6 ? '#2e3c54' : '#1a2233';
+      else if (oct < 118) color = '#05070c';
+      else color = dither(x, y) > 0.82 - Math.min(0.5, 14 / (oct - 110)) ? '#151229' : '#0c0a1a';
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5) / 16) * Math.PI * 2;
+    const x = Math.round(cx + Math.cos(a) * 99);
+    const y = Math.round(cy + Math.sin(a) * 99);
+    disc(ctx, x, y, 2, 2, b0);
+    brush(ctx)(b3, x - 1, y - 1, 1, 1);
+  }
+}
+
+const SHAFT_TICKS = 180;
+
+function drawShaftView(ctx, t) {
+  const cx = VIEW_W >> 1;
+  const cy = VIEW_H >> 1;
+  const size = SHAFT_R * 2 + 4;
+  ctx.drawImage(plate('shaft', size, size, paintShaft), cx - (size >> 1), cy - (size >> 1));
+
+  // Beams cross the gallery, then relay lamps chase round the rim.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const beam = plate('beam', 120, 14, (c) => {
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 120; x++) {
+      const v = 1 - Math.abs(y - 6.5) / 7;
+      if (v * 0.9 > dither(x, y)) brush(c)(v > 0.7 ? 'rgba(78,216,230,0.75)' : 'rgba(29,122,145,0.6)', x, y);
+    }
+  });
+  const sweep = Math.round(Math.sin(t / 26) * 26);
+  ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t / 7);
+  ctx.drawImage(beam, cx - 60, cy - 7 + sweep);
+  ctx.drawImage(beam, cx - 60, cy - 7 - sweep);
+  ctx.restore();
+
+  const gyro = Math.floor(t / 2) % GYRO_FRAMES;
+  const gyroArt = plate(`gyro${gyro}`, 108, 108, (c) => paintGyro(c, gyro));
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    const phase = (Math.floor(t / 6) + 8 - i) % 8;
+    const level = phase === 0 ? 2 : phase < 3 ? 1 : 0;
+    ctx.drawImage(plate(`lamp${level}`, 24, 24, (c) => paintLamp(c, level)), Math.round(cx + Math.cos(a) * 73) - 12, Math.round(cy + Math.sin(a) * 73) - 12);
+  }
+  // Two lesser gyroscopes keep time beside the great one.
+  const small = plate(`gyro${(gyro + 9) % GYRO_FRAMES}`, 108, 108, (c) => paintGyro(c, (gyro + 9) % GYRO_FRAMES));
+  ctx.drawImage(small, 0, 0, 108, 108, cx - 58, cy + 12, 36, 36);
+  ctx.drawImage(small, 0, 0, 108, 108, cx + 24, cy - 46, 36, 36);
+  ctx.drawImage(gyroArt, cx - 54, cy - 54);
+
+  // Margo's bottle, leaving.
+  if (t < 64) {
+    const k = 1 - t / 64;
+    const bw = Math.max(1, Math.round(26 * k * k + 1));
+    const bh = Math.max(2, Math.round(68 * k * k + 2));
+    const wob = Math.round(Math.sin(t / 5) * 5 * k);
+    ctx.drawImage(plate('bottle-small', 26, 68, paintSmallBottle), cx - (bw >> 1) + wob, cy - (bh >> 1), bw, bh);
+  }
+  // Iron shutter leaves meet with a jolt just before the view ends.
+  const shut = clamp((t - (SHAFT_TICKS - 18)) / 12, 0, 1);
+  if (shut > 0) {
+    const reach = Math.round(shut * shut * 98);
+    const leaf = plate('shutter', 200, 100, paintShutter);
+    ctx.drawImage(leaf, 0, 100 - reach, 200, reach, cx - 100, cy - 98, 200, reach);
+    ctx.save();
+    ctx.translate(0, cy * 2);
+    ctx.scale(1, -1);
+    ctx.drawImage(leaf, 0, 100 - reach, 200, reach, cx - 100, cy - 98, 200, reach);
+    ctx.restore();
+  }
+  ctx.drawImage(plate('porthole', VIEW_W, VIEW_H, paintPorthole), 0, 0);
+  if (t < 6) {
+    ctx.fillStyle = `rgba(196,251,255,${((6 - t) / 8).toFixed(2)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+function paintSmallBottle(ctx) {
+  const b = brush(ctx);
+  b(UI.outline, 7, 0, 12, 24);
+  b(UI.outline, 1, 22, 24, 46);
+  b(UI.outline, 4, 18, 18, 6);
+  b('#d96b43', 8, 1, 10, 6);
+  b('#2f8f57', 9, 7, 8, 14);
+  b('#2f8f57', 5, 19, 16, 5);
+  b('#2f8f57', 2, 23, 22, 44);
+  b('#1a5c3c', 19, 23, 5, 44);
+  b('#6fd68a', 3, 24, 3, 40);
+  b('#c8ffd0', 10, 8, 2, 11);
+  b('#fdf4dc', 2, 33, 22, 20);
+  b('#dfc394', 20, 33, 4, 20);
+  b('#a84228', 5, 38, 14, 2);
+  b('#43302f', 8, 43, 8, 5);
+}
+
+function paintShutter(ctx) {
+  const b = brush(ctx);
+  const [i0, i1, i2, i3] = PALETTES.surface.iron;
+  b(i1, 0, 0, 200, 100);
+  for (let y = 6; y < 100; y += 16) {
+    b(i0, 0, y, 200, 2);
+    b(i2, 0, y + 2, 200, 1);
+    for (let x = 8; x < 200; x += 20) {
+      b(UI.outline, x, y + 7, 4, 4);
+      b(i3, x, y + 7, 2, 2);
+    }
+  }
+  b(UI.outline, 0, 97, 200, 3);
+  b(RAMPS.vermilion[1], 0, 91, 200, 5);
+  for (let x = 0; x < 200; x += 12) b(UI.outline, x, 91, 6, 5);
+  b(i3, 0, 90, 200, 1);
+}
+
+function dim(ctx, alpha) {
+  if (alpha <= 0) return;
+  ctx.fillStyle = `rgba(18,13,32,${alpha.toFixed(2)})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+/** Text at twice the size, centred, with a drop shadow. */
+function bigText(ctx, text, cx, y, color) {
+  ctx.save();
+  ctx.translate(cx - measureText(text), y);
+  ctx.scale(2, 2);
+  drawText(ctx, text, 1, 1, UI.outline);
+  drawText(ctx, text, 0, 0, color);
+  ctx.restore();
+}
+
+function drawEndCard(ctx, t) {
+  dim(ctx, Math.min(0.28, t / 120));
+  const { panel, button } = uiLayout().endCard;
+  const ease = 1 - (1 - Math.min(1, t / 36)) ** 3;
+  const rise = Math.round((panel.y + panel.h + 10) * (1 - ease));
+  const y = panel.y - rise;
+  drawPanel(ctx, { ...panel, y });
+  const cx = panel.x + (panel.w >> 1);
+  // A crescent between two rules.
+  const b = brush(ctx, cx, y + 12);
+  for (const s of [-1, 1]) {
+    b(UI.brass, s < 0 ? -96 : 14, 0, 82, 1);
+    b(UI.brassLight, s < 0 ? -54 : 14, 0, 40, 1);
+    b(UI.brassLight, s * 97 - 1, -1, 3, 3);
+  }
+  disc(ctx, cx, y + 12, 6, 6, UI.accent);
+  disc(ctx, cx + 3, y + 10, 5, 5, UI.panel);
+  bigText(ctx, 'To Be Continued', cx, y + 20, UI.text);
+  const sub = 'in Calavero...';
+  drawText(ctx, sub, cx - (measureText(sub, 2) >> 1), y + 39, UI.accent, 2);
+  if (t < 30) return;
+  const hint = 'Press Z or tap for title';
+  drawPanel(ctx, { ...button, y: button.y - rise }, Math.floor(t / 30) % 2 ? 'active' : 'indigo');
+  drawText(ctx, hint, button.x + ((button.w - measureText(hint)) >> 1), button.y - rise + 6, UI.text);
+}
+
+const OVERLAYS = {
+  bottle_reveal: drawBottleReveal,
+  shaft_view: drawShaftView,
+  m1_end_card: drawEndCard,
+};
+
+/** Draw an authored overlay by name. Unknown names draw nothing. */
+export function drawOverlay(ctx, name, tick) {
+  if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick);
+}
+
+// --- Frame ------------------------------------------------------------------------------
+function drawWorld(ctx, state, world, cam) {
+  const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
+  const P = paletteFor(state.cityPhase, room.tileset);
+  const baked = bakeRoom(room, P);
+  const sprites = getSpriteAtlas(P);
+  const uphill = Object.values(state.npcStates ?? {}).some((n) => n?.anim === 'water_uphill') && (state.screen.wrongness ?? 0) > 0;
+
+  ctx.fillStyle = P.ink;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  copyLayer(ctx, baked.ground, cam, baked.width, baked.height);
+  drawLiveCells(ctx, baked, getTileAtlas(P), cam, state, uphill);
+  const playing = state.mode === 'play';
+  if (playing) drawDestination(ctx, state, cam);
+  const high = drawActors(ctx, sprites, room, state, world, cam);
+  copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
+  for (const p of high) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  drawAtmosphere(ctx, P, cam, state.tick);
+  drawHighlight(ctx, room, state, world, cam);
+}
+
+/** Draw one frame. `viewState` comes from `createViewState()`. */
+export function render(ctx, state, world, viewState = createViewState()) {
+  if (state.mode === 'title') {
+    drawTitle(ctx, state.tick, titleMenu(state));
+    drawMute(ctx, viewState.muted);
+    return;
+  }
+  if (fromTitle(state)) {
+    drawTitle(ctx, state.tick, { buttons: [] });
+    drawUI(ctx, state, world, viewState);
+    return;
+  }
+  if (viewState.room !== state.currentRoom) {
+    viewState.room = state.currentRoom;
+    viewState.bannerTick = state.tick;
+  }
+  const { fade = 0, shake = 0, wrongness = 0, overlay = null, overlayTick = 0 } = state.screen;
+  const [dx, dy] = shakeOffset(shake, state.tick);
+  const at = engine.cameraFor(state, world);
+  const cam = { x: Math.round(at.x) + dx, y: Math.round(at.y) + dy };
+
+  if (wrongness > 0) {
+    scratch ??= createSurface(VIEW_W, VIEW_H);
+    drawWorld(scratch.ctx, state, world, cam);
+    drawWrongness(ctx, scratch.canvas, wrongness, state.tick);
+  } else drawWorld(ctx, state, world, cam);
+
+  if (overlay) {
+    ctx.save();
+    ctx.translate(dx, dy);
+    drawOverlay(ctx, overlay, overlayTick);
+    ctx.restore();
+  }
+  if (fade > 0) dim(ctx, clamp(fade, 0, 1));
+  const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
+  drawUI(ctx, state, world, { ...viewState, roomName: room.name });
+}
