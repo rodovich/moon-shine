@@ -1,6 +1,6 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, promptName, tile, walker, offerItem } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, hearsChord, promptName, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -8,28 +8,27 @@ export const entities = [
     ...at(42, 10), reach: [tile(42, 11)], solid: false, hitRect: [668, 152, 24, 24],
     interact: 'calavero.widow_branch.look',
     use: { 'terrace.pruning_shears': 'calavero.widow_branch.cut' },
-    useAny: 'calavero.widow_branch.look',
   },
   {
     id: 'calavero.city.basket_pulley', name: 'Basket pulley', sprite: 'basket_pulley',
     ...at(54, 10), reach: [tile(54, 11)], solid: false, hitRect: [864, 152, 16, 24],
-    interact: 'calavero.basket_pulley.look', useAny: 'calavero.basket_pulley.look',
+    interact: 'calavero.basket_pulley.look',
   },
   {
     id: 'calavero.city.rain_culvert', name: 'Rain culvert', sprite: 'rain_culvert',
     ...at(49, 10), reach: [tile(49, 11)], solid: false, hitRect: [784, 156, 16, 20],
-    interact: 'calavero.rain_culvert.look', useAny: 'calavero.rain_culvert.look',
+    interact: 'calavero.rain_culvert.look', spriteStates: hearsChord('calavero.rain_culvert.look'),
   },
   {
     id: 'calavero.city.promenade_bench', name: 'Overlook bench', sprite: 'promenade_bench',
     ...at(42, 8), reach: [tile(43, 8), tile(41, 8)], solid: true, hitRect: [670, 124, 20, 20],
-    interact: 'calavero.promenade_bench.look', useAny: 'calavero.promenade_bench.look',
+    interact: 'calavero.promenade_bench.look',
   },
   {
     id: 'calavero.city.laundry_post', name: 'Laundry post', sprite: 'laundry_post',
     ...at(46, 12), reach: [tile(46, 13), tile(46, 11), tile(45, 12), tile(47, 12)], solid: true,
     hitRect: [736, 180, 16, 28],
-    interact: 'calavero.laundry_post.look', useAny: 'calavero.laundry_post.look',
+    interact: 'calavero.laundry_post.look',
   },
 
   // Overhead lines: `x` is the middle of the wire and `w` its length.

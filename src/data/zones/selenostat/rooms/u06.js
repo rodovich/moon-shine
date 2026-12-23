@@ -11,7 +11,7 @@ const pillar = (letter, name, column) => {
     x: x + 16, y: 120, footprint: [x, 96, 32, 32], solid: true,
     reach: [[x + 8, 136], [x + 24, 136], [x + 8, 88], [x + 24, 88], [x - 8, 104], [x + 40, 104]],
     sprite: 'pressure_pillar',
-    interact: script, useAny: script,
+    interact: script,
   };
 };
 
@@ -22,11 +22,17 @@ const fixture = (slug, name, verb, [column, row], sprite, script) => {
   return {
     id: `selenostat.u06.${slug}`, name, verb, x, y, solid: true,
     reach: [[x, y + 16], [x, y - 16], [x - 16, y], [x + 16, y]],
-    sprite, interact: script, useAny: script,
+    sprite, interact: script,
   };
 };
 
 const LATCHED = [{ when: { flag: 'selenostat.act3_hydraulic_locked' }, verb: 'Examine' }];
+
+/** A fixture to pull. It works with anything in hand, until the hydraulic lock latches it. */
+const control = (...args) => {
+  const base = fixture(...args);
+  return { ...base, useAny: base.interact, spriteStates: LATCHED };
+};
 
 export default {
   id: 'selenostat.u06',
@@ -76,15 +82,15 @@ export default {
     pillar('c', 'East Pillar C', 21),
     fixture('arch_gauge_board', 'Arch Gauge', 'Read', [10, 10], 'arch_gauge_board', 'selenostat.u06.arch_gauge_board.read'),
     fixture('vane_log_4', "Vane's Final Log", 'Read', [15, 10], 'vane_log_4', 'selenostat.u06.vane_log_4.read'),
-    { ...fixture('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'), spriteStates: LATCHED },
-    { ...fixture('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'), spriteStates: LATCHED },
-    { ...fixture('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'), spriteStates: LATCHED },
-    { ...fixture('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'), spriteStates: LATCHED },
+    control('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
+    control('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
+    control('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
+    control('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'),
     {
       id: 'selenostat.u06.fig_roots', name: 'Fig Tree Roots',
       x: 264, y: 56, solid: false, high: true, reach: [[264, 72], [248, 56], [280, 56]],
       sprite: 'arch_fig_roots',
-      interact: 'selenostat.u06.fig_roots.look', useAny: 'selenostat.u06.fig_roots.look',
+      interact: 'selenostat.u06.fig_roots.look',
     },
     { id: 'selenostat.u06.arch_fractures', x: 264, y: 32, solid: false, high: true, sprite: 'arch_fractures' },
   ],

@@ -285,7 +285,7 @@ export const masterLocks = {
 };
 
 export const RINGS = [
-  ['Outer Ring', '34 DEG SW'], ['Middle Ring', 'III-I-IV'], ['Inner Ring', '40 BAR'],
+  ['Outer Ring (Moon)', '34 DEG SW'], ['Middle Ring (Chord)', 'III-I-IV'], ['Inner Ring (Arch)', '40 BAR'],
 ];
 
 export function setVernierRing(d, ring, stop) {

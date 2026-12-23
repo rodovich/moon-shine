@@ -51,17 +51,17 @@ export default {
     {
       id: 'calavero.belfry.belfry_oculus', name: 'Open Oculus', sprite: 'belfry_oculus',
       x: 216, y: 112, footprint: [208, 96, 16, 32], solid: false, reach: [tile(12, 6), tile(12, 7)],
-      interact: 'calavero.belfry_oculus.look', useAny: 'calavero.belfry_oculus.look',
+      interact: 'calavero.belfry_oculus.look',
     },
     {
       id: 'calavero.belfry.shaft_b_well', name: 'Optical Shaft B', sprite: 'optical_shaft_well',
       x: 120, y: 56, solid: true, reach: [tile(7, 4), tile(6, 3), tile(8, 3), tile(7, 2)],
-      interact: 'calavero.shaft_b_well.look', useAny: 'calavero.shaft_b_well.look',
+      interact: 'calavero.shaft_b_well.look',
     },
     {
       id: 'calavero.belfry.harbor_bell_frame', name: 'Harbor Bell', sprite: 'belfry_bell',
       x: 184, y: 56, solid: true, reach: [tile(11, 4), tile(10, 3), tile(12, 3), tile(11, 2)],
-      interact: 'calavero.harbor_bell_frame.look', useAny: 'calavero.harbor_bell_frame.look',
+      interact: 'calavero.harbor_bell_frame.look',
     },
   ],
   triggers: [],

@@ -54,7 +54,7 @@ export default {
       id: 'selenostat.u07.lunar_ephemeris', name: 'Lunar Readout', verb: 'Read',
       x: 280, y: 120, solid: true, reach: [[280, 136], [280, 104], [264, 120], [296, 120]],
       sprite: 'lunar_ephemeris',
-      interact: 'selenostat.u07.lunar_ephemeris.read', useAny: 'selenostat.u07.lunar_ephemeris.read',
+      interact: 'selenostat.u07.lunar_ephemeris.read',
     },
     {
       id: 'selenostat.u07.vernier_console', name: 'Vernier Console', verb: 'Adjust',
@@ -74,19 +74,19 @@ export default {
       x: 400, y: 360, footprint: [384, 352, 32, 16], solid: true,
       reach: [[392, 344], [408, 344], [376, 360], [424, 360], [392, 376], [408, 376]],
       sprite: 'epilogue_lift',
-      interact: 'selenostat.u07.epilogue_lift.look', useAny: 'selenostat.u07.epilogue_lift.look',
+      interact: 'selenostat.u07.epilogue_lift.look',
     },
     {
       id: 'selenostat.u07.west_pier_plaque', name: 'Optical Bus', verb: 'Read',
       x: 152, y: 216, solid: true, reach: [[152, 232], [152, 200], [136, 216], [168, 216]],
       sprite: 'shaft_plaque',
-      interact: 'selenostat.u07.west_pier_plaque.look', useAny: 'selenostat.u07.west_pier_plaque.look',
+      interact: 'selenostat.u07.west_pier_plaque.look',
     },
     {
       id: 'selenostat.u07.east_pier_plaque', name: 'King Tide Gauge', verb: 'Read',
       x: 424, y: 216, solid: true, reach: [[424, 232], [424, 200], [408, 216], [440, 216]],
       sprite: 'clutch_gauge',
-      interact: 'selenostat.u07.east_pier_plaque.look', useAny: 'selenostat.u07.east_pier_plaque.look',
+      interact: 'selenostat.u07.east_pier_plaque.look',
     },
   ],
   triggers: [

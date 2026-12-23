@@ -45,6 +45,9 @@ export function walker(slug, sprite, stops, { speed = 0.75, pause = 90 } = {}) {
  */
 export const promptName = (name) => ({ when: { all: [] }, name });
 
+/** On the culvert and the cistern. They are scenery until the Change, and then an item in hand must not hide the chord. */
+export const hearsChord = (script) => [{ when: { phase: 'changed' }, useAny: script }];
+
 // Speakers only, with no room. Scripts switch to these from the line that gives the name.
 export const npcs = {
   'calavero.bellini_named': { name: 'Inspector Corrado Bellini', portrait: 'bellini', voice: 'bellini' },
@@ -159,18 +162,64 @@ export const items = {
   },
 };
 
+// A note's `states` are read like an entity's: the first whose `when` holds replaces the text.
 export const notes = {
+  'calavero.note.pipe': {
+    text: "Number Four's brass pipe is stamped 1866 and runs downhill, toward Market Square and the harbor. Nobody lays that for one porch. Look for where it comes up.",
+    states: [
+      {
+        when: { flag: 'calavero.lens_seen' },
+        text: "Number Four's 1866 brass pipe runs down toward Market Square and the harbor, and there is a telescope lens in the sun-dial plaza. One builder, I think. There must be a way in underneath.",
+      },
+    ],
+  },
   'calavero.note.bakery': {
     text: "Tommaso the baker can't open his humming cellar until he finds a 1 kg weight. The olive-seller in Market Square has one.",
+    states: [
+      {
+        when: { all: [{ item: 'calavero.meridian_brass_weight' }, { not: { flag: 'calavero.scale_settled' } }] },
+        text: 'I have a 1 kg brass weight. Tommaso the baker, in Market Square, needs one before he can open his humming cellar.',
+      },
+    ],
   },
   'calavero.note.plain_lead': {
     text: "The olive-seller in Market Square will swap his 'haunted' weight for plain lead, the kind the fisherman down on Harbor Quay uses.",
+    states: [
+      {
+        when: { item: 'calavero.lead_sinker' },
+        text: "I have a kilo of plain lead. The olive-seller in Market Square will swap his 'haunted' weight for it.",
+      },
+    ],
   },
   'calavero.note.anise': {
     text: 'The fisherman on Harbor Quay wants anise crumbs. The Widow up on the Upper Terraces makes them.',
+    states: [
+      {
+        when: { item: 'calavero.anise_breadcrumbs' },
+        text: 'I have a jar of anise crumbs. The fisherman on Harbor Quay wants them.',
+      },
+    ],
   },
   'calavero.note.skylight': {
     text: 'The skylight crank up in the northwest, in the Glass Conservatory, is half jungle, half rust. Shears for one, good oil for the other.',
+    states: [
+      {
+        when: { flag: 'calavero.p5_conservatory_open' },
+        text: 'The skylight in the Glass Conservatory is cleared, oiled and open. The lemons have their sky back.',
+      },
+      {
+        when: { all: [{ flag: 'calavero.conservatory_vines_cut' }, { flag: 'calavero.crank_oiled' }] },
+        text: 'The skylight crank in the Glass Conservatory is cleared and oiled, ready to turn.',
+      },
+      {
+        when: { flag: 'calavero.conservatory_vines_cut' },
+        text: 'The skylight crank in the Glass Conservatory is clear of vines. It still wants good oil.',
+      },
+      {
+        when: { flag: 'calavero.crank_oiled' },
+        text: 'The skylight crank in the Glass Conservatory is oiled. It still wants shears for the vines.',
+      },
+    ],
   },
   'calavero.note.oil': {
     text: "The old clockmaker in Clockmaker's Lane keeps the best machine oil in town.",
@@ -182,7 +231,26 @@ export const notes = {
     text: 'Deliver the postcard to the Laundry-Auntie with the pulley on the Upper Terraces.',
   },
   'calavero.note.coil': {
-    text: "The girl in Bell-Tower Alley wants a copper coil. The barber in Clockmaker's Lane has one in his radio.",
+    // The barber's shelf can add this before Cheryl has met the girl.
+    text: "The barber's scissors in Clockmaker's Lane all point at his radio. There is a copper coil in it that somebody could put to better use.",
+    states: [
+      {
+        when: { flag: 'calavero.p2_tower_chute_open' },
+        text: 'Nina in Bell-Tower Alley has her copper coil, and the tower door is open.',
+      },
+      {
+        when: { all: [{ item: 'calavero.copper_coil' }, { flag: 'calavero.met_nina' }] },
+        text: "I have the copper coil out of the barber's radio. Bring it to the girl in Bell-Tower Alley.",
+      },
+      {
+        when: { item: 'calavero.copper_coil' },
+        text: "I have the copper coil out of the barber's radio. It is too well made to stay in a satchel.",
+      },
+      {
+        when: { flag: 'calavero.met_nina' },
+        text: "The girl in Bell-Tower Alley wants a copper coil. The barber in Clockmaker's Lane has one in his radio.",
+      },
+    ],
   },
   'calavero.note.postman_favor': {
     text: 'Postcard delivered. Check back with the Postman in Market Square about the favor he owes me.',
@@ -196,12 +264,27 @@ export const notes = {
   },
   'calavero.note.awning': {
     text: 'Inspector Bellini, in Mosaic Sun-Dial Plaza, will not move the awning for anything short of an older bylaw.',
+    states: [
+      {
+        when: { all: [{ item: 'calavero.sunlight_covenant' }, { not: { flag: 'calavero.awning_retracted' } }] },
+        text: 'I have the Civic Sunlight Covenant, 1866. Inspector Bellini, in Mosaic Sun-Dial Plaza, asked for an older bylaw.',
+      },
+    ],
+  },
+  'calavero.note.records': {
+    text: "The Records Annex holds the old bylaws. Someone in Clockmaker's Lane might know who kept the key.",
   },
   'calavero.note.tourist': {
     text: "The tourist's bench in Mosaic Sun-Dial Plaza is in the sweep of the awning crank. The tile-polisher there knows a better view.",
   },
   'calavero.note.stools': {
     text: "The tavern stools on Harbor Quay shake their way seaward. Cork pads from the clockmaker in Clockmaker's Lane might settle them.",
+    states: [
+      {
+        when: { item: 'calavero.cork_pads' },
+        text: 'I have the cork pads. The tavern stools on Harbor Quay need them.',
+      },
+    ],
   },
   'calavero.note.bell': {
     text: 'The bell on the Harbor Quay tide-pier needs its clapper. The ferryman is asleep against the capstan beside it, and nothing else wakes him.',
@@ -217,7 +300,7 @@ export const notes = {
     text: 'Beams B and C: the belfry shutter in Bell-Tower Alley has cranked itself open, and Signora Vera in the Glass Conservatory knows where the Moon will be.',
   },
   'calavero.note.chord': {
-    text: 'The culvert on the Upper Terraces and the cistern in Market Square are humming three notes. The bronze forks down in U02 would want to hear them.',
+    text: 'The culvert on the Upper Terraces and the cistern in Market Square are humming three notes. The bronze forks down in U02 Acoustic Dampener Gallery would want to hear them.',
   },
   'calavero.note.seabed': {
     text: "The harbor floor is dry. Clockmaker's Stairs still reach Harbor Quay, and steps go on down to the Exposed Sea-Bed. There is a bronze arch in the seawall, east of the pier.",
@@ -227,7 +310,7 @@ export const notes = {
     text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
   },
   'calavero.note.chord_sketch': {
-    text: 'Surface chord, from the Upper Terraces culvert and the Market Square cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02.',
+    text: 'Storm culvert hum: low III, high IV. Market cistern resonance: middle I. One pipe carries it all from the Upper Terraces to Market Square, and it ends at three bronze forks in U02 Acoustic Dampener Gallery.',
   },
   'calavero.note.epilogue': {
     text: 'Calavero is holding steady under the moon. Walk home to No. 4 Terrace, at the top of the Upper Terraces, and check the garden cold-box.',
@@ -252,6 +335,8 @@ export const scripts = {
     { camera: [944, 1000], ticks: 88 },
     { wait: 60 },
     { camera: null, ticks: 90 },
+    { note: 'calavero.note.pipe' },
+    { say: 'That brass pipe under Margo\'s cold-box was stamped 1866, and it was headed downhill. So are the stairs. Market Square first, then the harbor.' },
   ],
 
   // The first sight of the town after PZL-204, from whichever passage Cheryl comes up. The
@@ -304,6 +389,24 @@ export const scripts = {
     ] },
   ],
 
+  // Whoever first says that only an older bylaw will move the awning.
+  'calavero.awning.lead': [
+    { set: 'calavero.bylaw_wanted' },
+    { note: 'calavero.note.awning' },
+    { run: 'calavero.records.check' },
+  ],
+  // Run by both halves of the deduction, and like the check above it never uses `end`.
+  'calavero.records.check': [
+    { if: { all: [
+      { any: [{ flag: 'calavero.bylaw_wanted' }, { flag: 'calavero.bellini_named' }] },
+      { flag: 'calavero.archive_tried' },
+      { not: { flag: 'calavero.aldo_named' } }, // he hands over the key with his name
+    ] }, then: [
+      { set: 'calavero.records_lead' },
+      { note: 'calavero.note.records' },
+    ] },
+  ],
+
   // --- Hooks into the underground, which names these from its side (docs/ACT-3.md section 9) ---
   // Run after each surface beam locks.
   'calavero.act3.check_optical': [{ run: 'selenostat.act3.check_optical' }],
@@ -315,9 +418,9 @@ export const scripts = {
   'calavero.chord.observe': [
     { sfx: 'chord_triad' },
     { set: 'calavero.chord_observed' },
-    { note: 'calavero.note.chord' },
+    { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
-    { say: 'Three distinct pulses rise through the cold mist, ringing out in clean order: LOW (III), MID (I), HIGH (IV). I sketch III - I - IV into my notebook.' },
+    { say: 'Three distinct pulses rise through the cold mist: LOW (III), MID (I), HIGH (IV). The low and the high belong to the storm culvert, and the middle to the market cistern. One pipe carries all three. I write it down.' },
   ],
 
   // Shared by the door in rooms/city.js and the entity in quarters/market.js.

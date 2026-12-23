@@ -263,6 +263,7 @@ test('the new rooms have music in every build', () => {
 
 test('the U04 service ladder is flooded before the Change and leads to U05 and back after it', () => {
   const before = createDriver(world, { room: U04, startMode: 'play' });
+  before.state.flags[S + 'u04_entered'] = true;
   assert.match(walkThrough(before, U04 + '.u05_door'), /Flooded solid/);
   assert.equal(before.state.currentRoom, U04);
 
@@ -528,7 +529,9 @@ const orders = names.flatMap((a) => names.filter((b) => b !== a).map((b) => [a, 
 for (const order of orders) {
   test(`the Iris Door opens after ${order.join(', ')}, and not before`, () => {
     const d = begin(U01, { spawn: 'from_u02', flags: BEAMS, items: [SPANNER, PIN, OIL] });
+    d.state.notebook.push({ id: S + 'note.dry_dock', done: false });
     for (const name of order) {
+      assert.equal(noteOf(d, S + 'note.dry_dock').done, false);
       assert.equal(d.state.flags[IRIS], undefined);
       assert.equal(noteOf(d, S + 'note.core'), undefined);
       travel(d, U03);
@@ -539,6 +542,7 @@ for (const order of orders) {
     }
     assert.equal(d.state.flags[IRIS], true);
     assert.equal(noteOf(d, S + 'note.core').done, false);
+    assert.equal(noteOf(d, S + 'note.dry_dock').done, true, 'the lockdown has nothing left to ask for');
     assert.ok(sounds(d).includes('iris_open'));
     travel(d, U07);
     travel(d, U03);
@@ -548,9 +552,9 @@ for (const order of orders) {
 // --- PZL-304 ---
 
 const RINGS = [
-  ['vernier_outer', 'Outer Ring', ['28 DEG SW', '34 DEG SW', '40 DEG SW'], '34 DEG SW'],
-  ['vernier_middle', 'Middle Ring', ['I-III-IV', 'III-I-IV', 'IV-I-III'], 'III-I-IV'],
-  ['vernier_inner', 'Inner Ring', ['30 BAR', '40 BAR', '50 BAR'], '40 BAR'],
+  ['vernier_outer', 'Outer Ring (Moon)', ['28 DEG SW', '34 DEG SW', '40 DEG SW'], '34 DEG SW'],
+  ['vernier_middle', 'Middle Ring (Chord)', ['I-III-IV', 'III-I-IV', 'IV-I-III'], 'III-I-IV'],
+  ['vernier_inner', 'Inner Ring (Arch)', ['30 BAR', '40 BAR', '50 BAR'], '40 BAR'],
 ];
 const inCore = (options) => begin(U07, { flags: DONE, ...options });
 
@@ -563,8 +567,9 @@ test('PZL-304: the lever names every ring that disagrees, and no other', () => {
     RINGS.forEach(([slug], i) => { d.state.controls[S + slug] = stops[i]; });
     const text = walkThrough(d, U07 + '.phaselock_lever');
     RINGS.forEach(([, label, , target], i) => {
-      const complaint = `${label}: set to ${stops[i]}, but the Lunar Readout says ${target}.`;
+      const complaint = `${label} is still off its Lunar Readout mark.`;
       assert.equal(text.includes(complaint), stops[i] !== target, `${stops}: ${text}`);
+      assert.ok(!text.includes(target), `the lever gives nothing away: ${text}`);
     });
   }
   assert.equal(d.state.cityPhase, 'changed');
@@ -579,17 +584,17 @@ test('PZL-304: moving a ring off its mark takes the alignment away again', () =>
   for (const [, label, , target] of RINGS) setVernierRing(d, label, target);
   assert.equal(d.state.flags[S + 'vernier_aligned'], true);
   walkThrough(d, console);
-  setVernierRing(d, 'Middle Ring', 'IV-I-III');
+  setVernierRing(d, 'Middle Ring (Chord)', 'IV-I-III');
   assert.equal(d.state.flags[S + 'vernier_aligned'], undefined);
   d.choose('(Step back)');
   d.read();
   assert.equal(d.state.mode, 'play');
-  assert.match(walkThrough(d, U07 + '.phaselock_lever'), /Middle Ring: set to IV-I-III/);
+  assert.match(walkThrough(d, U07 + '.phaselock_lever'), /Middle Ring \(Chord\) is still off its Lunar Readout mark\./);
   assert.equal(d.state.cityPhase, 'changed');
   walkThrough(d, console);
-  d.choose('Inner Ring: 40 BAR / target 40 BAR');
+  d.choose('Inner Ring (Arch): 40 BAR');
   d.choose('(Back to rings)');
-  assert.match(setVernierRing(d, 'Middle Ring', 'III-I-IV'), /white-gold crosshair/);
+  assert.match(setVernierRing(d, 'Middle Ring (Chord)', 'III-I-IV'), /white-gold crosshair/);
   assert.equal(d.state.flags[S + 'vernier_aligned'], true);
 });
 
@@ -602,7 +607,7 @@ for (const input of ['keyboard', 'pointer']) {
     assert.match(walkThrough(d, U07 + '.vernier_console'), /Master Vernier Console/);
     for (const [slug, label, , target] of RINGS) {
       assert.deepEqual(d.state.script.choice.options.map(({ text }) => text), [
-        ...RINGS.map(([id, name, , mark]) => `${name}: ${value(d, id)} / target ${mark}`),
+        ...RINGS.map(([id, name]) => `${name}: ${value(d, id)}`),
         '(Step back)',
       ]);
       const text = setVernierRing(d, label, target);

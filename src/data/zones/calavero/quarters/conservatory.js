@@ -36,12 +36,12 @@ export const entities = [
   {
     id: 'calavero.city.lemon_tree', name: 'Lemon tree', sprite: 'lemon_tree',
     ...at(13, 11), reach: [tile(13, 12)], solid: true, hitRect: [206, 160, 20, 32],
-    interact: 'calavero.lemon_tree.look', useAny: 'calavero.lemon_tree.look',
+    interact: 'calavero.lemon_tree.look',
   },
   {
     id: 'calavero.city.sea_walk_rail', name: 'Sea rail', sprite: 'sea_walk_rail',
     ...at(4, 14), reach: [tile(5, 14)], solid: false, hitRect: [64, 220, 16, 24],
-    interact: 'calavero.sea_walk_rail.look', useAny: 'calavero.sea_walk_rail.look',
+    interact: 'calavero.sea_walk_rail.look',
   },
   {
     id: 'calavero.city.cat_white', sprite: 'cat_white', ...at(6, 10),

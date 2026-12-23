@@ -59,7 +59,7 @@ export default {
       blocked: 'selenostat.u01.u03_wheel.turn',
     },
   ],
-  // `useAny` repeats `interact` throughout, so a selected item never gets in the way of a release.
+  // `useAny` repeats `interact` on releases and pickups, so a selected item never gets in the way of one.
   entities: [
     {
       id: 'selenostat.u01.crash_bar', name: 'Crash bar', verb: 'Push',
@@ -71,23 +71,23 @@ export default {
       id: 'selenostat.u01.hatch_zero', name: 'Hatch #0',
       x: 184, y: 56, reach: [[184, 72], [168, 72], [200, 72]], solid: true,
       footprint: [144, 48, 80, 16], sprite: 'hatch_zero',
-      interact: 'selenostat.hatch_zero.look', useAny: 'selenostat.hatch_zero.look',
+      interact: 'selenostat.hatch_zero.look',
     },
     {
       id: 'selenostat.u01.tube_bank', name: 'Dispatch tubes',
       x: 232, y: 40, reach: [[232, 56]], solid: true, sprite: 'tube_bank',
-      interact: 'selenostat.tube_bank.look', useAny: 'selenostat.tube_bank.look',
+      interact: 'selenostat.tube_bank.look',
     },
     {
       id: 'selenostat.u01.status_board', name: 'Status board', verb: 'Read',
       x: 8, y: 184, reach: [[24, 184]], solid: true, sprite: 'status_board',
-      interact: 'selenostat.status_board.look', useAny: 'selenostat.status_board.look',
+      interact: 'selenostat.status_board.look',
     },
     {
       id: 'selenostat.u01.maintenance_desk', name: 'Desk',
       x: 96, y: 248, reach: [[88, 264]], solid: true,
       footprint: [80, 240, 32, 16], sprite: 'maintenance_desk',
-      interact: 'selenostat.maintenance_desk.look', useAny: 'selenostat.maintenance_desk.look',
+      interact: 'selenostat.maintenance_desk.look',
     },
     {
       id: 'selenostat.u01.gear_tooth', name: 'Brass gear-tooth', verb: 'Pick up',
@@ -101,7 +101,7 @@ export default {
       x: 384, y: 136, reach: [[376, 152], [392, 152]], solid: true,
       footprint: [368, 128, 32, 16], hitRect: [368, 128, 32, 16], sprite: 'ladder_foot',
       when: { not: { flag: 'calavero.u01_mezzanine_ladder_down' } },
-      interact: 'selenostat.ladder_foot.look', useAny: 'selenostat.ladder_foot.look',
+      interact: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.mezz_ladder', name: 'Folded ladder', verb: 'Kick',
@@ -125,12 +125,12 @@ export default {
     {
       id: 'selenostat.u01.relay_lectern', name: 'Relay lectern',
       x: 312, y: 72, reach: [[328, 72]], solid: true, sprite: 'relay_lectern',
-      interact: 'selenostat.relay_lectern.look', useAny: 'selenostat.relay_lectern.look',
+      interact: 'selenostat.relay_lectern.look',
     },
     {
       id: 'selenostat.u01.vane_log_1', name: 'Engraved plate', verb: 'Read',
       x: 360, y: 40, reach: [[360, 56]], solid: true, sprite: 'vane_log_1',
-      interact: 'selenostat.vane_log_1.read', useAny: 'selenostat.vane_log_1.read',
+      interact: 'selenostat.vane_log_1.read',
     },
     {
       id: 'selenostat.u01.u03_wheel', name: 'Wheel door', verb: 'Turn',

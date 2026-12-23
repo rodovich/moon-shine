@@ -233,9 +233,10 @@ for (const slug of ['rain_culvert', 'whispering_cistern']) {
     walkThrough(before, C + slug);
     assert.ok(!flag(before, 'chord_observed') && !note(before, 'chord_sketch'));
     const d = start();
-    assert.match(walkThrough(d, C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)\. I sketch III - I - IV/);
+    assert.match(walkThrough(d, C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)/);
     assert.ok(flag(d, 'chord_observed') && note(d, 'chord_sketch') && heard(d, 'chord_triad'));
-    assert.match(world.notes[N + 'note.chord_sketch'].text, /LOW = III, MID = I, HIGH = IV/);
+    assert.ok(note(d, 'chord').done && !note(d, 'chord_sketch').done, 'heard, and not yet tuned');
+    assert.match(world.notes[N + 'note.chord_sketch'].text, /Storm culvert hum: low III, high IV\. Market cistern resonance: middle I\./);
   });
 }
 

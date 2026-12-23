@@ -21,6 +21,12 @@ const U02 = 'selenostat.u02';
 const U03 = 'selenostat.u03';
 const U04 = 'selenostat.u04';
 const feet = ({ x, y }) => [x, y];
+/** In U04, past the moment in which the notebook catches up with her. */
+const inU04 = () => {
+  const d = createDriver(world, { room: U04, spawn: 'from_u02', startMode: 'play' });
+  d.state.flags['selenostat.u04_entered'] = true;
+  return d;
+};
 const pointAt = (grid, from, to) => findPath(grid, from, to).at(-1) ?? from;
 
 const allReleased = {
@@ -117,7 +123,7 @@ for (const roomId of [U03, U04]) {
     };
     for (const phase of ['normal', 'changed']) {
       for (const flags of [{}, allReleased]) {
-        const { state, grid, entities } = layout(roomId, flags, { phase });
+        const { state, grid, entities } = layout(roomId, { 'selenostat.u04_entered': true, ...flags }, { phase });
         for (const entity of entities) {
           const slug = entity.id.split('.').at(-1);
           if (isSolidEntity(entity, world)) {
@@ -256,7 +262,7 @@ test('PZL-201 underground: Mirror A control and awning retraction resolve in eit
 });
 
 test('PZL-202 and PZL-203 underground: telemetry card slot and trim pan balance work through intents', () => {
-  const d = createDriver(world, { room: U04, spawn: 'from_u02', startMode: 'play' });
+  const d = inU04();
   d.state.inventory.push('selenostat.telemetry_card', 'calavero.meridian_brass_weight');
 
   // PZL-202: slot Dr. Vane's brass telemetry card into the Control Gallery console.
@@ -283,7 +289,7 @@ test('PZL-204: blocked emergency lever names each missing interlock, then fires 
 
   // Test each single missing interlock in turn.
   for (const [missing, pattern] of interlocks) {
-    const d = createDriver(world, { room: U04, spawn: 'from_u02', startMode: 'play' });
+    const d = inU04();
     for (const [flag] of interlocks) if (flag !== missing) d.state.flags[flag] = true;
     const text = walkThrough(d, U04 + '.emergency_lever');
     assert.match(text, pattern, missing);
@@ -294,7 +300,7 @@ test('PZL-204: blocked emergency lever names each missing interlock, then fires 
   }
 
   // Now enable all three interlocks and pull the red Emergency Lever!
-  const d = createDriver(world, { room: U04, spawn: 'from_u02', startMode: 'play' });
+  const d = inU04();
   d.state.flags['selenostat.act2_aux_power_on'] = true;
   d.state.flags['selenostat.act2_telemetry_on'] = true;
   d.state.flags['selenostat.act2_ballast_ready'] = true;

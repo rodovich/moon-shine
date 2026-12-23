@@ -212,7 +212,7 @@ export const SEGMENTS = {
       let s = await look(U07 + '.phaselock_lever');
       check(s.phase === 'changed', 'the lever waits for the rings');
       s = await look(U07 + '.vernier_console');
-      for (const [ring, stop] of [['Outer Ring', '34 DEG SW'], ['Middle Ring', 'III-I-IV'], ['Inner Ring', '40 BAR']]) {
+      for (const [ring, stop] of [['Outer Ring (Moon)', '34 DEG SW'], ['Middle Ring (Chord)', 'III-I-IV'], ['Inner Ring (Arch)', '40 BAR']]) {
         const option = s.choice?.find((text) => text.startsWith(ring + ':'));
         check(option, `the console displays the ${ring}`);
         await choose(option);

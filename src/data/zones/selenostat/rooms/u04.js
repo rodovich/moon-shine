@@ -115,7 +115,7 @@ export default {
       id: 'selenostat.u04.shaft_plaque', name: 'Counterweights',
       x: 216, y: 200, solid: false, reach: [[216, 216]],
       sprite: 'shaft_plaque',
-      interact: 'selenostat.u04.counterweights.look', useAny: 'selenostat.u04.counterweights.look',
+      interact: 'selenostat.u04.counterweights.look',
     },
     {
       id: 'selenostat.u04.trim_pan', name: 'Trim Balance Pan',
@@ -124,14 +124,13 @@ export default {
       sprite: 'trim_pan',
       interact: 'selenostat.u04.trim_pan.look',
       use: { 'calavero.meridian_brass_weight': 'selenostat.u04.trim_pan.place' },
-      useAny: 'selenostat.u04.trim_pan.look',
     },
     {
       id: 'selenostat.u04.clutch_gauge', name: 'Clutch Gauge', verb: 'Read',
       x: 248, y: 216, solid: true,
       reach: [[248, 232], [232, 216], [264, 216]],
       sprite: 'clutch_gauge',
-      interact: 'selenostat.u04.clutch_gauge.look', useAny: 'selenostat.u04.clutch_gauge.look',
+      interact: 'selenostat.u04.clutch_gauge.look',
     },
     {
       id: 'selenostat.u04.interlock_console', name: 'Interlock Console',
@@ -140,14 +139,13 @@ export default {
       sprite: 'interlock_console',
       interact: 'selenostat.u04.interlock_console.look',
       use: { 'selenostat.telemetry_card': 'selenostat.u04.interlock_console.slot' },
-      useAny: 'selenostat.u04.interlock_console.look',
     },
     {
       id: 'selenostat.u04.diagnostic_printer', name: 'Diagnostic Printer', verb: 'Read',
       x: 504, y: 136, solid: true,
       reach: [[504, 152], [488, 136], [520, 136]],
       sprite: 'diagnostic_printer',
-      interact: 'selenostat.u04.diagnostic_printer.read', useAny: 'selenostat.u04.diagnostic_printer.read',
+      interact: 'selenostat.u04.diagnostic_printer.read',
     },
     {
       id: 'selenostat.u04.emergency_lever', name: 'Emergency Lever', verb: 'Pull',
@@ -164,5 +162,11 @@ export default {
       id: 'selenostat.u04.u05_ladder', x: 336, y: 344, solid: false, sprite: 'u05_ladder',
     },
   ],
-  triggers: [],
+  triggers: [
+    {
+      // The whole room: she may come in by any of its doors. The Change closes the same leads itself.
+      id: 'selenostat.u04.arrive', rect: [0, 0, 576, 416], run: 'selenostat.u04.arrival',
+      when: { all: [{ phase: 'normal' }, { not: { flag: 'selenostat.u04_entered' } }] },
+    },
+  ],
 };
