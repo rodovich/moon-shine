@@ -356,6 +356,6 @@ If one art file grows too large to share, split it by zone (`src/gfx/tiles/city.
 
 ## 12. Deployment
 
-`.github/workflows/deploy.yml` uploads the repository root to GitHub Pages on every push to `main`, or by hand with `workflow_dispatch`. `.nojekyll` turns off Jekyll processing. In the repository settings, Pages must have "GitHub Actions" as its source.
+`.github/workflows/deploy.yml` runs `node --test`, stages only `index.html`, `style.css`, `.nojekyll`, and `src/` into `_site/`, and deploys `_site/` to GitHub Pages on every push to `main` (or via `workflow_dispatch`). `.nojekyll` turns off Jekyll processing, and `docs/` / `tests/` / `tools/` are not published on the game site. In the repository settings, Pages must have "GitHub Actions" as its source.
 
-Because the whole root is uploaded, `docs/` and `tests/` are reachable on the public site too. Browsers may briefly cache old modules after a deploy; if a fresh build behaves oddly, do a hard reload first.
+Browsers may briefly cache old modules after a deploy; if a fresh build behaves oddly, do a hard reload first.

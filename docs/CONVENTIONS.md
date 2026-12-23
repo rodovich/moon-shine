@@ -29,7 +29,7 @@ The whole team posts from the client's GitHub login, so the sign-off is the only
 - Run one simple command per tool call. Commands chained with `&&`, `;` or `|` are refused.
 - Do not put backticks inside shell strings. For long text, write a file and pass its path (`git commit -F <file>`, `gh issue create --body-file <file>`).
 - `npm` and `which` are not permitted. There is nothing to install or build.
-- `node` (v26), `git`, `gh issue list` and the file tools work. Launching headless Chrome was refused, so look at rendered PNGs instead.
+- `node` (v26), `git`, `gh issue list` and the file tools work. Launching headless Chrome was refused pending client approval. **Never invoke or spawn Google Chrome (including from a Node script) unless the orchestrator confirms client approval.** Look at rendered PNGs instead, and state plainly in every report whether a build was run in a real browser.
 - Avoid `node -e` for anything non-trivial. Write a script or a test.
 
 | Task | Command |
