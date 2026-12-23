@@ -221,6 +221,19 @@ function main() {
     'u06-level': [2, whole('selenostat.u06', { at: [200, 200, 'up'], flags: LOCKED, controls: LEVEL })],
     'u06-screen': [3, screen('selenostat.u06', { at: [256, 184, 'up'], tick: 312 })],
     u07: [2, whole('selenostat.u07', { at: [312, 328, 'up'], flags: LOCKED })],
+    'u07-readout': [3, screen('selenostat.u07', { at: [280, 136, 'up'], tick: 330 })],
+    cats: [3, sheet(['ginger', 'grey', 'white', 'black'].flatMap((c) => ['down', 'up', 'left', 'right'].map((d) => `cat_${c}_${d}`)), PALETTES.surface, 380, 392, '#d8bd8c', 2)],
+    dogs: [3, sheet(['terriers', 'terriers_resting'], PALETTES.surface, 380, 160, '#d8bd8c', 2)],
+    'hatch-sheet': [3, sheet(['coldbox_hatch_rise', 'coldbox_hatch_empty'], PALETTES.saved, 340, 330, '#3a4468')],
+    'terrace-cat': [3, screen('terrace.r00', { phase: 'normal', at: [152, 176, 'right'], tick: 300 })],
+    'market-cat': [3, screen('calavero.city', { phase: 'normal', at: [760, 456], tick: 300 })],
+    'harbor-cat': [3, screen('calavero.city', { phase: 'normal', at: [620, 872], tick: 300 })],
+    terriers: [3, screen('calavero.city', { phase: 'normal', at: [1272, 216, 'right'], tick: 300 })],
+    'terriers-resting': [3, screen('calavero.city', { phase: 'normal', at: [1264, 232, 'left'], tick: 300, flags: flagsOf(['calavero.felt_mat_placed']) })],
+    ...Object.fromEntries([6, 20, 30, 47].map((age) => [`hatch-rise-${age}`, [3, screen('terrace.r00', {
+      phase: 'saved', at: [344, 200], tick: 300 + age, flags: flagsOf(['terrace.act0_complete', 'terrace.coldbox_shutter_closed', 'terrace.terrace_gate_open']),
+      patch: { mode: 'script', camera: { x: 344, y: 216 }, npcStates: { 'terrace.r00.garden_coldbox': { anim: 'hatch_rise', animTick: 300 } } },
+    })]])),
     'u07-aligned': [3, screen('selenostat.u07', { at: [312, 296, 'left'], flags: { ...LOCKED, 'selenostat.vernier_aligned': true }, controls: TRUE_RINGS })],
   };
   const wanted = process.argv.slice(2);
