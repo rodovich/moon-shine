@@ -1,5 +1,7 @@
 // R03 Mosaic Sun-Dial Plaza: docs/ACT-1.md sections 4.3, 7, 9.4 and 9.5.
 // The named speaker calavero.bellini_named lives in ../shared.js.
+import { at, walker } from '../shared.js';
+
 export const entities = [
   {
     // No sprite: the medallion is the middle of the plaza_mosaic tile art.
@@ -10,13 +12,13 @@ export const entities = [
   {
     // Overhead, so only its west edge can be examined. The ground beneath stays clickable.
     id: 'calavero.city.plaza_awning', name: 'Awning',
-    x: 1256, y: 624, footprint: [1184, 592, 16, 16], hitRect: [1184, 584, 16, 24],
-    solid: false, high: true, reach: [[1176, 600]], sprite: 'plaza_awning',
+    x: 1256, y: 558, footprint: [1184, 544, 16, 16], hitRect: [1184, 536, 16, 24],
+    solid: false, high: true, reach: [[1176, 552]], sprite: 'plaza_awning',
     interact: 'calavero.plaza_awning.look', useAny: 'calavero.plaza_awning.look',
   },
   {
     id: 'calavero.city.awning_crank', name: 'Awning crank',
-    x: 1352, y: 600, solid: true, reach: [[1352, 616], [1336, 600]], sprite: 'awning_crank',
+    x: 1352, y: 552, solid: true, reach: [[1352, 568], [1368, 552]], sprite: 'awning_crank',
     interact: 'calavero.awning_crank.look', useAny: 'calavero.awning_crank.look',
   },
   {
@@ -50,12 +52,17 @@ export const entities = [
     routine: [
       { wait: 150 },
       { to: [1400, 552], speed: 0.5 }, { wait: 180 },
-      { to: [1448, 696], speed: 0.5 }, { face: 'right' }, { wait: 300 },
+      { to: [1432, 696], speed: 0.5 }, { face: 'right' }, { wait: 300 },
       { to: [1352, 728], speed: 0.5 }, { wait: 120 },
-      { to: [1128, 712], speed: 0.5 }, { wait: 210 },
+      { to: [1176, 712], speed: 0.5 }, { wait: 210 },
       { to: [1128, 552], speed: 0.5 }, { wait: 90 },
     ],
   },
+  walker('cafe_priest', 'walker_priest', [[83, 44], [86, 42], [88, 38], [85, 36]], { pause: 136 }),
+  { id: 'calavero.city.cafe_chair_east', sprite: 'cafe_chair', ...at(90, 38), solid: true },
+  { id: 'calavero.city.cafe_chair_south', sprite: 'cafe_chair', ...at(87, 42), solid: true },
+  { id: 'calavero.city.cafe_parasol', sprite: 'striped_parasol', ...at(86, 40), solid: true },
+  { id: 'calavero.city.plaza_flowers', sprite: 'flower_planter', ...at(72, 44), solid: true },
 ];
 
 export const triggers = [];
@@ -67,7 +74,7 @@ const ALWAYS = { all: [] };
 export const npcs = {
   'calavero.bellini': {
     name: 'The Municipal Inspector', portrait: 'bellini', voice: { wave: 'pulse', pitch: 262, speed: 1.15 },
-    room: 'calavero.city', x: 1304, y: 552, facing: 'down', solid: true, sprite: 'npc_bellini',
+    room: 'calavero.city', x: 1304, y: 584, facing: 'down', solid: true, sprite: 'npc_bellini',
     spriteStates: [
       { when: { flag: 'calavero.bellini_named' }, name: 'Bellini' },
       { when: ALWAYS, name: 'Inspector' },

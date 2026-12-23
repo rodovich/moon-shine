@@ -1,4 +1,4 @@
-import { CITY_GROUND, CITY_LEGEND } from '../map.js';
+import { CITY_GROUND, CITY_LEGACY_LANDINGS, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
 import * as terraces from '../quarters/terraces.js';
 import * as market from '../quarters/market.js';
 import * as plaza from '../quarters/plaza.js';
@@ -15,19 +15,20 @@ export default {
   tileset: 'city',
   legend: CITY_LEGEND,
   ground: CITY_GROUND,
+  overhead: CITY_OVERHEAD,
   music: 'music.calavero',
   musicZones: [
     { id: 'upper', rect: [0, 0, 1536, 720], music: 'music.calavero' },
     { id: 'waterfront', rect: [0, 800, 1536, 352], music: 'music.harbor' },
   ],
   districts: [
-    { id: 'r01', name: 'Upper Terraces', rect: [528, 64, 480, 192] },
-    { id: 'r02', name: 'Market Square', rect: [528, 416, 448, 224] },
-    { id: 'r03', name: 'Mosaic Sun-Dial Plaza', rect: [1056, 512, 416, 240] },
-    { id: 'r04', name: 'Bell-Tower Alley', rect: [1008, 144, 464, 272] },
-    { id: 'r05', name: "Clockmaker's Lane", rect: [96, 464, 352, 240] },
-    { id: 'r06', name: 'The Glass Conservatory', rect: [80, 128, 368, 240] },
-    { id: 'r07', name: 'Harbor Quay', rect: [128, 832, 1296, 112] },
+    { id: 'r01', name: 'Upper Terraces', rect: [480, 64, 576, 208] },
+    { id: 'r02', name: 'Market Square', rect: [512, 400, 496, 240] },
+    { id: 'r03', name: 'Mosaic Sun-Dial Plaza', rect: [1088, 512, 400, 256] },
+    { id: 'r04', name: 'Bell-Tower Alley', rect: [1056, 144, 416, 368] },
+    { id: 'r05', name: "Clockmaker's Lane", rect: [80, 432, 352, 272] },
+    { id: 'r06', name: 'The Glass Conservatory', rect: [64, 128, 400, 240] },
+    { id: 'r07', name: 'Harbor Quay', rect: [112, 832, 1360, 112] },
     { id: 'r07', name: 'Harbor Quay', rect: [960, 944, 128, 144] },
     { id: 'r08', name: 'The Exposed Sea-Bed', rect: [576, 944, 848, 192] },
   ],
@@ -50,5 +51,11 @@ export default {
       when: { not: { flag: 'calavero.arrival_seen' } },
     },
     ...quarters.flatMap(({ triggers }) => triggers),
+    // Only an older save can start with Cheryl's feet inside these fixed obstacles.
+    ...Object.entries(CITY_LEGACY_LANDINGS).flatMap(([district, { blocked }]) =>
+      blocked.map(([x, y, w, h]) => ({
+        id: `calavero.city.legacy_${x}_${y}`, rect: [x * 8, y * 8, w * 8, h * 8],
+        run: 'calavero.recover.' + district,
+      }))),
   ],
 };

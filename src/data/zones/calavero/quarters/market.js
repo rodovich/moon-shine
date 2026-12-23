@@ -1,5 +1,7 @@
 // R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
 // Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
+import { at, walker } from '../shared.js';
+
 export const entities = [
   {
     id: 'calavero.city.cellar_door', name: 'Cellar door',
@@ -79,10 +81,15 @@ export const entities = [
     routine: [
       { wait: 260 },
       { to: [792, 456], speed: 1 }, { face: 'down' }, { wait: 300 },
-      { to: [760, 600], speed: 1 }, { wait: 280 },
+      { to: [792, 584], speed: 1 }, { wait: 280 },
       { to: [728, 440], speed: 1 }, { face: 'down' }, { wait: 300 },
     ],
   },
+  walker('market_child', 'walker_child', [[46, 36], [49, 37], [53, 36], [55, 33]], { pause: 62 }),
+  { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
+  { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
+  { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
+  { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(52, 31), solid: false },
 ];
 
 export const triggers = [];
@@ -101,8 +108,7 @@ export const npcs = {
   },
   'calavero.olive_seller': {
     name: 'Argumentative Olive-Seller', portrait: 'olive_seller', voice: { wave: 'pulse', pitch: 196, speed: 1.25 },
-    room: 'calavero.city', x: 888, y: 488, facing: 'down', solid: true, sprite: 'npc_olive_seller',
-    reach: [[888, 520]],
+    room: 'calavero.city', x: 936, y: 488, facing: 'down', solid: true, sprite: 'npc_olive_seller',
     spriteStates: [{ when: ALWAYS, name: 'Olive-Seller' }],
     interact: 'calavero.olive_seller.talk',
     use: { 'calavero.lead_sinker': 'calavero.olive_seller.trade' },

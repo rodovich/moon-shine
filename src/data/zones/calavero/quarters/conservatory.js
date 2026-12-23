@@ -1,5 +1,5 @@
 // R06 The Glass Conservatory, PZL-102 and P5. docs/ACT-1.md sections 4.6, 7 and 9.2.
-import { at, promptName, tile } from '../shared.js';
+import { at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   // The glass roof, over the solid iron frame of rows 8 to 10. `y` is its base.
@@ -29,7 +29,7 @@ export const entities = [
   {
     id: 'calavero.city.p5_grate', name: 'Floor grate', sprite: 'p5_grate',
     x: 304, y: 240, footprint: [288, 224, 32, 32], hitRect: [288, 224, 32, 32],
-    reach: [tile(18, 16), tile(19, 16), tile(17, 14)], solid: true,
+    reach: [tile(17, 15), tile(20, 15), tile(17, 14)], solid: true,
     interact: 'calavero.p5_grate.use', useAny: 'calavero.p5_grate.use',
   },
   {
@@ -45,12 +45,18 @@ export const entities = [
   {
     id: 'calavero.city.cat_white', sprite: 'cat_white', ...at(6, 10), solid: false,
     routine: [
-      { wait: 280 }, { to: tile(6, 20), speed: 1 },
+      { wait: 280 }, { to: tile(6, 19), speed: 1 },
       { wait: 240 }, { to: tile(15, 20), speed: 1 },
-      { wait: 300 }, { to: tile(25, 10), speed: 1 },
+      { wait: 300 }, { to: tile(25, 12), speed: 1 },
       { wait: 260 }, { to: tile(6, 10), speed: 1 },
     ],
   },
+  walker('promenade_couple', 'walker_couple', [[24, 19], [16, 21], [8, 19], [5, 16]], { speed: 0.6, pause: 145 }),
+  walker('glasshouse_pigeons', 'cistern_pigeons', [[16, 18], [17, 19], [15, 20]], { speed: 0.5, pause: 166 }),
+  { id: 'calavero.city.west_gulls', sprite: 'gulls', ...at(3, 9), solid: false },
+  { id: 'calavero.city.promenade_lemon', sprite: 'lemon_urn', ...at(25, 17), solid: true },
+  { id: 'calavero.city.glass_portal_planter', sprite: 'flower_planter', ...at(13, 18), solid: true },
+  { id: 'calavero.city.promenade_inlay', sprite: 'mosaic_floor_medallion', ...at(23, 19), solid: false },
 ];
 
 export const triggers = [];

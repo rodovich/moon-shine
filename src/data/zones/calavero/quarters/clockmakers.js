@@ -1,5 +1,5 @@
 // R05 Clockmaker's Lane. docs/ACT-1.md sections 4.5, 7, 9.2, 9.3 and 9.5.
-import { at, promptName, tile } from '../shared.js';
+import { at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -30,6 +30,11 @@ export const entities = [
     ...at(5, 41), reach: [tile(6, 41)], solid: false, hitRect: [80, 648, 16, 24],
     interact: 'calavero.drain_arch.look', useAny: 'calavero.drain_arch.look',
   },
+  walker('clock_porter', 'walker_porter', [[12, 29], [13, 33], [18, 35], [21, 36]], { pause: 83 }),
+  walker('archive_cat', 'cat_grey', [[8, 41], [12, 40], [15, 41], [14, 43]], { speed: 1, pause: 215 }),
+  { id: 'calavero.city.archive_olive', sprite: 'olive_urn', ...at(11, 37), solid: true },
+  { id: 'calavero.city.archive_bench', sprite: 'stone_bench', ...at(17, 42), solid: true },
+  { id: 'calavero.city.archive_lantern', sprite: 'wall_lantern', ...at(8, 38), solid: false },
 ];
 
 export const triggers = [];

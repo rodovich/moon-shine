@@ -327,7 +327,8 @@ try {
     const room = e.currentRoom(state, world);
     const grid = e.buildCollisionGrid(room, state, world);
     const from = [state.cheryl.x, state.cheryl.y];
-    const to = [936, 834];
+    const quay = room.districts.find(({ id }) => id === 'r07');
+    const to = [936, quay.rect[1] + 24];
     const start = performance.now();
     const path = e.findPath(grid, from, to);
     return { rows: room.ground.length, columns: room.ground[0].length,

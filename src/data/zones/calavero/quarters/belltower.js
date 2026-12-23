@@ -1,5 +1,7 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
+import { at, walker } from '../shared.js';
+
 export const entities = [
   {
     id: 'calavero.city.humming_flagstone', name: 'Humming flagstone',
@@ -53,12 +55,16 @@ export const entities = [
       { wait: 210 },
       { to: [1192, 392], speed: 0.5 }, { wait: 90 },
       { to: [1192, 536], speed: 0.5 }, { face: 'down' }, { wait: 240 },
-      { to: [1016, 568], speed: 0.5 }, { wait: 120 },
-      { to: [1016, 424], speed: 0.5 }, { wait: 180 },
-      { to: [1192, 328], speed: 0.5 }, { wait: 90 },
+      { to: [1048, 568], speed: 0.5 }, { wait: 120 },
+      { to: [1048, 536], speed: 0.5 }, { wait: 180 },
+      { to: [1144, 328], speed: 0.5 }, { wait: 90 },
       { to: [1112, 184], speed: 0.5 }, { face: 'right' }, { wait: 270 },
     ],
   },
+  walker('bell_porter', 'walker_porter', [[75, 10], [77, 11], [75, 14], [72, 16]], { pause: 101 }),
+  { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(73, 14), solid: true },
+  { id: 'calavero.city.bell_olive', sprite: 'olive_urn', ...at(79, 10), solid: true },
+  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 16), solid: false },
 ];
 
 export const triggers = [];

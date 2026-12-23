@@ -1,5 +1,5 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
-import { at, promptName, tile } from '../shared.js';
+import { at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -32,33 +32,37 @@ export const entities = [
   },
 
   // Overhead lines: `x` is the middle of the wire and `w` its length.
-  { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 648, y: 200, w: 208, solid: false, high: true },
-  { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 896, y: 216, w: 192, solid: false, high: true },
-  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 480, y: 392, w: 64, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 532, y: 186, w: 208, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 965, y: 230, w: 192, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 369, w: 64, solid: false, high: true },
 
   {
     id: 'calavero.city.stroller_hoop', sprite: 'walker_child', ...at(35, 13), solid: false,
     routine: [
       { wait: 95 }, { to: tile(45, 14), speed: 1 },
       { wait: 120 }, { to: tile(59, 13), speed: 1 },
-      { wait: 90 }, { to: tile(57, 7), speed: 1 },
-      { wait: 150 }, { to: tile(38, 6), speed: 1 },
+      { wait: 90 }, { to: tile(57, 9), speed: 1 },
+      { to: tile(49, 9), speed: 1 }, { to: tile(41, 9), speed: 1 },
+      { wait: 150 }, { to: tile(38, 7), speed: 1 },
       { wait: 110 }, { to: tile(35, 13), speed: 1 },
     ],
   },
   {
     // Her round goes from the market by both stairs, across the terraces and the garden edge.
-    id: 'calavero.city.stroller_errand', sprite: 'walker_maid', ...at(55, 38), solid: false,
+    id: 'calavero.city.stroller_errand', sprite: 'walker_maid', ...at(55, 37), solid: false,
     routine: [
-      { wait: 137 }, { to: tile(55, 20), speed: 0.75 },
+      { wait: 137 }, { to: tile(54, 21), speed: 0.75 },
       { wait: 90 }, { to: tile(48, 14), speed: 0.75 },
       { wait: 180 }, { to: tile(30, 13), speed: 0.75 },
-      { wait: 120 }, { to: tile(25, 20), speed: 0.75 },
-      { wait: 210 }, { to: tile(30, 29), speed: 0.75 },
+      { wait: 120 }, { to: tile(26, 20), speed: 0.75 },
+      { wait: 210 }, { to: tile(33, 29), speed: 0.75 },
       { wait: 100 }, { to: tile(34, 37), speed: 0.75 },
-      { wait: 160 }, { to: tile(55, 38), speed: 0.75 },
+      { wait: 160 }, { to: tile(55, 37), speed: 0.75 },
     ],
   },
+  walker('terrace_basket', 'walker_basket', [[39, 6], [44, 7], [51, 7], [47, 11]], { pause: 145 }),
+  { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(39, 9), solid: true },
+  { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(52, 14), solid: true },
 ];
 
 export const triggers = [];

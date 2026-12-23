@@ -1,11 +1,22 @@
 // Everything in Calavero that more than one quarter refers to: all calavero.* items and
 // notebook entries, the arrival, the end of Act 1, and speakers who have given their names.
+import { CITY_LEGACY_LANDINGS } from './map.js';
 
-/** The foot position in the middle of a tile, so content can use the tiles of docs/ACT-1.md. */
+/** The foot position in the middle of a tile on the city map. */
 export const tile = (column, row) => [column * 16 + 8, row * 16 + 8];
 
 /** The same position as the `x` and `y` of an entity or NPC. */
 export const at = (column, row) => ({ x: column * 16 + 8, y: row * 16 + 8 });
+
+/** Local circuits start and finish at their first landmark. */
+export function walker(slug, sprite, stops, { speed = 0.75, pause = 90 } = {}) {
+  return {
+    id: 'calavero.city.' + slug, sprite, ...at(...stops[0]), solid: false,
+    routine: [...stops.slice(1), stops[0]].flatMap((stop) => [
+      { wait: pause }, { to: tile(...stop), speed },
+    ]),
+  };
+}
 
 /**
  * An NPC's registry `name` labels the dialogue box. The prompt needs a shorter one to fit
@@ -99,12 +110,18 @@ export const notes = {
 };
 
 export const scripts = {
-  // One straight pan from the gate past the switchback, the market fountain and the footbridge
-  // to the harbor and pier, and back.
+  ...Object.fromEntries(Object.entries(CITY_LEGACY_LANDINGS).map(([district, { tile }]) => [
+    'calavero.recover.' + district,
+    [{ npc: 'cheryl', patch: { ...at(...tile), moving: false } }],
+  ])),
+
+  // Follow the terraces into the cistern court, then continue over the bridge to the pier.
   'calavero.arrival': [
     { set: 'calavero.arrival_seen' },
     { wait: 20 },
-    { camera: [880, 1000], ticks: 200 },
+    { camera: [864, 304], ticks: 54 },
+    { camera: [752, 536], ticks: 58 },
+    { camera: [944, 1000], ticks: 88 },
     { wait: 60 },
     { camera: null, ticks: 90 },
   ],

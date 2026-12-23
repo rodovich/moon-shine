@@ -1,5 +1,5 @@
 // R07 Harbor Quay and the tide-pier. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
-import { at, promptName, tile } from '../shared.js';
+import { at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -36,10 +36,10 @@ export const entities = [
     interact: 'calavero.fish_crates.look', useAny: 'calavero.fish_crates.look',
   },
 
-  { id: 'calavero.city.skiff_west', sprite: 'skiff', ...at(40, 62), solid: false },
+  { id: 'calavero.city.skiff_west', sprite: 'skiff', ...at(2, 17), solid: false },
   { id: 'calavero.city.skiff_mid', sprite: 'skiff', ...at(54, 64), solid: false },
   { id: 'calavero.city.skiff_east', sprite: 'skiff', ...at(74, 62), solid: false },
-  { id: 'calavero.city.skiff_pier', sprite: 'skiff', ...at(69, 66), solid: false },
+  { id: 'calavero.city.skiff_pier', sprite: 'skiff', ...at(71, 66), solid: false },
   { id: 'calavero.city.pier_gulls', sprite: 'gulls', ...at(66, 67), solid: false },
 
   {
@@ -62,6 +62,12 @@ export const entities = [
       { wait: 300 }, { to: tile(36, 54), speed: 1 },
     ],
   },
+  walker('quay_maid', 'walker_maid', [[33, 55], [47, 55], [52, 56], [44, 57]], { pause: 103 }),
+  walker('quay_basket', 'walker_basket', [[81, 54], [76, 56], [69, 55], [87, 55]], { pause: 116 }),
+  { id: 'calavero.city.quay_barrels', sprite: 'harbor_barrel_stack', ...at(20, 54), solid: true },
+  { id: 'calavero.city.quay_rope_crates', sprite: 'mooring_rope_crates', ...at(69, 54), solid: true },
+  { id: 'calavero.city.tavern_bench', sprite: 'stone_bench', ...at(24, 56), solid: true },
+  { id: 'calavero.city.quay_olive', sprite: 'olive_urn', ...at(88, 56), solid: true },
 ];
 
 export const triggers = [];

@@ -54,6 +54,44 @@ test('Calavero is 96×72 and every spawn reaches all available targets', () => {
   }
 });
 
+const center = (column, row) => [column * 16 + 8, row * 16 + 8];
+
+test('each overhead span covers walkable ground', () => {
+  const { room, grid } = layout(CITY, {});
+  assert.equal(room.overhead.length, room.ground.length);
+  const spans = new Set();
+  for (const [row, line] of room.overhead.entries()) {
+    assert.equal(line.length, room.ground[row].length);
+    for (const [column, symbol] of [...line].entries()) {
+      if (symbol === ' ') continue;
+      spans.add(symbol);
+      assert.ok(isBodyFree(grid, ...center(column, row)), `${symbol} at ${column},${row}`);
+    }
+  }
+  assert.deepEqual(spans, new Set(['A', 'v', 'b']));
+});
+
+test('each of the three quay approaches works alone', () => {
+  const { grid, room } = layout(CITY, {});
+  const routeCuts = [
+    { name: 'Clockmaker Stairs', columns: [13, 19], row: 48 },
+    { name: 'East Sea-Wall Footbridge', columns: [57, 60], row: 46 },
+    { name: 'South Steps', columns: [78, 85], row: 48 },
+  ];
+  const from = feet(room.spawns.from_r00);
+  const to = center(55, 55);
+  for (const open of [null, ...routeCuts]) {
+    const changed = { ...grid, solid: grid.solid.slice() };
+    for (const { columns: [left, right], row } of routeCuts.filter((cut) => cut !== open)) {
+      for (let y = row * 2; y < row * 2 + 2; y++) {
+        changed.solid.fill(1, y * grid.cols + left * 2, y * grid.cols + (right + 1) * 2);
+      }
+    }
+    const arrives = pointAt(changed, from, to).join() === to.join();
+    assert.equal(arrives, open !== null, open?.name ?? 'all approaches closed');
+  }
+});
+
 for (const id of [U01, U02]) {
   test(`${id} connects every spawn to every visible target and open doorway after releases`, () => {
     const { room, grid, entities } = layout(id, released);
@@ -111,10 +149,10 @@ test('U01 floor cannot reach the mezzanine before the ladder drops', () => {
   }
 });
 
-test('nine ambient walkers follow clear waypoints and stay out of solid cells for 200 seconds', () => {
+test('19 ambient walkers follow clear waypoints and stay out of solid cells for 200 seconds', () => {
   const { state, grid, entities } = layout(CITY, set('arrival_seen'));
   const walkers = entities.filter(({ routine }) => routine?.some(({ to }) => to));
-  assert.equal(walkers.length, 9);
+  assert.equal(walkers.length, 19);
   for (const actor of walkers) {
     const waypoints = [feet(actor), ...actor.routine.flatMap(({ to }) => to ? [to] : [])];
     for (const [i, to] of waypoints.entries()) {
