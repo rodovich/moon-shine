@@ -1,0 +1,34 @@
+import { combinations, items } from './items.js';
+import { terrace } from './zones/terrace/index.js';
+
+const zones = [terrace];
+const registries = {
+  rooms: {},
+  npcs: {},
+  scripts: {},
+  notes: {},
+  items: { ...items },
+  tilesets: {},
+};
+
+const ids = new Set(Object.keys(items));
+for (const zone of zones) {
+  for (const [kind, registry] of Object.entries(registries)) {
+    for (const [id, definition] of Object.entries(zone[kind] ?? {})) {
+      if (ids.has(id)) throw new Error(`Duplicate content ID: ${id}`);
+      ids.add(id);
+      registry[id] = definition;
+    }
+  }
+}
+
+export const CONTENT = {
+  ...registries,
+  combinations,
+  start: {
+    room: 'terrace.r00',
+    spawn: 'start',
+    notebook: ['terrace.note.quiet_drink'],
+  },
+  verticalSliceEnd: { flag: 'terrace.act0_complete', camera: [328, 312] },
+};
