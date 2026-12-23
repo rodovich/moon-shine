@@ -271,9 +271,9 @@ export const scripts = {
   ],
   'terrace.neighbor.after_change': [
     { by: 'terrace.r00.neighbor', say: "Did you see the sea go out, dear? Not a word to anyone. I'd only just got it how I like it." },
-    { by: 'terrace.r00.neighbor', say: "Margo always said that if the view went missing, somebody had finally pulled the big lever. I took it for a figure of speech." },
+    { by: 'terrace.r00.neighbor', say: "Margo always said that if the view went missing, somebody had finally pulled the big lever. I still say she meant the bath." },
     { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
-    { by: 'terrace.r00.neighbor', say: "And there's the eyebrow. I'm not asking, dear. I'm only facing this way." },
+    { by: 'terrace.r00.neighbor', say: "Margo's eyebrow, to the life! Don't you fret, dear. It's only the sea having one of its afternoons." },
   ],
   'terrace.neighbor.aftershock': [
     { if: { flag: 'terrace.neighbor_felt_it' }, then: [

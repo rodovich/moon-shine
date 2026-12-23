@@ -134,11 +134,11 @@ test('nothing under the plaza still talks of daylight after the Change', () => {
 // --- The saved night ---
 
 const NIGHT = {
-  tommaso: /quiet aura/, bellini: /tide-flushing.*Good evening, madam/, tourist: /dinner-theater/,
+  tommaso: /quiet aura/, bellini: /tide-flushing.*Good evening, madam.*mind the curb/, tourist: /dinner-theater/,
   olive_seller: /already know it's a lovely night/, postman: /cancel Umbria/, widow: /Umberto has quite forgiven/,
   laundry_auntie: /without even making a splash/, nina: /whale went back to sleep/, dog_walker: /underfoot manners/,
   aldo: /exact second/, barber: /butter knives/, vera: /Rosmarinus Cherylia/, waiter: /patio weather/,
-  tile_polisher: /wax finally took/, fisherman: /left boot/, ferryman: /smooth crossing/, tavern_keeper: /earned it/,
+  tile_polisher: /wax finally took/, fisherman: /left boot/, ferryman: /smooth crossing/, tavern_keeper: /all our stairs/,
 };
 
 test('after a whole game, all 17 residents and next door notice the night and nothing else', () => {

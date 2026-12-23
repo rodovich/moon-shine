@@ -71,7 +71,8 @@ export const entities = [
   walker('bell_porter', 'walker_porter', [[75, 10], [77, 11], [75, 14], [72, 15]], { pause: 101 }),
   { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(70, 14), solid: true },
   { id: 'calavero.city.bell_olive', sprite: 'olive_urn', ...at(79, 10), solid: true },
-  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(79, 15), solid: true },
+  // In the corner by the north wall, clear of the dog-walker: any nearer and it hides her or her dogs.
+  { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 9), solid: true },
 ];
 
 export const changedEntities = [
@@ -162,7 +163,7 @@ export const scripts = {
   'calavero.nina.talk': [
     afterSaved(
       { say: 'She has her tin can pressed to the cobbles and one finger in the air.' },
-      { by: 'calavero.nina_named', say: 'Shh... hear that? Nothing. The mechanical whale went back to sleep. Good work, First Mate.' },
+      { by: 'calavero.nina_named', say: 'Shh... hear that? Nothing. The mechanical whale went back to sleep. I think he just got bored. Good listening, First Mate.' },
       { anim: 'cheryl', play: 'nod', ticks: 30 },
       { by: 'calavero.nina_named', say: "And if anybody says 'hydraulics' to me, I'm not listening. I KNOW a snore when I hear one." },
     ),

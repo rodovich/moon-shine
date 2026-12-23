@@ -165,8 +165,8 @@ export const scripts = {
       { by: 'calavero.bellini_named', say: 'And as you can see, citizens, my scheduled municipal tide-flushing protocol concluded right on time! Purely routine! Calavero retains its Historic Coastal Pearl rating!' },
       { face: 'calavero.bellini', dir: 'down' },
       { wait: 24 },
-      { say: "He catches my eye over the clipboard, and gives it one crisp, tiny nod. Then he looks away, before anybody can write it down." },
-      { by: 'calavero.bellini_named', say: 'Good evening, madam.' },
+      { by: 'calavero.bellini_named', say: 'Every drop back in place, precisely as I scheduled it. I have issued myself a commendation.' },
+      { by: 'calavero.bellini_named', say: 'Good evening, madam! Do enjoy it. And mind the curb.' },
     ),
     { if: { phase: 'changed' }, then: [
       { run: 'calavero.bellini.after_change' },
@@ -232,7 +232,8 @@ export const scripts = {
     ] },
     { by: 'calavero.bellini_named', say: 'I am watching you, madam! Anyone who carries century-old zoning statutes on vacation is up to something!' },
   ],
-  // PZL-302. The seal is only shown, never handed over. He has not given anybody anything.
+  // PZL-302. The seal is only shown, never handed over. To him it is a bylaw about drains, and he
+  // never wonders what she wants with the spanner.
   'calavero.bellini.exemption': [
     afterSaved({ run: 'calavero.bellini.talk' }),
     { if: { not: { phase: 'changed' } }, then: [
@@ -246,20 +247,21 @@ export const scripts = {
     { set: 'calavero.bellini_blamed_her' },
     { by: 'calavero.bellini_named', say: 'Aha! The zoning menace returns! I confiscated this heavy bronze spanner right off the cistern grate, and I am NOT releasing municipal evidence!' },
     { anim: 'cheryl', play: 'hold_up', ticks: 36 },
-    { by: 'calavero.bellini_named', say: "...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...You really are trying to fix it, aren't you?" },
+    { by: 'calavero.bellini_named', say: "...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...Ah. That is only how they wrote 'routine drain clearance' in 1866." },
+    { by: 'calavero.bellini_named', say: 'The bylaw is perfectly clear, madam. For drains, the inspector stands aside, and sets down any drain tools on the cobbles. Neatly.' },
     { anim: 'cheryl', play: 'nod', ticks: 30 },
     { face: 'calavero.bellini', dir: 'up' },
     { sfx: 'weight_clunk' },
     { set: 'calavero.bellini_outsmarted' },
     { wait: 20 },
-    { by: 'calavero.bellini_named', say: 'My goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it!' },
-    { by: 'calavero.bellini_named', say: "If anyone were to pick up a stray municipal spanner behind my back, I certainly wouldn't see a thing!" },
+    { by: 'calavero.bellini_named', say: 'And while I am standing aside... my goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it!' },
+    { by: 'calavero.bellini_named', say: 'Do carry on with your drain, madam. Lampposts are a matter for the Senior Office.' },
   ],
   'calavero.bellini.lamppost': [
     { if: { flag: 'calavero.spanner_taken' }, then: [
-      { by: 'calavero.bellini_named', say: 'Ahem! Still assessing, madam. Cast iron. Upright. One lamp. I have three pages already, and I have seen nobody.' },
+      { by: 'calavero.bellini_named', say: 'Ahem! Still assessing, madam. Cast iron. Upright. One lamp. I have three pages already. Drains, I leave to the drain people.' },
     ], else: [
-      { by: 'calavero.bellini_named', say: 'Ahem! I am VERY busy with this lamppost, madam. I could not possibly look down. At the cobbles. Just there. By your left foot.' },
+      { by: 'calavero.bellini_named', say: 'Ahem! I am VERY busy with this lamppost, madam. Drain tools are on the cobbles, by your left foot, exactly where Clause Twelve-G puts them.' },
     ] },
   ],
   'calavero.bellini.after_change': [
