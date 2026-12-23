@@ -1,0 +1,674 @@
+// step(): one 60 Hz tick of the whole game. See docs/ARCHITECTURE.md section 4.
+import { createState, random } from './state.js';
+import {
+  BODY, CELL, REFUSALS, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint, getItem,
+  getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidCell, rectCenter, targetAt,
+} from './world.js';
+import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
+import {
+  WALK_SPEED, changeRoom, markStanding, markWalking, setLevel, sfx, startScript, startWalk, updateMovers,
+  updateScript, updateTweens,
+} from './script.js';
+import { END_CARD, UI_LAYOUT, hitTestUI, maxNoteScroll, titleButtons } from './ui-layout.js';
+import { normalizeIntents } from './input.js';
+
+const DIAGONAL_SPEED = 1; // on each axis
+const NUDGE = 4; // how far Cheryl slips sideways around a corner
+const REACH_RADIUS = 8; // from an authored reach point
+const TOUCH_RANGE = 12; // from the footprint, when no reach point is authored
+const MAX_REPATHS = 3;
+const DOOR_FADE_TICKS = 16;
+const NAV_DELAY = 24; // ticks before a held direction repeats in menus
+const NAV_REPEAT = 8;
+const END_CARD_DELAY = 30; // so a confirm meant for the cutscene does not dismiss the card
+
+/** Advance the game by one tick. Mutates `state` and returns the events it caused. */
+export function step(state, world, rawIntents) {
+  const intents = normalizeIntents(rawIntents);
+  const ctx = { state, world, events: [] };
+  state.tick++;
+  if (state.screen.overlay !== null) state.screen.overlayTick++;
+  const nav = updateNav(state, intents.move);
+
+  switch (state.mode) {
+    case 'title': stepTitle(ctx, intents, nav); break;
+    case 'inventory': stepInventory(ctx, intents, nav); break;
+    case 'notebook': stepNotebook(ctx, intents, nav); break;
+    case 'help': stepHelp(ctx, intents); break;
+    case 'script':
+      updateTweens(ctx);
+      updateMovers(ctx);
+      updateScript(ctx, intents, nav);
+      break;
+    default:
+      updateTweens(ctx);
+      stepPlay(ctx, intents);
+  }
+
+  updateEndCard(state, world);
+  updateHighlights(state, world, intents);
+  return ctx.events;
+}
+
+/** Turn a held direction into single menu moves with key repeat. */
+function updateNav(state, move) {
+  const { nav } = state.ui;
+  if (move.x !== nav.x || move.y !== nav.y) {
+    state.ui.nav = { x: move.x, y: move.y, ticks: 0 };
+    // Rolling off a diagonal releases one key; it is not a new press of the other.
+    return { x: move.x === nav.x ? 0 : move.x, y: move.y === nav.y ? 0 : move.y };
+  }
+  if (move.x === 0 && move.y === 0) return { x: 0, y: 0 };
+  nav.ticks++;
+  const repeats = nav.ticks >= NAV_DELAY && (nav.ticks - NAV_DELAY) % NAV_REPEAT === 0;
+  return repeats ? { x: move.x, y: move.y } : { x: 0, y: 0 };
+}
+
+const uiHit = ({ state, world }, { click }) => (click ? hitTestUI(click.x, click.y, state, world) : null);
+
+// --- Title and end card ------------------------------------------------------------
+
+function stepTitle(ctx, intents, nav) {
+  const { state } = ctx;
+  const { ui } = state;
+  const buttons = titleButtons(state);
+  ui.titleCursor = Math.min(ui.titleCursor, buttons.length - 1);
+  const move = nav.x || nav.y;
+  if (move) {
+    ui.titleCursor = (ui.titleCursor + move + buttons.length) % buttons.length;
+    sfx(ctx, 'ui_move');
+  }
+  const hit = uiHit(ctx, intents);
+  let chosen = null;
+  if (hit?.area === 'title') {
+    ui.titleCursor = hit.index;
+    chosen = hit.id;
+  } else if (intents.interact) {
+    chosen = buttons[ui.titleCursor].id;
+  } else if (intents.help) {
+    chosen = 'help';
+  }
+  if (chosen === null) return;
+  sfx(ctx, 'ui_confirm');
+  if (chosen === 'help') openMenu(ctx, 'help');
+  else if (chosen === 'continue') ctx.events.push({ type: 'load' }); // the glue owns the save
+  else startNewGame(ctx);
+}
+
+function startNewGame(ctx) {
+  const { state, world, events } = ctx;
+  random(state); // so a second game in one sitting differs from the first
+  const fresh = createState(world, { seed: state.rng, startMode: 'play' });
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, fresh);
+  const { start } = world;
+  changeRoom(ctx, state.currentRoom, start.spawn ?? Object.keys(currentRoom(state, world).spawns)[0]);
+  events.push({ type: 'music', id: currentRoom(state, world).music ?? null });
+  if (start.script) startScript(ctx, start.script);
+  else events.push({ type: 'save' });
+}
+
+/** Whether this build ends here: the slice's final flag is set and nothing is playing. */
+function isSliceOver(state, world) {
+  const end = world.verticalSliceEnd;
+  if (!end || state.mode !== 'play') return false;
+  return evaluateCondition(typeof end === 'string' ? { flag: end } : { flag: end.flag }, state, world);
+}
+
+function updateEndCard(state, world) {
+  if (!isSliceOver(state, world) || state.screen.overlay === END_CARD) return;
+  state.screen.overlay = END_CARD;
+  state.screen.overlayTick = 0;
+  // Hold the view on what the ending revealed, on resume as well.
+  const { camera } = world.verticalSliceEnd;
+  if (camera) state.camera = { x: camera[0], y: camera[1] };
+}
+
+function returnToTitle(ctx) {
+  const { state } = ctx;
+  sfx(ctx, 'ui_confirm');
+  state.mode = 'title';
+  state.path = null;
+  state.camera = null;
+  state.equippedItem = null;
+  markStanding(state.cheryl);
+  Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+  state.ui.hasSave = true; // the script that reached the end card saved
+  state.ui.titleCursor = 1;
+  ctx.events.push({ type: 'title' });
+}
+
+// --- Menus --------------------------------------------------------------------------
+
+function openMenu(ctx, mode) {
+  const { state } = ctx;
+  const { ui } = state;
+  // Switching between menus keeps the place to return to.
+  if (state.mode === 'play' || state.mode === 'title') ui.returnMode = state.mode;
+  state.mode = mode;
+  state.path = null;
+  markStanding(state.cheryl);
+  ui.combineWith = null;
+  ui.invFocus = 'items';
+  ui.noteScroll = 0;
+  const equipped = state.inventory.indexOf(state.equippedItem);
+  ui.invCursor = Math.max(0, equipped);
+  sfx(ctx, 'ui_open');
+}
+
+function closeMenu(ctx) {
+  const { state } = ctx;
+  state.mode = state.ui.returnMode;
+  state.ui.combineWith = null;
+  sfx(ctx, 'ui_close');
+}
+
+/** Handle the keys and buttons shared by all menus. Returns true if the tick is spent. */
+function stepMenuFrame(ctx, intents, hit) {
+  const { state } = ctx;
+  const onTitle = state.ui.returnMode === 'title';
+  const requested = (['inventory', 'notebook', 'help'].find((m) => intents[m])) ??
+    (hit?.area === 'hud' ? { bag: 'inventory', notebook: 'notebook', help: 'help' }[hit.id] : undefined);
+  if (requested === state.mode || (requested && onTitle)) {
+    closeMenu(ctx);
+    return true;
+  }
+  if (requested) {
+    openMenu(ctx, requested);
+    return true;
+  }
+  if (hit?.area === 'hud' && hit.id === 'equipped') {
+    unequip(ctx);
+    return true;
+  }
+  if (hit?.area === 'outside' || (hit?.area === 'button' && hit.id === 'close')) {
+    closeMenu(ctx);
+    return true;
+  }
+  if (intents.cancel) {
+    if (state.ui.combineWith === null) {
+      closeMenu(ctx);
+    } else {
+      state.ui.combineWith = null;
+      sfx(ctx, 'ui_cancel');
+    }
+    return true;
+  }
+  return false;
+}
+
+function stepHelp(ctx, intents) {
+  if (!stepMenuFrame(ctx, intents, uiHit(ctx, intents)) && intents.interact) closeMenu(ctx);
+}
+
+function stepNotebook(ctx, intents, nav) {
+  const { state, world } = ctx;
+  const hit = uiHit(ctx, intents);
+  if (stepMenuFrame(ctx, intents, hit)) return;
+  if (intents.interact) {
+    closeMenu(ctx);
+    return;
+  }
+  const page = UI_LAYOUT.notebook.rows - 2;
+  const move = hit?.id === 'up' ? -page : hit?.id === 'down' ? page : nav.y;
+  const next = Math.min(Math.max(state.ui.noteScroll + move, 0), maxNoteScroll(state, world));
+  if (next !== state.ui.noteScroll) sfx(ctx, 'ui_move');
+  state.ui.noteScroll = next;
+}
+
+const INVENTORY_BUTTONS = Object.keys(UI_LAYOUT.inventory.buttons);
+
+function stepInventory(ctx, intents, nav) {
+  const { state } = ctx;
+  const { ui } = state;
+  const hit = uiHit(ctx, intents);
+  if (stepMenuFrame(ctx, intents, hit)) return;
+
+  if (nav.x || nav.y) {
+    moveInventoryCursor(state, nav);
+    sfx(ctx, 'ui_move');
+  }
+  if (hit?.area === 'slot') {
+    // A first tap shows what the item is; a second selects it.
+    const again = ui.invCursor === hit.index;
+    ui.invCursor = hit.index;
+    ui.invFocus = 'items';
+    if (again || ui.combineWith !== null) confirmItem(ctx);
+    else sfx(ctx, 'ui_move');
+  } else if (hit?.area === 'button') {
+    pressInventoryButton(ctx, hit.id);
+  } else if (intents.interact) {
+    if (ui.invFocus === 'items') confirmItem(ctx);
+    else pressInventoryButton(ctx, ui.invFocus);
+  }
+}
+
+function moveInventoryCursor({ ui, inventory }, nav) {
+  if (ui.invFocus !== 'items') {
+    const at = INVENTORY_BUTTONS.indexOf(ui.invFocus) + nav.x;
+    ui.invFocus = nav.y < 0 ? 'items' : INVENTORY_BUTTONS[Math.min(Math.max(at, 0), INVENTORY_BUTTONS.length - 1)];
+    return;
+  }
+  const { columns } = UI_LAYOUT.inventory;
+  const last = Math.max(0, inventory.length - 1);
+  if (nav.x) ui.invCursor = Math.min(Math.max(ui.invCursor + nav.x, 0), last);
+  if (nav.y < 0 && ui.invCursor >= columns) ui.invCursor -= columns;
+  if (nav.y > 0) {
+    if (Math.floor(ui.invCursor / columns) === Math.floor(last / columns)) ui.invFocus = 'equip';
+    else ui.invCursor = Math.min(ui.invCursor + columns, last);
+  }
+}
+
+/** Confirm on the item under the cursor: select it, or finish a combination. */
+function confirmItem(ctx) {
+  const { state } = ctx;
+  const item = state.inventory[state.ui.invCursor];
+  if (item === undefined) return;
+  const first = state.ui.combineWith;
+  if (first === null) {
+    toggleEquipped(ctx, item);
+  } else if (first === item) {
+    state.ui.combineWith = null;
+    sfx(ctx, 'ui_cancel');
+  } else {
+    combine(ctx, first, item);
+  }
+}
+
+function pressInventoryButton(ctx, id) {
+  const { state } = ctx;
+  const item = state.inventory[state.ui.invCursor];
+  if (id === 'close') {
+    closeMenu(ctx);
+  } else if (item === undefined) {
+    sfx(ctx, 'ui_cancel');
+  } else if (id === 'equip') {
+    toggleEquipped(ctx, item);
+  } else {
+    // Now choose what to combine it with; pressing again calls it off.
+    state.ui.combineWith = state.ui.combineWith === null ? item : null;
+    state.ui.invFocus = 'items';
+    sfx(ctx, 'ui_confirm');
+  }
+}
+
+/** Select an item and return to the world with it in hand, or put it away. */
+function toggleEquipped(ctx, item) {
+  const { state } = ctx;
+  if (state.equippedItem === item) {
+    unequip(ctx);
+    return;
+  }
+  state.equippedItem = item;
+  closeMenu(ctx);
+}
+
+function unequip(ctx) {
+  ctx.state.equippedItem = null;
+  sfx(ctx, 'ui_cancel');
+}
+
+function combine(ctx, a, b) {
+  const { state, world } = ctx;
+  const recipe = world.combinations.find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  if (recipe) state.equippedItem = null;
+  startScript(ctx, recipe ? recipe.run : refusal(state, world, 'combine'));
+}
+
+const refusal = (state, world, kind) => {
+  const lines = world.refusals[kind] ?? REFUSALS[kind];
+  return lines[Math.floor(random(state) * lines.length)];
+};
+
+// --- Play -----------------------------------------------------------------------------
+
+function stepPlay(ctx, intents) {
+  const { state, world } = ctx;
+  const hit = uiHit(ctx, intents);
+
+  if (isSliceOver(state, world)) {
+    markStanding(state.cheryl);
+    const dismissed = intents.interact || intents.cancel || hit?.area === 'endCard';
+    if (dismissed && state.screen.overlay === END_CARD && state.screen.overlayTick >= END_CARD_DELAY) returnToTitle(ctx);
+    return;
+  }
+
+  const menu = ['inventory', 'notebook', 'help'].find((m) => intents[m]) ??
+    (hit?.area === 'hud' ? { bag: 'inventory', notebook: 'notebook', help: 'help' }[hit.id] : undefined);
+  if (menu) {
+    openMenu(ctx, menu);
+    return;
+  }
+  if (hit?.id === 'equipped' || (intents.cancel && state.equippedItem !== null)) unequip(ctx);
+  else if (intents.cancel) state.path = null;
+
+  if (intents.interact) {
+    const target = nearbyTarget(state, world);
+    if (target) {
+      interactWith(ctx, target);
+      if (state.mode !== 'play') return;
+    }
+  }
+  if (intents.click && !hit) {
+    clickWorld(ctx, intents.click);
+    if (state.mode !== 'play') return;
+  }
+
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  let arrived = null;
+  if (intents.move.x || intents.move.y) {
+    state.path = null;
+    walkByKeys(ctx, grid, intents.move);
+  } else if (state.path) {
+    arrived = walkPath(ctx, grid);
+  } else {
+    markStanding(state.cheryl);
+  }
+
+  if (checkDoors(ctx, intents.move, arrived)) return;
+  if (checkTriggers(ctx)) return;
+  if (arrived) {
+    const target = resolveTarget(state, world, arrived.target);
+    if (target) {
+      state.cheryl.facing = arrived.facing;
+      interactWith(ctx, target);
+      if (state.mode !== 'play') return;
+    }
+  }
+  updateRoutines(ctx);
+  updateMovers(ctx);
+}
+
+// Movement ------------------------------------------------------------------------------
+
+function walkByKeys(ctx, grid, move) {
+  const { cheryl } = ctx.state;
+  const speed = move.x !== 0 && move.y !== 0 ? DIAGONAL_SPEED : WALK_SPEED;
+  const { x, y } = cheryl;
+  // Keep facing along either held axis, so diagonals do not flip the sprite about.
+  const facingX = move.x < 0 ? 'left' : 'right';
+  const facingY = move.y < 0 ? 'up' : 'down';
+  if (move.y === 0) cheryl.facing = facingX;
+  else if (move.x === 0) cheryl.facing = facingY;
+  else if (cheryl.facing !== facingX && cheryl.facing !== facingY) cheryl.facing = facingY;
+
+  cheryl.x = slide(grid, cheryl.x, move.x * speed, (at) => [at, cheryl.y]);
+  cheryl.y = slide(grid, cheryl.y, move.y * speed, (at) => [cheryl.x, at]);
+  if (cheryl.x === x && cheryl.y === y) {
+    if (move.y === 0) cheryl.y = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at]);
+    else if (move.x === 0) cheryl.x = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]);
+  }
+  if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx);
+  else markStanding(cheryl);
+}
+
+/** Whether moving a body from one place to another enters a solid cell it was not already in. */
+function isBlocked(grid, from, to) {
+  if (isBodyFree(grid, to[0], to[1])) return false;
+  for (let cy = Math.floor((to[1] - BODY) / CELL); cy < (to[1] + BODY) / CELL; cy++) {
+    for (let cx = Math.floor((to[0] - BODY) / CELL); cx < (to[0] + BODY) / CELL; cx++) {
+      if (!isSolidCell(grid, cx, cy)) continue;
+      const wasIn = from[0] + BODY > cx * CELL && from[0] - BODY < (cx + 1) * CELL &&
+        from[1] + BODY > cy * CELL && from[1] - BODY < (cy + 1) * CELL;
+      if (!wasIn) return true;
+    }
+  }
+  return false;
+}
+
+/** Move along one axis by `delta`, stopping flush against whatever is in the way. */
+function slide(grid, at, delta, place) {
+  if (delta === 0) return at;
+  if (!isBlocked(grid, place(at), place(at + delta))) return at + delta;
+  const flush = delta > 0
+    ? Math.floor((at + delta + BODY) / CELL) * CELL - BODY
+    : Math.ceil((at + delta - BODY) / CELL) * CELL + BODY;
+  const isForward = delta > 0 ? flush > at : flush < at;
+  return isForward && !isBlocked(grid, place(at), place(flush)) ? flush : at;
+}
+
+/** Slip up to NUDGE pixels sideways when that would clear a corner. `ahead` and `here` map to [x, y]. */
+function nudge(grid, at, ahead, here) {
+  const before = Math.floor((at - BODY) / CELL) * CELL + BODY;
+  const options = [before, before + CELL]
+    .map((aligned) => aligned - at)
+    .filter((d) => d !== 0 && Math.abs(d) <= NUDGE)
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  for (const d of options) {
+    const next = at + Math.sign(d) * Math.min(1, Math.abs(d));
+    if (isBodyFree(grid, ...ahead(at + d)) && !isBlocked(grid, here(at), here(next))) return next;
+  }
+  return at;
+}
+
+// Paths -----------------------------------------------------------------------------------
+
+/** The door or entity with this id, if it is present now. */
+function resolveTarget(state, world, id) {
+  if (id === null) return null;
+  const door = (currentRoom(state, world).doors ?? []).find((d) => d.id === id);
+  if (door) return { kind: 'door', id, door };
+  const entity = findEntity(state, world, id);
+  return entity && isInteractive(entity) ? { kind: 'entity', id, entity } : null;
+}
+
+/** Plan a walk to a target or to a ground point. Returns `{ points, target, facing, goal, fails }`. */
+function planPath(state, world, target, goal) {
+  const from = [state.cheryl.x, state.cheryl.y];
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  if (!target) return { points: findPath(grid, from, goal) ?? [], target: null, facing: null, goal, fails: 0 };
+
+  let place;
+  if (target.kind === 'entity') place = { ...target.entity, footprint: getFootprint(target.entity, world) };
+  else if (isDoorOpen(target.door, state, world)) place = { reach: rectCenter(target.door.rect), footprint: target.door.rect };
+  else place = { reach: target.door.reach, footprint: target.door.rect };
+  const { points, facing, reached } = findPathToEntity(grid, from, place) ?? { points: [], reached: false };
+  // Something in the way: walk up as close as possible, but do not act from a distance.
+  return { points, target: reached ? target.id : null, facing: reached ? facing : null, goal, fails: 0 };
+}
+
+function clickWorld(ctx, click) {
+  const { state, world } = ctx;
+  const camera = cameraFor(state, world);
+  const goal = [click.x + camera.x, click.y + camera.y];
+  const target = targetAt(state, world, ...goal);
+  const path = planPath(state, world, target, goal);
+  state.path = path.points.length > 0 || path.target !== null ? path : null;
+}
+
+/** Follow the path for one tick. Returns the path on the tick it reaches its target. */
+function walkPath(ctx, grid) {
+  const { state, world } = ctx;
+  const { cheryl } = state;
+  if (state.path.points.length > 0) {
+    const next = walkToward(cheryl, state.path.points[0], WALK_SPEED);
+    if (isBlocked(grid, [cheryl.x, cheryl.y], [next.x, next.y])) {
+      const { target, goal, fails } = state.path;
+      markStanding(cheryl);
+      const found = target === null ? null : resolveTarget(state, world, target);
+      const path = planPath(state, world, found, goal);
+      const givesUp = fails + 1 >= MAX_REPATHS || (path.points.length === 0 && path.target === null);
+      state.path = givesUp ? null : { ...path, fails: fails + 1 };
+      return null;
+    }
+    Object.assign(cheryl, { x: next.x, y: next.y, facing: next.facing });
+    markWalking(ctx);
+    if (next.arrived) state.path.points.shift();
+  }
+  if (state.path.points.length > 0) return null;
+  const done = state.path;
+  state.path = null;
+  return done.target === null ? null : done;
+}
+
+// Doors and triggers ------------------------------------------------------------------------
+
+/** Go through an open door Cheryl is standing in, or try a shut one she walks into. */
+function checkDoors(ctx, move, arrived) {
+  const { state, world } = ctx;
+  const { cheryl } = state;
+  const doors = currentRoom(state, world).doors ?? [];
+  const pushX = cheryl.x + move.x * (BODY + 1);
+  const pushY = cheryl.y + move.y * (BODY + 1);
+  const isTouching = (door) => {
+    if (inRect(door.rect, cheryl.x, cheryl.y)) return true;
+    if (isDoorOpen(door, state, world)) return false;
+    // Walk squarely into it: brushing past on a diagonal does not count.
+    return (move.x === 0) !== (move.y === 0) && inRect(door.rect, pushX, pushY);
+  };
+  const door = doors.find(isTouching);
+  if (!door) {
+    state.doorLatch = null;
+    return false;
+  }
+  if (door.id === state.doorLatch) return false;
+  // A path only uses the door it was sent to, even if it ends inside another.
+  if (move.x === 0 && move.y === 0 && arrived?.target !== door.id) return false;
+  useDoor(ctx, door);
+  return true;
+}
+
+function useDoor(ctx, door) {
+  const { state, world, events } = ctx;
+  if (!isDoorOpen(door, state, world)) {
+    state.doorLatch = door.id;
+    if (door.blocked) startScript(ctx, door.blocked);
+    return;
+  }
+  sfx(ctx, door.sfx ?? 'door');
+  changeRoom(ctx, door.to, door.spawn);
+  setLevel(state, 'fade', 1);
+  setLevel(state, 'fade', 0, DOOR_FADE_TICKS);
+  events.push({ type: 'save' });
+}
+
+function checkTriggers(ctx) {
+  const { state, world } = ctx;
+  const { cheryl, flags } = state;
+  const active = (currentRoom(state, world).triggers ?? []).filter((t) =>
+    inRect(t.rect, cheryl.x, cheryl.y) && !(t.once && flags[t.id]) && evaluateCondition(t.when, state, world));
+  const entered = active.find((t) => !state.insideTriggers.includes(t.id));
+  state.insideTriggers = active.map((t) => t.id).filter((id) => state.insideTriggers.includes(id));
+  if (!entered) return false;
+  // One at a time: any other is still unvisited and fires after this script.
+  state.insideTriggers.push(entered.id);
+  if (entered.once) flags[entered.id] = true;
+  startScript(ctx, entered.run);
+  return true;
+}
+
+// Interaction ----------------------------------------------------------------------------------
+
+/** What the interact key would act on: the nearest thing in range that Cheryl faces. */
+export function nearbyTarget(state, world) {
+  const { cheryl } = state;
+  const room = currentRoom(state, world);
+  const at = [cheryl.x, cheryl.y];
+  let best = null;
+  let bestDistance = Infinity;
+  const consider = (target, thing, rect) => {
+    const points = reachPoints(thing);
+    let distance = Infinity;
+    if (points.length > 0) {
+      const center = rectCenter(rect);
+      for (const point of points) {
+        const d = Math.sqrt((point[0] - at[0]) ** 2 + (point[1] - at[1]) ** 2);
+        // Facing as from the reach point also counts, as she may stand a little to one side.
+        const faces = cheryl.facing === facingToward(point, center) || cheryl.facing === facingToward(at, center);
+        if (d <= REACH_RADIUS && faces) distance = Math.min(distance, d);
+      }
+    } else {
+      const [x, y, w, h] = rect;
+      const closest = [Math.min(Math.max(at[0], x), x + w), Math.min(Math.max(at[1], y), y + h)];
+      const d = Math.sqrt((closest[0] - at[0]) ** 2 + (closest[1] - at[1]) ** 2);
+      if (d === 0 || (d <= TOUCH_RANGE && cheryl.facing === facingToward(at, closest))) distance = d;
+    }
+    if (distance < bestDistance) {
+      best = target;
+      bestDistance = distance;
+    }
+  };
+  for (const entity of getVisibleEntities(room, state, world)) {
+    if (isInteractive(entity)) consider({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world));
+  }
+  // An object in front of a door, such as a gate's chain, is the thing to look at first.
+  if (best) return best;
+  for (const door of room.doors ?? []) consider({ kind: 'door', id: door.id, door }, door, door.rect);
+  return best;
+}
+
+/** Use the selected item on a target, or examine it empty-handed. */
+function interactWith(ctx, target) {
+  const { state, world } = ctx;
+  if (target.kind === 'door') {
+    useDoor(ctx, target.door);
+    return;
+  }
+  const { entity } = target;
+  const item = state.equippedItem;
+  if (item !== null) {
+    const script = entity.use?.[item];
+    if (script) startScript(ctx, script, { item });
+    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'));
+    return;
+  }
+  if (!entity.interact) return;
+  if (isNpc(world, entity.id)) state.stats.talks++;
+  startScript(ctx, entity.interact);
+}
+
+/** Work out what to highlight and what the prompt says. */
+function updateHighlights(state, world, { hover }) {
+  const { ui } = state;
+  ui.hoverTarget = null;
+  ui.focusTarget = null;
+  ui.prompt = null;
+  if (state.mode !== 'play' || state.screen.overlay !== null) return;
+  const near = nearbyTarget(state, world);
+  ui.focusTarget = near?.id ?? null;
+
+  let shown = near;
+  if (hover && !hitTestUI(hover.x, hover.y, state, world)) {
+    const camera = cameraFor(state, world);
+    shown = targetAt(state, world, hover.x + camera.x, hover.y + camera.y) ?? near;
+  }
+  // A walk in progress shows where it is going, which is the only cue on a touch screen.
+  if (state.path?.target) shown = resolveTarget(state, world, state.path.target) ?? shown;
+  ui.hoverTarget = shown?.id ?? null;
+  if (shown) ui.prompt = promptFor(state, world, shown);
+}
+
+function promptFor(state, world, target) {
+  const thing = target.entity ?? target.door;
+  const name = thing.name ?? '';
+  if (target.kind === 'door') return `${thing.verb ?? (name ? 'Go to' : 'Go through')} ${name}`.trim();
+  if (state.equippedItem !== null) {
+    const item = getItem(world, state.equippedItem, state).name;
+    return name ? `Use ${item} on ${name}` : `Use ${item}`;
+  }
+  return `${thing.verb ?? (isNpc(world, thing.id) ? 'Talk to' : 'Examine')} ${name}`.trim();
+}
+
+// NPC routines ------------------------------------------------------------------------------------
+
+/**
+ * Loop each NPC in the room through its `routine`: `{ to: [x, y] }`, `{ wait: ticks }` or
+ * `{ face: dir }` steps. Progress is kept in `npcStates` as `routineAt` and `routineWait`.
+ */
+function updateRoutines(ctx) {
+  const { state, world } = ctx;
+  for (const npc of getVisibleEntities(currentRoom(state, world), state, world)) {
+    if (!npc.routine?.length || state.movers[npc.id]) continue;
+    const own = (state.npcStates[npc.id] ??= {});
+    if (own.routineWait > 0) {
+      own.routineWait--;
+      continue;
+    }
+    const at = (own.routineAt ?? 0) % npc.routine.length;
+    const action = npc.routine[at];
+    own.routineAt = (at + 1) % npc.routine.length;
+    if (action.to) startWalk(ctx, npc.id, action.to, action);
+    else if (action.face) own.facing = action.face;
+    else own.routineWait = action.wait;
+  }
+}
