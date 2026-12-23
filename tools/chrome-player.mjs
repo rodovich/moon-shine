@@ -4,6 +4,10 @@
 import { mkdir } from 'node:fs/promises';
 import { SAVE_KEY } from '../src/browser/storage.js';
 
+/** How often a passer-by may step in front of one target before the player gives up on it. */
+export const PASSERBY_LIMIT = 5;
+const PASSERBY = /^calavero\.passerby\.([^.]+)\./;
+
 export const LIVE = 'https://rodovich.github.io/moon-shine/';
 
 const findChromium = async () => (await import('playwright').catch((error) => {
@@ -162,7 +166,24 @@ export async function createPlayer({
     for (const k of [...held]) if (!keys.includes(k)) { await page.keyboard.up(k); held.delete(k); }
     for (const k of keys) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
   }
+  const slugOf = (id) => id.split('.').at(-1);
+  /**
+   * Walk to `id` and tap it or press the key. People stroll about, so the one who answers may not be
+   * the one she meant: then hear them out, let them move on and try again.
+   */
   async function interact(id) {
+    for (let met = 0; ;) {
+      const blocker = await attempt(id) ?? PASSERBY.exec((await S()).scene ?? '')?.[1];
+      if (!blocker || blocker === slugOf(id)) return;
+      met++;
+      log('note', `passer-by ${blocker} stepped in the way of ${id} (${met} of ${PASSERBY_LIMIT})`);
+      await read();
+      if (met >= PASSERBY_LIMIT) throw new Error(`passers-by kept getting in the way of ${id}`);
+      await sleep(500);
+    }
+  }
+  /** One try. Returns the slug of a passer-by found standing where the target should be, if any. */
+  async function attempt(id) {
     const origin = (await S()).room;
     const initial = await plan(id);
     if (!initial.reached) throw new Error(`cannot reach ${id}`);
@@ -173,7 +194,7 @@ export async function createPlayer({
         if (!at) throw new Error(`nothing to tap for ${id}`);
         await tapAt(...at);
         const s = await until(s => !s.path || s.mode !== 'play' || s.room !== origin, `walk to ${id}`);
-        if (s.mode !== 'play' || s.room !== origin) return;
+        if (s.mode !== 'play' || s.room !== origin) return null;
         if (p.hit) break;
       }
     } else {
@@ -188,7 +209,7 @@ export async function createPlayer({
           if (s.y < y - tolerance) keys.push('ArrowDown'); else if (s.y > y + tolerance) keys.push('ArrowUp');
           if (s.mode !== 'play' || s.room !== origin) {
             await hold([]);
-            return;
+            return null;
           }
           if (!keys.length) break;
           if (now() > end) throw new Error(`stuck walking to ${id} at ${s.x},${s.y} wanting ${x},${y}`);
@@ -198,7 +219,7 @@ export async function createPlayer({
       await hold([]);
       if (p.open) {
         await until(s => s.room === p.to, `enter ${p.to}`);
-        return;
+        return null;
       }
       await sleep(40);
       if ((await S()).focus !== id) {
@@ -211,11 +232,16 @@ export async function createPlayer({
       }
       await sleep(60);
       const s = await S();
-      if (s.mode !== 'play') return; // Turning can press her into a shut door, which answers.
+      if (s.mode !== 'play') return null; // Turning can press her into a shut door, which answers.
+      if (s.focus !== id) {
+        const script = await rect(`e.findEntity(s, window.__g.world, ${JSON.stringify(s.focus)})?.interact`);
+        if (PASSERBY.test(script ?? '')) return slugOf(s.focus);
+      }
       if (s.focus !== id) throw new Error(`facing ${s.focus}, not ${id}`);
       await press('Enter');
     }
     await until(s => s.mode !== 'play' || s.room !== origin, `interaction with ${id}`, 4000);
+    return null;
   }
   /** Read on until the script ends, a choice opens, or `stop` says so. */
   async function read(ms = 20000, stop = () => false) {

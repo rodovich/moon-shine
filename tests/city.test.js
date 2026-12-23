@@ -12,8 +12,11 @@ import {
   cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter,
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
-import { configureRenderer, createViewState, render } from '../src/gfx/renderer.js';
+import { paletteFor } from '../src/gfx/palette.js';
+import { configureRenderer, createViewState, propsFor, render } from '../src/gfx/renderer.js';
+import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
+import { bakeRoom } from '../src/gfx/tiles.js';
 import { createPixelCanvas } from '../tools/pixel-canvas.js';
 import { createDriver } from './helpers/driver.js';
 
@@ -570,6 +573,93 @@ test('the 24 carried inventory items fit the Use prompt on every target and name
   }
   assert.ok(widest.width > 0 && widest.width <= UI_LAYOUT.prompt.w - 12,
     `${widest.width}px: ${widest.prompt}`);
+});
+
+// --- Everyone can be seen --------------------------------------------------------------
+
+const TERRACE = 'terrace.r00';
+const NEIGHBOR = TERRACE + '.neighbor';
+const residents = Object.values(world.npcs).filter(({ room }) => room === CITY).map(({ id }) => id);
+// Every flag that a script can set, for whoever moves as the story goes on.
+const everyFlag = {};
+(function collect(value) {
+  if (value === null || typeof value !== 'object') return;
+  if (typeof value.set === 'string') everyFlag[value.set] = true;
+  Object.values(value).forEach(collect);
+})(CONTENT.scripts);
+
+/** What is drawn over each of `ids`, pixel by pixel, in the renderer's own order: `[who, what, pixels]`. */
+function hiddenBehind(roomId, phase, flags, ids) {
+  const { room, state, entities } = layout(roomId, flags, undefined, phase);
+  const palette = paletteFor(phase, room.tileset);
+  const atlas = getSpriteAtlas(palette);
+  const baked = bakeRoom(room, palette);
+  const inked = ({ data, width, height }, x, y) => (
+    x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 24);
+  const boxOf = ({ name, x, y }) => {
+    const { ax, ay, w, h, frames } = SPRITES[name];
+    return { left: Math.round(x) - ax, top: Math.round(y) - ay, w, h, frames };
+  };
+  const covers = (prop, x, y) => {
+    if (prop.span) return inked(prop.span.canvas, x - prop.span.x, y - prop.span.y);
+    const { left, top, w, h, frames } = boxOf(prop);
+    if (x < left || y < top || x >= left + w || y >= top + h) return false;
+    const cell = atlas.cells[prop.name][prop.frame % frames];
+    return inked(atlas.canvas, cell.x + x - left, cell.y + y - top);
+  };
+  // Walkers pass by and move on, so only what stands still can be in the way for good.
+  const standing = [
+    ...entities.filter((entity) => !isWalker(entity)).flatMap((entity) => propsFor(entity, state)),
+    ...baked.spans.map((span) => ({ span, sort: span.base, id: '' })),
+  ].filter(({ floor }) => !floor);
+  const isInFront = (a, b) => (b.high && !b.sorted) || (a.sort === b.sort ? b.id > a.id : b.sort > a.sort);
+  const found = [];
+  for (const id of ids) {
+    const entity = entities.find((e) => e.id === id);
+    assert.ok(entity, `${id} is out and about (${phase})`);
+    for (const facing of new Set([entity.facing, ...(entity.routine ?? []).flatMap(({ face }) => face ?? [])])) {
+      const [person] = propsFor({ ...entity, facing }, state);
+      assert.ok(person && person.name !== 'icon_unknown', `${id} is drawn`);
+      const over = standing.filter((prop) => prop.id !== id && isInFront(person, prop));
+      const counts = {};
+      const { left, top, w, h } = boxOf(person);
+      for (let y = top; y < top + h; y++) {
+        for (let x = left; x < left + w; x++) {
+          if (!covers(person, x, y)) continue;
+          const names = over.filter((prop) => covers(prop, x, y)).map((prop) => prop.id || 'arch');
+          if (inked(baked.overhead, x, y)) names.push('overhead');
+          for (const name of names) counts[name] = (counts[name] ?? 0) + 1;
+        }
+      }
+      for (const [what, pixels] of Object.entries(counts)) found.push([id, what, pixels]);
+    }
+  }
+  return found;
+}
+
+for (const phase of ['normal', 'changed', 'saved']) {
+  test(`nothing stands in front of any of the 17 residents or the neighbor (${phase})`, () => {
+    setCanvasFactory(createPixelCanvas);
+    assert.equal(residents.length, 17);
+    for (const flags of [{}, released, everyFlag]) {
+      assert.deepEqual(hiddenBehind(CITY, phase, flags, residents), []);
+      assert.deepEqual(hiddenBehind(TERRACE, phase, flags, [NEIGHBOR]), []);
+    }
+  });
+}
+
+test('the visibility audit would have caught the lantern that hid the dog-walker', () => {
+  setCanvasFactory(createPixelCanvas);
+  const lantern = getRoom(world, CITY, 'saved').entities.find(({ id }) => id === CITY + '.bell_lantern');
+  const { x, y } = lantern;
+  try {
+    [lantern.x, lantern.y] = center(79, 15);
+    const [[who, what, pixels]] = hiddenBehind(CITY, 'saved', {}, [N + 'dog_walker']);
+    assert.deepEqual([who, what], [N + 'dog_walker', lantern.id]);
+    assert.ok(pixels > 100, `${pixels} pixels`);
+  } finally {
+    Object.assign(lantern, { x, y });
+  }
 });
 
 test('five footbridge round trips change music just once per direction', () => {

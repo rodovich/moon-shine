@@ -190,24 +190,24 @@ for (const slug of ['rain_culvert', 'whispering_cistern']) {
 }
 
 for (const input of INPUTS) {
-  test(`Bellini drops the spanner without having done any such thing, by ${input}`, () => {
+  test(`Bellini drops the spanner for the drains and suspects nothing, by ${input}`, () => {
     const d = start({ input });
     assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
     walkThrough(d, N + 'bellini');
     assert.match(walkThrough(d, N + 'bellini'), /stamped exemption/, 'he says what would move him');
     assert.match(use(d, N + 'safety_exemption', N + 'bellini'),
-      /Clause Twelve-G.*really are trying to fix it.*remarkably interesting lamppost/);
+      /Clause Twelve-G.*routine drain clearance.*stands aside.*remarkably interesting lamppost/);
     assert.ok(flag(d, 'bellini_outsmarted') && has(d, 'safety_exemption'));
     assert.equal(findEntity(d.state, world, N + 'bellini').facing, 'up');
     const { x, y } = findEntity(d.state, world, C + 'dropped_spanner');
     assert.deepEqual([x, y], tile(56, 39));
-    assert.match(use(d, N + 'safety_exemption', N + 'bellini'), /At the cobbles/);
+    assert.match(use(d, N + 'safety_exemption', N + 'bellini'), /on the cobbles/);
     assert.equal(d.state.equippedItem, N + 'safety_exemption');
     d.state.equippedItem = null;
     walkThrough(d, C + 'dropped_spanner');
     assert.ok(has(d, 'tuning_spanner') && flag(d, 'spanner_taken'));
     assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
-    assert.match(walkThrough(d, N + 'bellini'), /I have seen nobody/);
+    assert.match(walkThrough(d, N + 'bellini'), /leave to the drain people/);
   });
 
   test(`the sluice pin lies beside the tackle-box, by ${input}`, () => {
@@ -239,13 +239,13 @@ test('Cheryl never says a word to anybody', () => {
 
 const residents = Object.values(world.npcs).filter(({ room }) => room === CITY).map(({ id }) => id);
 const OBLIVIOUS = {
-  tommaso: /calm, quiet aura/, bellini: /tide-flushing protocol.*Good evening, madam/,
+  tommaso: /calm, quiet aura/, bellini: /tide-flushing protocol.*as I scheduled it.*Good evening, madam.*mind the curb/,
   tourist: /Best municipal dinner-theater in Europe/, olive_seller: /already know it's a lovely night/,
   postman: /cancel Umbria/, widow: /Umberto has quite forgiven/, laundry_auntie: /without even making a splash/,
   nina: /mechanical whale went back to sleep/, dog_walker: /decent underfoot manners/, aldo: /chimed on the exact second/,
   barber: /flat as butter knives/, vera: /Rosmarinus Cherylia/, waiter: /Best patio weather of the decade/,
   tile_polisher: /My wax finally took/, fisherman: /grab my left boot/, ferryman: /smooth crossing/,
-  tavern_keeper: /look like you've earned it/,
+  tavern_keeper: /met all our stairs/,
 };
 
 test('all 17 residents are oblivious in their own way, whatever was left undone', () => {
@@ -256,6 +256,25 @@ test('all 17 residents are oblivious in their own way, whatever was left undone'
     for (const [slug, words] of Object.entries(OBLIVIOUS)) assert.match(walkThrough(d, N + slug), words, slug);
     assert.deepEqual(d.state.inventory, inventory, 'nobody hands out a job');
   }
+});
+
+test('in no phase does anybody in town suspect what Cheryl is doing, or has done', () => {
+  const steps = (list) => list.flatMap((entry) => [
+    entry, ...steps(entry.then ?? []), ...steps(entry.else ?? []), ...(entry.choice ?? []).flatMap(({ then }) => steps(then)),
+  ]);
+  const knowing = new RegExp(['trying to fix', 'you (really )?(fixed|did it)', 'earned it', 'selenostat', 'wrongness',
+    'saved (us|the (town|city|day|bay|harbor)|calavero)', 'our secret', 'between us', 'behind my back', 'see a thing', 'not asking'].join('|'), 'i');
+  let heard = 0;
+  for (const [id, script] of Object.entries(CONTENT.scripts)) {
+    for (const { by, say } of steps(script)) {
+      // Bellini's own scripts used to have an aside in which he caught her eye.
+      if (id.startsWith(N + 'bellini.') && say) assert.ok(by || /quartz|mirror/.test(say), `${id}: ${say}`);
+      if (!by || !say || /vane|margo/.test(by)) continue;
+      heard++;
+      assert.doesNotMatch(say, knowing, id);
+    }
+  }
+  assert.ok(heard > 150, `${heard} lines`);
 });
 
 test('on the saved night the bay is back, the hatches are bolted and the way home is open', () => {

@@ -139,7 +139,8 @@ export const npcs = {
   'calavero.tavern_keeper': {
     room: 'calavero.city', name: 'Nervous Tavern-Keeper', spriteStates: [promptName('Tavern-Keeper')],
     sprite: 'npc_tavern_keeper', portrait: 'tavern_keeper', voice: 'tavern_keeper',
-    ...at(28, 51), facing: 'down', reach: [tile(28, 53)],
+    // Three pixels back from the middle of his tile, so that the bar does not cut off his boots.
+    x: 456, y: 821, facing: 'down', reach: [tile(28, 53)],
     routine: [{ wait: 100 }, { face: 'right' }, { wait: 110 }, { face: 'down' }],
     interact: 'calavero.tavern_keeper.talk', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },
@@ -212,7 +213,7 @@ export const scripts = {
 
   'calavero.tavern_keeper.talk': [
     afterSaved(
-      { by: 'calavero.tavern_keeper', say: "Quiet stools, full harbor, happy regulars. Pour yourself something nice tonight, miss. You look like you've earned it." },
+      { by: 'calavero.tavern_keeper', say: "Quiet stools, full harbor, happy regulars. Pour yourself something nice tonight, miss. You look like you've met all our stairs." },
     ),
     afterChange(
       { by: 'calavero.tavern_keeper', say: "The whole floor's tilted, see? Spill a house red and it runs straight out to the gutter. I haven't mopped since the bang. Genius!" },

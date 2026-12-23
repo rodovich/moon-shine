@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   compileTrack, createSequencer, dueSteps, noteToMidi, parseNotes, patternStep,
   stepSeconds, stepsPerBar, validateTrack,
 } from '../src/audio/music.js';
 import { INSTRUMENTS, SFX, createSynth, sfxDuration } from '../src/audio/synth.js';
+import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
 
 function createFakeContext({ state = 'running' } = {}) {
@@ -378,4 +380,33 @@ test('new Act 3 SFX never interrupt or starve music playback', () => {
   sequencer.pump();
   ctx.sources.forEach((s) => s.onended?.());
   assert.ok(ctx.sources.every((s) => !s.connected));
+});
+
+test('all 54 sound effects are played somewhere: by a script, a door or the engine itself', () => {
+  const played = new Set();
+  const collect = (value) => {
+    if (value === null || typeof value !== 'object') return;
+    if (!Array.isArray(value) && typeof value.sfx === 'string') played.add(value.sfx);
+    Object.values(value).forEach(collect);
+  };
+  collect(CONTENT.scripts);
+  collect(CONTENT.rooms);
+  // The engine and its menus name theirs in calls to sfx(ctx, ...).
+  const engine = new URL('../src/engine/', import.meta.url);
+  for (const file of readdirSync(engine)) {
+    const calls = readFileSync(new URL(file, engine), 'utf8').split('\n').filter((line) => line.includes('sfx(ctx, '));
+    for (const call of calls) for (const [, id] of call.matchAll(/'(\w+)'/g)) played.add(id);
+  }
+  const ids = Object.keys(SFX);
+  assert.equal(ids.length, 54);
+  assert.deepEqual(ids.filter((id) => !played.has(id)), [], 'defined but never played');
+});
+
+test('the U04 machinery plays its own sounds, and the Change plays them in order', () => {
+  const sounds = (id) => CONTENT.scripts[id].flatMap(({ sfx }) => sfx ?? []);
+  assert.ok(sounds('selenostat.u04.interlock_console.slot').includes('card_slot'));
+  assert.ok(sounds('selenostat.u04.p3_deadbolt.unbolt').includes('deadbolt_slide'));
+  assert.ok(sounds('selenostat.u04.diagnostic_printer.read').includes('printer_clatter'));
+  const machinery = ['counterweight_drop', 'alarm_klaxon', 'printer_clatter'];
+  assert.deepEqual(sounds('selenostat.act2.great_city_change').filter((id) => machinery.includes(id)), machinery);
 });
