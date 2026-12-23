@@ -20,4 +20,11 @@ export const notes = {
   'selenostat.note.dry_dock': {
     text: 'Dry-Dock Calibration Lockdown active. Before King Tide: align the 3 lunar beams, tune the 3 acoustic baffles, and equalize the foundation arch.',
   },
+  // Act 3. The sea-bed pin in calavero adds the first of these too.
+  'selenostat.note.sluice': {
+    text: 'The U05 tidal intake turbine is salt-seized and missing its bronze pin. Oil it, fit the pin from the sea-bed, and open U06.',
+  },
+  'selenostat.note.core': {
+    text: "All three master locks are green. Enter the Selenostat Core (U07) through U03's bronze Iris Door and pull the Phase-Lock Lever.",
+  },
 };
