@@ -109,7 +109,22 @@ const PROPS = {
 
   // E8: All new city and Selenostat hooks keyed by FULL entity ID so slugs never clash with R00.
   'calavero.city.widow_branch': ({ hasFlag }) => [{ name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true }],
-  'calavero.city.basket_pulley': ({ anim }) => [{ name: 'basket_pulley', frame: anim.anim ? 1 : 0, high: true }],
+  'calavero.city.basket_pulley': ({ anim }) => {
+    let frame = 0;
+    if (anim.anim === 'basket_down') frame = Math.min(4, Math.floor((anim.age / 40) * 4.99));
+    else if (anim.anim === 'basket_up') frame = Math.max(0, 4 - Math.floor((anim.age / 40) * 4.99));
+    else if (anim.anim) frame = 2;
+    return [{ name: 'basket_pulley', frame, high: true }];
+  },
+  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: Math.floor(tick / 18) % 2, high: true }],
+  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: Math.floor(tick / 18) % 2, high: true }],
+  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: Math.floor(tick / 18) % 2, high: true }],
+  'calavero.city.conservatory_dome': ({ hasFlag, anim }) => {
+    let frame = hasFlag('calavero.p5_conservatory_open') ? 3 : 0;
+    if (anim.anim === 'dome_open') frame = Math.min(3, Math.floor((anim.age / 60) * 3.99));
+    return [{ name: 'conservatory_dome', frame }];
+  },
+  'calavero.city.bell_tower': () => [{ name: 'bell_tower', lift: -1 }],
   'calavero.city.rain_culvert': ({ tick }) => {
     const beat = tick % 840;
     const frame = beat < 150 ? (Math.floor(beat / 14) % 2) + 1 : 0;
@@ -119,16 +134,19 @@ const PROPS = {
   'calavero.city.whispering_cistern': ({ tick }) => {
     const beat = tick % 840;
     const frame = beat < 96 ? 3 : Math.floor(tick / 12) % 3;
-    return [{ name: 'whispering_cistern', frame, shadow: 'large' }];
+    return [{ name: 'whispering_cistern', frame }];
   },
   'calavero.city.market_puddle': ({ tick }) => {
     const beat = tick % 840;
     const frame = beat < 140 ? (Math.floor(beat / 12) % 3) + 1 : 0;
     return [{ name: 'market_puddle', frame, lift: -10 }];
   },
-  'calavero.city.olive_stall': ({ hasFlag }) => [{ name: hasFlag('calavero.weight_traded') ? 'olive_stall_lead' : 'olive_stall', shadow: 'large' }],
+  'calavero.city.olive_stall': ({ entity, hasFlag }) => [{
+    name: entity.sprite === 'olive_stall_plain' || hasFlag('calavero.weight_traded') ? 'olive_stall_plain' : 'olive_stall',
+    shadow: 'large',
+  }],
   'calavero.city.plaza_awning': ({ entity }) => [
-    { name: 'plaza_awning_shade', x: entity.x, y: entity.y + 12, high: false, lift: -200 },
+    { name: 'plaza_awning_shade', x: entity.x, y: entity.y, high: false, lift: -200 },
     { name: 'plaza_awning', x: entity.x, y: entity.y, high: true },
   ],
   'calavero.city.wax_kiosk': ({ tick }) => {
@@ -136,8 +154,10 @@ const PROPS = {
     const frame = beat < 120 ? Math.min(3, Math.floor(beat / 30)) : 0;
     return [{ name: 'wax_kiosk', frame, shadow: 'small' }];
   },
-  'calavero.city.humming_flagstone': ({ hasFlag, tick }) => {
-    if (hasFlag('calavero.felt_mat_placed')) return [{ name: 'humming_flagstone_muffled', lift: -10 }];
+  'calavero.city.humming_flagstone': ({ entity, hasFlag, tick }) => {
+    if (entity.sprite === 'humming_flagstone_matted' || hasFlag('calavero.felt_mat_placed')) {
+      return [{ name: 'humming_flagstone_matted', lift: -10 }];
+    }
     const beat = tick % 840;
     return [{ name: 'humming_flagstone', frame: beat < 160 ? Math.floor(tick / 4) % 2 : 0, lift: -10 }];
   },
@@ -209,6 +229,9 @@ export function propsFor(entity, state) {
       frame: actorFrame(state.tick, Boolean(entity.moving), entity.moveTicks ?? 0, isCat),
       shadow: 'feet',
     }];
+  } else if (entity.sprite === 'laundry_line' && entity.w) {
+    const name = entity.w <= 80 ? 'laundry_line_64' : entity.w >= 200 ? 'laundry_line_208' : entity.w >= 160 ? 'laundry_line_192' : 'laundry_line';
+    list = [{ name, frame: Math.floor(state.tick / 18) % 2, high: true }];
   } else if (SPRITES[entity.sprite]) {
     list = [{ name: entity.sprite, frame: Math.floor(state.tick / 12) }];
   } else {

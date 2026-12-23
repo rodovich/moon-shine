@@ -1596,26 +1596,10 @@ function bakeConservatory(ctx, at, P) {
         if (isSouthWall) b(P.shadow, tx, ty + 16, 16, 3);
       }
     });
-    // Crowning octagonal Victorian lantern cupola rising over the north dome!
-    if (w >= 96) {
-      const cx = x0 + (w >> 1);
-      const cy = y0 + 20;
-      disc(ctx, cx, cy, 46, 20, P.iron[0]);
-      disc(ctx, cx, cy, 44, 18, P.glass[1]);
-      disc(ctx, cx - 4, cy - 3, 38, 14, P.glass[2]);
-      disc(ctx, cx - 10, cy - 6, 24, 8, P.glass[3]);
-      // Curved wrought-iron dome ribs
-      for (const rx of [-32, -16, 0, 16, 32]) {
-        b(P.iron[0], cx + rx - 1, cy - 18, 2, 36);
-        b(P.iron[2], cx + rx, cy - 17, 1, 34);
-      }
-      // Brass cupola crest & finial
-      b(P.ink, cx - 10, cy - 23, 20, 7);
-      b(P.brass[2], cx - 9, cy - 22, 18, 5);
-      b(P.brass[3], cx - 8, cy - 22, 14, 2);
-      b(P.ink, cx - 1, cy - 30, 3, 8);
-      b(P.brass[3], cx, cy - 29, 1, 7);
-    }
+    // Keep roof panes clean in the bake so the animated conservatory_dome entity crowns them without overlap.
+    void x0;
+    void y0;
+    void w;
   }
 }
 

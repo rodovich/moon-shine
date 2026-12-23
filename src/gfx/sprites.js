@@ -1325,7 +1325,7 @@ function paintSkiff(ctx, P, frame) {
   b(P.sea[2], 29, 11 + dy, 5, 4);
 }
 
-/** Overhead fluttering Mediterranean laundry line (high: true). */
+/** Overhead fluttering Mediterranean laundry line of arbitrary width (high: true). */
 function paintLaundryLine(ctx, P, w, frame) {
   const b = brush(ctx);
   const sag = (x) => Math.round(3 * Math.sin((x / w) * Math.PI));
@@ -1333,17 +1333,168 @@ function paintLaundryLine(ctx, P, w, frame) {
     b(P.iron[0], x, sag(x) + 1);
     b(P.iron[3], x, sag(x));
   }
-  const items = w > 80
-    ? [[10, 12, 14, '#fffdf2', '#d8cbb4'], [28, 11, 12, P.roof[2], P.roof[1]], [46, 14, 15, P.sea[2], P.sea[1]], [68, 11, 12, '#f5c76b', '#cf964c'], [86, 13, 14, '#fffdf2', '#d8cbb4']]
-    : [[8, 11, 13, '#fffdf2', '#d8cbb4'], [25, 11, 12, P.roof[2], P.roof[1]], [42, 12, 13, P.sea[2], P.sea[1]]];
-  for (const [ix, iw, ih, c1, c2] of items) {
+  const palette = [
+    ['#fffdf2', '#d8cbb4'],
+    [P.roof[2], P.roof[1]],
+    [P.sea[2], P.sea[1]],
+    ['#f5c76b', '#cf964c'],
+  ];
+  const step = 18;
+  const count = Math.max(2, Math.floor((w - 16) / step));
+  const start = Math.floor((w - count * step) / 2) + 3;
+  for (let i = 0; i < count; i++) {
+    const ix = start + i * step;
+    const iw = 11 + (i % 3);
+    const ih = 11 + ((i * 2) % 4);
+    const [c1, c2] = palette[i % palette.length];
     const y = sag(ix + (iw >> 1));
-    const sway = frame ? 1 : 0;
+    const sway = (frame + i) % 2;
     b(P.ink, ix - 1, y, iw + 2, ih + 1);
     b(c1, ix, y + 1, iw, ih - 2);
     b(c2, ix + iw - 3, y + 1, 3, ih - 2);
     b(c1, ix + sway, y + ih - 1, iw - 2, 1);
   }
+}
+
+/** Wall-mounted warm brick sourdough bakery oven (1 tile, 20x24). */
+function paintBakeryOven(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 1, 2, 18, 21);
+  b(P.stone[2], 2, 3, 16, 19);
+  b(P.stone[3], 2, 3, 16, 3);
+  b(P.roof[1], 3, 6, 14, 15);
+  // Arched brick oven mouth with glowing embers!
+  b(P.ink, 5, 10, 10, 10);
+  b('#4a1610', 6, 11, 8, 8);
+  b(P.vermilion[1], 7, 13, 6, 5);
+  b(frame ? P.vermilion[3] : P.vermilion[2], 8, 14, 4, 3);
+  b(P.stone[3], 4, 19, 12, 2);
+  // Chimney flue at top
+  b(P.ink, 6, 0, 8, 4);
+  b(P.iron[2], 7, 1, 6, 2);
+}
+
+/** 1-tile wooden bakery bread display table (22x22). */
+function paintBakeryDisplay(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 1, 6, 20, 15);
+  b(P.wood[1], 2, 7, 18, 13);
+  b(P.wood[2], 2, 7, 18, 5);
+  b(P.wood[3], 2, 7, 18, 1);
+  // Crisp white cloth & golden sourdough loaves!
+  b('#fffdf2', 3, 8, 16, 4);
+  for (const [lx, ly] of [[7, 8], [14, 9]]) {
+    disc(ctx, lx, ly, 4, 3, P.ink);
+    disc(ctx, lx, ly - 1, 3, 2, P.ochre[2]);
+    b('#fffbe8', lx - 1, ly - 2, 2, 1);
+  }
+}
+
+/** Tall Sea-Beacon Bell-Tower landmark sprite (96x144, >= 80 px tall, base anchored!). */
+function paintBellTowerSprite(ctx, P) {
+  const w = 96;
+  const h = 144;
+  const b = brush(ctx);
+  const cream = P.stucco[3];
+  const creamShade = P.stucco[1];
+  const red = P.roof[1];
+  const redLit = P.roof[2];
+  const redDark = P.roof[0];
+  const spireX = w >> 1;
+  // Brass spire & finial at top
+  b(P.ink, spireX - 1, 0, 3, 18);
+  b(P.brass[3], spireX, 1, 1, 16);
+  disc(ctx, spireX, 8, 3, 3, P.brass[2]);
+  // Conical terracotta cupola
+  for (let ry = 12; ry < 36; ry++) {
+    const half = Math.round(4 + ((ry - 12) / 24) * (w / 2 - 4));
+    b(P.ink, spireX - half - 1, ry, half * 2 + 2, 1);
+    b(ry % 3 === 0 ? redDark : redLit, spireX - half, ry, half * 2, 1);
+    b(P.roof[3], spireX - half + 2, ry, Math.max(2, half - 4), 1);
+  }
+  // Striped red-and-cream shaft
+  b(P.ink, 3, 36, w - 6, h - 36);
+  for (let sy = 37; sy < h - 1; sy++) {
+    const band = Math.floor((sy - 37) / 10) % 2;
+    const base = band === 0 ? cream : redLit;
+    const hi = band === 0 ? '#fffbe8' : P.roof[3];
+    const sh = band === 0 ? creamShade : red;
+    b(base, 4, sy, w - 8, 1);
+    b(hi, 4, sy, 14, 1);
+    b(sh, w - 18, sy, 14, 1);
+  }
+  // Cornice bands
+  for (const cy of [36, 74, 114, h - 22]) {
+    b(P.ink, 1, cy, w - 2, 5);
+    b(P.stone[3], 2, cy + 1, w - 4, 2);
+    b(P.stone[1], 2, cy + 3, w - 4, 1);
+  }
+  // Belfry arches & hanging bronze harbor bell
+  for (const bx of [16, 42, 68]) {
+    b(P.ink, bx - 1, 44, 14, 26);
+    b('#15131c', bx, 45, 12, 24);
+    b(P.stone[3], bx - 1, 43, 14, 2);
+    b(P.stone[2], bx - 2, 69, 16, 3);
+  }
+  b(P.brass[1], 44, 51, 8, 11);
+  b(P.brass[2], 45, 51, 5, 10);
+  b(P.brass[3], 45, 52, 2, 8);
+  b(P.brass[3], 43, 61, 10, 2);
+  b(P.brass[0], 47, 63, 2, 2);
+  // Sealed brass oculus shutter
+  disc(ctx, spireX, 95, 11, 11, P.ink);
+  disc(ctx, spireX, 95, 10, 10, P.brass[1]);
+  disc(ctx, spireX, 95, 8, 8, P.brass[2]);
+  for (let i = 0; i < 6; i++) b(P.brass[0], spireX - 7, 88 + i * 3, 14, 1);
+  b(P.brass[3], spireX - 6, 89, 4, 2);
+  // Clear lower center doorway recess so tower_door / p2_chute shows cleanly!
+  ctx.clearRect(30, h - 26, 36, 26);
+}
+
+/** Towering Victorian iron-and-glass Conservatory Dome (144x92, >= 80 px tall, 4 open frames!). */
+function paintConservatoryDome(ctx, P, frame) {
+  const b = brush(ctx);
+  const cx = 72;
+  // Wrought-iron drum base & arched glass clerestory windows
+  b(P.ink, 10, 56, 124, 34);
+  b(P.glass[1], 12, 58, 120, 26);
+  b(P.glass[2], 14, 59, 116, 20);
+  for (let x = 10; x <= 132; x += 12) {
+    b(P.iron[0], x, 56, 3, 34);
+    b(P.iron[2], x + 1, 57, 1, 32);
+  }
+  b(P.stone[2], 10, 84, 124, 6);
+  b(P.stone[3], 10, 84, 124, 2);
+  // Soaring vaulted glass dome crown
+  disc(ctx, cx, 56, 62, 34, P.iron[0]);
+  disc(ctx, cx, 56, 60, 32, P.glass[1]);
+  disc(ctx, cx - 5, 52, 52, 26, P.glass[2]);
+  disc(ctx, cx - 14, 46, 32, 14, P.glass[3]);
+  // Curved wrought-iron meridian ribs
+  for (const rx of [-44, -22, 0, 22, 44]) {
+    const h = Math.round(32 * Math.sqrt(Math.max(0, 1 - (rx / 62) ** 2)));
+    b(P.iron[0], cx + rx - 1, 56 - h, 3, h + 1);
+    b(P.iron[2], cx + rx, 56 - h + 1, 1, h - 1);
+  }
+  b(P.iron[0], 10, 55, 124, 3);
+  b(P.brass[2], 12, 56, 120, 1);
+  // Skylight shutter louvers opening progressively across frames 0..3!
+  if (frame > 0) {
+    const openW = frame * 12;
+    b('#fffdf2', cx - openW, 34, openW * 2, 16);
+    b(P.lunar[3], cx - openW + 2, 36, openW * 2 - 4, 12);
+    // Diagonal golden sunbeam shaft streaming down through opened glass!
+    b('rgba(255,244,186,0.45)', cx - openW + 4, 50, openW * 2 - 8, 34);
+    b('rgba(255,255,230,0.65)', cx - (openW >> 1), 50, openW, 34);
+  }
+  // Ornate brass cupola lantern & lightning finial at apex
+  b(P.ink, cx - 12, 14, 24, 11);
+  b(P.brass[2], cx - 11, 15, 22, 9);
+  b(P.brass[3], cx - 10, 15, 16, 3);
+  b(P.glass[3], cx - 7, 18, 14, 4);
+  b(P.ink, cx - 1, 2, 3, 13);
+  b(P.brass[3], cx, 3, 1, 11);
+  disc(ctx, cx, 7, 3, 3, P.brass[2]);
 }
 
 // --- Underground Selenostat Machinery & Props --------------------------------
@@ -2202,17 +2353,19 @@ export const SPRITES = {
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
 
   // M2 Calavero City Landmarks & Props
+  // Multi-tile props use footprint center (ax=w/2, ay=center) except whispering_cistern,
+  // bell_tower, conservatory_dome and plaza_awning which anchor at the bottom edge (base).
   widow_branch: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, false)),
   widow_branch_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),
-  basket_pulley: prop(20, 28, 10, 14, (ctx, P, f) => {
+  basket_pulley: prop(20, 44, 10, 14, (ctx, P, f) => {
     const b = brush(ctx);
-    const dy = f ? 8 : 0;
+    const dy = f * 5;
     b(P.iron[2], 9, 0, 2, 10 + dy);
     b(P.ink, 3, 10 + dy, 14, 10);
     b(P.wood[2], 4, 11 + dy, 12, 8);
     b(P.wood[3], 4, 11 + dy, 12, 2);
     for (let x = 6; x < 15; x += 3) b(P.wood[1], x, 13 + dy, 1, 5);
-  }, 2),
+  }, 5),
   rain_culvert: prop(24, 24, 12, 14, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 5, 4, 14, 14);
@@ -2235,12 +2388,15 @@ export const SPRITES = {
     b(P.iron[1], 25, 13, 3, 6);
   }),
   laundry_post: prop(18, 39, 8, 31, paintPost),
-  cellar_door: prop(32, 22, 8, 14, paintCellarDoor),
+  cellar_door: prop(32, 22, 16, 14, paintCellarDoor),
   flour_shelf: prop(34, 28, 17, 20, paintFlourShelf, 2),
-  whispering_cistern: prop(64, 52, 24, 34, paintCistern, 4),
+  bakery_oven: prop(20, 24, 10, 18, paintBakeryOven, 2),
+  bakery_display: prop(22, 22, 11, 16, paintBakeryDisplay),
+  whispering_cistern: prop(64, 52, 32, 50, paintCistern, 4),
   market_puddle: prop(28, 16, 14, 8, paintPuddle, 4),
-  olive_stall: prop(52, 38, 26, 26, (ctx, P) => paintOliveStall(ctx, P, true)),
-  olive_stall_lead: prop(52, 38, 26, 26, (ctx, P) => paintOliveStall(ctx, P, false)),
+  olive_stall: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, true)),
+  olive_stall_lead: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, false)),
+  olive_stall_plain: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, false)),
   bulletin_board: prop(32, 34, 16, 26, paintBulletin),
   postbox: prop(22, 30, 9, 24, paintPostbox),
   quartz_medallion: prop(36, 36, 18, 18, (ctx, P, f) => {
@@ -2251,8 +2407,8 @@ export const SPRITES = {
       b('#ffffff', 10, 17, 16, 2);
     }
   }, 2),
-  plaza_awning: prop(144, 46, 72, 24, paintPlazaAwning),
-  plaza_awning_shade: prop(144, 56, 72, 0, paintAwningShade),
+  plaza_awning: prop(144, 46, 72, 44, paintPlazaAwning),
+  plaza_awning_shade: prop(144, 56, 72, 8, paintAwningShade),
   awning_crank: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'oiled', f), 2),
   cafe_table: prop(24, 24, 12, 18, paintCafeTable),
   cafe_table_a: prop(24, 24, 12, 18, paintCafeTable),
@@ -2273,12 +2429,15 @@ export const SPRITES = {
     b(P.stone[3], 5, 1, 3, 34);
     for (let y = 6; y < 32; y += 8) b(P.stone[0], 5, y, 6, 2);
   }),
+  bell_tower: prop(96, 144, 48, 144, paintBellTowerSprite),
+  conservatory_dome: prop(144, 92, 72, 92, paintConservatoryDome, 4),
   humming_flagstone: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, false, f), 2),
   humming_flagstone_muffled: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
-  terriers: prop(34, 24, 12, 14, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
+  humming_flagstone_matted: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
+  terriers: prop(34, 24, 17, 16, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
   terriers_resting: prop(34, 20, 17, 14, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
-  tower_door: prop(36, 34, 10, 22, (ctx, P) => paintTowerDoor(ctx, P, false)),
-  p2_chute: prop(36, 34, 10, 22, (ctx, P) => paintTowerDoor(ctx, P, true)),
+  tower_door: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, false)),
+  p2_chute: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, true)),
   tower_plaque: prop(18, 20, 9, 12, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 2, 2, 14, 16);
@@ -2289,7 +2448,7 @@ export const SPRITES = {
     b(P.brass[0], 5, 14, 6, 1);
   }),
   clock_wall: prop(52, 34, 26, 24, paintClockWall, 4),
-  clock_bench: prop(36, 24, 12, 16, (ctx, P) => {
+  clock_bench: prop(36, 24, 18, 16, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 1, 4, 34, 16);
     b(P.wood[1], 2, 5, 32, 14);
@@ -2307,7 +2466,7 @@ export const SPRITES = {
     b(P.brass[3], 4, 2, 6, 2);
     b(P.brass[3], 4, 30, 6, 2);
   }, 2),
-  archive_door: prop(38, 36, 11, 24, (ctx, P) => {
+  archive_door: prop(38, 36, 19, 28, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 1, 1, 36, 34);
     b(P.stone[2], 2, 2, 34, 32);
@@ -2333,9 +2492,9 @@ export const SPRITES = {
     const b = brush(ctx);
     for (const [x, y] of [[6, 7], [15, 6], [10, 15], [18, 13]]) { b('#8a5aa0', x, y, 2, 2); b('#d8a6ee', x, y, 1, 1); }
   }),
-  p5_grate: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'closed', f), 2),
-  p5_grate_open: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'open', f), 2),
-  p5_grate_sealed: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
+  p5_grate: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'closed', f), 2),
+  p5_grate_open: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'open', f), 2),
+  p5_grate_sealed: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
   lemon_tree: prop(28, 42, 14, 34, paintLemonTree),
   sea_walk_rail: prop(16, 36, 8, 18, (ctx, P) => {
     const b = brush(ctx);
@@ -2343,22 +2502,19 @@ export const SPRITES = {
     b(P.stone[2], 5, 1, 6, 34);
     b(P.stone[3], 5, 1, 3, 34);
   }),
-  tavern_bar: prop(64, 28, 24, 20, (ctx, P) => {
+  tavern_bar: prop(64, 28, 32, 20, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 0, 4, 64, 22);
     b(P.wood[1], 1, 5, 62, 20);
     b(P.wood[2], 1, 5, 62, 5);
     b(P.wood[3], 1, 5, 62, 1);
-    // Gleaming bronze bell-clapper rod peeking behind the bar!
     b(P.ink, 44, 1, 12, 4);
     b(P.brass[3], 45, 2, 10, 2);
-    // Wine bottles & glasses
     for (const bx of [8, 14, 28]) { b('#2f8f57', bx, 1, 3, 6); b('#fffdf2', bx, 3, 3, 2); }
   }),
   bar_stools: prop(24, 20, 12, 12, (ctx, P, f) => {
     const b = brush(ctx);
     const creep = f % 2;
-    // Scrape marks on quay stone
     b(P.slate[3], 4, 14, 4, 1);
     b(P.slate[3], 14, 15, 4, 1);
     for (const sx of [6, 16]) {
@@ -2376,7 +2532,7 @@ export const SPRITES = {
     b(P.stone[1], 4, 7, 24, 4);
     b(P.sea[3], 3 + f * 3, 12, 22, 2);
   }, 2),
-  fish_crates: prop(34, 26, 10, 18, (ctx, P) => {
+  fish_crates: prop(34, 26, 17, 18, (ctx, P) => {
     const b = brush(ctx);
     for (const [cx, cy] of [[1, 8], [16, 10], [8, 1]]) {
       b(P.ink, cx, cy, 16, 14);
@@ -2387,9 +2543,12 @@ export const SPRITES = {
     b(P.sea[2], 22, 14, 10, 8);
   }),
 
-  // Fixed Animated Ambient City Props
-  laundry_line: prop(112, 26, 0, 0, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 2),
-  laundry_line_short: prop(64, 24, 0, 0, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
+  // Fixed Animated Ambient City Props (centered anchors + City East/West exact aliases!)
+  laundry_line: prop(112, 26, 56, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 2),
+  laundry_line_208: prop(208, 28, 104, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 208, f), 2),
+  laundry_line_192: prop(192, 28, 96, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 192, f), 2),
+  laundry_line_64: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
+  laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
   harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   pigeon: prop(16, 14, 8, 12, (ctx, P, f) => {
@@ -2407,6 +2566,36 @@ export const SPRITES = {
   pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
     const b = brush(ctx);
     for (const [ox, ph] of [[1, 0], [11, 2]]) {
+      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
+      b(P.ink, ox + 2, 5, 7, 5);
+      b('#7b8594', ox + 3, 6, 5, 3);
+      b('#d4dce4', ox + 4, 6, 3, 2);
+      b('#4c5868', ox + 7, 7, 3, 2);
+      b(P.ink, ox + 1, 3 + peck, 4, 4);
+      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
+      b('#e6a84c', ox, 5 + peck, 2, 1);
+      b('#a84228', ox + 4, 10, 1, 2);
+      b('#a84228', ox + 6, 10, 1, 2);
+    }
+  }, 4),
+  cistern_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
+    const b = brush(ctx);
+    for (const [ox, ph] of [[1, 0], [11, 2]]) {
+      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
+      b(P.ink, ox + 2, 5, 7, 5);
+      b('#7b8594', ox + 3, 6, 5, 3);
+      b('#d4dce4', ox + 4, 6, 3, 2);
+      b('#4c5868', ox + 7, 7, 3, 2);
+      b(P.ink, ox + 1, 3 + peck, 4, 4);
+      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
+      b('#e6a84c', ox, 5 + peck, 2, 1);
+      b('#a84228', ox + 4, 10, 1, 2);
+      b('#a84228', ox + 6, 10, 1, 2);
+    }
+  }, 4),
+  tower_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
+    const b = brush(ctx);
+    for (const [ox, ph] of [[1, 1], [11, 3]]) {
       const peck = ((f + ph) % 4) === 1 ? 2 : 0;
       b(P.ink, ox + 2, 5, 7, 5);
       b('#7b8594', ox + 3, 6, 5, 3);
@@ -2437,7 +2626,20 @@ export const SPRITES = {
       b('#e6a84c', ox + 1, 7 + dy, 3, 1);
     }
   }, 2),
-  bunting: prop(80, 16, 0, 0, (ctx, P, f) => {
+  bunting: prop(80, 16, 40, 8, (ctx, P, f) => {
+    const b = brush(ctx);
+    const cols = ['#d94130', '#f5c76b', '#4ea8a8', '#fffdf2'];
+    for (let x = 0; x < 80; x++) b(P.ink, x, Math.round(3 * Math.sin((x / 80) * Math.PI)));
+    for (let i = 0; i < 10; i++) {
+      const fx = 2 + i * 8;
+      const fy = Math.round(3 * Math.sin(((fx + 3) / 80) * Math.PI)) + 1;
+      const c = cols[(i + f) % cols.length];
+      b(c, fx, fy, 6, 3);
+      b(c, fx + 1, fy + 3, 4, 2);
+      b(c, fx + 2, fy + 5, 2, 2);
+    }
+  }, 2),
+  market_bunting: prop(80, 16, 40, 8, (ctx, P, f) => {
     const b = brush(ctx);
     const cols = ['#d94130', '#f5c76b', '#4ea8a8', '#fffdf2'];
     for (let x = 0; x < 80; x++) b(P.ink, x, Math.round(3 * Math.sin((x / 80) * Math.PI)));
@@ -2457,6 +2659,15 @@ export const SPRITES = {
     b('rgba(255,251,232,0.45)', 7 - (f % 2), 8 - (y >> 1), 5, 4);
   }, 4),
   windsock: prop(26, 20, 4, 16, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 0, 3, 18);
+    b(P.iron[2], 3, 1, 1, 16);
+    const wave = f % 2;
+    for (let i = 0; i < 4; i++) {
+      b(i % 2 ? '#fffdf2' : '#d94130', 5 + i * 4, 2 + (i > 1 ? wave : 0), 4, 6 - i);
+    }
+  }, 2),
+  tower_windsock: prop(26, 20, 4, 16, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 2, 0, 3, 18);
     b(P.iron[2], 3, 1, 1, 16);

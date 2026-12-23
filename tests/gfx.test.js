@@ -328,11 +328,32 @@ test('E5, E6 & E8: high entities, directional walking NPCs/cats, and full-ID PRO
   assert.equal(cat.frame, 1);
   // E8: full-ID hooks react to flags & city entities do not clash with R00 short slugs
   const [stall] = propsFor({ id: 'calavero.city.olive_stall', sprite: 'olive_stall', x: 200, y: 200 }, state);
-  assert.equal(stall.name, 'olive_stall_lead');
+  assert.equal(stall.name, 'olive_stall_plain');
   const [stone] = propsFor({ id: 'calavero.city.humming_flagstone', sprite: 'humming_flagstone', x: 200, y: 200 }, state);
-  assert.equal(stone.name, 'humming_flagstone_muffled');
+  assert.equal(stone.name, 'humming_flagstone_matted');
   const [noClash] = propsFor({ id: 'calavero.city.terrace_gate', sprite: 'postbox', x: 200, y: 200 }, state);
   assert.equal(noClash.name, 'postbox');
+
+  // City East & City West scenery sprites, widths, heights (>= 80px landmarks), and script animations
+  assert.ok(SPRITES.bell_tower.h >= 80 && SPRITES.conservatory_dome.h >= 80);
+  for (const name of [
+    'bakery_oven', 'bakery_display', 'bakery_steam', 'cistern_pigeons', 'market_bunting',
+    'bell_tower', 'tower_pigeons', 'tower_windsock', 'olive_stall_plain', 'humming_flagstone_matted',
+    'conservatory_dome', 'laundry_line_208', 'laundry_line_192', 'laundry_line_64', 'skiff', 'gulls',
+  ]) assert.ok(SPRITES[name], `missing ${name}`);
+  const [lineWest] = propsFor({ id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 648, y: 200, w: 208, high: true }, state);
+  assert.equal(lineWest.name, 'laundry_line_208');
+  assert.equal(lineWest.high, true);
+  const [lineEast] = propsFor({ id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 896, y: 216, w: 192, high: true }, state);
+  assert.equal(lineEast.name, 'laundry_line_192');
+  const [lineStair] = propsFor({ id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 480, y: 392, w: 64, high: true }, state);
+  assert.equal(lineStair.name, 'laundry_line_64');
+  const basketDownState = makeState({ tick: 130, npcStates: { 'calavero.city.basket_pulley': { anim: 'basket_down', animTick: 100 } } });
+  const [bDown] = propsFor({ id: 'calavero.city.basket_pulley', sprite: 'basket_pulley', x: 872, y: 168 }, basketDownState);
+  assert.ok(bDown.frame >= 3);
+  const domeOpenState = makeState({ tick: 145, npcStates: { 'calavero.city.conservatory_dome': { anim: 'dome_open', animTick: 100 } } });
+  const [dome] = propsFor({ id: 'calavero.city.conservatory_dome', sprite: 'conservatory_dome', x: 240, y: 175 }, domeOpenState);
+  assert.ok(dome.frame >= 2);
 });
 
 test('E8: baking a new phase of a room drops the old cached phase bake', () => {
