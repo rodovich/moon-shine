@@ -60,10 +60,13 @@ function search(grid, from, goals, near) {
   const sy = cellOf(from[1]);
   if (sx < 0 || sy < 0 || sx >= grid.cols || sy >= grid.rows) return null;
   const start = sy * grid.cols + sx;
-  const cost = new Map([[start, 0]]);
-  const parent = new Map();
-  const closed = new Set();
+  // Flat arrays, because districts can be 200x160 cells.
+  const size = grid.cols * grid.rows;
+  const cost = new Int32Array(size).fill(0x7fffffff);
+  const parent = new Int32Array(size).fill(-1);
+  const closed = new Uint8Array(size);
   const open = new Queue();
+  cost[start] = 0;
   // One goal can guide the search. With several, plain cost order finds the nearest.
   const [goal] = goals.size === 1 ? goals.keys() : [null];
   const estimate = (cx, cy) => {
@@ -77,10 +80,12 @@ function search(grid, from, goals, near) {
   let end = null;
   let nearest = start;
   let nearestDistance = Infinity;
-  while (open.size > 0) {
+  // Each cell is expanded at most once, which bounds the search by the size of the grid.
+  for (let expanded = 0; open.size > 0 && expanded < size;) {
     const cell = open.pop();
-    if (closed.has(cell)) continue;
-    closed.add(cell);
+    if (closed[cell]) continue;
+    closed[cell] = 1;
+    expanded++;
     if (goals.has(cell)) {
       end = cell;
       break;
@@ -88,7 +93,7 @@ function search(grid, from, goals, near) {
     const cx = cell % grid.cols;
     const cy = Math.floor(cell / grid.cols);
     const distance = (centerOf(cx) - near[0]) ** 2 + (centerOf(cy) - near[1]) ** 2;
-    if (distance < nearestDistance || (distance === nearestDistance && cost.get(cell) < cost.get(nearest))) {
+    if (distance < nearestDistance || (distance === nearestDistance && cost[cell] < cost[nearest])) {
       nearest = cell;
       nearestDistance = distance;
     }
@@ -98,10 +103,10 @@ function search(grid, from, goals, near) {
       if (isSolidCell(grid, nx, ny)) continue;
       if (dx !== 0 && dy !== 0 && (isSolidCell(grid, nx, cy) || isSolidCell(grid, cx, ny))) continue;
       const next = ny * grid.cols + nx;
-      const nextCost = cost.get(cell) + (dx !== 0 && dy !== 0 ? DIAGONAL : STRAIGHT);
-      if (closed.has(next) || nextCost >= (cost.get(next) ?? Infinity)) continue;
-      cost.set(next, nextCost);
-      parent.set(next, cell);
+      const nextCost = cost[cell] + (dx !== 0 && dy !== 0 ? DIAGONAL : STRAIGHT);
+      if (closed[next] || nextCost >= cost[next]) continue;
+      cost[next] = nextCost;
+      parent[next] = cell;
       open.push(next, nextCost + estimate(nx, ny));
     }
   }
@@ -109,7 +114,8 @@ function search(grid, from, goals, near) {
   const reached = end !== null;
   const last = reached ? end : nearest;
   const cells = [];
-  for (let c = last; c !== undefined; c = parent.get(c)) cells.unshift(c);
+  for (let c = last; c !== -1; c = parent[c]) cells.push(c);
+  cells.reverse();
   const points = cells.map((c) => [centerOf(c % grid.cols), centerOf(Math.floor(c / grid.cols))]);
   if (reached) {
     const goalPoint = goals.get(end);
@@ -124,15 +130,19 @@ function search(grid, from, goals, near) {
 export function hasClearLine(grid, a, b) {
   // Walks are rounded to sixteenths of a pixel, so keep them a little off corners.
   const reach = BODY + 0.5;
-  const x0 = cellOf(Math.min(a[0], b[0]) - reach);
-  const x1 = cellOf(Math.max(a[0], b[0]) + reach);
+  const dy = b[1] - a[1];
+  const xAt = (y) => a[0] + (b[0] - a[0]) * Math.min(1, Math.max(0, (y - a[1]) / dy));
   const y0 = cellOf(Math.min(a[1], b[1]) - reach);
   const y1 = cellOf(Math.max(a[1], b[1]) + reach);
   // Rounding cannot carry a walk over a cell edge that both of its ends are clear of.
   const isBeside = (p, q, c) =>
     Math.max(p, q) <= c * CELL - BODY || Math.min(p, q) >= (c + 1) * CELL + BODY;
   for (let cy = y0; cy <= y1; cy++) {
-    for (let cx = x0; cx <= x1; cx++) {
+    // Only the part of the line near this row matters; scanning the whole box is slow on big maps.
+    const xa = dy === 0 ? a[0] : xAt(cy * CELL - reach);
+    const xb = dy === 0 ? b[0] : xAt((cy + 1) * CELL + reach);
+    const x1 = cellOf(Math.max(xa, xb) + reach);
+    for (let cx = cellOf(Math.min(xa, xb) - reach); cx <= x1; cx++) {
       if (!isSolidCell(grid, cx, cy)) continue;
       if (isBeside(a[0], b[0], cx) || isBeside(a[1], b[1], cy)) continue;
       // The body touches the cell when its centre enters the cell grown by the body.

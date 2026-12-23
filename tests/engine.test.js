@@ -6,6 +6,7 @@ import {
   buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
   isSolidCell, targetAt,
 } from '../src/engine/world.js';
+import { findPath } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
 import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
@@ -747,6 +748,40 @@ test('an NPC routine loops, and the NPC waits rather than walk through Cheryl', 
   assert.ok(Math.abs(pat().x - 88) >= 8, 'kept its distance');
   run(state, world, move(0, 1), 10);
   assert.ok(state.cheryl.y > 40, 'she can always leave');
+});
+
+test('a 100x80 tile district stays fast to walk and to search', (t) => {
+  // Staggered walls make long winding routes; the pocket in the corner is sealed.
+  const ground = Array.from({ length: 80 }, (_, r) => Array.from({ length: 100 }, (_, c) => {
+    if (r === 0 || c === 0 || r === 79 || c === 99) return '#';
+    if ((r === 76 && c >= 96) || (c === 96 && r >= 76)) return '#';
+    if (r % 8 === 4) return c % 50 === (r % 16 === 4 ? 2 : 47) ? '.' : '#';
+    return '.';
+  }).join(''));
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    c.rooms['lab.city'] = {
+      tileset: 'lab', legend: yard.legend, ground, spawns: { start: { x: 24, y: 24 } }, doors: [], triggers: [],
+      entities: Array.from({ length: 120 }, (_, i) => ({
+        id: `lab.city.e${i}`, name: 'thing', x: 24 + (i % 40) * 32, y: 40 + Math.floor(i / 40) * 384, interact: 'lab.sign.look',
+      })),
+    };
+  });
+  const state = playState(world, { room: 'lab.city' });
+  const grid = buildCollisionGrid(getRoom(world, 'lab.city'), state, world);
+  assert.ok(grid.solid instanceof Uint8Array && grid.cols === 200 && grid.rows === 160);
+  const time = (count, act) => {
+    act(); // warm up
+    const from = process.hrtime.bigint();
+    for (let i = 0; i < count; i++) act();
+    return Number(process.hrtime.bigint() - from) / 1e6 / count;
+  };
+  const reachable = time(20, () => assert.deepEqual(findPath(grid, [24, 24], [1500, 1190]).at(-1), [1500, 1190]));
+  const sealed = time(20, () => assert.notDeepEqual(findPath(grid, [24, 24], [1570, 1250]).at(-1), [1570, 1250]));
+  const tick = time(300, () => step(state, world, move(1, 0)));
+  t.diagnostic(`path ${reachable.toFixed(2)} ms, sealed ${sealed.toFixed(2)} ms, tick ${tick.toFixed(3)} ms`);
+  // Loose limits that catch a change in complexity, not a slow machine.
+  assert.ok(reachable < 100 && sealed < 100 && tick < 5);
 });
 
 // --- Playthroughs ----------------------------------------------------------------------------

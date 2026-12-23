@@ -78,8 +78,10 @@ test('long lines wrap by whole words into pages of three', () => {
 
 test('a timed line shows in full, ignores confirms and lasts exactly its ticks', () => {
   const run = play([{ say: '...Right. So much for a quiet afternoon.', ticks: 30 }, { set: 'lab.after' }]);
+  const { shown, total, done } = run.state.script.dialog;
+  assert.deepEqual([shown, done], [total, true], 'whole from the first tick');
   for (let i = 0; i < 29; i++) run.tick(confirm);
-  assert.equal(run.state.script.dialog.done, true);
+  assert.ok(run.state.script.dialog);
   run.tick();
   assert.equal(run.state.script, null);
 });

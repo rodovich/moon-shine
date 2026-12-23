@@ -277,7 +277,10 @@ const STEPS = {
     enter(ctx, step, applied ? 'then' : 'else');
   },
   say({ state, world, events }, step) {
-    state.script.dialog = openDialog({ state, world, events }, step);
+    const dialog = openDialog({ state, world, events }, step);
+    state.script.dialog = dialog;
+    // A timed line is short-lived, so show it whole to leave all its time for reading.
+    if (step.ticks) typeOn({ events }, dialog, dialog.total);
     return { type: 'say', left: step.ticks ?? null };
   },
   walk(ctx, step) {
@@ -485,10 +488,8 @@ export function updateScript(ctx, intents, nav) {
 function updateSay(ctx, confirm) {
   const { dialog, wait } = ctx.state.script;
   if (wait.left !== null) {
-    // Timed line: quick enough to be read, and not skippable, so the cutscene keeps time.
-    wait.left--;
-    typeOn(ctx, dialog, Math.max(1, Math.ceil(dialog.total / Math.max(1, wait.left))));
-    return wait.left <= 0;
+    // Timed lines cannot be skipped, so the cutscene keeps time.
+    return --wait.left <= 0;
   }
   if (!confirm) {
     typeOn(ctx, dialog, 1);
