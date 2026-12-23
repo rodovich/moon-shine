@@ -227,6 +227,8 @@ function main() {
     'hatch-sheet': [3, sheet(['coldbox_hatch_rise', 'coldbox_hatch_empty'], PALETTES.saved, 340, 330, '#3a4468')],
     'terrace-cat': [3, screen('terrace.r00', { phase: 'normal', at: [152, 176, 'right'], tick: 300 })],
     'market-cat': [3, screen('calavero.city', { phase: 'normal', at: [760, 456], tick: 300 })],
+    birds: [3, sheet(['parapet_gull', 'cistern_pigeons', 'tower_pigeons', 'gulls'], PALETTES.surface, 380, 200, '#d8bd8c', 2)],
+    'conservatory-cat': [3, screen('calavero.city', { phase: 'normal', at: [136, 184], tick: 300 })],
     'harbor-cat': [3, screen('calavero.city', { phase: 'normal', at: [620, 872], tick: 300 })],
     terriers: [3, screen('calavero.city', { phase: 'normal', at: [1272, 216, 'right'], tick: 300 })],
     'terriers-resting': [3, screen('calavero.city', { phase: 'normal', at: [1264, 232, 'left'], tick: 300, flags: flagsOf(['calavero.felt_mat_placed']) })],

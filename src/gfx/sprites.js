@@ -4564,6 +4564,56 @@ function paintNeighbor(ctx, P, frame) {
   b(sk2, 26 + swing, 2, 3, 3);
 }
 
+// --- Pigeons and gulls
+// k ink, h head, e eye, o beak, g and p the sheen on the neck, l and m wing and breast, d bars and tail, r feet.
+const PIGEON_KEY = {
+  k: '#261e24', h: '#8f9bb0', e: '#ffb84a', o: '#e6a84c', g: '#5fa88c', p: '#9a78a8', l: '#d4dce4', m: '#97a3b4', d: '#4c5868', r: '#c8523a',
+};
+const PIGEON_UP = [
+  '..kkk......',
+  '.khhhk.....',
+  'okehhk.....',
+  '.khggkkk...',
+  '.kpgplllkk.',
+  '.kmplldlldk',
+  '.kmmmldlddk',
+  '..kmmmmkkk.',
+  '...krkrk...',
+  '..rr.rr....',
+];
+const PIGEON_PECK = [
+  '...........',
+  '...........',
+  '....kkkkk..',
+  '..kkplllkk.',
+  '.kggplldldk',
+  '.khgmmldldk',
+  'kehhkmmkkk.',
+  'okkkrkrk...',
+  'o...r.r....',
+  '...rr.rr...',
+];
+const paintPigeon = (ctx, x, peck) => stamp(ctx, peck ? PIGEON_PECK : PIGEON_UP, PIGEON_KEY, x, 3);
+/** A pair that never pecks in step. */
+function paintPigeons(ctx, frame) {
+  paintPigeon(ctx, 0, frame % 4 === 1);
+  paintPigeon(ctx, 11, frame % 4 === 3);
+}
+
+const GULL_KEY = { k: '#261e24', w: '#fffdf2', s: '#a4b2c4', S: '#7d8ca0', d: '#3f4654', o: '#f2a838', r: '#d94130', c: '#d6dfe6' };
+const GULL_SITTING = [
+  '..kkk........',
+  '.kwwwk.......',
+  'kwkwwwk......',
+  'oowwwwk......',
+  '.rkwwwkkkkk..',
+  '..kwwwssssskk',
+  '..kwwwwsssSdk',
+  '..kcwwwwwSkk.',
+  '...kccccck...',
+  '....kkkkk....',
+];
+
 /** A gull on the parapet, facing the sea. Frames: 0 still, 1 bob, 2 looking back, 3 ruffle. */
 function paintParapetGull(ctx, P, frame) {
   const b = brush(ctx);
@@ -4573,8 +4623,10 @@ function paintParapetGull(ctx, P, frame) {
   b(bill, 7, 17, 2, 1);
   b(bill, 10, 17, 2, 1);
   b(P.ink, 13, 8, 6, 4);
-  b(P.ink, 5, 7, 11, 8);
-  b(white, 6, 8, 9, 6);
+  b(P.ink, 5, 7, 11, 6);
+  b(P.ink, 6, 13, 9, 1);
+  b(P.ink, 7, 14, 7, 1);
+  b(white, 6, 8, 9, 5);
   b(shade, 7, 13, 7, 1);
   if (frame === 3) {
     b(P.ink, 8, 3, 9, 8);
@@ -4589,8 +4641,10 @@ function paintParapetGull(ctx, P, frame) {
   const back = frame === 2;
   const x = 3;
   const y = frame === 1 ? 4 : 1;
-  b(P.ink, x, y, 7, 8);
-  b(white, x + 1, y + 1, 5, 7);
+  b(P.ink, x + 1, y, 5, 8);
+  b(P.ink, x, y + 1, 7, 7);
+  b(white, x + 2, y + 1, 3, 1);
+  b(white, x + 1, y + 2, 5, 6);
   b(P.ink, back ? x + 4 : x + 2, y + 2, 1, 2);
   b(P.ink, back ? x + 6 : x - 3, y + 3, 4, 4);
   b(bill, back ? x + 6 : x - 2, y + 4, 3, 2);
@@ -5935,80 +5989,15 @@ export const SPRITES = {
   laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
   harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   skiff: prop(44, 28, 22, 16, paintSkiff, 2),
-  pigeon: prop(16, 14, 8, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    const peck = f === 1 ? 2 : 0;
-    b(P.ink, 4, 5, 8, 6);
-    b('#7b8594', 5, 6, 6, 4);
-    b('#c8d2dc', 6, 6, 3, 2);
-    b(P.ink, 2, 4 + peck, 4, 4);
-    b('#9aa4b2', 3, 5 + peck, 2, 2);
-    b('#e6a84c', 1, 6 + peck, 2, 1);
-    b('#a84228', 6, 11, 1, 2);
-    b('#a84228', 9, 11, 1, 2);
-  }, 4),
-  pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 0], [11, 2]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  cistern_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 0], [11, 2]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  tower_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, ph] of [[1, 1], [11, 3]]) {
-      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
-      b(P.ink, ox + 2, 5, 7, 5);
-      b('#7b8594', ox + 3, 6, 5, 3);
-      b('#d4dce4', ox + 4, 6, 3, 2);
-      b('#4c5868', ox + 7, 7, 3, 2);
-      b(P.ink, ox + 1, 3 + peck, 4, 4);
-      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
-      b('#e6a84c', ox, 5 + peck, 2, 1);
-      b('#a84228', ox + 4, 10, 1, 2);
-      b('#a84228', ox + 6, 10, 1, 2);
-    }
-  }, 4),
-  gull: prop(18, 16, 9, 13, (ctx, P, f) => {
-    const b = brush(ctx);
-    const dy = f % 2;
-    b(P.ink, 4, 5 + dy, 10, 6);
-    b('#fffdf2', 5, 6 + dy, 8, 4);
-    b('#8a98a8', 7, 7 + dy, 5, 2);
-    b('#e6a84c', 2, 7 + dy, 3, 1);
-    b('#e6a84c', 8, 11, 1, 3);
-  }, 2),
-  gulls: prop(26, 16, 13, 13, (ctx, P, f) => {
-    const b = brush(ctx);
-    for (const [ox, dy] of [[0, f % 2], [11, (f + 1) % 2]]) {
-      b(P.ink, ox + 3, 5 + dy, 9, 5);
-      b('#fffdf2', ox + 4, 6 + dy, 7, 3);
-      b('#8a98a8', ox + 6, 7 + dy, 4, 2);
-      b('#e6a84c', ox + 1, 7 + dy, 3, 1);
-    }
+  pigeon: prop(16, 14, 8, 12, (ctx, P, f) => paintPigeon(ctx, 2, f === 1), 4),
+  pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f), 4),
+  cistern_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f), 4),
+  tower_pigeons: prop(22, 14, 11, 12, (ctx, P, f) => paintPigeons(ctx, f + 1), 4),
+  gull: prop(18, 16, 9, 13, (ctx, P, f) => stamp(ctx, GULL_SITTING, GULL_KEY, 2, 4 + (f % 2)), 2),
+  // Two of them, back to back, riding the same swell.
+  gulls: prop(28, 16, 14, 13, (ctx, P, f) => {
+    stamp(ctx, GULL_SITTING, GULL_KEY, 0, 4 + (f % 2));
+    stamp(ctx, GULL_SITTING, GULL_KEY, 15, 5 - (f % 2), true);
   }, 2),
   bunting: prop(84, 46, 42, 8, paintBunting, 4),
   market_bunting: prop(84, 46, 42, 8, paintBunting, 4),
