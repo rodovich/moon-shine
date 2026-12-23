@@ -193,6 +193,23 @@ test('the porch note can be clicked across the tabletop', () => {
   }
 });
 
+test('tapping the hanging brass key on the wire remarks that it is out of reach, until pulled down', () => {
+  const { d, has } = begin('pointer');
+  d.interact(`${T}pruning_shears`);
+  d.read();
+  // With Cheryl at (296, 104) after taking the shears, the key hangs at screen (289, 76).
+  d.tick({ click: { x: 289, y: 76 } });
+  d.until(() => d.state.mode === 'script', undefined, 'hanging key line');
+  const line = d.read().join(' ');
+  assert.match(line, /out of reach/i);
+  assert.ok(!/cut|snip|vine/i.test(line), `must not give away what to cut: ${line}`);
+  assert.ok(!has('got_key') && !d.state.inventory.includes('terrace.coldbox_key'));
+
+  // Once the key is pulled down, the overhead target disappears.
+  d.state.flags['terrace.got_key'] = true;
+  assert.equal(targetAt(d.state, world, 353, 76), null);
+});
+
 test('notes fit the notebook without scrolling, and replays are identical', () => {
   const { d, look } = begin('pointer');
   look('porch_table_note');
@@ -373,6 +390,7 @@ test('every terrace entity answers the keyboard from every side she can stand on
   const fresh = {
     porch_table_note: 'south west east', rubber_stopper: 'south', watering_can: 'north south west east',
     pruning_shears: 'north south west east', trellis_vine: 'north west east', laundry_pulley: 'north south west east',
+    hanging_key: 'north south west east',
     terrace_tap: 'north south west', catch_basin: 'north south west east', basin_drain: 'north south west east',
     garden_coldbox: 'north south west east', coldbox_padlock: 'north south east', terrace_gate: 'north',
     fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south', copper_pipe: 'north south west east',
@@ -380,16 +398,16 @@ test('every terrace entity answers the keyboard from every side she can stand on
   };
   assert.deepEqual(sidesOf({}), fresh);
   // With the parts gone, the planter and the box must answer for themselves.
-  const { watering_can: can, pruning_shears: shears, coldbox_padlock: lock, ...late } = fresh;
+  const { watering_can: can, pruning_shears: shears, coldbox_padlock: lock, hanging_key: key, ...late } = fresh;
   assert.deepEqual(sidesOf(Object.fromEntries(
     ['got_can', 'got_shears', 'got_stopper', 'got_key', 'pulley_freed', 'coldbox_padlock_open'].map((f) => [I + f, true]),
   )), late);
 });
 
 test('nothing standing on the terrace can be walked through, from any direction', () => {
-  // The vine hangs overhead, the pipe is set in the paving, and the cat must never pen her in.
+  // The vine and key hang overhead, the pipe is set in the paving, and the cat must never pen her in.
   // Everything else is in the way.
-  const passable = [`${T}trellis_vine`, `${T}copper_pipe`, `${T}patio_cat`];
+  const passable = [`${T}trellis_vine`, `${T}hanging_key`, `${T}copper_pipe`, `${T}patio_cat`];
   const state = createState(world, { startMode: 'play' });
   const room = getRoom(world, 'terrace.r00');
   const grid = buildCollisionGrid(room, state, world);

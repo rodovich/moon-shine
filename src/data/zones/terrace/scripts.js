@@ -49,6 +49,9 @@ export const scripts = {
     { sfx: 'snip' },
     { say: 'There. The wire has a little give now. A decent pair of shears earns its drawer.' },
   ],
+  'terrace.hanging_key.look': [
+    { say: "A gleaming brass key, hooked high up on Margo's laundry wire -- well out of reach from down here." },
+  ],
   'terrace.laundry_pulley.pull': [
     { if: { flag: 'terrace.got_key' }, then: [
       { say: 'Just the empty hook now. It would hold a dishcloth, if anyone in this family had ever done things in that order.' },

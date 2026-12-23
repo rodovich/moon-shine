@@ -133,6 +133,15 @@ export default {
       interact: 'terrace.laundry_pulley.pull', useAny: 'terrace.use.refuse',
     },
     {
+      // The key itself is drawn by laundry_pulley so it slides along the wire; this keeps
+      // it tappable while it hangs overhead, before the pulley brings it down.
+      id: 'terrace.r00.hanging_key', name: 'Brass key',
+      x: 352, y: 72, reach: [[360, 88]], solid: false,
+      hitRect: [344, 64, 18, 22],
+      when: { not: { flag: 'terrace.got_key' } },
+      interact: 'terrace.hanging_key.look', useAny: 'terrace.use.refuse',
+    },
+    {
       id: 'terrace.r00.terrace_tap', name: 'Terrace tap',
       x: 424, y: 136, reach: [[408, 136]], solid: true,
       hitRect: [414, 110, 20, 34],
