@@ -2,7 +2,7 @@
 import { CARDINALS, DIRECTIONS, createState, random } from './state.js';
 import {
   BODY, CELL, REFUSALS, bodiesTouch, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint,
-  getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
+  getHitRect, getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
   musicFor, rectCenter, solidWalkers, targetAt,
 } from './world.js';
 import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
@@ -10,7 +10,7 @@ import {
   WALK_SPEED, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
   updateMovers, updateScript, updateTweens,
 } from './script.js';
-import { END_CARD, UI_LAYOUT, hitTestUI, maxNoteScroll, titleButtons } from './ui-layout.js';
+import { END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, maxNoteScroll, noteTabOf, titleButtons } from './ui-layout.js';
 import { normalizeIntents } from './input.js';
 
 const DIAGONAL_SPEED = 1; // on each axis
@@ -28,6 +28,7 @@ const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that cou
 const TURN_DELAY = 6; // ticks in which two keys count as released together
 const MAX_REPATHS = 3;
 const DOOR_FADE_TICKS = 16;
+const EMOTE_TICKS = 75; // that the renderer shows a passer-by's bubble for
 const NAV_DELAY = 24; // ticks before a held direction repeats in menus
 const NAV_REPEAT = 8;
 const END_CARD_DELAY = 30; // so a confirm meant for the cutscene does not dismiss the card
@@ -161,6 +162,7 @@ function openMenu(ctx, mode) {
   ui.combineWith = null;
   ui.invFocus = 'items';
   ui.noteScroll = 0;
+  ui.noteTab = 'leads';
   const equipped = state.inventory.indexOf(state.equippedItem);
   ui.invCursor = Math.max(0, equipped);
   sfx(ctx, 'ui_open');
@@ -219,6 +221,15 @@ function stepNotebook(ctx, intents, nav) {
     closeMenu(ctx);
     return;
   }
+  const open = noteTabOf(state);
+  const other = open === 'leads' ? 'map' : 'leads';
+  const tab = hit?.area === 'tab' ? hit.id : nav.x !== 0 && hasCalaveroMap(state) ? other : open;
+  if (tab !== open) {
+    state.ui.noteTab = tab;
+    sfx(ctx, 'ui_move');
+    return;
+  }
+  if (open === 'map') return; // it fits on its page
   const page = UI_LAYOUT.notebook.rows - 2;
   const move = hit?.id === 'up' ? -page : hit?.id === 'down' ? page : nav.y;
   const next = Math.min(Math.max(state.ui.noteScroll + move, 0), maxNoteScroll(state, world));
@@ -357,6 +368,9 @@ function stepPlay(ctx, intents) {
     if (target) {
       interactWith(ctx, target);
       if (state.mode !== 'play') return;
+    } else {
+      const walker = ambientAhead(state, world);
+      if (walker) triggerAmbientEmote(ctx, walker);
     }
   }
   if (intents.click && !hit) {
@@ -420,6 +434,7 @@ function updatePush(ctx, grid, heading) {
   }
   const ticks = state.push?.id === walker.id ? state.push.ticks + 1 : 1;
   state.push = { id: walker.id, ticks };
+  if (ticks === 1 && walker.ambient) triggerAmbientEmote(ctx, walker, true);
   if (ticks < PUSH_TICKS) return;
   state.push = null;
   stepAside(ctx, walker, heading);
@@ -551,6 +566,11 @@ function clickWorld(ctx, click) {
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
   const target = targetAt(state, world, ...goal);
+  const walker = target ? null : ambientAt(state, world, ...goal);
+  if (walker) {
+    triggerAmbientEmote(ctx, walker);
+    return;
+  }
   const path = planPath(state, world, target, goal);
   state.path = path.points.length > 0 || path.target !== null ? path : null;
 }
@@ -744,6 +764,36 @@ function interactWith(ctx, target) {
   }
   if (isNpc(world, entity.id)) state.stats.talks++;
   startScript(ctx, entity.interact, { partner });
+}
+
+// Passers-by ------------------------------------------------------------------------------------
+// An entity with `ambient` ('busy', 'cat' or 'pigeons') is scenery that walks. It has nothing to
+// say, so it is never a target; clicking, pressing or bumping it only raises a bubble over it.
+
+const ambientIn = (state, world) => getVisibleEntities(currentRoom(state, world), state, world).filter((e) => e.ambient);
+
+/** The passer-by drawn at a room position, the one in front if there are several, or null. */
+export const ambientAt = (state, world, wx, wy) => ambientIn(state, world)
+  .filter((entity) => inRect(getHitRect(entity, world), wx, wy))
+  .reduce((front, entity) => (front && front.y >= entity.y ? front : entity), null);
+
+/** The nearest passer-by in front of Cheryl and close enough to touch, or null. */
+function ambientAhead(state, world) {
+  const { cheryl } = state;
+  const at = [cheryl.x, cheryl.y];
+  const away = (entity) => distanceTo(getFootprint(entity, world), at);
+  return ambientIn(state, world)
+    .filter((entity) => isInFront(at, DIRECTIONS[cheryl.facing], getFootprint(entity, world)))
+    .reduce((near, entity) => (near && away(near) <= away(entity) ? near : entity), null);
+}
+
+/** Raise a passer-by's bubble. A `quiet` one, from a bump, makes no sound and never restarts one that is up. */
+export function triggerAmbientEmote(ctx, walker, quiet = false) {
+  const { state } = ctx;
+  const own = state.npcStates[walker.id];
+  if (quiet && own?.emote && state.tick - own.emote.tick < EMOTE_TICKS) return;
+  state.npcStates[walker.id] = { ...own, emote: { kind: walker.ambient, tick: state.tick } };
+  if (!quiet) sfx(ctx, 'ui_move');
 }
 
 /** Someone on their way somewhere stops and looks round when spoken to. They go on afterwards. */

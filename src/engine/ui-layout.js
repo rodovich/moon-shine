@@ -50,6 +50,9 @@ export const UI_LAYOUT = Object.freeze({
     rows: 13,
     rowH: 10,
     indent: 12, // room for the tick mark
+    // Beside the heading, and only once there is a map: see hasCalaveroMap.
+    tabs: Object.freeze({ leads: rect(260, 28, 40, 20), map: rect(301, 28, 40, 20) }),
+    map: rect(56, 50, 272, 130),
     buttons: Object.freeze({
       up: rect(318, 50, 20, 20),
       down: rect(318, 160, 20, 20),
@@ -141,6 +144,13 @@ export function notebookLines(state, world) {
   return out;
 }
 
+/** Whether the notebook has its district map: from the first time Cheryl sets foot outside No. 4. */
+export const hasCalaveroMap = (state) =>
+  Boolean(state.flags['calavero.arrival_seen']) || state.currentRoom !== 'terrace.r00';
+
+/** The notebook page that is open: 'leads' or 'map'. */
+export const noteTabOf = (state) => (state.ui.noteTab === 'map' && hasCalaveroMap(state) ? 'map' : 'leads');
+
 export const maxNoteScroll = (state, world) =>
   Math.max(0, notebookLines(state, world).length - UI_LAYOUT.notebook.rows);
 
@@ -154,7 +164,7 @@ const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode
 /**
  * What the UI has at a screen point: `{ area, id?, index?, rect? }`, or null when the
  * click belongs to the world. Areas: 'hud', 'title', 'endCard', 'dialog', 'choice', 'slot',
- * 'button', 'panel' (inert part of a menu) and 'outside' (closes a menu, advances dialog).
+ * 'tab', 'button', 'panel' (inert part of a menu) and 'outside' (closes a menu, advances dialog).
  */
 export function hitTestUI(x, y, state, world) {
   const { hud } = UI_LAYOUT;
@@ -179,8 +189,11 @@ export function hitTestUI(x, y, state, world) {
 
   if (isMenuMode(state.mode)) {
     const layout = UI_LAYOUT[state.mode];
-    const button = hitButtons('button', layout.buttons, x, y);
+    const onMap = state.mode === 'notebook' && noteTabOf(state) === 'map';
+    const button = hitButtons('button', onMap ? { close: layout.buttons.close } : layout.buttons, x, y);
     if (button) return button;
+    const tab = state.mode === 'notebook' && hasCalaveroMap(state) ? hitButtons('tab', layout.tabs, x, y) : null;
+    if (tab) return tab;
     if (state.mode === 'inventory') {
       const index = state.inventory.findIndex((_, i) => contains(inventorySlotRect(i), x, y));
       if (index >= 0) return { area: 'slot', index, id: state.inventory[index], rect: inventorySlotRect(index) };

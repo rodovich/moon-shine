@@ -7,7 +7,7 @@ import {
   isSolidCell, musicFor, targetAt,
 } from '../src/engine/world.js';
 import { findPath } from '../src/engine/pathfinding.js';
-import { step } from '../src/engine/simulation.js';
+import { ambientAt, step } from '../src/engine/simulation.js';
 import { changeRoom, startScript } from '../src/engine/script.js';
 import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
@@ -447,6 +447,74 @@ test('the notebook lists active leads before completed ones and scrolls', () => 
   assert.equal(state.ui.noteScroll, maxNoteScroll(state, world));
   step(state, world, center(UI_LAYOUT.notebook.buttons.up));
   assert.equal(state.ui.noteScroll, maxNoteScroll(state, world) - 11);
+});
+
+/** The test yard renamed to No. 4, where the notebook has no map until the town has been seen. */
+const terraceWorld = () => makeWorld((c) => { c.rooms['terrace.r00'] = { ...c.rooms['lab.yard'], doors: [], triggers: [] }; });
+
+test('the notebook has a map tab once Calavero is reached, and not before', () => {
+  const world = terraceWorld();
+  const state = playState(world, { room: 'terrace.r00', spawn: 'start' });
+  const { tabs, buttons } = UI_LAYOUT.notebook;
+  step(state, world, { notebook: true });
+  assert.equal(hitTestUI(tabs.map.x + 2, tabs.map.y + 4, state, world).area, 'panel');
+  step(state, world, center(tabs.map));
+  step(state, world, move(1, 0));
+  assert.deepEqual([state.mode, state.ui.noteTab], ['notebook', 'leads']);
+
+  state.flags['calavero.arrival_seen'] = true;
+  for (const id of ['leads', 'map']) {
+    const { area, id: hit } = hitTestUI(tabs[id].x + 2, tabs[id].y + 4, state, world);
+    assert.deepEqual([area, hit], ['tab', id]);
+    assert.ok(tabs[id].w >= 20 && tabs[id].h >= 20, 'big enough to touch');
+    for (const other of [...Object.values(UI_LAYOUT.hud), ...Object.values(buttons)]) {
+      const apart = tabs[id].x + tabs[id].w <= other.x || other.x + other.w <= tabs[id].x ||
+        tabs[id].y + tabs[id].h <= other.y || other.y + other.h <= tabs[id].y;
+      assert.ok(apart, `${id} is clear of other buttons`);
+    }
+  }
+  delete state.flags['calavero.arrival_seen'];
+  state.currentRoom = 'lab.hall';
+  assert.equal(hitTestUI(tabs.map.x + 2, tabs.map.y + 4, state, world).id, 'map', 'anywhere but No. 4 will do');
+});
+
+test('notebook tabs switch by Left and Right and by click, and either page closes', () => {
+  const world = makeWorld((c) => {
+    for (let i = 0; i < 20; i++) c.notes[`lab.note.n${i}`] = { text: `Lead number ${i}` };
+  });
+  const { tabs, buttons } = UI_LAYOUT.notebook;
+  const closers = [{ cancel: true }, { notebook: true }, { interact: true }, center(buttons.close), { click: { x: 5, y: 100 } }];
+  const state = playState(world);
+  for (let i = 0; i < 20; i++) state.notebook.push({ id: `lab.note.n${i}`, done: false });
+  const beeps = (intents) => step(state, world, intents).filter((e) => e.id === 'ui_move').length;
+  for (const page of ['leads', 'map']) {
+    for (const close of closers) {
+      step(state, world, { notebook: true });
+      assert.equal(state.ui.noteTab, 'leads', 'opens on the leads');
+      if (page === 'map') step(state, world, center(tabs.map));
+      assert.equal(state.ui.noteTab, page);
+      step(state, world, close);
+      assert.equal(state.mode, 'play', `${page} ${JSON.stringify(close)}`);
+      step(state, world, {});
+    }
+  }
+
+  step(state, world, { notebook: true });
+  for (const [x, tab] of [[1, 'map'], [1, 'leads'], [-1, 'map'], [-1, 'leads']]) {
+    assert.equal(beeps(move(x, 0)), 1);
+    assert.equal(state.ui.noteTab, tab);
+    assert.equal(beeps({}), 0);
+  }
+  step(state, world, move(0, 1));
+  step(state, world, {});
+  assert.equal(state.ui.noteScroll, 1);
+  assert.equal(beeps(center(tabs.leads)), 0, 'already open');
+  assert.equal(beeps(center(tabs.map)), 1);
+  assert.equal(hitTestUI(buttons.down.x + 2, buttons.down.y + 2, state, world).area, 'panel', 'no scroll buttons on the map');
+  step(state, world, center(buttons.down));
+  step(state, world, move(0, 1));
+  assert.deepEqual([state.ui.noteTab, state.ui.noteScroll], ['map', 1], 'the map does not scroll');
+  assert.deepEqual(deserialize(serialize(state), world), state);
 });
 
 // --- Title and menus --------------------------------------------------------------
@@ -902,6 +970,92 @@ test('an NPC routine loops, and the NPC waits rather than walk through Cheryl', 
   assert.ok(Math.abs(pat().x - 88) >= 8, 'kept its distance');
   run(state, world, move(0, 1), 10);
   assert.ok(state.cheryl.y > 40, 'she can always leave');
+});
+
+const STROLLER = 'lab.yard.stroller';
+/** The yard with one passer-by, who has a round to walk but stands waiting at (300, 100). */
+const strollerWorld = (ambient = 'busy') => makeWorld((c) => {
+  c.rooms['lab.yard'].entities.push({
+    id: STROLLER, sprite: 'walker_basket', x: 300, y: 100, solid: true, ambient, routine: [{ wait: 9999 }, { to: [400, 100] }],
+  });
+});
+const emoteOf = (state) => state.npcStates[STROLLER]?.emote;
+
+test('clicking a passer-by raises a bubble at once, with no dialog and no walk', () => {
+  for (const kind of ['busy', 'cat', 'pigeons']) {
+    const world = strollerWorld(kind);
+    const state = playState(world);
+    place(state, 200, 100, 'right');
+    const camera = cameraFor(state, world);
+    const at = { x: 300 - camera.x, y: 90 - camera.y };
+    assert.equal(ambientAt(state, world, 300, 90).id, STROLLER);
+    assert.equal(targetAt(state, world, 300, 90), null);
+    step(state, world, { hover: at });
+    assert.deepEqual([state.ui.hoverTarget, state.ui.focusTarget, state.ui.prompt], [null, null, null]);
+    const events = step(state, world, { click: at });
+    assert.deepEqual(emoteOf(state), { kind, tick: state.tick });
+    assert.deepEqual(events.map((e) => e.id), ['ui_move']);
+    assert.deepEqual([state.mode, state.script, state.path], ['play', null, null]);
+    run(state, world, {}, 30);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.mode], [200, 100, 'play']);
+  }
+});
+
+test('the interact key raises a bubble over a passer-by in front of her, and a real target comes first', () => {
+  const world = strollerWorld();
+  const state = playState(world);
+  place(state, 288, 100, 'right');
+  step(state, world, {});
+  assert.deepEqual([state.ui.focusTarget, state.ui.prompt], [null, null], 'no brackets and no prompt');
+  const events = step(state, world, { interact: true });
+  assert.deepEqual([emoteOf(state)?.kind, state.mode, state.script], ['busy', 'play', null]);
+  assert.deepEqual(events.map((e) => e.id), ['ui_move']);
+
+  for (const [x, facing] of [[288, 'left'], [240, 'right']]) {
+    const other = playState(world);
+    place(other, x, 100, facing);
+    step(other, world, { interact: true });
+    assert.equal(emoteOf(other), undefined, `${x} ${facing}`);
+  }
+
+  const both = playState(world);
+  both.npcStates[STROLLER] = { x: 84, y: 152 };
+  place(both, 72, 152, 'up');
+  step(both, world, { interact: true });
+  assert.deepEqual([both.mode, emoteOf(both)], ['script', undefined]);
+});
+
+test('bumping a passer-by raises a silent bubble once, and they are solid but still step aside', () => {
+  const world = strollerWorld();
+  const state = playState(world);
+  place(state, 284, 100, 'right');
+  const events = [];
+  let raised = null;
+  let blocked = 0;
+  for (let i = 0; i < 90; i++) {
+    const { x } = state.cheryl;
+    events.push(...step(state, world, move(1, 0)));
+    if (state.cheryl.x === x) blocked++;
+    raised ??= emoteOf(state)?.tick ?? null;
+    if (raised !== null && state.tick < raised + 75) assert.equal(emoteOf(state).tick, raised, 'it does not start over');
+    const { x: wx = 300, y: wy = 100 } = state.npcStates[STROLLER];
+    assert.ok(Math.abs(wx - state.cheryl.x) >= 8 || Math.abs(wy - state.cheryl.y) >= 8, 'never overlapping');
+    assert.equal(state.mode, 'play');
+  }
+  assert.notEqual(raised, null);
+  assert.ok(blocked >= 15, 'leaned on for a while');
+  assert.ok(state.cheryl.x > 320, 'then let by');
+  assert.ok(!events.some((e) => e.id === 'ui_move'));
+});
+
+test('bubbles are left out of saves, and nothing else about the walker is', () => {
+  const world = strollerWorld();
+  const state = playState(world);
+  state.npcStates[STROLLER] = { x: 310, y: 100, routineWait: 5, emote: { kind: 'busy', tick: 3 } };
+  const loaded = deserialize(serialize(state), world);
+  assert.deepEqual(loaded.npcStates[STROLLER], { x: 310, y: 100, routineWait: 5 });
+  assert.ok(emoteOf(state), 'saving leaves the game alone');
+  assert.deepEqual(deserialize(serialize(loaded), world), loaded);
 });
 
 test('a 100x80 tile district stays fast to walk and to search', (t) => {

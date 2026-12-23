@@ -27,6 +27,7 @@ const defaultUi = () => ({
   invFocus: 'items', // 'items' | 'equip' | 'combine' | 'close'
   combineWith: null, // first item of a combination in progress
   noteScroll: 0,
+  noteTab: 'leads', // 'leads' | 'map', once there is a map to show
   hoverTarget: null, // entity or door to highlight
   focusTarget: null, // entity or door the interact key would use now
   prompt: null,
@@ -94,8 +95,10 @@ export function createState(world, opts = {}) {
   return state;
 }
 
+/** Save text. The bubbles over passers-by last about a second, so they are left out. */
 export function serialize(state) {
-  return JSON.stringify(state);
+  const npcStates = Object.fromEntries(Object.entries(state.npcStates).map(([id, { emote, ...own }]) => [id, own]));
+  return JSON.stringify({ ...state, npcStates });
 }
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

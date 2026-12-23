@@ -5719,6 +5719,71 @@ function iconSluicePin(ctx) {
   for (const y of [7, 9]) b('#8a5528', 6, y, 4, 1);
 }
 
+// --- Street furniture and passers-by ------------------------------------------------
+/** A fork signpost: two painted arrow boards pinned to a post in a limestone foot. */
+function paintSignpost(ctx, P) {
+  const b = brush(ctx);
+  // Foot
+  b(P.ink, 3, 18, 10, 6);
+  b(P.stone[2], 4, 19, 8, 4);
+  b(P.stone[3], 4, 19, 8, 1);
+  b(P.stone[1], 10, 20, 2, 3);
+  b(P.stone[1], 4, 22, 8, 1);
+  // Post, with a brass cap
+  b(P.ink, 6, 0, 4, 19);
+  b(P.wood[2], 7, 1, 2, 18);
+  b(P.wood[1], 8, 1, 1, 18);
+  b(P.brass[3], 7, 1, 2, 1);
+  // Boards: seven rows each, tapering to a point. `paint` is the arrow on the board.
+  const board = (top, isLeft, paint) => {
+    const run = (color, from, y, to) => b(color, isLeft ? from : 16 - to, y, to - from, 1);
+    for (let i = 0; i < 7; i++) {
+      const tip = Math.abs(3 - i);
+      run(P.ink, tip, top + i, 15);
+      if (i > 0 && i < 6) run(i === 1 ? P.stone[3] : i === 5 ? P.wood[2] : P.wood[3], tip + 1, top + i, 14);
+    }
+    run(paint, 3, top + 3, 12);
+    run(paint, 4, top + 2, 6);
+    run(paint, 4, top + 4, 6);
+    b(P.ink, 7, top + 3, 2, 1);
+    b(P.brass[3], 7, top + 2, 2, 1);
+    b(P.brass[2], 7, top + 3, 1, 1);
+  };
+  board(2, true, P.roof[1]);
+  board(10, false, P.sea[1]);
+}
+
+// The bubbles keep their colours in every palette: they are signs to the player, not things in the town.
+const BUBBLE = [
+  '..kkkkkkkkkkkk..',
+  '.kwwwwwwwwwwwwk.',
+  ...Array(8).fill('kwwwwwwwwwwwwwwk'),
+  '.kssssssssssssk.',
+  '..kkkkkwwkkkkk..',
+  '......kwsk......',
+  '.......kk.......',
+];
+const BUBBLE_KEY = { k: '#261e24', w: '#fffdf2', s: '#e3d3b4', h: '#ef6f5e', H: '#ffc2ae', d: '#c04a48', r: '#d94130', o: '#f29f38' };
+const HEARTS = [
+  [5, 4, ['hh..hh', 'hHhhhh', 'hhhhhd', '.hhhd.', '..hd..']],
+  [4, 2, ['.hh..hh.', 'hHHhhhhh', 'hHhhhhhh', 'hhhhhhhd', '.hhhhhd.', '..hhhd..', '...hd...']],
+];
+const FLUTTERS = [
+  [7, 2, ['rr', 'rr', 'rr', 'rr', 'rr', '..', 'rr']],
+  [3, 2, ['o...rr...o', '.o..rr..o.', '....rr....', 'oo..rr..oo', '....rr....', '..........', '....rr....']],
+];
+
+function paintBubble(ctx, picture) {
+  stamp(ctx, BUBBLE, BUBBLE_KEY, 0, 0);
+  if (picture) stamp(ctx, picture[2], BUBBLE_KEY, picture[0], picture[1]);
+}
+
+/** One, two, three dots: too busy to talk. */
+function paintBusyBubble(ctx, frame) {
+  paintBubble(ctx);
+  for (let i = 0; i <= frame; i++) brush(ctx)(BUBBLE_KEY.k, 3 + i * 4, 5, 2, 2);
+}
+
 // --- Sprite table --------------------------------------------------------------
 const prop = (w, h, ax, ay, paint, frames = 1) => ({ w, h, ax, ay, paint, frames });
 // The surface names its pickup after the item; the build sheet after the place.
@@ -5960,6 +6025,13 @@ export const SPRITES = {
   mosaic_floor_medallion: prop(48, 38, 24, 19, paintFloorMedallion),
   harbor_barrel_stack: prop(32, 34, 16, 27, paintBarrels),
   mooring_rope_crates: prop(38, 32, 19, 25, paintRopeCrates),
+
+  signpost: prop(16, 24, 8, 17, paintSignpost),
+
+  // Bubbles over passers-by, anchored at the tip of the tail
+  emote_busy: prop(16, 14, 8, 14, (ctx, P, f) => paintBusyBubble(ctx, f), 3),
+  emote_cat: prop(16, 14, 8, 14, (ctx, P, f) => paintBubble(ctx, HEARTS[f]), 2),
+  emote_pigeons: prop(16, 14, 8, 14, (ctx, P, f) => paintBubble(ctx, FLUTTERS[f]), 2),
 
   // Act 2: what the Change brings up, lays bare or shuts
   footbridge_barricade: prop(72, 40, 36, 32, paintBarricade),
