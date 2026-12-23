@@ -625,10 +625,30 @@ function paintMap(ctx, w, h, phase) {
   b('#f4e4c1', 243, 5, 9, 11);
   b(UI.paperInk, 246, 7, 3, 5);
   b(UI.brass, 246, 8, 3, 2);
-  disc(ctx, 42, 56, 4, 4, UI.paperInk);
-  disc(ctx, 42, 56, 3, 3, UI.paperLight);
-  b(UI.paperInk, 42, 54, 1, 3);
-  b(UI.paperInk, 42, 56, 2, 1);
+  // The clockmaker's great dial, with its little one out on a bracket.
+  b(UI.paperInk, 58, 47, 12, 1);
+  disc(ctx, 68, 51, 3, 3, UI.paperInk);
+  disc(ctx, 68, 51, 2, 2, UI.brassLight);
+  disc(ctx, 55, 53, 8, 8, UI.paperInk);
+  disc(ctx, 55, 53, 7, 7, UI.brass);
+  disc(ctx, 55, 53, 6, 6, '#2c4aa8');
+  disc(ctx, 55, 53, 4, 4, UI.paperLight);
+  b(UI.paperInk, 55, 50, 1, 4);
+  b(UI.paperInk, 55, 53, 4, 1);
+  // The market's canvas, either side of the cistern.
+  for (const [x, canvas] of [[106, C.roof], [150, '#e0a030']]) {
+    for (let i = 0; i < 20; i++) {
+      const top = 58 + Math.floor(Math.abs((i % 10) - 4.5));
+      b(UI.paperInk, x + i, top - 1, 1, 69 - top);
+      if (i > 0 && i < 19) b(Math.floor(i / 3) % 2 ? UI.paperLight : canvas, x + i, top, 1, 67 - top);
+    }
+    for (const post of [x, x + 18]) b(UI.paperInk, post, 68, 2, 3);
+  }
+  disc(ctx, 138, 65, 7, 4, UI.paperInk);
+  disc(ctx, 138, 65, 6, 3, UI.paperLight);
+  disc(ctx, 138, 65, 4, 2, '#2fa8a8');
+  b(UI.paperInk, 137, 59, 3, 6);
+  b(UI.brass, 138, 60, 1, 5);
   disc(ctx, 233, 66, 13, 6, UI.paperInk);
   disc(ctx, 233, 66, 12, 5, '#8fc4bd');
   disc(ctx, 233, 66, 7, 3, UI.brassLight);

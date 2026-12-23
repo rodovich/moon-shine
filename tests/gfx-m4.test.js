@@ -628,6 +628,253 @@ test('the notebook shows no tabs before Calavero, and leads and map as two pages
   assert.ok(differing(leads, notebook('terrace.r00', out, 'map')) > 10000);
 });
 
+// --- Art direction: streets, faces, the drain, the valves and the saved night (issues 24 to 28) ---
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** The pixels of one sprite frame: `at(x, y)` gives [r, g, b, a]. */
+function pixelsOf(name, f = 0, P = PALETTES.surface) {
+  const atlas = getSpriteAtlas(P);
+  const { x, y } = atlas.cells[name][f];
+  const { w, h } = SPRITES[name];
+  const { data } = atlas.canvas.getContext('2d').getImageData(x, y, w, h);
+  return { w, h, at: (px, py) => [...data.slice((py * w + px) * 4, (py * w + px) * 4 + 4)] };
+}
+/** Columns in which a sprite frame has a colour, one entry for each pixel. */
+function columnsWith(name, hex, f) {
+  const { w, h, at: pixel } = pixelsOf(name, f);
+  const want = rgb(hex).join();
+  return Array.from({ length: w * h }, (_, i) => i).filter((i) => pixel(i % w, Math.floor(i / w)).slice(0, 3).join() === want && pixel(i % w, Math.floor(i / w))[3] === 255).map((i) => i % w);
+}
+/** Which sprites a render draws, as `[name, frame, x, y]` from the sprite's top left on screen. */
+function spritesDrawn(state, view, P, world = REAL) {
+  const atlas = getSpriteAtlas(P);
+  const names = new Map(Object.entries(atlas.cells).flatMap(([name, cells]) => cells.map((c, f) => [`${c.x},${c.y}`, [name, f]])));
+  const drawn = [];
+  const draw = PixelContext.prototype.drawImage;
+  PixelContext.prototype.drawImage = function spy(image, ...args) {
+    if (image === atlas.canvas) drawn.push([...names.get(`${args[0]},${args[1]}`), args[4], args[5]]);
+    return draw.call(this, image, ...args);
+  };
+  const s = createSurface(VIEW_W, VIEW_H);
+  try { render(s.ctx, state, world, view); } finally { PixelContext.prototype.drawImage = draw; }
+  return { drawn, data: s.canvas.data };
+}
+
+test('the lane has its great dial and the square its canvas, and neither takes any ground', () => {
+  const room = worldModule.getRoom(REAL, 'calavero.city', 'normal');
+  const entity = (slug) => room.entities.find((e) => e.id === `calavero.city.${slug}`);
+  const [front, shade] = propsFor(entity('clock_wall'), stateIn('calavero.city'));
+  assert.deepEqual([front.name, shade.name, shade.floor], ['clock_wall', 'clock_shade', true]);
+  assert.ok(SPRITES.clock_wall.h >= 72, 'the dial stands well above the wall');
+  assert.equal(front.x - SPRITES.clock_wall.ax + SPRITES.clock_wall.w, 192, 'and stops short of the stairs');
+
+  const state = stateIn('calavero.city', { phase: 'normal' });
+  const pitches = ['market_pitch_west', 'market_pitch_east'].map(entity);
+  const grid = (entities) => JSON.stringify(worldModule.buildCollisionGrid({ ...room, entities }, state, REAL));
+  assert.equal(grid(room.entities), grid(room.entities.filter((e) => !pitches.includes(e))), 'the same way through as before');
+  const cistern = entity('whispering_cistern');
+  assert.ok(pitches[0].x < cistern.x - 32 && pitches[1].x > cistern.x + 32, 'one each side of the cistern');
+  for (const { sprite, x, y } of pitches) {
+    const { w, h, ax, ay } = SPRITES[sprite];
+    // The bed is three tiles by two. Someone behind it stands no nearer than four pixels, 23 tall.
+    assert.ok(x - ax >= x - 26 && x - ax + w <= x + 26 && h <= 50, sprite);
+    assert.ok(y - ay - (512 - 4 - 23) >= 8, `${sprite} leaves the head of anyone behind it in view`);
+    for (const hex of [PALETTES.surface.sea[2], PALETTES.surface.sea[3]]) assert.equal(columnsWith(sprite, hex).length, 0, 'turquoise belongs to the cistern');
+  }
+});
+
+test('the notebook map echoes the dial and the canvas in every phase', () => {
+  for (const phase of ['normal', 'changed', 'saved']) {
+    const page = notebook('calavero.city', { phase, x: 1300, y: 700 });
+    assert.deepEqual(at(page, 50, 53), rgb('#2c4aa8'), `${phase}: the blue dial`);
+    assert.deepEqual(at(page, 138, 66), rgb('#2fa8a8'), `${phase}: the cistern`);
+    assert.deepEqual(at(page, 151, 65), rgb('#e0a030'), `${phase}: the canvas`);
+  }
+});
+
+test('the postman, the ferryman and Aldo each carry their own marks, whichever way they face', () => {
+  for (const dir of ['down', 'up', 'left', 'right']) {
+    for (const f of [0, 1, 2, 3]) {
+      const [postman, ferryman, awake, aldo] = ['postman', 'ferryman', 'ferryman_awake', 'aldo'].map((n) => `npc_${n}_${dir}`);
+      for (const name of [postman, ferryman, awake, aldo]) assert.deepEqual([SPRITES[name].w, SPRITES[name].h, SPRITES[name].ax, SPRITES[name].ay], [16, 24, 8, 23], name);
+      // A satchel, and letters that nobody else has.
+      assert.ok(columnsWith(postman, '#f7e2b8', f).length >= 14, `${postman} ${f}: satchel`);
+      assert.ok(columnsWith(postman, '#ffffff', f).length >= 5, `${postman} ${f}: letters`);
+      for (const name of [ferryman, awake]) {
+        const collar = columnsWith(name, '#4c86c0', f);
+        // Awake and idle, he holds his watch up in front of one shoulder.
+        const watch = name === awake && f === 3 && dir === 'down';
+        assert.ok(collar.length >= (watch ? 3 : 6), `${name} ${f}: collar`);
+        assert.equal(columnsWith(name, '#f7e2b8', f).length, 0);
+        if (!watch && (dir === 'down' || dir === 'up')) assert.ok(Math.max(...collar) - Math.min(...collar) >= 13, `${name} ${f} is broad in the shoulder`);
+        if (dir !== 'up') assert.ok(columnsWith(name, '#a8a6ae', f).length >= 8, `${name} ${f}: beard`);
+      }
+      // The pouch is on one hip.
+      const pouch = columnsWith(aldo, '#c8703a', f);
+      assert.ok(pouch.length >= 10 && (Math.max(...pouch) < 8 || Math.min(...pouch) >= 8), `${aldo} ${f}: pouch`);
+      assert.ok(columnsWith(aldo, '#e8c568', f).length >= 6, `${aldo} ${f}: loupe`);
+    }
+    const outline = (name) => { const { w, h, at: pixel } = pixelsOf(name); return Array.from({ length: w * h }, (_, i) => pixel(i % w, Math.floor(i / w))[3] > 0); };
+    const [a, b] = [outline(`npc_postman_${dir}`), outline(`npc_ferryman_awake_${dir}`)];
+    assert.ok(a.filter((v, i) => v !== b[i]).length >= 18, `${dir}: two different outlines`);
+  }
+});
+
+test('the saved night puts a book, a pennant and a latch on three props, and no other phase does', () => {
+  const EXTRAS = { tourist_bench: 'bench_guidebook', bakery_display: 'loaf_pennant', harbor_capstan: 'capstan_moored' };
+  for (const [slug, extra] of Object.entries(EXTRAS)) {
+    for (const phase of ['normal', 'changed', 'saved']) {
+      const entity = worldModule.getRoom(REAL, 'calavero.city', phase).entities.find((e) => e.id === `calavero.city.${slug}`);
+      assert.deepEqual(propsFor(entity, stateIn('calavero.city', { phase })).map((p) => p.name), phase === 'saved' ? [slug, extra] : [slug], `${slug} ${phase}`);
+    }
+    const { w, h, at: pixel } = pixelsOf(extra, 0, PALETTES.saved);
+    const warm = Array.from({ length: w * h }, (_, i) => pixel(i % w, Math.floor(i / w))).filter(([r, , b, a]) => a === 255 && r > 200 && r - b > 60);
+    assert.ok(warm.length >= 12, `${extra} is warm against the blue: ${warm.length}`);
+  }
+});
+
+/** Play the real reveal, calling `see(state, age)` on each tick; age counts from harbor_drain, or is null before it. */
+function playReveal(see) {
+  const d = createDriver(REAL, { room: 'calavero.city', spawn: 'from_p3', startMode: 'play' });
+  d.state.cityPhase = 'changed';
+  Object.assign(d.state.flags, on('calavero.arrival_seen'));
+  let age = null;
+  for (let i = 0; i < 4000; i++) {
+    const wait = d.state.script?.wait;
+    const events = d.tick(wait?.type === 'say' && i % 2 ? { interact: true } : {});
+    if (events.some((e) => e.id === 'harbor_drain')) age = 0;
+    else if (age !== null) age++;
+    if (d.state.mode !== 'script') { if (age !== null) return d.state; continue; }
+    see(d.state, age);
+  }
+  throw new Error('the reveal does not end');
+}
+
+test('the bay drains in view during the reveal: P6 comes up out of it and the skiff dips and settles', () => {
+  const view = createViewState();
+  const has = (drawn, name) => drawn.some(([n]) => n === name);
+  const skiff = [];
+  const wet = [];
+  let [archFrom, heldFor] = [null, 0];
+  playReveal((state, age) => {
+    if (age === null) {
+      if (state.camera?.y > 800) assert.ok(!has(spritesDrawn(state, view, PALETTES.changed).drawn, 'sluice_arch'), 'nothing is given away before the cue');
+      return;
+    }
+    if (age > 160 || age % 2) return;
+    const before = JSON.stringify(state);
+    spritesDrawn(state, view, PALETTES.changed); // lights are baked the first time they shine
+    calls = 0;
+    const { drawn, data } = spritesDrawn(state, view, PALETTES.changed);
+    assert.ok(calls < BUDGET, `${age}: ${calls} calls`);
+    assert.equal(JSON.stringify(state), before);
+    assertOpaque(data, `the drain at ${age}`);
+    const boat = drawn.find(([n]) => /^skiff_(afloat|aground)_teal$/.test(n));
+    if (boat && `${boat[0]}${boat[1]}` !== skiff.at(-1)) skiff.push(`${boat[0]}${boat[1]}`);
+    if (has(drawn, 'sluice_arch')) archFrom ??= age;
+    if (age % 20 === 0 && age >= 60) {
+      // The same moment with no reveal running is the finished map.
+      const dry = spritesDrawn({ ...state, script: { ...state.script, stack: [] } }, createViewState(), PALETTES.changed).data;
+      wet.push(differing(data, dry));
+    }
+    if (age >= 116 && state.camera.x === 1130) heldFor += 2;
+  });
+  assert.deepEqual(skiff, ['skiff_afloat_teal0', 'skiff_afloat_teal1', 'skiff_afloat_teal2', 'skiff_aground_teal0'], 'she floats, dips once and goes over');
+  assert.ok(archFrom >= 16 && archFrom < 50, `the arch shows from ${archFrom}`);
+  assert.ok(wet[0] > 30000 && wet[0] > wet[1] && wet[1] > wet[2], `the water goes down: ${wet}`);
+  assert.ok(heldFor >= 30, `the camera rests on P6 for ${heldFor} ticks`);
+});
+
+test('once the reveal is over, and on any later visit, the sea-bed is simply dry', () => {
+  const after = playReveal(() => {});
+  assert.equal(after.script, null);
+  const later = stateIn('calavero.city', { x: 1176, y: 1000, tick: after.tick, flags: after.flags });
+  // Everyone is put in the same place; what is compared is the bay.
+  const [a, b] = [after, later].map((state) => (
+    spritesDrawn({ ...state, cheryl: later.cheryl, ui: later.ui, npcStates: {}, movers: {} }, { ...createViewState(), room: 'calavero.city', district: 'r08', bannerTick: -999 }, PALETTES.changed)));
+  assert.equal(differing(a.data, b.data), 0);
+  for (const name of ['sluice_arch', 'skiff_aground_teal', 'tackle_box']) assert.ok(a.drawn.some(([n]) => n === name), name);
+  assert.ok(!a.drawn.some(([n]) => n.startsWith('skiff_afloat')));
+});
+
+const U06 = 'selenostat.u06';
+const PRESSURES = (a, b, c) => ({ [`selenostat.pillar_a`]: a, [`selenostat.pillar_b`]: b, [`selenostat.pillar_c`]: c });
+/** Stand Cheryl at a valve and pull it. Returns the driver, with nothing drawn since the pull. */
+function atValve(letter, bars, reach = 0) {
+  const d = createDriver(REAL, { room: U06, spawn: 'from_u05', startMode: 'play' });
+  d.state.cityPhase = 'changed';
+  Object.assign(d.state.flags, on('selenostat.u06_entered'));
+  Object.assign(d.state.controls, PRESSURES(...bars));
+  const valve = worldModule.getRoom(REAL, U06, 'changed').entities.find((e) => e.id === `${U06}.valve_${letter}`);
+  const [x, y] = valve.reach[reach];
+  Object.assign(d.state.cheryl, { x, y, facing: ['up', 'down', 'right', 'left'][reach] });
+  d.tick();
+  return d;
+}
+const strip = (drawn) => ({
+  plates: drawn.filter(([n]) => n === 'repeater_plate'),
+  bars: drawn.filter(([n]) => n === 'repeater_bar').map(([, f]) => f),
+  arrows: drawn.filter(([n]) => n === 'repeater_arrow').map(([, f]) => f),
+});
+
+test('the pressure repeater is whole and clear of Cheryl from every place a valve can be pulled', () => {
+  for (const letter of ['l', 'm', 'r']) {
+    for (const reach of [0, 1, 2, 3]) {
+      const d = atValve(letter, [70, 10, 40], reach);
+      const { drawn } = spritesDrawn(d.state, createViewState(), PALETTES.underground);
+      const { plates, bars, arrows } = strip(drawn);
+      assert.deepEqual(plates.map(([, f]) => f), [0, 1, 2], 'A, B and C');
+      assert.deepEqual(bars, [7, 1, 4], 'a lamp for every ten bar');
+      assert.deepEqual(arrows, [], 'and at rest');
+      const [, , cx, cy] = drawn.find(([n]) => n.startsWith('cheryl_'));
+      for (const [, , x, y] of plates) {
+        const { w, h } = SPRITES.repeater_plate;
+        assert.ok(x >= 0 && x + w <= VIEW_W && y >= 0 && y + h <= 140, `${letter}${reach}: on screen, above the dialog`);
+        // Only the empty corners of her cell may come near it.
+        assert.ok(cx >= x + w || cx + 16 <= x || cy + 2 >= y + h, `${letter}${reach}: clear of her`);
+      }
+    }
+  }
+  const rest = (bar) => cell('repeater_bar', bar / 10, PALETTES.underground);
+  assert.equal(new Set(Array.from({ length: 13 }, (_, i) => rest(i * 10))).size, 13);
+});
+
+test('a valve sends one channel down and two up, a refusal moves nothing, and neither moves the camera', () => {
+  const run = (letter, bars) => {
+    const d = atValve(letter, bars);
+    const view = createViewState();
+    const look = () => strip(spritesDrawn(d.state, view, PALETTES.underground).drawn);
+    look();
+    d.tick({ interact: true });
+    const seen = [];
+    for (let i = 0; i < 70; i++) { seen.push(look()); assert.equal(d.state.camera, null); d.tick(); }
+    return seen;
+  };
+  for (const [i, letter] of ['l', 'm', 'r'].entries()) {
+    const seen = run(letter, [40, 40, 40]);
+    assert.deepEqual(seen[1].bars, [0, 1, 2].map((n) => (n === i ? 2 : 5)), letter);
+    assert.deepEqual(seen[1].arrows, [0, 1, 2].map((n) => (n === i ? 0 : 1)), letter);
+    assert.ok(seen[4].plates[i][3] > seen.at(-1).plates[i][3], 'the source gives way');
+    assert.deepEqual(seen.at(-1).arrows, [], 'and it is brief');
+  }
+  const refused = run('m', [70, 10, 40]);
+  for (const { bars } of refused) assert.deepEqual(bars, [7, 1, 4]);
+  assert.deepEqual(refused[1].arrows, [2], 'one stop mark');
+  assert.ok(new Set(refused.map(({ plates }) => plates[1][2])).size >= 4, 'the refused plate shakes');
+  assert.equal(new Set(refused.map(({ plates }) => plates[0][2])).size, 1, 'and only that one');
+  assert.deepEqual(refused.at(-1).arrows, []);
+});
+
+test('the repeater does not mistake the reset chain or a new room for a valve', () => {
+  const view = createViewState();
+  const look = (controls, tick, room = U06) => strip(spritesDrawn(stateIn(room, { controls, tick }), view, PALETTES.underground).drawn);
+  look(PRESSURES(50, 20, 50), 300);
+  assert.deepEqual(look(PRESSURES(70, 10, 40), 301).arrows, [], 'reset');
+  look({}, 302, 'selenostat.u05');
+  assert.deepEqual(look(PRESSURES(50, 20, 50), 303).arrows, [], 'coming back');
+  assert.deepEqual(look(PRESSURES(60, 30, 30), 304).arrows, [1, 1, 0]);
+});
+
 test('the underground notebook map keeps the entire Sea-Bed uncovered and names the room in the footer', () => {
   const surface = notebook('calavero.city', { phase: 'changed', x: 744, y: 584 });
   const below = notebook('selenostat.u04', { phase: 'changed' });

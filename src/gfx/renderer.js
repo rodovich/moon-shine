@@ -5,7 +5,7 @@
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
-import { PILLAR, READOUT, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { PILLAR, READOUT, REPEATER, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -46,7 +46,7 @@ export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, isOn
 
 /** Cosmetic state only. Losing it restarts the room/district banner and nothing else. */
 export function createViewState() {
-  return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0, glides: {} };
+  return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0, glides: {}, pressure: null };
 }
 
 // --- Props -----------------------------------------------------------------------
@@ -70,6 +70,9 @@ const LINE_BASE = 8;
 
 /** Laundry and flags lift, hold and settle: four frames, unevenly timed. */
 const sway = (tick) => [0, 1, 2, 3, 2, 1, 0, 0][Math.floor(tick / 13) % 8];
+
+/** Only once the town has been saved: the thing that a prop's inspection text is smiling about. */
+const onSavedNight = (state, prop) => (state.cityPhase === 'saved' ? [prop] : []);
 
 const mirrorA = (state) => state.controls?.['selenostat.mirror_a'] ?? 'off';
 const cityChanged = (state) => Boolean(state.cityPhase) && state.cityPhase !== 'normal';
@@ -248,8 +251,15 @@ const PROPS = {
   'calavero.city.pier_bell': ({ hasFlag, anim }) => [
     hasFlag('calavero.bell_clapper_fitted') ? { name: 'pier_bell_fitted', frame: bellFrame(anim) } : { name: 'pier_bell' },
   ],
-  'calavero.city.harbor_capstan': ({ hasFlag, anim }) => [
+  'calavero.city.harbor_capstan': ({ entity, state, hasFlag, anim }) => [
     { name: 'harbor_capstan', frame: capstanFrame(anim, hasFlag('calavero.harbor_capstan_pulled')) },
+    ...onSavedNight(state, { name: 'capstan_moored', y: entity.y - 16 }),
+  ],
+  'calavero.city.tourist_bench': ({ entity, state }) => [
+    { name: 'tourist_bench' }, ...onSavedNight(state, { name: 'bench_guidebook', y: entity.y - 3 }),
+  ],
+  'calavero.city.bakery_display': ({ entity, state, tick }) => [
+    { name: 'bakery_display' }, ...onSavedNight(state, { name: 'loaf_pennant', x: entity.x + 3, y: entity.y - 9, frame: Math.floor(tick / 24) % 2 }),
   ],
   'calavero.ferryman': ({ entity, state, hasFlag }) => actorProps(
     hasFlag('calavero.ferryman_awake') || cityChanged(state) ? 'npc_ferryman_awake' : 'npc_ferryman', entity, state),
@@ -284,8 +294,11 @@ const PROPS = {
   'calavero.city.clock_wall': ({ entity, tick }) => {
     const beat = tick % 840;
     const frame = beat < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4;
-    // The case hangs on the wall west of the arch, with its edge clear of the way through.
-    return [{ name: 'clock_wall', x: entity.x - 18, frame, base: -7 }];
+    // The front stands against the wall west of the arch, with its edge clear of the way through.
+    return [
+      { name: 'clock_wall', x: entity.x - 18, frame, base: -7 },
+      { name: 'clock_shade', x: entity.x + 38, y: entity.y + 40, floor: true },
+    ];
   },
   'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
     { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2, shadow: 'large' },
@@ -776,6 +789,196 @@ function glideTo(view, key, x, tick) {
   return at;
 }
 
+// --- The bay running out ---------------------------------------------------------------
+// The phase has already changed when the reveal begins, so the map is the dry one throughout. Until
+// the harbor_drain cue the sea is painted back over it, and then taken away again. All of it follows
+// from where the script has got to: outside those few steps there is nothing here to draw.
+const REVEAL = 'calavero.changed_reveal';
+const SEAWALL = 944; // the water's edge at high tide
+const HEAVE = { ticks: 16, y: 916 }; // the last swell, over the lip of the wall and the crown of P6
+const EBB = { ticks: 100, y: 1156 }; // then all the way out, slowly to begin with
+const SLICE = 4; // the edge is cut this fine
+const STRANDING = {
+  'calavero.city.skiff_bella_fortuna': 'bella', 'calavero.city.skiff_pier_aground': 'teal', 'calavero.city.skiff_east_aground': 'ochre',
+};
+const P6_ARCH = 'calavero.city.sluice_arch';
+const UNDER_WATER = new Set([P6_ARCH, 'calavero.city.tackle_box', 'calavero.city.sluice_pin']);
+
+/** Ticks since the plug was pulled, -1 before it, or null when the reveal is not showing the bay. */
+function drainAge(state, world) {
+  const frame = state.currentRoom === 'calavero.city' && state.script?.stack?.find((f) => f.id === REVEAL);
+  const steps = frame && world.scripts?.[REVEAL];
+  const cue = steps ? steps.findIndex((s) => s.sfx === 'harbor_drain') : -1;
+  if (cue < 0) return null;
+  // A step that is being waited for has already been passed.
+  const next = frame.at[0];
+  if (next <= cue) return -1;
+  // The hold on P6 is the second step. Once the pan west is over, everything is as it will stay.
+  if (next > cue + 4) return null;
+  const spent = steps.slice(cue + 1, next).reduce((sum, s) => sum + (s.ticks ?? s.wait ?? 0), 0);
+  return spent - (state.script.wait?.left ?? 0);
+}
+
+/** The state of the tide: `{ age, line, edge(x) }`, or null when there is none to draw. */
+function drainOf(state, world) {
+  const age = drainAge(state, world);
+  if (age === null) return null;
+  const heave = clamp(age / HEAVE.ticks, 0, 1);
+  const ebb = clamp((age - HEAVE.ticks) / EBB.ticks, 0, 1);
+  const line = SEAWALL + (HEAVE.y - SEAWALL) * heave * (2 - heave) + (EBB.y - HEAVE.y) * ebb ** 1.7;
+  // Still at first, a little uneven along the wall, and ragged once it is off it.
+  const loose = Math.max(heave * 0.3, clamp((line - SEAWALL - 14) / 40, 0, 1));
+  const { tick } = state;
+  return { age, line, edge: (x) => Math.round(line + loose * (Math.sin(x / 23 + tick / 15) * 3 + Math.sin(x / 61 - tick / 22) * 5)) };
+}
+
+/** Whether a cell of the changed map was sea before it. */
+function wasSea(world, room, c, r) {
+  const before = world.rooms[room.id];
+  const at = (from) => from.legend[from.ground[r]?.[c]];
+  return at(before) === 'bay_water' && at(room) !== 'bay_water';
+}
+
+/** The sea that is still there, its foam, and the wet it leaves behind. */
+function drawEbb(ctx, tiles, P, room, world, cam, drain, tick) {
+  const b = brush(ctx, -cam.x, -cam.y);
+  const wallRow = SEAWALL / TILE;
+  const lastRow = Math.min(room.ground.length - 1, Math.floor((cam.y + VIEW_H - 1) / TILE));
+  for (let c = Math.max(0, Math.floor(cam.x / TILE)); c * TILE < cam.x + VIEW_W && c < room.ground[0].length; c++) {
+    // The swell comes over the wall wherever there is sea at its foot, and never over the pier.
+    const isSea = (r) => wasSea(world, room, c, Math.max(r, wallRow));
+    const edges = [];
+    for (let x = c * TILE; x < (c + 1) * TILE; x += SLICE) edges.push(drain.edge(x));
+    const top = Math.floor(Math.min(...edges) / TILE);
+    for (let r = Math.max(top, Math.floor(cam.y / TILE)); r <= lastRow; r++) {
+      if (!isSea(r)) continue;
+      const water = () => drawWaterCell(ctx, tiles, 'water', c, r, c * TILE - cam.x, r * TILE - cam.y, tick);
+      if (edges.every((e) => e <= r * TILE)) { water(); continue; }
+      edges.forEach((e, i) => {
+        if (e >= (r + 1) * TILE) return;
+        const y = Math.max(e, r * TILE);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(c * TILE + i * SLICE - cam.x, y - cam.y, SLICE, (r + 1) * TILE - y);
+        ctx.clip();
+        water();
+        ctx.restore();
+      });
+    }
+    if (drain.age < 0) continue;
+    edges.forEach((e, i) => {
+      const x = c * TILE + i * SLICE;
+      if (!isSea(Math.floor(e / TILE))) return;
+      // A white seam, a copper lip under it, and a second broken line where the backwash meets it.
+      b('#ffffff', x, e, SLICE, 3);
+      b(P.sea[3], x, e + 3, SLICE, 2);
+      if (hash(x, tick >> 3, 911) < 0.55) b('#fff3e0', x, e + 7 + Math.floor(hash(x, 5, 912) * 3), SLICE, 1);
+      if (drain.line < SEAWALL + TILE) return;
+      if (isSea(Math.floor((e - 9) / TILE))) b('rgba(224,154,107,0.30)', x, e - 9, SLICE, 9);
+      const fleck = e - 4 - Math.floor(hash(x, 7, 913) * 16);
+      if (hash(x, tick >> 4, 914) < 0.3 && isSea(Math.floor(fleck / TILE))) b('#ffe6cc', x, fleck, SLICE, 1);
+    });
+  }
+}
+
+/** What stands on the sea-bed while the water is going down: afloat, half out of it, or not to be seen. */
+function drainProps(entity, props, drain, tick) {
+  if (entity.id === 'calavero.fisherman') return []; // he goes down there once it is safe to
+  const paint = STRANDING[entity.id];
+  if (paint) {
+    const left = entity.y + 10 - drain.edge(entity.x); // how much water is left under her
+    if (left <= 0) return props;
+    // One dip as the keel finds the mud, and over she goes.
+    const [frame, sink] = left > 36 ? [0, Math.round(Math.sin(tick / 14))] : left > 17 ? [1, 5] : [2, 2];
+    return props.map((p) => ({ ...p, name: `skiff_afloat_${paint}`, frame, y: entity.y + sink }));
+  }
+  if (!UNDER_WATER.has(entity.id)) return props;
+  return drain.age < HEAVE.ticks ? [] : props.map((p) => ({ ...p, clipY: drain.edge(entity.x) }));
+}
+
+// --- Pressure, repeated where it is changed ---------------------------------------------------
+const VAULT = 'selenostat.u06';
+const VALVES = ['l', 'm', 'r'];
+const STRIP_Y = 179; // bare basalt between the lectern's foot and the valve wheels
+const TRANSFER_TICKS = 52;
+const REFUSAL_TICKS = 40;
+const SHAKE = [-2, 2, -2, 2, -1, 1, 0];
+
+/** The channel whose valve has just been refused, or -1. Its script stays in the 'else' of the write. */
+function refusedValve(state) {
+  const frame = state.script?.stack?.find(({ id, at }) => at[1] === 'else' && id.startsWith(`${VAULT}.valve_`));
+  return frame ? VALVES.indexOf(frame.id.split('.')[2].slice(-1)) : -1;
+}
+
+/**
+ * Remember when pressure last moved, and from which channel. Only a valve takes twenty from one and
+ * gives ten to each of the others; the reset chain and a freshly entered room are no transfer.
+ */
+function watchPressure(view, state) {
+  const bars = PILLARS.map((_, i) => barOf(state, i));
+  const last = view.pressure;
+  const now = { bars, from: last?.from ?? null, refused: last?.refused ?? null };
+  if (last && bars.some((bar, i) => bar !== last.bars[i])) {
+    const source = bars.findIndex((bar, i) => bar === last.bars[i] - 20);
+    const isValve = source >= 0 && bars.every((bar, i) => i === source || bar === last.bars[i] + 10);
+    now.from = isValve ? { source, bars: last.bars, tick: state.tick } : null;
+  }
+  const source = refusedValve(state);
+  now.refused = source < 0 ? null : now.refused ?? { source, tick: state.tick };
+  view.pressure = now;
+  const within = (event, ticks) => (event && state.tick >= event.tick && state.tick - event.tick < ticks ? { ...event, age: state.tick - event.tick } : null);
+  return { bars, transfer: within(now.from, TRANSFER_TICKS), refusal: within(now.refused, REFUSAL_TICKS) };
+}
+
+/** Channels A, B and C in the floor over the L, M and R wheels. */
+function drawRepeater(ctx, sprites, room, state, cam, view) {
+  const stations = VALVES.map((ch) => entityAt(room, `valve_${ch}`)?.x);
+  if (stations.some((x) => x === undefined)) return;
+  const { bars, transfer, refusal } = watchPressure(view, state);
+  const b = brush(ctx, -cam.x, -cam.y);
+  const { w, h, tube, arrow } = REPEATER;
+  const left = stations.map((x) => x - (w >> 1));
+
+  // One pipe runs behind all three plates. A slug of light goes out along it each way from the source.
+  const [from, to] = [left[0] + w, left[2]];
+  b(UI.outline, from, STRIP_Y + 5, to - from, 5);
+  b(RAMPS.brass[1], from, STRIP_Y + 6, to - from, 3);
+  b(RAMPS.brass[3], from, STRIP_Y + 6, to - from, 1);
+  if (transfer && transfer.age < 30) {
+    for (const way of [-1, 1]) {
+      const x = Math.round(stations[transfer.source] + way * (w / 2 + transfer.age * 5));
+      if (x - 5 >= from && x + 5 <= to) b('#e2fdff', x - 5, STRIP_Y + 6, 10, 3);
+    }
+  }
+
+  bars.forEach((bar, i) => {
+    const isSource = transfer?.source === i;
+    let [x, y] = [left[i], STRIP_Y];
+    // The source gives way first; the others lift as it reaches them.
+    if (isSource && transfer.age < 12) y += 2;
+    else if (transfer && !isSource && transfer.age >= 10 && transfer.age < 20) y -= 2;
+    const isRefused = refusal?.source === i;
+    if (isRefused) x += SHAKE[Math.min(SHAKE.length - 1, refusal.age >> 1)];
+    const lamps = (n) => clamp(Math.round(n / 10), 0, 12);
+    const draw = (name, dx, dy, frame) => drawSprite(ctx, sprites, name, x + dx - cam.x, y + dy - cam.y, frame);
+    draw('repeater_plate', 0, 0, i);
+    draw('repeater_bar', tube.x, tube.y, lamps(bar));
+    if (transfer) {
+      // The lamps that have changed blink before they settle, so the amount is seen to move.
+      const was = lamps(transfer.bars[i]);
+      const [lo, hi] = [Math.min(was, lamps(bar)), Math.max(was, lamps(bar))];
+      const lit = transfer.age < 28 && Math.floor(transfer.age / 4) % 2 === 0;
+      for (let n = lo; n < hi && lit; n++) b(isSource ? '#ff8a50' : '#ffffff', x + tube.x + n * tube.step, y + tube.y, tube.lamp, tube.h);
+      const slide = Math.floor(transfer.age / 3) % 6;
+      draw('repeater_arrow', arrow.x - 1, arrow.y + (isSource ? slide - 2 : 2 - slide), isSource ? 0 : 1);
+    }
+    if (isRefused) {
+      draw('repeater_arrow', arrow.x - 1, arrow.y, 2);
+      for (const edge of [0, h - 1]) b('#ff5a40', x, y + edge, w, 1);
+    }
+  });
+}
+
 const EMOTE_TICKS = 75; // as in engine/simulation.js
 // Frame of each bubble by its age: dots add up and hold, a heart beats, a mark flutters.
 const EMOTE_FRAMES = {
@@ -794,14 +997,15 @@ function emoteProps(entity, props, state) {
   return [{ name: `emote_${kind}`, frame: EMOTE_FRAMES[kind](age), x: entity.x, y: Math.round(entity.y) - head + rise, high: true, above: true }];
 }
 
-function drawActors(ctx, sprites, room, state, world, cam, spans, view) {
+function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
   const low = [];
   const high = [];
   const floor = [];
   for (const entity of engine.getVisibleEntities(room, state, world)) {
     if (entity.x == null) continue;
     const bob = stairBob(state, world, entity);
-    const props = propsFor(entity, state).map((prop) => ({ ...prop, bob }));
+    const standing = propsFor(entity, state).map((prop) => ({ ...prop, bob }));
+    const props = drain ? drainProps(entity, standing, drain, state.tick) : standing;
     const rail = props.find((p) => p.glide);
     if (rail) {
       const x = glideTo(view, rail.glide, rail.x, state.tick);
@@ -838,7 +1042,15 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view) {
   }
   for (const p of drawn) {
     if (p.span) ctx.drawImage(p.span.canvas, p.span.x - cam.x, p.span.y - cam.y);
-    else drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - (p.bob ?? 0) - cam.y, p.frame);
+    else if (p.clipY !== undefined) {
+      if (p.clipY <= cam.y) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, VIEW_W, p.clipY - cam.y);
+      ctx.clip();
+      drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+      ctx.restore();
+    } else drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - (p.bob ?? 0) - cam.y, p.frame);
   }
   return high.filter(visible);
 }
@@ -1250,6 +1462,17 @@ const ROOM_LIGHT = {
     if (box) drawGlow(ctx, cam, MOON, box.x + 4, box.y - 16, 40, 34, clamp(age / HATCH_TICKS, 0, 1) * 0.5 + Math.sin(state.tick / 11) * 0.04);
   },
 };
+
+/** With the water gone, a slow swell of light in P6 says what it was hiding. */
+function drawArchBeat(ctx, room, { age }, cam) {
+  const arch = room.entities.find(({ id }) => id === P6_ARCH);
+  const swell = Math.sin(clamp((age - 84) / 76, 0, 1) * Math.PI);
+  if (!arch || swell <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, cam, MOON, arch.x, arch.y - 2, 48, 36, swell * 0.9);
+  ctx.restore();
+}
 
 /** Home, with somebody's lamp left on: the cottage windows, its door, and the porch. */
 function drawTerraceNight(ctx, cam, tick) {
@@ -2793,7 +3016,10 @@ function drawWorld(ctx, state, world, cam, view) {
   if (playing) drawDestination(ctx, state, cam);
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
-  const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view);
+  const drain = drainOf(state, world);
+  if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
+  if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
+  const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   const drawHigh = (list) => { for (const p of list) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
   drawHigh(high.filter((p) => !p.above));
@@ -2801,11 +3027,14 @@ function drawWorld(ctx, state, world, cam, view) {
     if (calm) drawButterflies(ctx, sprites, cam, state.tick);
     drawSmoke(ctx, sprites, cam, state.tick);
   }
+  // P6 gives no light and no vapor until its sill is out of the water.
+  const glowing = drain && drain.line < SEAWALL + TILE ? { ...room, entities: room.entities.filter(({ id }) => id !== P6_ARCH) } : room;
   if (room.id === 'calavero.city') {
     if (calm) drawCitySmoke(ctx, sprites, cam, state.tick, lifeOf(baked).chimneys);
-    else drawVents(ctx, room, state, cam);
+    else drawVents(ctx, glowing, state, cam);
   }
-  drawRoomLight(ctx, room, state, cam);
+  drawRoomLight(ctx, glowing, state, cam);
+  if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHigh(high.filter((p) => p.above));
   drawHighlight(ctx, room, state, world, cam);
@@ -2831,6 +3060,7 @@ export function render(ctx, state, world, viewState = createViewState()) {
   viewState.glides ??= {};
   if (viewState.room !== state.currentRoom) {
     viewState.glides = {};
+    viewState.pressure = null;
     viewState.room = state.currentRoom;
     viewState.district = hitDistrict ? hitDistrict.id : null;
     viewState.bannerName = hitDistrict ? hitDistrict.name : room.name;

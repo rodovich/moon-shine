@@ -1099,6 +1099,12 @@ function paintOliveStall(ctx, P, hasBrassWeight) {
     b(P.ink, 43, 11, 4, 4);
     b(P.iron[2], 44, 12, 2, 2);
   }
+  // Two low gables of the same canvas, to match the other pitches in the square
+  for (let x = 0; x < 52; x++) {
+    const top = Math.floor(Math.abs((x % 26) - 12.5) * 0.5) - 6;
+    b(P.ink, x, top - 1, 1, 1 - top);
+    b(((x / 6) | 0) & 1 ? '#fbf0d2' : P.leaf[(x % 26) < 13 ? 2 : 1], x, top, 1, -top);
+  }
   // Scalloped green-and-cream stall valance at top
   b(P.ink, 0, 0, 52, 8);
   for (let x = 1; x < 51; x += 6) {
@@ -1384,6 +1390,115 @@ function paintTowerDoor(ctx, P, open) {
   b(P.brass[2], 12, 11, 12, 20);
   b(P.brass[3], 14, 11, 4, 20);
   b('#fffbe8', 15, 13, 2, 14);
+}
+
+/**
+ * The clockmaker's frontage: a great enamel dial, off centre and geared to nothing in particular, over
+ * his wall of clocks, with a smaller one hung out on an iron bracket. Every hand reads 3:14.
+ */
+function paintClockFront(ctx, P, frame) {
+  const b = brush(ctx);
+  const cobalt = ['#16245c', '#2c4aa8', '#6f94e8'];
+  const swing = [0, -1, 0, 1][frame];
+  // The eccentric: a brass wheel behind the dial, a tooth further on each frame.
+  const [gx, gy] = [44, 32];
+  for (let i = 0; i < 10; i++) {
+    const a = ((i + frame / 4) / 10) * Math.PI * 2;
+    const [tx, ty] = [gx - 1 + Math.round(Math.cos(a) * 9), gy - 1 + Math.round(Math.sin(a) * 9)];
+    b(P.ink, tx - 1, ty - 1, 4, 4);
+    b(P.brass[3], tx, ty, 2, 2);
+  }
+  disc(ctx, gx, gy, 9, 9, P.ink);
+  disc(ctx, gx, gy, 8, 8, (x, y) => (Math.hypot(x, y) < 3.4 ? P.brass[0] : x + y < -3 ? P.brass[3] : P.brass[2]));
+  // The bracket, its scroll, and the clock that hangs from it.
+  b(P.ink, 34, 3, 22, 4);
+  b(P.iron[2], 35, 4, 20, 1);
+  for (const [x, y] of [[41, 7], [42, 9], [40, 10], [38, 11]]) b(P.ink, x, y, 3, 2);
+  b(P.ink, 48 + swing, 7, 3, 3);
+  disc(ctx, 49 + swing, 15, 7, 7, P.ink);
+  disc(ctx, 49 + swing, 15, 6, 6, P.brass[3]);
+  disc(ctx, 49 + swing, 15, 4, 4, '#fffdf2');
+  b(P.ink, 49 + swing, 15, 3, 1);
+  b(P.ink, 49 + swing, 12, 1, 3);
+  // The great dial.
+  const [cx, cy] = [22, 22];
+  disc(ctx, cx, cy, 22, 22, P.ink);
+  disc(ctx, cx, cy, 21, 21, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    if (r > 18) return x + y < -8 ? '#fff0c0' : x + y < 12 ? P.brass[3] : P.brass[1];
+    if (r > 17) return P.ink;
+    if (r > 11.5) return x + y < -12 ? cobalt[2] : x + y < 14 ? cobalt[1] : cobalt[0];
+    return r > 10.5 ? P.brass[2] : '#fffdf2';
+  });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    b(i % 3 ? '#fffdf2' : '#ffd86a', cx - 1 + Math.round(Math.cos(a) * 14), cy - 1 + Math.round(Math.sin(a) * 14), 2, 2);
+  }
+  // A small moon dial, well off centre.
+  disc(ctx, cx - 3, cy + 5, 4, 4, cobalt[1]);
+  disc(ctx, cx - 3, cy + 5, 2, 2, '#ffd86a');
+  disc(ctx, cx - 2, cy + 4, 1, 1, cobalt[1]);
+  b(P.ink, cx, cy - 1, 11, 2);
+  b(P.ink, cx + 9, cy, 6, 1);
+  b(P.ink, cx, cy - 8, 2, 9);
+  b('#d94130', cx - 1, cy - 2, 3, 3);
+  ctx.save();
+  ctx.translate(4, 42);
+  paintClockWall(ctx, P, frame);
+  ctx.restore();
+}
+
+/** What the great dial does to the paving: a run of smooth slabs, and its shadow across them. */
+function paintClockShade(ctx, P) {
+  const [cx, cy] = [42, 24];
+  disc(ctx, cx, cy, 42, 24, (x, y) => {
+    const r = Math.hypot((x + 0.5) / 42, (y + 0.5) / 24);
+    return r > 0.86 && dither(x + 64, y + 64) < (r - 0.86) / 0.14 ? null : P.paving[2];
+  });
+  disc(ctx, cx, cy, 31, 18, P.paving[0]);
+  disc(ctx, cx, cy, 28, 16, P.paving[1]);
+  const b = brush(ctx);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    b(P.paving[0], cx - 1 + Math.round(Math.cos(a) * 24), cy + Math.round(Math.sin(a) * 13), 3, 1);
+  }
+  b(P.paving[0], cx, cy - 1, 19, 2);
+  b(P.paving[0], cx, cy - 8, 2, 8);
+}
+
+/** A market pitch in striped canvas: two gables, a scalloped valance, and a pole at each front corner. */
+function paintMarketPitch(ctx, P, [dark, mid, light]) {
+  const b = brush(ctx);
+  const [w, eave, foot] = [52, 27, 50];
+  const cream = [P.stucco[1], P.stucco[3], '#fffdf2'];
+  for (const x of [2, w - 6]) {
+    b(P.ink, x, eave, 4, foot - eave);
+    b(P.wood[2], x + 1, eave, 2, foot - eave - 1);
+    b(P.wood[3], x + 1, eave, 1, foot - eave - 1);
+  }
+  b(P.shadow, 6, eave + 5, w - 12, 5);
+  for (let x = 0; x < w; x++) {
+    const gable = Math.abs((x % 26) - 12.5);
+    const top = 2 + Math.floor(gable * 0.72);
+    const [d, m, l] = Math.floor(x / 5.2) % 2 ? cream : [dark, mid, light];
+    const isEdge = x === 0 || x === w - 1;
+    b(P.ink, x, top - 1, 1, eave - top + 2);
+    if (isEdge) continue;
+    // Each gable is lit on its west side and shaded on its east.
+    b((x % 26) < 13 ? m : d, x, top, 1, eave - top - 1);
+    b(l, x, top, 1, 2);
+    const scallop = Math.floor(x % 5.2) === 0 ? 3 : 6;
+    b(P.ink, x, eave - 1, 1, scallop + 2);
+    b(m, x, eave, 1, scallop);
+    b(d, x, eave + scallop - 1, 1, 1);
+  }
+  for (const x of [12, 38]) { b(P.ink, x - 1, 0, 4, 3); b(P.brass[3], x, 0, 2, 2); }
+  // The day's strings of garlic and peppers, hung clear of the counter.
+  for (const [x, color] of [[12, '#fffdf2'], [25, '#d94130'], [38, '#ffc83c']]) {
+    b(P.ink, x - 1, eave + 5, 4, 7);
+    for (let i = 0; i < 3; i++) b(color, x + (i % 2), eave + 6 + i * 2, 1, 1);
+    b(color, x, eave + 7, 2, 2);
+  }
 }
 
 /** Aldo's wall of 42 clocks all reading 3:14 and stuttering together! */
@@ -3380,11 +3495,21 @@ function paintSluiceArch(ctx, P, frame) {
   for (const [x, at] of [[15, 0], [23, 2], [31, 1]]) b(P.lunar[3], x, 33 + ((frame + at) % 4) * 2, 1, 2);
 }
 
+const FLOAT_LINE = 47; // where the sea meets an upright hull, in the skiff's cell
+const SETTLING = [0.04, 0.24, 0.46]; // her heel: riding level, then touching, then going over
+
+/** The three boats left in the bay, by the colour of their paint. */
+const STRANDED = {
+  bella: (P) => ({ hull: [P.vermilion[0], '#a83a30', P.vermilion[1], '#fdf4dc'], trim: ['#fdf4dc', P.brass[3]], heel: 0.66, sail: ['#d9c4a4', '#fdf4dc'], seed: 1 }),
+  teal: () => ({ hull: ['#1b4a56', '#2a7080', '#4ea8a8', '#c4e6da'], trim: ['#f5c76b', '#c8965c'], heel: 0.72, flip: true, seed: 2 }),
+  ochre: () => ({ hull: ['#7a4a2c', '#b0702e', '#e0a040', '#fff0c0'], trim: ['#286f82', '#c8965c'], heel: 0.62, sail: ['#7e3b3a', '#a8524a'], seed: 3 }),
+};
+
 /**
  * A fishing skiff the tide has left behind, stern down and heeled right over. The boat is drawn
  * upright in its own frame (u along the keel, v down) and then laid over by `heel`.
  */
-function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null, seed = 1 }) {
+function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null, seed = 1, afloat = false }) {
   const w = 68;
   const h = 66;
   const b = brush(ctx);
@@ -3392,12 +3517,15 @@ function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null
   const sin = Math.sin(heel);
   const [cx, cy] = [34, 41];
   const at = (x) => (flip ? w - 1 - x : x);
-  // A wet hollow scoured in the silt round it.
-  disc(ctx, at(32), 54, 31, 9, P.silt[1]);
-  disc(ctx, at(30), 55, 25, 6, '#2e2f26');
-  disc(ctx, at(29), 56, 20, 4, P.sea[1]);
-  for (const [x, y, n] of [[14, 55, 9], [30, 58, 12], [22, 53, 6], [44, 56, 5]]) b(P.sea[3], flip ? w - x - n : x, y, n, 1);
+  if (!afloat) {
+    // A wet hollow scoured in the silt round it.
+    disc(ctx, at(32), 54, 31, 9, P.silt[1]);
+    disc(ctx, at(30), 55, 25, 6, '#2e2f26');
+    disc(ctx, at(29), 56, 20, 4, P.sea[1]);
+    for (const [x, y, n] of [[14, 55, 9], [30, 58, 12], [22, 53, 6], [44, 56, 5]]) b(P.sea[3], flip ? w - x - n : x, y, n, 1);
+  }
   const colorAt = (px, py) => {
+    if (afloat && py > FLOAT_LINE) return null;
     const dx = at(px) - cx;
     const dy = py - cy;
     const u = dx * cos - dy * sin;
@@ -3427,6 +3555,16 @@ function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null
     return Math.floor(deep) % 3 === 2 ? hull[0] : deep < 5 ? hull[2] : hull[1];
   };
   outlined(ctx, w, h, P.ink, colorAt);
+  if (afloat) {
+    // The water closes round her in a bright collar.
+    for (let x = 0; x < w; x++) {
+      if (!colorAt(x, FLOAT_LINE)) continue;
+      b('#fff3e0', x - 1, FLOAT_LINE, 3, 1);
+      b(P.sea[3], x - 2, FLOAT_LINE + 1, 5, 1);
+      b(P.sea[0], x, FLOAT_LINE + 2, 1, 2);
+    }
+    return;
+  }
   // Silt banked over the quarter she is lying on.
   for (let x = 0; x < 30; x++) {
     const y = 57 - Math.round(6 * Math.sin((x / 30) * Math.PI) + hash(x >> 1, seed, 621) * 1.6);
@@ -3611,6 +3749,65 @@ function paintSwingBell(ctx, P, fitted, frame) {
   });
   b(P.ink, 16 + swing - 8, 21, 16, 1);
   b(P.ink, 15, 7, 3, 1);
+}
+
+// --- The saved night's small jokes -------------------------------------------------
+// Laid over the day props, and lit warm whatever the palette, so that they show in the blue.
+const NIGHT_INK = '#1a1838';
+
+/** The tourist's guidebook, open at page nine. Two of the five stars fit. */
+function paintGuidebook(ctx) {
+  const b = brush(ctx);
+  b(NIGHT_INK, 0, 2, 19, 11);
+  b(NIGHT_INK, 2, 1, 6, 1);
+  b(NIGHT_INK, 11, 1, 6, 1);
+  b('#a84228', 1, 11, 17, 1);
+  b('#fff6dc', 1, 3, 8, 8);
+  b('#fffdf2', 10, 3, 8, 8);
+  b('#fffdf2', 2, 2, 6, 1);
+  b('#fffdf2', 11, 2, 6, 1);
+  b('#c9a878', 9, 3, 1, 8);
+  for (const x of [4, 13]) {
+    b('#f0a020', x, 3);
+    b('#f0a020', x - 2, 4, 5, 1);
+    b('#f0a020', x - 1, 5, 3, 1);
+    b('#e08a1c', x - 2, 6, 2, 1);
+    b('#e08a1c', x + 1, 6, 2, 1);
+    b('#ffd850', x, 4);
+    b('#c9a878', x - 2, 9, 5, 1);
+  }
+}
+
+/** A pennant for the loaf that is meant for the calm lady. Its foot is at the bottom left. */
+function paintLoafPennant(ctx, frame) {
+  const b = brush(ctx);
+  const rows = frame ? [9, 8, 6, 4, 2] : [8, 9, 7, 4, 2];
+  b(NIGHT_INK, 0, 0, 3, 14);
+  rows.forEach((w, i) => b(NIGHT_INK, 2, i, w + 2, 3));
+  rows.forEach((w, i) => b(i < 2 ? '#ff9a4a' : '#e2553a', 2, i + 1, w, 1));
+  b('#fff0c0', 3, 2, 2, 2);
+  b('#f5c76b', 1, 1, 1, 13);
+}
+
+/** The capstan's index, dropped into its latch: a red pointer docked on an anchor plate. */
+function paintMooredLatch(ctx) {
+  const b = brush(ctx);
+  b(NIGHT_INK, 0, 4, 13, 14);
+  b('#f5c76b', 1, 5, 11, 12);
+  b('#fff0c0', 1, 5, 11, 1);
+  b('#b9803f', 1, 16, 11, 1);
+  b(NIGHT_INK, 2, 0, 9, 4);
+  b(NIGHT_INK, 4, 4, 5, 2);
+  b('#ff8a5a', 3, 1, 7, 1);
+  b('#d94130', 3, 2, 7, 1);
+  b('#d94130', 4, 3, 5, 1);
+  b('#d94130', 5, 4, 3, 1);
+  // The anchor.
+  b(NIGHT_INK, 6, 7, 1, 8);
+  b(NIGHT_INK, 4, 9, 5, 1);
+  b(NIGHT_INK, 3, 12, 1, 2);
+  b(NIGHT_INK, 9, 12, 1, 2);
+  b(NIGHT_INK, 4, 14, 5, 1);
 }
 
 const CAPSTAN_FRAMES = 8;
@@ -3958,6 +4155,103 @@ const SKIN_LIGHT = ['#c4825e', '#ebaf88', '#fde0bc'];
 const SKIN_TAN = ['#a46543', '#d49065', '#f2bd94'];
 const SKIN_SUNBURN = ['#b8584a', '#e88272', '#ffb09e'];
 
+// Marks of a trade, for three residents who would otherwise be a hat and a coat. Each is drawn with the
+// painter's own mirrored `px`, facing 'down', 'up' or 'left', and stays inside the 16x24 cell.
+const TRADE_INK = '#261e24';
+
+/** The Postman's cream satchel on its strap, with the morning's letters standing out of it. */
+function paintMailbag(px, facing, ty) {
+  const [k, strap, hide, flap, shade] = [TRADE_INK, '#fdf4dc', '#f7e2b8', '#dca868', '#a8703c'];
+  const bag = (x, y) => {
+    px(k, x + 1, y - 3, 5, 4);
+    px('#ffffff', x + 2, y - 2, 3, 3);
+    px('#d94130', x + 4, y - 2, 1, 1);
+    px(k, x, y, 7, 8);
+    px(hide, x + 1, y + 1, 5, 6);
+    px(flap, x + 1, y + 1, 5, 2);
+    px(shade, x + 1, y + 3, 5, 1);
+    px('#a84228', x + 3, y + 3, 1, 2);
+  };
+  if (facing === 'left') {
+    for (let i = 0; i < 4; i++) px(strap, 6 + i, ty + 1 + i, 2, 1);
+    bag(9, ty + 3);
+    // One for this door, held out in front.
+    px(k, 0, ty + 3, 6, 5);
+    px('#ffffff', 1, ty + 4, 4, 3);
+    px('#d94130', 1, ty + 4, 1, 1);
+    px(shade, 2, ty + 6, 3, 1);
+    return;
+  }
+  const back = facing === 'up';
+  for (let i = 0; i < 7; i++) px(strap, back ? 11 - i : 3 + i, ty + 1 + (i >> 1), 2, 2);
+  bag(back ? 0 : 9, ty + 3);
+}
+
+/** The Ferryman's sailor collar, broader than his shoulders and square down the back. */
+function paintSeaCollar(px, facing, ty) {
+  const [k, linen, shade, band] = [TRADE_INK, '#fffdf2', '#c4d4e0', '#4c86c0'];
+  if (facing === 'left') {
+    px(k, 3, ty, 12, 6);
+    px(linen, 4, ty + 1, 10, 4);
+    px(shade, 11, ty + 1, 3, 4);
+    px(band, 9, ty + 4, 5, 1);
+    px(band, 13, ty + 1, 1, 4);
+    return;
+  }
+  px(k, 0, ty, 16, 5);
+  px(linen, 1, ty + 1, 14, 3);
+  px(band, 1, ty + 3, 14, 1);
+  if (facing === 'up') {
+    px(k, 2, ty + 3, 12, 5);
+    px(linen, 3, ty + 1, 10, 6);
+    px(band, 3, ty + 5, 10, 1);
+    px(band, 3, ty + 1, 1, 5);
+    px(band, 12, ty + 1, 1, 5);
+    return;
+  }
+  // The two points of it meet over a red neckerchief.
+  px(linen, 3, ty + 4, 4, 2);
+  px(linen, 9, ty + 4, 4, 2);
+  px('#d94130', 7, ty + 4, 2, 4);
+}
+
+/** A beard in the wearer's hair colours: 'full' spreads to the chest, 'trim' keeps to the jaw. */
+function paintBeard(px, facing, hy, [h0, h1, h2], cut) {
+  if (facing === 'up') return;
+  const long = cut === 'full' ? 2 : 0;
+  if (facing === 'left') {
+    const x = long ? 1 : 2; // a full one juts
+    px(TRADE_INK, x, hy + 7, 8, 5 + long);
+    px(h0, x + 1, hy + 8, 6, 3 + long);
+    px(h1, x + 1, hy + 8, 4, 2 + long);
+    px(h2, x + 1, hy + 8, 2, 2);
+    px(h1, 8, hy + 5, 2, 4);
+    return;
+  }
+  px(TRADE_INK, 3, hy + 7, 10, 4);
+  px(TRADE_INK, 4, hy + 10, 8, 2 + long);
+  px(h0, 4, hy + 8, 8, 3);
+  px(h1, 4, hy + 8, 6, 3);
+  px(h1, 5, hy + 10, 6, 1 + long);
+  px(h2, 5, hy + 8, 3, 2 + long);
+  px('#8a4a3c', 7, hy + 9, 2, 1);
+}
+
+/** Aldo's pouch of small tools, slung low on one hip only. */
+function paintToolPouch(px, facing, ty) {
+  const [k, hide, lit] = [TRADE_INK, '#c8703a', '#f2a860'];
+  const x = facing === 'up' ? 0 : 10;
+  px(k, facing === 'up' ? 2 : 3, ty + 5, 11, 1);
+  // Tweezers and a brass key.
+  px(k, x, ty + 1, 6, 4);
+  px('#eef3ec', x + 1, ty + 2, 1, 3);
+  px('#e8c568', x + 3, ty + 2, 2, 3);
+  px(k, x, ty + 4, 6, 6);
+  px(hide, x + 1, ty + 5, 4, 4);
+  px(lit, x + 1, ty + 5, 4, 1);
+  px('#fff0c0', x + 2, ty + 7, 1, 1);
+}
+
 /**
  * Modular 16x24 SNES character painter with 4 directional facings (right mirrors left)
  * and 4 frames (0 stand, 1 stepA, 2 stepB, 3 bespoke idle gesture!).
@@ -4054,6 +4348,8 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px(sk1, 12, ty + 6, 2, 1);
   }
 
+  if (cfg.seaCollar) paintSeaCollar(px, facing, ty);
+
   // Head & Face (y = 2..12)
   const hy = 2 + yOff + (idle && cfg.nod ? 1 : 0);
   px(k, 3 + lean, hy + 1, 10, 10);
@@ -4104,6 +4400,7 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     }
     if (cfg.sunburnNose) px('#d94130', 7, hy + 7, 2, 2);
   }
+  if (cfg.beard) paintBeard(px, facing, hy, cfg.hair, cfg.beard);
 
   // Signature Hats & Props!
   if (cfg.hat === 'sunhat_pigeons') {
@@ -4143,10 +4440,21 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px('#f6dc8a', 4, hy, 6, 1);
     if (idle) px('#9bd9d2', 12, hy + 5, 1, 2); // water drip off cap!
   } else if (cfg.hat === 'loupe') {
-    // Aldo's jeweler's magnifying visor flipped up onto forehead!
-    px(k, 4 + lean, hy + 1, 8, 3);
-    px('#e8c568', 5 + lean, hy + 2, 6, 1);
-    px('#9bd9d2', 6 + lean, hy + 1, 2, 2);
+    // Aldo's jeweler's loupe, flipped up over one eye on its leather band and standing clear of his hair.
+    px(k, 3, hy + 2, 10, 3);
+    px('#74492e', 4, hy + 3, 8, 1);
+    if (facing === 'up') {
+      px('#e8c568', 7, hy + 2, 2, 3); // the buckle, and the rim of the glass past his ear
+      px(k, 12, hy - 1, 4, 6);
+      px('#e8c568', 12, hy, 3, 4);
+      px('#fff0c0', 13, hy, 1, 2);
+    } else {
+      const lx = facing === 'left' ? 1 : 2;
+      px(k, lx, hy - 1, 6, 6);
+      px('#e8c568', lx + 1, hy, 4, 4);
+      px(idle ? '#fffdf2' : '#7fe0e0', lx + 2, hy + 1, 2, 2);
+      px('#fffdf2', lx + 1, hy, idle ? 2 : 1, 1);
+    }
   } else if (cfg.hat === 'botanist') {
     px(k, 1, hy, 14, 3);
     px('#dfc394', 2, hy + 1, 12, 2);
@@ -4178,9 +4486,9 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px(k, 12, ty - 1 + (idle ? -1 : 0), 3, 7);
     px('#c8965c', 13, ty + (idle ? -1 : 0), 1, 5);
   } else if (cfg.prop === 'satchel') {
-    px(k, 10, ty + 2, 5, 7);
-    px('#74492e', 11, ty + 3, 3, 5);
-    px('#e8c568', 12, ty + 4, 1, 1);
+    paintMailbag(px, facing, ty);
+  } else if (cfg.prop === 'pouch') {
+    paintToolPouch(px, facing, ty);
   } else if (cfg.prop === 'fan') {
     const fx = idle ? 12 : 11;
     px(k, fx, ty + 1, 4, 5);
@@ -4376,7 +4684,7 @@ const NPC_CONFIGS = {
   },
   npc_aldo: {
     hair: ['#9c9494', '#cfc8c4', '#f4f0ec'], top: ['#5e3a24', '#8a5938', '#b87d52'],
-    accent: ['#4a2f22', '#74492e'], apron: true, glasses: true, hat: 'loupe', pants: ['#36323e', '#524b5c'],
+    accent: ['#4a2f22', '#74492e'], apron: true, glasses: true, beard: 'trim', hat: 'loupe', prop: 'pouch', pants: ['#36323e', '#524b5c'],
   },
   npc_nina: {
     child: true, hair: ['#3f2620', '#6b4232', '#946248'], top: ['#183d56', '#286f82', '#4ea8a8'],
@@ -4430,11 +4738,11 @@ const NPC_CONFIGS = {
   },
   npc_ferryman: {
     skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
-    asleep: true, hat: 'cap', capColor: '#182c48', prop: 'snore', pants: ['#142034', '#223452'],
+    asleep: true, beard: 'full', seaCollar: true, hat: 'cap', capColor: '#182c48', prop: 'snore', pants: ['#142034', '#223452'],
   },
   npc_ferryman_awake: {
     skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
-    hat: 'cap', capColor: '#182c48', prop: 'watch', wideAwake: true, pants: ['#142034', '#223452'],
+    beard: 'full', seaCollar: true, hat: 'cap', capColor: '#182c48', prop: 'watch', wideAwake: true, pants: ['#142034', '#223452'],
   },
   // 6 Strolling Ambient Townsfolk
   walker_basket: {
@@ -5303,6 +5611,54 @@ function paintResetChain(ctx, P) {
   micro(ctx, 'RESET', 5, 22, P.ink);
 }
 
+// The repeater strip let into the floor above the valves: one plate to a pillar, its tube lying on its
+// side. Ten bar is one lamp of twelve, so a level can be counted as well as seen.
+export const REPEATER = { w: 72, h: 15, tube: { x: 14, y: 3, step: 4, lamp: 3, h: 7 }, arrow: { x: 65, y: 3 } };
+
+function paintRepeaterPlate(ctx, P, frame) {
+  const b = brush(ctx);
+  const { w, h, tube } = REPEATER;
+  b(P.ink, 0, 0, w, h);
+  b(P.basalt[1], 1, 1, w - 2, h - 2);
+  b(P.basalt[3], 1, 1, w - 2, 1);
+  b(P.ink, tube.x - 1, tube.y - 1, 12 * tube.step + 1, tube.h + 2);
+  plateText(ctx, P, 'ABC'[frame], 1, 2, 11);
+}
+
+/** The lamps lit for a level of `frame` times ten bar, with the notch that marks forty. */
+function paintRepeaterBar(ctx, P, frame) {
+  const b = brush(ctx);
+  const { step, lamp, h } = REPEATER.tube;
+  const good = frame === 4;
+  const [lo, hi] = good ? [P.lunar[2], P.lunar[3]] : ['#f29f38', '#ffe082'];
+  for (let i = 0; i < 12; i++) {
+    b(i < frame ? lo : '#16202f', i * step, 3, lamp, h);
+    if (i < frame) b(hi, i * step, 3, lamp, 2);
+  }
+  // The notch stands clear of the tube, above and below, and closes on the lamps when they are right.
+  const x = 4 * step - 1;
+  b('#6fd68a', x, 0, 1, h + 6);
+  b('#6fd68a', x - 1, 0, 3, 2);
+  b('#6fd68a', x - 1, h + 4, 3, 2);
+  if (good) { b('#e2ffe4', 0, 1, x, 1); b('#e2ffe4', 0, h + 4, x, 1); }
+}
+
+/** Frames: 0 pressure leaving, 1 pressure arriving, 2 a refusal. */
+function paintRepeaterArrow(ctx, frame) {
+  const b = brush(ctx);
+  if (frame === 2) {
+    for (let i = 0; i < 6; i++) for (const x of [i, 5 - i]) b('#ff5a40', x, 1 + i, 2, 2);
+    return;
+  }
+  const colour = frame ? '#8ff6ff' : '#ff8a50';
+  for (const top of [0, 5]) {
+    for (let i = 0; i < 4; i++) {
+      const inset = frame ? 3 - i : i;
+      b(colour, inset, top + i, 7 - inset * 2, 1);
+    }
+  }
+}
+
 /** Three small tubes and the figure they are all meant to agree on. Its levels are drawn live. */
 function paintGaugeBoard(ctx, P) {
   const b = brush(ctx);
@@ -5872,9 +6228,8 @@ export const SPRITES = {
   bakery_display: prop(22, 22, 11, 16, paintBakeryDisplay),
   whispering_cistern: prop(64, 52, 32, 50, paintCistern, 4),
   market_puddle: prop(28, 16, 14, 8, paintPuddle, 4),
-  olive_stall: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, true)),
-  olive_stall_lead: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, false)),
-  olive_stall_plain: prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, false)),
+  ...Object.fromEntries([['olive_stall', true], ['olive_stall_lead', false], ['olive_stall_plain', false]].map(([name, brass]) => (
+    [name, prop(52, 45, 26, 37, (ctx, P) => { ctx.translate(0, 7); paintOliveStall(ctx, P, brass); })]))),
   bulletin_board: prop(32, 34, 16, 26, paintBulletin),
   postbox: prop(22, 30, 9, 24, paintPostbox),
   quartz_medallion: prop(36, 36, 18, 18, (ctx, P, f) => {
@@ -5926,7 +6281,10 @@ export const SPRITES = {
     b(P.brass[0], 5, 11, 8, 1);
     b(P.brass[0], 5, 14, 6, 1);
   }),
-  clock_wall: prop(52, 34, 26, 24, paintClockWall, 4),
+  clock_wall: prop(56, 76, 30, 66, paintClockFront, 4),
+  clock_shade: prop(84, 48, 42, 24, paintClockShade),
+  market_pitch_red: prop(52, 50, 26, 50, (ctx, P) => paintMarketPitch(ctx, P, [P.roof[1], P.roof[2], P.roof[3]])),
+  market_pitch_gold: prop(52, 50, 26, 50, (ctx, P) => paintMarketPitch(ctx, P, [P.citrus[0], P.citrus[1], P.citrus[2]])),
   lens_lift: prop(34, 50, 17, 42, (ctx, P) => {
     const b = brush(ctx);
     // The arched frame carries a slatted gate and a counterweight in its side track.
@@ -6029,6 +6387,9 @@ export const SPRITES = {
   }, 2),
   pier_bell: prop(30, 34, 12, 26, (ctx, P) => paintSwingBell(ctx, P, false, 0)),
   pier_bell_fitted: prop(30, 34, 12, 26, (ctx, P, f) => paintSwingBell(ctx, P, true, f), BELL_SWING.length),
+  bench_guidebook: prop(19, 13, 9, 12, (ctx) => paintGuidebook(ctx)),
+  loaf_pennant: prop(13, 14, 1, 13, (ctx, P, f) => paintLoafPennant(ctx, f), 2),
+  capstan_moored: prop(13, 18, 6, 0, (ctx) => paintMooredLatch(ctx)),
   harbor_capstan: prop(40, 35, 20, 27, paintTurningCapstan, CAPSTAN_FRAMES),
   seawall_steps: prop(32, 20, 16, 10, (ctx, P, f) => {
     const b = brush(ctx);
@@ -6065,15 +6426,10 @@ export const SPRITES = {
   mosaic_plinth_whole: prop(64, 88, 40, 56, (ctx, P, f) => paintPlinth(ctx, P, f, 'whole'), 4),
   tower_shutter: prop(36, 33, 18, 17, paintTowerShutter, 4),
   sluice_arch: prop(48, 42, 24, 32, paintSluiceArch, 4),
-  skiff_aground_bella: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
-    hull: [P.vermilion[0], '#a83a30', P.vermilion[1], '#fdf4dc'], trim: ['#fdf4dc', P.brass[3]], heel: 0.66, sail: ['#d9c4a4', '#fdf4dc'], seed: 1,
-  })),
-  skiff_aground_teal: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
-    hull: ['#1b4a56', '#2a7080', '#4ea8a8', '#c4e6da'], trim: ['#f5c76b', '#c8965c'], heel: 0.72, flip: true, seed: 2,
-  })),
-  skiff_aground_ochre: prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, {
-    hull: ['#7a4a2c', '#b0702e', '#e0a040', '#fff0c0'], trim: ['#286f82', '#c8965c'], heel: 0.62, sail: ['#7e3b3a', '#a8524a'], seed: 3,
-  })),
+  ...Object.fromEntries(Object.entries(STRANDED).flatMap(([paint, look]) => [
+    [`skiff_aground_${paint}`, prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, look(P)))],
+    [`skiff_afloat_${paint}`, prop(68, 66, 34, 50, (ctx, P, f) => paintAgroundSkiff(ctx, P, { ...look(P), heel: SETTLING[f], afloat: true }), SETTLING.length)],
+  ])),
   tackle_box: prop(30, 20, 13, 14, paintTackleBox),
   archive_cabinet: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, false)),
   archive_cabinet_open: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, true)),
@@ -6357,6 +6713,9 @@ export const SPRITES = {
     b('#6fd68a', 0, 12, 1, 1);
     b('#6fd68a', 6, 12, 1, 1);
   }, 13),
+  repeater_plate: prop(REPEATER.w, REPEATER.h, 0, 0, paintRepeaterPlate, 3),
+  repeater_bar: prop(48, 13, 0, 3, paintRepeaterBar, 13),
+  repeater_arrow: prop(7, 9, 0, 0, (ctx, P, f) => paintRepeaterArrow(ctx, f), 3),
   vane_log_4: prop(32, 41, 16, 32, paintVaneLog4),
   arch_fig_roots: prop(226, 66, 113, 54, paintFigRoots, ROOT_FRAMES),
   arch_fractures: prop(300, 46, 150, 28, (ctx, P, f) => paintFractures(ctx, f, false), 4),

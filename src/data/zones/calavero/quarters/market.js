@@ -102,6 +102,10 @@ export const entities = [
     ...at(61, 37), reach: [tile(61, 36), tile(60, 37), tile(61, 38)], solid: true,
     interact: 'calavero.sign_market_bridge.read', useAny: 'calavero.sign_market_bridge.read',
   },
+  // Canvas over the two flower beds, either side of the cistern. The beds are what is solid. Each
+  // stands on its bed's front edge, low enough to show the head of anyone behind it.
+  { id: 'calavero.city.market_pitch_west', sprite: 'market_pitch_red', x: 600, y: 543, solid: false },
+  { id: 'calavero.city.market_pitch_east', sprite: 'market_pitch_gold', x: 824, y: 543, solid: false },
   { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },

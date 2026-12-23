@@ -270,8 +270,9 @@ export const scripts = {
     { say: 'The middle of the sun-dial has gone up three feet, and it has taken the top off the harbor stairs.' },
     { camera: [1200, 860], ticks: 50 },
     { sfx: 'harbor_drain' },
+    // The renderer times the drain by these steps: the bay runs out, then P6 has a moment to itself.
     { camera: [1130, 1020], ticks: 60 },
-    { wait: 40 },
+    { wait: 100 },
     { camera: [800, 1030], ticks: 110 },
     { wait: 50 },
     { say: 'Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean.' },
