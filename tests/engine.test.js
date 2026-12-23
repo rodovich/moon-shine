@@ -4,8 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { FACINGS, createState, deserialize, random, serialize } from '../src/engine/state.js';
 import {
   buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
-  isSolidCell, musicFor, targetAt,
+  isDoorOpen, isSolidCell, musicFor, targetAt,
 } from '../src/engine/world.js';
+import { CONTENT } from '../src/data/index.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { ambientAt, step } from '../src/engine/simulation.js';
 import { changeRoom, startScript } from '../src/engine/script.js';
@@ -1211,6 +1212,126 @@ test('arriving inside a doorway does not bounce back', () => {
   run(state, world, move(0, -1), 20);
   for (let i = 0; state.currentRoom === 'lab.hall' && i < 30; i++) step(state, world, move(0, 1));
   assert.equal(state.currentRoom, 'lab.yard', 'works after stepping out');
+});
+
+/** The real world just outside one of its doors, with every door that a flag opens open. */
+const REAL = createWorld(CONTENT);
+const STRAIGHT = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+function besideDoor(door, roomId, phase, [dx, dy]) {
+  const state = playState(REAL, { room: roomId });
+  state.cityPhase = phase;
+  const flagsIn = (when) => (Array.isArray(when) ? when.flatMap(flagsIn)
+    : when?.flag ? [when.flag] : [...flagsIn(when?.all ?? []), ...flagsIn(when?.any ?? [])]);
+  for (const id of Object.keys(REAL.rooms)) {
+    const room = getRoom(REAL, id, phase);
+    for (const { when } of room.doors) for (const flag of flagsIn(when ?? [])) state.flags[flag] = true;
+    // Scenes that play on arrival have been seen.
+    for (const { id: seen, when } of room.triggers ?? []) {
+      for (const flag of [seen, ...[when, ...(when?.all ?? [])].flatMap((w) => flagsIn(w?.not ?? []))]) state.flags[flag] = true;
+    }
+  }
+  if (!isDoorOpen(door, state, REAL)) return null;
+  // A step back from the doorway, somewhere along its width.
+  const [x, y, w, h] = door.rect;
+  const grid = buildCollisionGrid(getRoom(REAL, roomId, phase), state, REAL);
+  const across = Array.from({ length: (dx ? h : w) / 4 - 1 }, (_, i) => 4 + i * 4);
+  const spots = across.map((a) => [dx ? x + w / 2 - dx * (w / 2 + 6) : x + a, dy ? y + h / 2 - dy * (h / 2 + 6) : y + a]);
+  const spot = spots.find((at) => isBodyFree(grid, ...at));
+  if (spot) place(state, ...spot);
+  return spot ? state : null;
+}
+
+/** Hold a direction, reading past any scene in the way. Returns the rooms entered. */
+function holdDirection(state, [x, y], ticks) {
+  const entered = [];
+  for (let i = 0; i < ticks; i++) {
+    const events = step(state, REAL, { move: { x, y }, interact: state.mode === 'script' && i % 2 === 0 });
+    entered.push(...events.filter((e) => e.type === 'room').map((e) => e.to));
+  }
+  return entered;
+}
+
+test('holding Up goes through the bakery cellar once, and a fresh press climbs back once', () => {
+  const [city, hall] = ['calavero.city', 'selenostat.u01'];
+  const door = getRoom(REAL, city, 'normal').doors.find((d) => d.id === 'calavero.city.p1_cellar');
+  const state = besideDoor(door, city, 'normal', [0, -1]);
+  const up = [0, -1];
+  assert.deepEqual(holdDirection(state, up, 180), [hall]);
+  const { from_p1: below } = REAL.rooms[hall].spawns;
+  assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.facing, state.cheryl.moving], [below.x, below.y, 'down', false]);
+  step(state, REAL, {});
+  assert.equal(state.doorHold, null);
+  assert.deepEqual(holdDirection(state, up, 180), [city]);
+  step(state, REAL, {});
+  assert.deepEqual(holdDirection(state, up, 180), [hall], 'and so on, a press at a time');
+});
+
+test('turning aside ends the hold on a door, adding a direction does not, and saves leave it out', () => {
+  const door = getRoom(REAL, 'calavero.city', 'normal').doors.find((d) => d.id === 'calavero.city.p1_cellar');
+  const arrive = () => {
+    const state = besideDoor(door, 'calavero.city', 'normal', [0, -1]);
+    assert.deepEqual(holdDirection(state, [0, -1], 60), ['selenostat.u01']);
+    return state;
+  };
+  const state = arrive();
+  assert.ok(state.doorHold);
+  assert.ok(!serialize(state).includes('doorHold'));
+  assert.equal(deserialize(serialize(state), REAL).doorHold, null);
+  assert.equal(deserialize(JSON.stringify(state), REAL).doorHold, null);
+  const { x, y } = state.cheryl;
+  step(state, REAL, move(1, 0));
+  assert.deepEqual([state.cheryl.x > x, state.doorHold], [true, null]);
+
+  const both = arrive();
+  assert.deepEqual(holdDirection(both, [1, -1], 20), []);
+  assert.ok(both.cheryl.x > x && both.cheryl.y === y, 'she goes sideways only');
+});
+
+test('a direction that leads on into the next room keeps her walking', () => {
+  const door = getRoom(REAL, 'terrace.r00', 'normal').doors.find((d) => d.id === 'terrace.r00.city_door');
+  const state = besideDoor(door, 'terrace.r00', 'normal', [0, 1]);
+  assert.deepEqual(holdDirection(state, [0, 1], 60), ['calavero.city']);
+  assert.ok(state.cheryl.y > REAL.rooms['calavero.city'].spawns.from_r00.y + 40);
+  assert.deepEqual([state.cheryl.moving, state.doorHold], [true, null]);
+});
+
+test('no door in the game leads round in a circle while one direction is held', () => {
+  const used = new Set();
+  const turned = new Set();
+  for (const phase of ['normal', 'changed', 'saved']) {
+    for (const roomId of Object.keys(REAL.rooms)) {
+      for (const door of getRoom(REAL, roomId, phase).doors) {
+        for (const way of STRAIGHT) {
+          // Also with a second key down, which slides her along the wall beside the door.
+          const aside = way[0] ? [[way[0], -1], [way[0], 1]] : [[-1, way[1]], [1, way[1]]];
+          for (const held of [way, ...aside]) {
+            const state = besideDoor(door, roomId, phase, way);
+            if (!state) continue;
+            const name = `${door.id} (${phase}) holding ${held}`;
+            const entered = holdDirection(state, held, 180);
+            if (entered[0] !== door.to) continue;
+            used.add(`${phase} ${door.id}`);
+            assert.equal(new Set([roomId, ...entered]).size, entered.length + 1, `${name}: ${entered}`);
+            // Held on arrival at a door that faces the same way: let go, press again, and go back just once.
+            const { into } = state.doorHold ?? {};
+            if (held !== way || !into || into[0] * way[0] + into[1] * way[1] >= 0) continue;
+            assert.equal(state.cheryl.moving, false, name);
+            step(state, REAL, {});
+            // Some ways down are shut for good once the town is saved.
+            const isOpen = getRoom(REAL, door.to, phase).doors.some((d) => d.to === roomId && isDoorOpen(d, state, REAL));
+            assert.deepEqual(holdDirection(state, way, 180), isOpen ? [roomId] : [], `${name}, then again`);
+            if (isOpen) turned.add(door.id);
+          }
+        }
+      }
+    }
+  }
+  const open = ['normal', 'changed', 'saved'].flatMap((phase) => Object.keys(REAL.rooms).flatMap((id) => getRoom(REAL, id, phase).doors
+    .filter((door) => STRAIGHT.some((way) => besideDoor(door, id, phase, way))).map((door) => `${phase} ${door.id}`)));
+  assert.deepEqual([...used].sort(), open.sort(), 'every door that can be open was tried');
+  assert.deepEqual([...turned].sort(), [
+    'calavero.city.p1_cellar', 'calavero.city.p3_door', 'selenostat.u01.p1_ladder', 'selenostat.u04.p3_door',
+  ]);
 });
 
 test('a path that only crosses a doorway does not use it', () => {

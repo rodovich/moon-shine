@@ -12,7 +12,7 @@ import {
   updateMusicZone, BODY, CELL,
 } from './world.js';
 import { findPath, hasClearLine, walkToward } from './pathfinding.js';
-import { CARDINALS, FACINGS } from './state.js';
+import { CARDINALS, DIRECTIONS, FACINGS } from './state.js';
 import { UI_LAYOUT, choiceColumns, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
@@ -81,6 +81,10 @@ export function changeRoom(ctx, to, spawnName) {
   state.tweens = state.tweens.filter((t) => t.kind !== 'camera');
   state.insideTriggers = [];
   state.doorLatch = (room.doors ?? []).find((d) => inRect(d.rect, spawn.x, spawn.y))?.id ?? null;
+  // Whatever direction brought her here was not meant for this room: see updateDoorHold.
+  const { x, y } = state.ui.nav;
+  state.doorHold = x !== 0 || y !== 0
+    ? { x, y, at: [spawn.x, spawn.y], into: DIRECTIONS[state.cheryl.facing].map(Math.sign) } : null;
   events.push({ type: 'room', from, to });
   syncMusic(ctx, oldMusic);
 }

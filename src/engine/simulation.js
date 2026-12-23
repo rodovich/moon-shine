@@ -37,6 +37,7 @@ const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that cou
 const TURN_DELAY = 6; // ticks in which two keys count as released together
 const MAX_REPATHS = 3;
 const DOOR_FADE_TICKS = 16;
+const DOOR_CLEARANCE = 32; // pixels from where she arrived, past the door she came by
 const EMOTE_TICKS = 75; // that the renderer shows a passer-by's bubble for
 const NAV_DELAY = 24; // ticks before a held direction repeats in menus
 const NAV_REPEAT = 8;
@@ -49,6 +50,7 @@ export function step(state, world, rawIntents) {
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
   const nav = updateNav(state, intents.move);
+  updateDoorHold(state, intents.move);
 
   switch (state.mode) {
     case 'title': stepTitle(ctx, intents, nav); break;
@@ -83,6 +85,27 @@ function updateNav(state, move) {
   const repeats = nav.ticks >= NAV_DELAY && (nav.ticks - NAV_DELAY) % NAV_REPEAT === 0;
   return repeats ? { x: move.x, y: move.y } : { x: 0, y: 0 };
 }
+
+/** Whether the held direction on an axis (0 or 1) leads back to the door she arrived by. */
+const pointsBack = ({ x, y, into }, axis) => [x, y][axis] * into[axis] < 0;
+
+/**
+ * Two doors that face the same way would pass her back and forth for as long as one key was down. So a
+ * direction held through a room change cannot use a door here, and does not move her if it leads back,
+ * until it is let go. One that leads on into the room walks as usual, and is free again once clear.
+ */
+function updateDoorHold(state, move) {
+  const { doorHold: hold, cheryl } = state;
+  if (!hold) return;
+  const isNear = lengthOf(cheryl.x - hold.at[0], cheryl.y - hold.at[1]) <= DOOR_CLEARANCE;
+  if (move.x !== hold.x || !(isNear || pointsBack(hold, 0))) hold.x = 0;
+  if (move.y !== hold.y || !(isNear || pointsBack(hold, 1))) hold.y = 0;
+  if (hold.x === 0 && hold.y === 0) state.doorHold = null;
+}
+
+/** The held direction without any part of it that leads back to the door she arrived by. */
+const onward = ({ doorHold: hold }, move) => (hold
+  ? { x: pointsBack(hold, 0) ? 0 : move.x, y: pointsBack(hold, 1) ? 0 : move.y } : move);
 
 const uiHit = ({ state, world }, { click }) => (click ? hitTestUI(click.x, click.y, state, world) : null);
 
@@ -390,11 +413,12 @@ function stepPlay(ctx, intents) {
   const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
   grid.walkers = solidWalkers(state, world);
   const { x, y } = state.cheryl;
-  const heading = headingOf(state, intents.move);
+  const move = onward(state, intents.move);
+  const heading = headingOf(state, move);
   let arrived = null;
-  if (intents.move.x || intents.move.y) {
+  if (move.x || move.y) {
     state.path = null;
-    walkByKeys(ctx, grid, intents.move);
+    walkByKeys(ctx, grid, move);
   } else if (state.path) {
     arrived = walkPath(ctx, grid);
   } else {
@@ -404,7 +428,7 @@ function stepPlay(ctx, intents) {
 
   if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
   updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null);
-  if (checkDoors(ctx, intents.move, arrived)) return;
+  if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
     const target = resolveTarget(state, world, arrived.target);
@@ -692,7 +716,7 @@ function checkDoors(ctx, move, arrived) {
     state.doorLatch = null;
     return false;
   }
-  if (door.id === state.doorLatch) return false;
+  if (door.id === state.doorLatch || (state.doorHold && !arrived)) return false;
   // A path only uses the door it was sent to, even if it ends inside another.
   if (move.x === 0 && move.y === 0 && arrived?.target !== door.id) return false;
   useDoor(ctx, door);
