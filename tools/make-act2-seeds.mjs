@@ -7,6 +7,7 @@ import { CONTENT } from '../src/data/index.js';
 import { deserialize, serialize } from '../src/engine/state.js';
 import { createWorld } from '../src/engine/world.js';
 import { createDriver } from '../tests/helpers/driver.js';
+import { createRoutePlayer } from '../tests/helpers/route-player.js';
 import { CITY, U01, U03, U04, enterCity, finishAct1, finishTerrace, travel, walkThrough } from '../tests/helpers/story.js';
 import { SEGMENTS } from './act2-route.mjs';
 
@@ -15,25 +16,7 @@ const d = createDriver(world);
 const seeds = {};
 const keep = (name) => { seeds[name] = JSON.parse(serialize(d.state)); };
 
-/** The same buttons as chrome-player.mjs, pressed by the driver. */
-const view = () => ({
-  mode: d.state.mode, inv: d.state.inventory, flags: d.state.flags, phase: d.state.cityPhase, room: d.state.currentRoom,
-  camera: d.state.camera, notes: d.state.notebook.map(({ id }) => id),
-});
-const read = () => { d.read(); return view(); };
-const player = {
-  read, state: view, shot() {},
-  look: (id) => { d.interact(id); return read(); },
-  use: (item, id) => { d.use(item, id); return read(); },
-  door: (id, to) => {
-    d.interact(id);
-    d.idle();
-    if (d.state.currentRoom !== to) throw new Error(`${id} led to ${d.state.currentRoom}, not ${to}`);
-  },
-  choose: (text) => d.choose(text),
-  until: (done, what) => { d.until(() => done(view()), undefined, what); return view(); },
-  check: (ok, what) => { if (!ok) throw new Error(`failed: ${what}`); },
-};
+const player = createRoutePlayer(d);
 
 finishTerrace(d);
 enterCity(d);

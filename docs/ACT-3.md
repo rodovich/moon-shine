@@ -457,7 +457,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
      2. `sfx: 'lever_latch'`, `wait: 14`, `sfx: 'phaselock_surge'`, `camera: [288, 208], ticks: 40`, `shake: 0.35, ticks: 36, async: true`, `overlay: 'phaselock_orbit'`, `wait: 160` — the 40-ft Foucault-Tidal Pendulum snaps into a silent, majestic silver-cyan ellipse as the three moonbeams converge!
      3. `overlay: null`, `say: 'The great pendulum catches the Moon and glides into silent orbit. Beneath my boots, the stone stops fighting the sea.'`
      4. `fade: 1, ticks: 45`
-     5. Sets `selenostat.act3_complete = true`, ticks off `selenostat.note.dry_dock` and `selenostat.note.core`, adds `calavero.note.epilogue` (`"Calavero is calm under a full moon. Walk home to No. 4 Terrace and check Aunt Margo's garden cold-box."`).
+     5. Sets `selenostat.act3_complete = true`, ticks off `calavero.note.blueprint`, `selenostat.note.dry_dock` and `selenostat.note.core`, adds `calavero.note.epilogue` (`"Calavero is calm under a full moon. Walk home to No. 4 Terrace and check Aunt Margo's garden cold-box."`).
      6. **`phase: 'saved'`** + **`goto: 'calavero.city', spawn: 'from_epilogue'`** + `music: trackOr('music.epilogue', 'music.terrace')` + `fade: 0, ticks: 45` (all within ONE atomic script, satisfying the `PUZZLES.md` finale invariant!).
      7. Brief scenic beat on peaceful starlit `R02` Market Square: camera pans south to the refilled silver-moonlit harbor `[944, 1000]` (`ticks: 60`), holds `45` ticks (`say: 'The bay has come quietly back to its wall. The copper fog is gone. Up and down the terraces, warm lamps are lighting in the windows.'`), pans back to Cheryl (`camera: null, ticks: 55`), and hands control back for the playable Curtain-Call Stroll!
 

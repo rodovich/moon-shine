@@ -240,6 +240,10 @@ export const scripts = {
     ] },
   ],
   'selenostat.u03.aux_power_relay.look': [
+    { if: { phase: 'changed' }, then: [
+      { say: 'Selenium Auxiliary Power Relay, latched green under the lockdown. Mirror A has turned its back on it and is waiting for the Moon.' },
+      { end: true },
+    ] },
     { if: { flag: 'selenostat.act2_aux_power_on' }, then: [
       { say: 'Selenium Auxiliary Power Relay: humming softly with a steady green lamp. Mosaic Plaza skylight is feeding the U04 control bus.' },
     ], else: [
@@ -252,6 +256,14 @@ export const scripts = {
     ] },
   ],
   'selenostat.u03.shaft_a_plaque.look': [
+    { if: { phase: 'changed' }, then: [
+      { if: { flag: 'calavero.beam_a_locked' }, then: [
+        { say: 'SHAFT A: MOSAIC COMPASS -- CLEAR. One hard cyan line comes straight down the middle of it, and touches nothing on the way.' },
+      ], else: [
+        { say: 'SHAFT A: MOSAIC COMPASS -- CLEAR. Clear, and dark. Whatever is wrong with that prism, it is wrong up on the plinth.' },
+      ] },
+      { end: true },
+    ] },
     { if: { flag: 'calavero.awning_retracted' }, then: [
       { say: 'SHAFT A: MOSAIC COMPASS -- CLEAR. Clean afternoon light streams straight down from the quartz wedges.' },
     ], else: [

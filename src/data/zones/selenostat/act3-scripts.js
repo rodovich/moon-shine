@@ -460,6 +460,8 @@ export const act3Scripts = {
     { say: 'The great pendulum catches the Moon and glides into silent orbit. Beneath my boots, the stone stops fighting the sea.' },
     { fade: 1, ticks: 45 },
     { set: 'selenostat.act3_complete' },
+    // The drawings have nothing left to ask for. Nothing else ticks this one off.
+    { noteDone: 'calavero.note.blueprint' },
     { noteDone: 'selenostat.note.dry_dock' },
     { noteDone: 'selenostat.note.core' },
     { note: 'calavero.note.epilogue' },

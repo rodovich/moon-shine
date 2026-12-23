@@ -10,7 +10,7 @@ if (!['keyboard', 'touch'].includes(mode)) {
 const T = 'terrace.r00.', I = 'terrace.', N = 'calavero.', C = 'calavero.city.';
 const U01 = 'selenostat.u01', U02 = 'selenostat.u02';
 const {
-  page, log, load, start, state, sleep, until, read, look, use, door, drop,
+  page, log, load, enter, state, sleep, until, read, look, use, door, drop,
   interact, rect, check, shot, peak, mute, fail, finish,
 } = await createPlayer({ mode, url, output: 'out/act1-chrome' });
 
@@ -19,8 +19,7 @@ try {
   check((await state()).mode === 'title', 'starts at the title');
   const beforeInput = await peak(200);
   check(beforeInput.peak < 0.001, 'audio is silent before trusted input', JSON.stringify(beforeInput));
-  await start('start');
-  await until(s => s.mode !== 'title', 'game starts');
+  await enter('start');
   await read();
   const a = await peak(1500);
   check(a.state === 'running' && a.peak > 0.005, 'sound plays after first input', JSON.stringify(a));
@@ -42,8 +41,7 @@ try {
   const before = [...s.inv].sort().join();
   await load();
   await shot('continue');
-  await start('continue');
-  s = await until(q => q.mode === 'play', 'continue');
+  s = await enter('continue', q => q.mode === 'play');
   check([...s.inv].sort().join() === before, 'progress survives reload');
   const r = await peak(1000);
   check(r.peak < 0.001, 'mute survives reload', JSON.stringify(r));
@@ -146,8 +144,7 @@ try {
   check(rewards.every(id => s.inv.includes(id)), 'all four carry-forward rewards');
   const final = s;
   await load();
-  await start('continue');
-  s = await until(q => q.mode === 'play', 'resume after Act 1');
+  s = await enter('continue', q => q.mode === 'play');
   check(s.room === final.room && !s.overlay && [...s.inv].sort().join() === [...final.inv].sort().join() &&
     Object.keys(final.flags).every(id => s.flags[id] === final.flags[id]), 'Act 1 progress survives reload');
   await shot('complete');

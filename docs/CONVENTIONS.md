@@ -37,6 +37,10 @@ The whole team posts from the client's GitHub login, so the sign-off is the only
 | --- | --- |
 | Run all tests | `node --test` |
 | Run one test file | `node --test tests/png-writer.test.js` |
+| List the Act 3 and saved-night Chrome segments | `node tools/play-act3.mjs list` |
+| Play one of them in real Chrome (each under a minute, any number at once) | `node tools/play-act3.mjs keyboard climax` |
+| Play the whole game in real Chrome, unbroken (about 11 minutes; run it in the background) | `node tools/play-full.mjs keyboard` |
+| Remake the segment seeds after a change to progress, notes or layout | `node tools/make-act2-seeds.mjs`, `node tools/make-act3-seeds.mjs` |
 | Render a view to PNG | `node tools/render.js title out/title.png 3` |
 | Play locally | `node tools/serve.js 8080` |
 
