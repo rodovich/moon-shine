@@ -1,5 +1,5 @@
 // R05 Clockmaker's Lane. docs/ACT-1.md sections 4.5, 7, 9.2, 9.3 and 9.5.
-import { afterChange, at, promptName, tile, walker } from '../shared.js';
+import { afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -61,6 +61,8 @@ export const npcs = {
       'calavero.meridian_brass_weight': 'calavero.aldo.meridian',
       'calavero.meridian_envelope': 'calavero.aldo.meridian',
       'selenostat.gear_tooth': 'calavero.aldo.meridian',
+      'calavero.cracked_prism': 'calavero.aldo.repair_prism',
+      'calavero.repaired_prism': 'calavero.aldo.talk',
     },
     useAny: 'calavero.aldo.talk',
   },
@@ -97,6 +99,22 @@ const dial = (right) => ({
 
 export const scripts = {
   'calavero.aldo.talk': [
+    afterSaved(
+      { by: 'calavero.aldo_named', say: "Look at the wall, signora. All forty-two clocks just chimed on the exact second. I knew my gears weren't wrong." },
+      { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
+    ),
+    { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
+      { run: 'calavero.aldo.repair_prism' },
+      { end: true },
+    ] },
+    { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_a_locked' }] }, then: [
+      { by: 'calavero.aldo_named', say: 'It is in? It is catching the light? Then that is a Ferretti repair in a Ferretti mount. He would have found fault with it, signora. He would have been so pleased.' },
+      { end: true },
+    ] },
+    { if: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] }, then: [
+      { by: 'calavero.aldo_named', say: 'Put it back in the square, signora, in the brass cradle. It goes in only one way. He was particular about that.' },
+      { end: true },
+    ] },
     afterChange(
       { note: 'calavero.note.plinth' },
       { by: 'calavero.aldo_named', say: 'Listen, signora. Forty-two pendulums, all swinging together. Not one of them asked me first.' },
@@ -123,6 +141,19 @@ export const scripts = {
     ], else: [
       { by: 'calavero.aldo', say: 'Four minutes and twelve seconds, all of them. My gears are not wrong, signora. The tide is running behind.' },
     ] },
+  ],
+  // PZL-301, beam A.
+  'calavero.aldo.repair_prism': [
+    { take: 'calavero.cracked_prism' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.aldo_named', say: "Ground quartz in a Meridian collar! Let me true the collar on grandfather's lathe..." },
+    { sfx: 'capstan_turn' },
+    { wait: 50 },
+    { sfx: 'lever_latch' },
+    { give: 'calavero.repaired_prism' },
+    { set: 'calavero.prism_repaired' },
+    { sfx: 'pickup' },
+    { by: 'calavero.aldo_named', say: 'There. Never thought these old calipers would earn their keep again. Put it back in the square, signora.' },
   ],
   'calavero.aldo.recognize': [
     { set: 'calavero.aldo_named' },
@@ -161,6 +192,7 @@ export const scripts = {
   // Cheryl keeps the item, and the ordinary talk follows, so showing him something never hides
   // the oil can. Before the first descent it gets a first glimmer and no more.
   'calavero.aldo.meridian': [
+    afterSaved({ run: 'calavero.aldo.talk' }),
     afterChange(
       { by: 'calavero.aldo_named', say: 'His stamp again. It turns up everywhere, once you know it. I used to think that was sad.' },
     ),
@@ -178,6 +210,9 @@ export const scripts = {
   ],
 
   'calavero.barber.talk': [
+    afterSaved(
+      { by: 'calavero.barber', say: 'Scissors resting flat as butter knives! Switched back to lemon pomade. Problem solved!' },
+    ),
     afterChange(
       { by: 'calavero.barber', say: 'Look at that mirror go! Must be an awfully vigorous hair-dryer next door.' },
       { by: 'calavero.barber', say: 'And the scissors have stopped pointing at the wall. Now they point at the floor. I have given four very daring sideburns.' },
@@ -196,6 +231,7 @@ export const scripts = {
   ],
 
   'calavero.clock_wall.look': [
+    afterSaved({ say: 'Forty-two clocks and one wristwatch, in complete agreement. I check twice, for the pleasure of it.' }),
     afterChange(
       { say: 'Forty-two pendulums, swinging in perfect step, like a small and very serious choir. They have all agreed that it is still 3:14.' },
     ),
@@ -210,6 +246,7 @@ export const scripts = {
     { say: 'Every tool square to the edge of the bench. I could retire here.' },
   ],
   'calavero.barber_mirror.look': [
+    afterSaved({ say: 'Every pair of scissors is lying down. In the mirror, somebody who could use a bath and a drink.' }),
     afterChange(
       { say: 'The mirror is rattling in its frame. I look like somebody seen through a train window.' },
     ),
@@ -267,6 +304,7 @@ export const scripts = {
     { say: 'Under those, a Civic Sunlight Covenant and a Safety Exemption stamp, both still in force. She drew the machine, and then she did the paperwork. I think I love her.' },
   ],
   'calavero.drain_arch.look': [
+    afterSaved({ say: 'Bolted quiet for the night. Whatever hums down there has earned its sleep.' }),
     { say: 'A storm drain with a machined bronze frame and a deadbolt on the inside. That is a lot of door for some rain.' },
   ],
 };

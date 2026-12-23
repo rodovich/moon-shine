@@ -172,10 +172,10 @@ test('offering the wrong item to a trade NPC does not consume a different carrie
   assert.ok(!d.state.flags[N + 'weight_traded']);
 });
 
-test('all 19 carried items stay equipped when offered to an unrelated NPC early or late', () => {
+test('all 24 carried items stay equipped when offered to an unrelated NPC early or late', () => {
   const items = Object.keys(world.items)
     .filter((id) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
-  assert.equal(items.length, 19);
+  assert.equal(items.length, 24);
   for (const complete of [false, true]) {
     const d = createDriver(world, { room: CITY, spawn: 'from_p1', startMode: 'play' });
     // A purpose-built inventory isolates refusal logic, including mutually exclusive inventories

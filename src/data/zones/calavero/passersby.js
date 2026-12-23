@@ -2,7 +2,7 @@
 // name that says so and one line, and then gets on with it: a click on one is always answered.
 //
 // The strollers stay indoors after the Great City Change (see walker() in shared.js). Their
-// later lines are here for when the streets reopen.
+// later lines are here for when the streets reopen. Only the animals are out on the saved night.
 
 const VOICES = {
   local: { wave: 'sine', pitch: 440, speed: 1.2 },
@@ -25,7 +25,7 @@ const KINDS = {
   pigeons: { name: 'Busy Pigeons', verb: 'Greet', offer: 'Not a crumb. They have lost interest in me entirely.' },
 };
 
-// slug: [kind, before the Change, after it]
+// slug: [kind, before the Change, after it, on the saved night if they are out]
 const PASSERSBY = {
   stroller_basket: ['basket', "Morning, signora! Can't stop - the fishmonger won't hold sardines past three.",
     "Can't stop, signora! No sea means no sardines, and I want the last ones."],
@@ -56,15 +56,20 @@ const PASSERSBY = {
   clock_porter: ['porter', 'No time, signora! In this lane I am always four minutes behind.',
     'No time, signora! For once every clock agrees, and I am late by all of them.'],
   cat_ginger: ['cat', 'Too busy supervising a patch of sunlight to take questions.',
-    'Too busy looking for the patch of sunlight to take questions.'],
+    'Too busy looking for the patch of sunlight to take questions.',
+    'It has found a patch of moonlight and is supervising that. The standards are the same.'],
   cat_white: ['cat', 'It lets me have one stroke, checks its schedule and moves on.',
-    'Every hair is pointing at the bell tower. It would rather not discuss it.'],
+    'Every hair is pointing at the bell tower. It would rather not discuss it.',
+    'White all over in the moonlight, and very well aware of it.'],
   cat_grey: ['cat', 'It is on its way to see somebody about a fish.',
-    'It has seen a whole harbor of fish go out like a light. It needs a moment.'],
+    'It has seen a whole harbor of fish go out like a light. It needs a moment.',
+    'The fish are back. It is walking up and down the quay, counting them in.'],
   archive_cat: ['cat', 'Municipal cat. It will see me when my number is called.',
-    'The municipal cat is closed until further notice. By order, presumably.'],
+    'The municipal cat is closed until further notice. By order, presumably.',
+    'The municipal cat is working nights. My number has still not been called.'],
   glasshouse_pigeons: ['pigeons', 'Two pigeons with an appointment. They walk round me, politely, on both sides.',
-    'Two pigeons, walking everywhere. I think they have stopped trusting the air.'],
+    'Two pigeons, walking everywhere. I think they have stopped trusting the air.',
+    'Two pigeons, out well past their bedtime. They nod as I go by. I nod back.'],
 };
 
 const idOf = (slug) => `calavero.passerby.${slug}`;
@@ -73,7 +78,11 @@ const speaks = (kind) => Boolean(KINDS[kind].voice);
 /** What makes an ambient walker answer: spread this into the entity. */
 export function passerby(slug) {
   const { name, verb = 'Greet' } = KINDS[PASSERSBY[slug][0]];
-  return { name, verb, solid: true, interact: `${idOf(slug)}.greet`, useAny: `${idOf(slug)}.offer` };
+  const isOutAtNight = PASSERSBY[slug].length > 3;
+  return {
+    name, verb, solid: true, interact: `${idOf(slug)}.greet`, useAny: `${idOf(slug)}.offer`,
+    ...(isOutAtNight ? { spriteStates: [{ when: { phase: 'saved' }, interact: `${idOf(slug)}.night` }] } : {}),
+  };
 }
 
 const byKind = (build) => Object.fromEntries(Object.entries(PASSERSBY).flatMap(([slug, entry]) => build(slug, ...entry)));
@@ -83,10 +92,11 @@ export const npcs = byKind((slug, kind) => (
   speaks(kind) ? [[idOf(slug), { name: KINDS[kind].name, voice: KINDS[kind].voice }]] : []
 ));
 
-export const scripts = byKind((slug, kind, before, after) => {
+export const scripts = byKind((slug, kind, before, after, night) => {
   const line = (say) => (speaks(kind) ? { by: idOf(slug), say } : { say });
   return [
     [`${idOf(slug)}.greet`, [{ if: { phase: 'changed' }, then: [line(after)], else: [line(before)] }]],
+    ...(night ? [[`${idOf(slug)}.night`, [line(night)]]] : []),
     // Whatever was offered stays in Cheryl's hand.
     [`${idOf(slug)}.offer`, [line(KINDS[kind].offer)]],
   ];

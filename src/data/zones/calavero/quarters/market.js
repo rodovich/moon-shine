@@ -1,7 +1,7 @@
 // R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
 // Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -66,7 +66,7 @@ export const entities = [
   { id: 'calavero.city.market_bunting', x: 792, y: 464, solid: false, high: true, sprite: 'market_bunting' },
 
   {
-    id: 'calavero.city.stroller_basket', when: BEFORE_CHANGE, x: 584, y: 472, facing: 'right', sprite: 'walker_basket',
+    id: 'calavero.city.stroller_basket', when: BY_DAY, x: 584, y: 472, facing: 'right', sprite: 'walker_basket',
     ...passerby('stroller_basket'),
     routine: [
       { wait: 90 },
@@ -88,7 +88,8 @@ export const entities = [
       { to: [728, 440], speed: 1 }, { face: 'down' }, { wait: 300 },
     ],
   },
-  walker('market_child', 'walker_child', [[46, 36], [49, 37], [53, 36], [55, 33]], { pause: 62 }),
+  // One tile clear of the spawn from_epilogue.
+  walker('market_child', 'walker_child', [[45, 36], [49, 37], [53, 36], [55, 33]], { pause: 62 }),
   { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
@@ -102,6 +103,15 @@ export const changedEntities = [
     x: 944, y: 716, footprint: [912, 704, 64, 16], solid: true,
     reach: [tile(58, 43), tile(59, 43), tile(60, 43), tile(58, 45), tile(59, 45)], sprite: 'gate_chained',
     interact: 'calavero.footbridge_barricade.look', useAny: 'calavero.footbridge_barricade.look',
+  },
+  {
+    // On the public cobbles behind Inspector Bellini, who has not noticed (PZL-302).
+    id: 'calavero.city.dropped_spanner', name: 'Dropped spanner', verb: 'Pick up',
+    ...at(56, 39), solid: false, reach: [tile(56, 39), tile(55, 39), tile(56, 38)], sprite: 'dropped_spanner',
+    when: { all: [
+      { phase: 'changed' }, { flag: 'calavero.bellini_outsmarted' }, { not: { flag: 'calavero.spanner_taken' } },
+    ] },
+    interact: 'calavero.dropped_spanner.take', useAny: 'calavero.dropped_spanner.take',
   },
 ];
 
@@ -139,7 +149,18 @@ export const npcs = {
 export const items = {};
 
 export const scripts = {
+  'calavero.dropped_spanner.take': [
+    { set: 'calavero.spanner_taken' },
+    { give: 'calavero.tuning_spanner' },
+    { sfx: 'pickup' },
+    { say: 'One stray municipal spanner, off the public cobbles. Behind me, somebody is admiring a lamppost as loudly as he can.' },
+  ],
   'calavero.tommaso.talk': [
+    afterSaved(
+      { by: 'calavero.tommaso', say: 'Signora! Try a warm crust! The sourdough settled right down the moment you walked past.' },
+      { by: 'calavero.tommaso', say: 'It is your wonderfully calm, quiet aura. Nobody can argue with aura!' },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+    ),
     // Cheryl may have left the weight on the pan in U04 before he ever saw it.
     { if: { all: [{ flag: 'selenostat.trim_weight_placed' }, { not: { flag: 'calavero.scale_settled' } }] }, then: [
       { run: 'calavero.tommaso.found_his_own' },
@@ -207,6 +228,10 @@ export const scripts = {
   ],
 
   'calavero.olive_seller.talk': [
+    afterSaved(
+      { by: 'calavero.olive_seller', say: "Of course the harbor came back! Who said it wouldn't?! Not me!" },
+      { by: 'calavero.olive_seller', say: "And don't tell me it's a lovely night -- I already know it's a lovely night!" },
+    ),
     afterChange(
       { by: 'calavero.olive_seller', say: "Don't tell me the fog is eerie! It's BRISK! It's good for the brine!" },
       { by: 'calavero.olive_seller', say: "And that harbor's not empty, it's AIRING! Everything wants airing! Don't you dare agree with me!" },
@@ -239,6 +264,9 @@ export const scripts = {
   ],
 
   'calavero.postman.talk': [
+    afterSaved(
+      { by: 'calavero.postman', say: "Standing straight at last! Strange -- my satchel feels ten pounds lighter tonight, and the postbox hasn't whistled once. I might cancel Umbria." },
+    ),
     afterChange(
       { by: 'calavero.postman', say: "If that mail slot whistles C-sharp at me once more, signora, I'm retiring to Umbria." },
       { by: 'calavero.postman', say: "They tell me the sea's gone. I can't look round to check. Is it a good job? It sounds like a good job." },
@@ -271,33 +299,37 @@ export const scripts = {
   ],
 
   'calavero.flour_shelf.look': [
+    afterSaved({ say: 'A cool shelf and loaves of an ordinary size. Tommaso will have to go back to being good at it.' }),
     afterChange(
       { say: 'The shelf has gone cold, and the loaves have grown all the same. Dough does not take a hint.' },
     ),
     { say: 'The loaves on this shelf are twice the size of their brothers. The shelf is warm.' },
   ],
   'calavero.bakery_oven.look': [
+    afterSaved({ say: 'Somebody has lit it. With wood, and a match. It is almost a novelty.' }),
     afterChange(
       { say: 'The bricks have lost their heat. What comes up through the floor now is mist, and it smells of low tide.' },
     ),
     { say: 'The fire has been out for hours and the bricks are still warm. The heat is coming up through the floor.' },
   ],
   'calavero.bakery_display.look': [
+    afterSaved({ say: 'Tomorrow is laid out already. One loaf has a paper flag in it that says FOR THE CALM LADY.' }),
     afterChange(
       { say: 'Loaves the size of basketballs. BY THE KILO, says the card, and I believe they weigh nothing at all.' },
     ),
     { say: 'Round loaves, long loaves, and one the size of an ottoman. The card says BY THE KILO, which is trusting of everybody.' },
   ],
   'calavero.whispering_cistern.look': [
+    afterSaved({ say: 'Plain cold water, falling in a plain stone basin. The Moon is in there with the coins. I add one.' }),
     afterChange(
-      { note: 'calavero.note.chord' },
-      { sfx: 'cistern_burp' },
       { say: 'The dolphin has stopped spitting and is holding a chord: low, middle, high. The coins at the bottom are buzzing along.' },
+      { run: 'calavero.chord.observe' },
     ),
     { sfx: 'cistern_burp' },
     { say: "A bronze dolphin spitting lukewarm water and faint ozone. The locals toss coins in for luck; judging by the air pressure, it's mostly returning pennies to orbit." },
   ],
   'calavero.market_puddle.look': [
+    afterSaved({ say: 'Not a ring on it. I give it a full fourteen seconds, twice, to be fair. It is a puddle.' }),
     afterChange(
       { say: 'No rings at all. It has gone flat and copper, like a coin somebody dropped and thought better of.' },
     ),
@@ -307,12 +339,18 @@ export const scripts = {
     { say: 'Nine kinds of olive and one kind of customer service.' },
   ],
   'calavero.postbox.look': [
+    afterSaved({ say: 'Not a whistle. It is just a box with letters in it, which must be a weight off its mind.' }),
     afterChange(
       { say: 'The whistle has settled on C-sharp. Something brass inside is humming along.' },
     ),
     { say: 'The slot is whistling. Quietly, but on pitch.' },
   ],
   'calavero.bulletin_board.look': [
+    afterSaved(
+      { say: 'ROUTINE TIDE-FLUSHING CONCLUDED. NO QUESTIONS WILL BE TAKEN. BY ORDER, C. BELLINI.' },
+      { say: 'FOG FINES WAIVED, THERE BEING NO FOG. BY ORDER, C. BELLINI.' },
+      { say: 'FOUND: ONE HARBOR. THANK YOU TO WHOEVER RETURNED IT.' },
+    ),
     afterChange(
       { say: 'EAST FOOTBRIDGE CLOSED. BY ORDER, C. BELLINI.' },
       { say: 'FOG WITHOUT A PERMIT: FIFTY LIRE. BY ORDER, C. BELLINI.' },

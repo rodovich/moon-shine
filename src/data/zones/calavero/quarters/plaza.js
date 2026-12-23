@@ -1,7 +1,7 @@
 // R03 Mosaic Sun-Dial Plaza: docs/ACT-1.md sections 4.3, 7, 9.4 and 9.5.
 // The named speaker calavero.bellini_named lives in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -49,7 +49,7 @@ export const entities = [
     interact: 'calavero.plaza_rail.look', useAny: 'calavero.plaza_rail.look',
   },
   {
-    id: 'calavero.city.stroller_couple', when: BEFORE_CHANGE, x: 1128, y: 552, facing: 'right', sprite: 'walker_couple',
+    id: 'calavero.city.stroller_couple', when: BY_DAY, x: 1128, y: 552, facing: 'right', sprite: 'walker_couple',
     ...passerby('stroller_couple'),
     routine: [
       { wait: 150 },
@@ -75,7 +75,9 @@ export const changedEntities = [
     id: 'calavero.city.mosaic_plinth', name: 'Raised plinth',
     x: 1264, y: 632, footprint: [1248, 608, 32, 48], solid: true,
     reach: [tile(78, 41), tile(80, 39), tile(78, 37)], sprite: 'quartz_medallion',
-    interact: 'calavero.mosaic_plinth.look', useAny: 'calavero.mosaic_plinth.look',
+    interact: 'calavero.mosaic_plinth.look',
+    use: { 'calavero.repaired_prism': 'calavero.mosaic_plinth.install' },
+    useAny: 'calavero.mosaic_plinth.look',
   },
   { id: 'calavero.city.mosaic_plinth_corner_north', ...at(77, 38), solid: true },
   { id: 'calavero.city.mosaic_plinth_corner_south', ...at(77, 40), solid: true },
@@ -99,7 +101,17 @@ export const npcs = {
     name: 'The Municipal Inspector', portrait: 'bellini', voice: { wave: 'pulse', pitch: 262, speed: 1.15 },
     room: 'calavero.city', x: 1304, y: 584, facing: 'down', solid: true, sprite: 'npc_bellini',
     spriteStates: [
-      // After the Change he guards the stairs down to the East Footbridge.
+      // On the saved night he explains it all to the tourist, in the middle of the square.
+      {
+        when: { phase: 'saved' }, name: 'Bellini', ...at(50, 35), facing: 'right',
+        routine: [{ face: 'right' }, { wait: 210 }, { face: 'down' }, { wait: 40 }],
+      },
+      // After the Change he guards the stairs down to the East Footbridge, until he is shown
+      // the exemption and takes up lampposts.
+      {
+        when: { all: [{ phase: 'changed' }, { flag: 'calavero.bellini_outsmarted' }] },
+        name: 'Bellini', ...at(57, 38), facing: 'up', routine: [{ face: 'up' }, { wait: 600 }],
+      },
       { when: { phase: 'changed' }, name: 'Bellini', ...at(57, 38), facing: 'right' },
       { when: { flag: 'calavero.bellini_named' }, name: 'Bellini' },
       { when: ALWAYS, name: 'Inspector' },
@@ -131,6 +143,10 @@ export const npcs = {
     room: 'calavero.city', x: 1320, y: 648, facing: 'left', solid: true, sprite: 'npc_tourist',
     spriteStates: [
       {
+        when: { phase: 'saved' }, name: 'Tourist', ...at(52, 35), facing: 'left',
+        routine: [{ face: 'left' }, { wait: 240 }, { face: 'up' }, { wait: 50 }],
+      },
+      {
         when: { any: [{ flag: 'calavero.tourist_moved' }, { phase: 'changed' }] },
         name: 'Tourist', ...at(45, 8), facing: 'down',
       },
@@ -145,6 +161,13 @@ export const items = {};
 
 export const scripts = {
   'calavero.bellini.talk': [
+    afterSaved(
+      { by: 'calavero.bellini_named', say: 'And as you can see, citizens, my scheduled municipal tide-flushing protocol concluded right on time! Purely routine! Calavero retains its Historic Coastal Pearl rating!' },
+      { face: 'calavero.bellini', dir: 'down' },
+      { wait: 24 },
+      { say: "He catches my eye over the clipboard, and gives it one crisp, tiny nod. Then he looks away, before anybody can write it down." },
+      { by: 'calavero.bellini_named', say: 'Good evening, madam.' },
+    ),
     { if: { phase: 'changed' }, then: [
       { run: 'calavero.bellini.after_change' },
       { end: true },
@@ -175,6 +198,7 @@ export const scripts = {
   ],
   // PZL-201. The Covenant is only shown, never handed over.
   'calavero.bellini.covenant': [
+    afterSaved({ run: 'calavero.bellini.talk' }),
     { if: { any: [{ phase: 'changed' }, { flag: 'calavero.awning_retracted' }] }, then: [
       { by: 'calavero.bellini_named', say: 'Yes, madam, Section 4-B. I have read it. I have read it several times, in the dark.' },
       { end: true, success: false },
@@ -208,19 +232,47 @@ export const scripts = {
     ] },
     { by: 'calavero.bellini_named', say: 'I am watching you, madam! Anyone who carries century-old zoning statutes on vacation is up to something!' },
   ],
-  // The seal is for PZL-302. Until the spanner is in play he can only be uneasy about it.
+  // PZL-302. The seal is only shown, never handed over. He has not given anybody anything.
   'calavero.bellini.exemption': [
-    { if: { phase: 'changed' }, then: [
-      { by: 'calavero.bellini_named', say: "Clause 12-G. 'Emergency structural maintenance by qualified persons.' That is... a real seal." },
-      { by: 'calavero.bellini_named', say: 'I shall have to think about that, madam. Standing up, facing the other way, for some time.' },
-    ], else: [
+    afterSaved({ run: 'calavero.bellini.talk' }),
+    { if: { not: { phase: 'changed' } }, then: [
       { by: 'calavero.bellini_named', say: 'A safety exemption? There is no emergency in Calavero, madam. I would have issued the form.' },
+      { end: true, success: false },
     ] },
-    { end: true, success: false },
+    { if: { flag: 'calavero.bellini_outsmarted' }, then: [
+      { run: 'calavero.bellini.lamppost' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.bellini_blamed_her' },
+    { by: 'calavero.bellini_named', say: 'Aha! The zoning menace returns! I confiscated this heavy bronze spanner right off the cistern grate, and I am NOT releasing municipal evidence!' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 36 },
+    { by: 'calavero.bellini_named', say: "...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...You really are trying to fix it, aren't you?" },
+    { anim: 'cheryl', play: 'nod', ticks: 30 },
+    { face: 'calavero.bellini', dir: 'up' },
+    { sfx: 'weight_clunk' },
+    { set: 'calavero.bellini_outsmarted' },
+    { wait: 20 },
+    { by: 'calavero.bellini_named', say: 'My goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it!' },
+    { by: 'calavero.bellini_named', say: "If anyone were to pick up a stray municipal spanner behind my back, I certainly wouldn't see a thing!" },
+  ],
+  'calavero.bellini.lamppost': [
+    { if: { flag: 'calavero.spanner_taken' }, then: [
+      { by: 'calavero.bellini_named', say: 'Ahem! Still assessing, madam. Cast iron. Upright. One lamp. I have three pages already, and I have seen nobody.' },
+    ], else: [
+      { by: 'calavero.bellini_named', say: 'Ahem! I am VERY busy with this lamppost, madam. I could not possibly look down. At the cobbles. Just there. By your left foot.' },
+    ] },
   ],
   'calavero.bellini.after_change': [
+    { if: { flag: 'calavero.bellini_outsmarted' }, then: [
+      { run: 'calavero.bellini.lamppost' },
+    ], else: [
+      { run: 'calavero.bellini.on_guard' },
+    ] },
+  ],
+  'calavero.bellini.on_guard': [
     { if: { flag: 'calavero.bellini_blamed_her' }, then: [
       { by: 'calavero.bellini_named', say: "The footbridge stays shut. Take Clockmaker's Stairs, like everybody else, and hold the rail." },
+      { by: 'calavero.bellini_named', say: 'And the spanner stays confiscated! I release evidence for a qualified person with a stamped exemption, madam, and there has not been one since 1866.' },
     ], else: [
       { set: 'calavero.bellini_blamed_her' },
       { by: 'calavero.bellini_named', say: 'YOU! Twelve feet of harbor, gone! My plaza, on a pedestal! I turn my back for one coffee!' },
@@ -231,6 +283,7 @@ export const scripts = {
   ],
   // He gets there first, whoever reaches for it, until Section 4-B.
   'calavero.awning_crank.look': [
+    afterSaved({ say: 'Wound back to the stop, with a ribbon tied round the handle. The waiter does not mean it to be wound out again.' }),
     afterChange({ say: 'Wound all the way back, with frost on the handle. Nobody has asked for shade.' }),
     { if: { flag: 'calavero.awning_retracted' }, then: [
       { say: 'Wound all the way back, and the handle still warm. The waiter has kissed it.' },
@@ -239,6 +292,9 @@ export const scripts = {
     { run: 'calavero.bellini.talk' },
   ],
   'calavero.waiter.talk': [
+    afterSaved(
+      { by: 'calavero.waiter', say: 'Best patio weather of the decade! Starlight, espresso, and not a single municipal citation in sight.' },
+    ),
     afterChange(
       { by: 'calavero.waiter', say: 'Oh, bless the breeze! Who needs shade in this marvelous frost?' },
       { by: 'calavero.waiter', say: 'I have served nine hot chocolates and not one citation. He has gone to guard a bridge!' },
@@ -251,6 +307,10 @@ export const scripts = {
     { by: 'calavero.waiter', say: 'Touch that crank and he fines me half my tips! Only an older bylaw could budge that man, and who reads those?' },
   ],
   'calavero.tile_polisher.talk': [
+    afterSaved(
+      { say: 'He is patting the compass tiles, one at a time, as if they had been away.' },
+      { by: 'calavero.tile_polisher', say: 'Back where they belong. Dead level. My wax finally took.' },
+    ),
     afterChange(
       { note: 'calavero.note.plinth' },
       { by: 'calavero.tile_polisher', say: 'Three feet! They have put my compass on a shelf! Now I need a stepladder to buff North-Northeast!' },
@@ -274,6 +334,11 @@ export const scripts = {
     { by: 'calavero.tile_polisher', say: 'And that tourist has had sandals on my south-west border since Monday. Here: the best sea view in town, marked on a map. It is up a great many stairs. Do pass it on.' },
   ],
   'calavero.tourist.talk': [
+    afterSaved(
+      { by: 'calavero.tourist', say: 'Did you SEE that?! The fog vanished, the tiles sank flush, AND they refilled the entire ocean on cue!' },
+      { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+      { by: 'calavero.tourist', say: 'Best municipal dinner-theater in Europe! Five stars! I never even got the dinner!' },
+    ),
     afterChange(
       { by: 'calavero.tourist', say: "FIVE STARS! Look at it! The traditional Emptying of the Bay! My guidebook didn't even mention it!" },
       { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
@@ -305,10 +370,35 @@ export const scripts = {
     { sfx: 'puzzle_solve' },
     { say: 'The bench is free, and so is everything the crank might have swung through.' },
   ],
+  // PZL-301, beam A: out with the cracked prism, over to Aldo, back in with the mended one.
   'calavero.mosaic_plinth.look': [
+    { if: { flag: 'calavero.beam_a_locked' }, then: [
+      { say: 'The mended prism sits true in its cradle, and a cyan beam goes straight down through the plinth. Very handsome, for a zoning violation.' },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.repaired_prism' }, then: [
+      { run: 'calavero.mosaic_plinth.install' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.cracked_prism_taken' }, then: [
+      { say: "The brass cradle is empty. It wants its prism back in one piece, and Aldo's lathe is the place for that." },
+      { end: true },
+    ] },
     { note: 'calavero.note.plinth' },
     { say: 'The town square has grown a three-foot pedestal and split the harbor stairs in half. Somewhere, a zoning board is fainting in unison.' },
     { say: 'The quartz in the middle has cracked in its brass mount. And there is a hatch in the west face, standing open, with cold air coming out.' },
+    { set: 'calavero.cracked_prism_taken' },
+    { give: 'calavero.cracked_prism' },
+    { sfx: 'pickup' },
+    { say: "The quartz prism carrier sheared clean in two when the plinth went up. I lift it out of its brass cradle. Aldo still has his great-grandfather's lathe." },
+  ],
+  'calavero.mosaic_plinth.install': [
+    { take: 'calavero.repaired_prism' },
+    { set: 'calavero.beam_a_locked' },
+    { sfx: 'beam_lock' },
+    { sfx: 'puzzle_solve' },
+    { say: 'It drops into the cradle with a click I would like to hear again. Moonlight goes in at the top and comes out as one hard cyan line, straight down.' },
+    { run: 'calavero.act3.check_optical' },
   ],
   'calavero.cracked_steps.look': [
     { note: 'calavero.note.seabed' },
@@ -316,6 +406,7 @@ export const scripts = {
   ],
 
   'calavero.quartz_medallion.look': [
+    afterSaved({ say: 'Dead level, and not a hair between the tiles. You would never know. Nobody does.' }),
     { if: { flag: 'calavero.awning_retracted' }, then: [
       { say: 'The sun goes in at the top and does not come out again. Whatever is under there is getting its first daylight in years.' },
       { end: true },
@@ -326,12 +417,14 @@ export const scripts = {
     { say: 'Striped canvas, nine paces wide, parked squarely over a sun-dial. I seem to be the only one who finds that odd.' },
   ],
   'calavero.cafe_table.look': [
+    afterSaved({ say: 'An espresso with no rings in it whatever. I look for some time. It is a beautiful thing.' }),
     afterChange(
       { say: 'The rings in the espresso have stopped. The saucer has a skin of frost.' },
     ),
     { say: 'The espresso has rings in it. So has the saucer.' },
   ],
   'calavero.tourist_bench.look': [
+    afterSaved({ say: 'Empty, dry and quite still. There is a guidebook on it, with FIVE STARS written across the whole of page nine.' }),
     afterChange({ say: 'Cold dew on every slat. Nobody is going to fight me for it.' }),
     { if: { flag: 'calavero.tourist_moved' }, then: [
       { say: 'Empty, apart from a ring of sunscreen. The crank can swing as it likes.' },
@@ -340,6 +433,7 @@ export const scripts = {
     { say: 'Bolted down, right where the awning crank would swing. Somebody did not check clearances.' },
   ],
   'calavero.wax_kiosk.look': [
+    afterSaved({ say: 'The tin is sitting exactly where he put it. He has drawn a chalk ring round it, to be sure.' }),
     afterChange(
       { say: 'The polish tin has made it across the counter and fallen off. I suppose it knew something.' },
     ),
@@ -347,6 +441,11 @@ export const scripts = {
   ],
   // Aimed low, so that the dialog box does not cover the pier head.
   'calavero.plaza_rail.look': [
+    afterSaved(
+      { camera: [1024, 1040], ticks: 60 },
+      { say: 'One red pier, with its feet in the water. The boats are all the right way up, and there is a Moon to every one of them.', ticks: 90 },
+      { camera: null, ticks: 60 },
+    ),
     afterChange(
       { camera: [1130, 1040], ticks: 60 },
       { say: "The red pier is standing in nothing at all, and the boats have lain down round it. There's a bronze arch in the seawall that was not there at lunch.", ticks: 90 },

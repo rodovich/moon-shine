@@ -442,7 +442,11 @@ const STEPS = {
     panCamera(ctx, step.camera, step.ticks);
     return waitTicks(step);
   },
-  wait: (ctx, step) => waitTicks(step, step.wait),
+  // `save: true` is a checkpoint: a save made here takes the script up again from this wait.
+  wait(ctx, step) {
+    if (step.save) ctx.events.push({ type: 'save' });
+    return waitTicks(step, step.wait);
+  },
   fade({ state }, step) {
     setLevel(state, 'fade', step.fade, step.ticks);
     return waitTicks(step);
@@ -469,6 +473,13 @@ const STEPS = {
   phase(ctx, step) {
     const { state, world, events } = ctx;
     const before = musicFor(state, world);
+    // Out of sight, everyone goes to wherever the new phase puts them, and not where a script
+    // or their round last left them.
+    const seen = new Set(getVisibleEntities(currentRoom(state, world), state, world).map(({ id }) => id));
+    for (const [id, own] of Object.entries(state.npcStates)) {
+      if (seen.has(id)) continue;
+      for (const key of ['x', 'y', 'facing', 'moving', 'moveTicks', 'routineAt', 'routineWait']) delete own[key];
+    }
     state.cityPhase = step.phase;
     events.push({ type: 'phase', id: step.phase });
     syncMusic(ctx, before);
@@ -484,6 +495,21 @@ const STEPS = {
     const { item } = state.script;
     if (step.success === false && state.inventory.includes(item)) state.equippedItem = item;
     state.script.stack = [];
+  },
+  /**
+   * Leave the game for the title screen. It does not save: a save is loaded in the mode it was
+   * made in, so one made here would lead Continue straight back to the title. Put a
+   * `{ wait, save: true }` before it.
+   */
+  title({ state, events }) {
+    state.script.stack = [];
+    state.mode = 'title';
+    state.path = null;
+    state.equippedItem = null;
+    markStanding(state.cheryl);
+    state.ui.hasSave = true;
+    state.ui.titleCursor = 1;
+    events.push({ type: 'title' });
   },
 };
 
@@ -561,12 +587,13 @@ function finishScript(ctx) {
   for (const id of state.script.anims) patchActor(state, id, { anim: null });
   if (state.movers.cheryl) finishWalk(ctx, 'cheryl');
   state.script = null;
-  state.mode = 'play';
+  const isLeaving = state.mode === 'title';
+  if (!isLeaving) state.mode = 'play';
   // A cutscene that forgot to clean up must not leave the screen black.
   state.camera = null;
   state.tweens = [];
   Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
-  events.push({ type: 'save' });
+  if (!isLeaving) events.push({ type: 'save' });
 }
 
 /** Advance the running script by one tick. `nav` is this tick's menu direction. */

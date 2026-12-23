@@ -56,6 +56,8 @@ test('Calavero is 96×72 and every spawn reaches all available targets', () => {
     const targets = entities.filter(isInteractive);
     for (const [spawn, at] of Object.entries(room.spawns)) {
       const failures = targets.filter((entity) => !reachable(grid, feet(at), entity)).map(({ id }) => id);
+      // The way in from the belfry is behind the terriers, and only used long after they move.
+      if (spawn === 'from_belfry' && !flags[N + 'felt_mat_placed']) continue;
       const expected = flags[N + 'felt_mat_placed'] ? [] :
         [CITY + '.tower_door', CITY + '.tower_plaque', 'calavero.nina'];
       assert.deepEqual(failures, expected, spawn);
@@ -430,7 +432,7 @@ const mountedOrFlat = new Set([
   'widow_branch', 'basket_pulley', 'rain_culvert', 'market_puddle', 'quartz_medallion',
   'awning_crank', 'plaza_awning', 'plaza_rail', 'humming_flagstone', 'clock_wall',
   'drain_arch', 'conservatory_vines', 'sea_walk_rail', 'seawall_steps',
-  'gear_tooth', 'telemetry_card', 'tower_shutter',
+  'gear_tooth', 'telemetry_card', 'tower_shutter', 'dropped_spanner', 'sluice_pin',
 ]);
 
 const audited = [...placements.map((roomId) => [roomId, 'normal']), [CITY, 'changed']];
@@ -540,11 +542,11 @@ for (const [roomId, phase] of audited) {
 const reachOnly = new Set(['skylight_crank', 'maintenance_desk', 'relay_lectern', 'tavern_keeper']);
 const coveredBy = { relay_lectern: U01 + '.telemetry_card' };
 
-test('the 19 carried inventory items fit the Use prompt on every target and name variant', () => {
+test('the 24 carried inventory items fit the Use prompt on every target and name variant', () => {
   // The stopper and cold-box key are consumed on the terrace.
   const items = Object.values(world.items)
     .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
-  assert.equal(items.length, 19);
+  assert.equal(items.length, 24);
   let widest = { width: 0, prompt: '' };
   for (const roomId of placements) {
     const targets = [

@@ -1,6 +1,6 @@
 import { trackOr } from '../../../track-or.js';
 import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
-import { BEFORE_CHANGE } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY } from '../shared.js';
 import * as terraces from '../quarters/terraces.js';
 import * as market from '../quarters/market.js';
 import * as plaza from '../quarters/plaza.js';
@@ -16,20 +16,26 @@ const spawns = {
   from_p1: { x: 680, y: 440, facing: 'down' },
   from_p3: { x: 120, y: 664, facing: 'right' },
   from_p4: { x: 1208, y: 632, facing: 'left' },
+  from_belfry: { x: 1384, y: 168, facing: 'down' },
+  from_epilogue: { x: 744, y: 584, facing: 'down' },
 };
+
+// The service passages are shut on the saved night. They stay in `doors`, bolted, because their
+// other ends still lead here.
+const NOT_SAVED = { not: { phase: 'saved' } };
 
 const doors = [
   { id: 'calavero.city.terrace_door', rect: [752, 64, 32, 16], to: 'terrace.r00', spawn: 'from_r01' },
   {
     id: 'calavero.city.p1_cellar', rect: [672, 400, 32, 16], to: 'selenostat.u01', spawn: 'from_p1',
-    reach: [[680, 424], [696, 424]], when: { flag: 'calavero.p1_bakery_open' },
+    reach: [[680, 424], [696, 424]], when: { all: [{ flag: 'calavero.p1_bakery_open' }, NOT_SAVED] },
     blocked: 'calavero.cellar_door.look',
   },
   {
     // Under the arch drawn by calavero.city.drain_arch. The deadbolt is on the U04 side.
     id: 'calavero.city.p3_door', name: 'Drainage arch', verb: 'Try', rect: [80, 656, 16, 16], hitRect: [80, 648, 16, 24],
     to: 'selenostat.u04', spawn: 'from_p3', reach: [[104, 664]],
-    when: { flag: 'selenostat.p3_pipefitter_open' }, blocked: 'calavero.drain_arch.look',
+    when: { all: [{ flag: 'selenostat.p3_pipefitter_open' }, NOT_SAVED] }, blocked: 'calavero.drain_arch.look',
   },
 ];
 
@@ -75,10 +81,15 @@ export default {
       ground: CITY_GROUND_CHANGED,
       music: trackOr('music.calavero_changed', 'music.calavero'),
       musicZones: [
+        { id: 'seabed', rect: [0, 944, 1536, 208], music: trackOr('music.seabed', trackOr('music.harbor_changed', 'music.harbor')) },
         { id: 'upper', rect: [0, 0, 1536, 720], music: trackOr('music.calavero_changed', 'music.calavero') },
         { id: 'waterfront', rect: [0, 800, 1536, 352], music: trackOr('music.harbor_changed', 'music.harbor') },
       ],
-      // Where P6 will let Cheryl out in M4. The sluice arch itself is an entity until then.
+      // Where P6 lets Cheryl out. MERGE: once selenostat.u05 exists, add its other end to `doors`:
+      //   { id: 'calavero.city.p6_door', name: 'Sluice arch', rect: [1216, 944, 32, 16],
+      //     hitRect: [1216, 932, 32, 28], to: 'selenostat.u05', spawn: 'from_p6', reach: [[1224, 968], [1240, 968]] },
+      // and in quarters/harbor.js leave calavero.city.sluice_arch only its id, sprite, x, y and
+      // `solid: false`, as the art under the door.
       spawns: { ...spawns, from_p6: { x: 1224, y: 984, facing: 'down' } },
       doors: [
         ...doors,
@@ -88,7 +99,7 @@ export default {
         },
       ],
       entities: [
-        ...entities.filter((entity) => entity.when !== BEFORE_CHANGE),
+        ...entities.filter(({ when }) => when !== BEFORE_CHANGE && when !== BY_DAY),
         ...quarters.flatMap((quarter) => quarter.changedEntities ?? []),
       ],
       triggers: [
@@ -99,6 +110,12 @@ export default {
         },
         ...triggers,
       ],
+    },
+    // The bay is back and the plaza is level, so all of it is the base map by night. One tune
+    // plays from the square to No. 4.
+    saved: {
+      music: trackOr('music.epilogue', 'music.terrace'),
+      musicZones: [],
     },
   },
 };

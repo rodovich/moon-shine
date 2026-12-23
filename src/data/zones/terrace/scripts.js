@@ -1,3 +1,6 @@
+/** The saved night has the first word on anything it changes. */
+const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [...steps, { end: true }] });
+
 export const scripts = {
   'terrace.porch_table_note.read': [
     { set: 'terrace.margo_note_read' },
@@ -153,6 +156,7 @@ export const scripts = {
     ] },
   ],
   'terrace.garden_coldbox.look': [
+    afterSaved({ say: 'Hatch Number 0, flush with the patio. A wine cooler with a peninsula attached. Margo never did read a manual out loud.' }),
     { if: { flag: 'terrace.act0_complete' }, then: [
       { say: 'There used to be a bottle of spiced quince cordial in here. Now there is an iron trapdoor and a slight breeze smelling of 1885. I am having a wonderful vacation.' },
     ], else: [
@@ -168,6 +172,8 @@ export const scripts = {
     ] },
   ],
   'terrace.garden_coldbox.lift': [
+    // Again and again, if she likes: the finale can be replayed.
+    afterSaved({ run: 'terrace.epilogue.finale' }),
     { if: { all: [
       { flag: 'terrace.coldbox_unlatched' },
       { not: { flag: 'terrace.act0_complete' } },
@@ -185,6 +191,7 @@ export const scripts = {
     ] },
   ],
   'terrace.sea_parapet.look': [
+    afterSaved({ say: 'The whole bay, back in its place, with the Moon lying on it. The town is asleep and has no idea. I find I like it that way.' }),
     { if: { phase: 'changed' }, then: [
       { say: 'Copper dusk, wet silt, and a red pier with nothing to stand in. Margo picked this spot for the view. I seem to have mislaid it.' },
       { end: true },
@@ -202,6 +209,15 @@ export const scripts = {
   ],
   // The neighbor does all the talking. Cheryl answers with her hands and her eyebrow.
   'terrace.neighbor.talk': [
+    { if: { all: [{ phase: 'saved' }, { flag: 'terrace.epilogue_moonshine_claimed' }] }, then: [
+      { by: 'terrace.r00.neighbor', say: "Was that a cork, dear? Good. That bottle's been waiting since 1974. I'm not looking. I'm only facing this way until the Moon goes down." },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { end: true },
+    ] },
+    afterSaved(
+      { by: 'terrace.r00.neighbor', say: 'Home at last, dear! Lovely moon. And look -- the bay came right back where Margo left it. I told you not to fuss.' },
+      { by: 'terrace.r00.neighbor', say: 'Go check your cold-box; I heard a funny little ding from the yard just now.' },
+    ),
     { if: { phase: 'changed' }, then: [
       { run: 'terrace.neighbor.after_change' },
       { end: true },
@@ -310,6 +326,10 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.patio_cat.pet': [
+    { if: { phase: 'saved' }, then: [
+      { say: 'Two ears tonight, and the chin. The cat has heard that the fish are back and is prepared to overlook everything else.' },
+      { end: true, success: false },
+    ] },
     { if: { phase: 'changed' }, then: [
       { say: 'The cat has looked over the wall and found that the sea was full of fish. I get no ear today. It is making plans.' },
       { end: true, success: false },
@@ -326,6 +346,10 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.parapet_gull.look': [
+    { if: { phase: 'saved' }, then: [
+      { say: 'Fast asleep on one leg, very round in the middle. I count at least one buffet in there.' },
+      { end: true, success: false },
+    ] },
     { if: { phase: 'changed' }, then: [
       { say: 'Twelve feet of harbor gone, the whole buffet uncovered, and the gull cannot decide where to begin.' },
       { end: true, success: false },
@@ -386,5 +410,42 @@ export const scripts = {
     { noteDone: 'terrace.note.quiet_drink' },
     { note: 'terrace.note.under_calavero' },
     { end: true },
+  ],
+
+  // docs/ACT-3.md section 4.3. Hatch 0 gives back what it took in Act 0.
+  'terrace.epilogue.finale': [
+    { camera: [344, 216], ticks: 30, async: true },
+    { walk: 'cheryl', to: [344, 200], dir: 'down' },
+    { sfx: 'dispatch_ding' },
+    { anim: 'terrace.r00.garden_coldbox', play: 'hatch_rise', ticks: 48 },
+    { say: 'CLUNK. HISS. DING.' },
+    { say: "Pneumatic Dispatch Hatch #0 glides smoothly flush to the stone patio. Rising out of the mist is Aunt Margo's 1974 Bottle of Moonshine -- unbroken, frostily chilled to four degrees by the deep brine pipes, wearing an 1866 Meridian brass calibration tag around its neck." },
+    { overlay: 'moonshine_payoff' },
+    { wait: 40 },
+    { say: "Taped neatly to the bottom of the bottle is a tiny waterproofed note in Margo's handwriting." },
+    { by: 'terrace.margo', say: 'P.S. If the floor swallows it, give the big brass lever downstairs a tug. Love, M.' },
+    { overlay: null },
+    { sfx: 'cork_pop' },
+    { wait: 16 },
+    { sfx: 'water_pour' },
+    { wait: 24 },
+    // Back to Cheryl first, so the view goes with her and her glass across the terrace.
+    { camera: null, ticks: 20 },
+    { walk: 'cheryl', to: [32, 120], dir: 'left' },
+    { camera: [48, 120], ticks: 30 },
+    { overlay: 'moonlit_toast' },
+    { wait: 45 },
+    { say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.' },
+    { set: 'terrace.epilogue_moonshine_claimed' },
+    { noteDone: 'selenostat.note.bottle' },
+    { noteDone: 'calavero.note.epilogue' },
+    { overlay: 'credits_roll' },
+    // Returning to the title does not save, so this is the save that Continue comes back to.
+    { wait: 1, save: true },
+    { say: 'MOONSHINE -- A Coastal Mystery of Tides, Brass, and Quiet Competence. Press Z or tap when ready.' },
+    { choice: [
+      { text: '(Return to Title)', then: [{ title: true }] },
+      { text: '(Stay on the Terrace)', cancel: true, then: [{ overlay: null }, { camera: null }] },
+    ] },
   ],
 };

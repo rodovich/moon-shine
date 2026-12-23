@@ -1,6 +1,6 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -38,7 +38,7 @@ export const entities = [
   { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 369, w: 64, solid: false, high: true },
 
   {
-    id: 'calavero.city.stroller_hoop', when: BEFORE_CHANGE, sprite: 'walker_child', ...at(35, 13),
+    id: 'calavero.city.stroller_hoop', when: BY_DAY, sprite: 'walker_child', ...at(35, 13),
     ...passerby('stroller_hoop'),
     routine: [
       { wait: 95 }, { to: tile(45, 14), speed: 1 },
@@ -51,7 +51,7 @@ export const entities = [
   },
   {
     // Her round goes from the market by both stairs, across the terraces and the garden edge.
-    id: 'calavero.city.stroller_errand', when: BEFORE_CHANGE, sprite: 'walker_maid', ...at(55, 37),
+    id: 'calavero.city.stroller_errand', when: BY_DAY, sprite: 'walker_maid', ...at(55, 37),
     ...passerby('stroller_errand'),
     routine: [
       { wait: 137 }, { to: tile(54, 21), speed: 0.75 },
@@ -112,6 +112,9 @@ export const scripts = {
     { say: 'Snip. A pillowcase sails free with real dignity.' },
   ],
   'calavero.widow.talk': [
+    afterSaved(
+      { by: 'calavero.widow', say: 'What a lovely moon, dear! Every sheet on the hill is dry by midnight, and Umberto has quite forgiven the weather.' },
+    ),
     afterChange(
       { by: 'calavero.widow', say: "Dreadful mist! It has taken the crispness out of Tuesday's linens, and Umberto has gone quite flat on one side." },
       { by: 'calavero.widow', say: 'They are sharing my raincoat. They have never cared for sharing, dear, but this is an emergency.' },
@@ -135,6 +138,9 @@ export const scripts = {
   ],
 
   'calavero.laundry_auntie.talk': [
+    afterSaved(
+      { by: 'calavero.laundry_auntie', say: "Peace and quiet at last! My sister says the bay came back without even making a splash. Though I'll miss the gossip." },
+    ),
     afterChange(
       { by: 'calavero.laundry_auntie', say: "Did you hear? The baker's bread exploded into throw pillows! I've two on the sofa already." },
       { by: 'calavero.laundry_auntie', say: "And the sea's gone out without saying when it's back. You didn't hear it from me. You'll hear it from my sister." },
@@ -170,25 +176,34 @@ export const scripts = {
   ],
 
   'calavero.rain_culvert.look': [
+    afterSaved({ say: 'Bone dry, and silent. I put my ear to it to make sure. One cricket, off-key, and entirely natural.' }),
     afterChange(
-      { note: 'calavero.note.chord' },
       { say: 'The culvert has given up humming and taken up singing. One low note, one in the middle, one high, with cold steam for breath.' },
+      { run: 'calavero.chord.observe' },
     ),
     { say: 'A bronze rain culvert, bone dry and humming. Little rings of dust run along the lip. It sounds like a cello thinking.' },
   ],
   'calavero.basket_pulley.look': [
+    afterSaved({ say: 'The basket is hanging still, with one clean sheet in it. No news, for once.' }),
     afterChange(
       { say: 'The basket is swinging on its own, back and forth, like something with news and nobody to tell.' },
     ),
     { say: "A basket on a wire. Half the town's news has come down in it." },
   ],
   'calavero.laundry_post.look': [
+    afterSaved({ say: 'The line is dead level, and everything on it hangs straight down. I check it against my thumb. Perfect.' }),
     afterChange(
       { say: 'The line is dead level. Everything on it used to lean east. Now it leans down.' },
     ),
     { say: 'The line is dead level. Everything on it leans east.' },
   ],
   'calavero.promenade_bench.look': [
+    afterSaved(
+      { camera: [880, 1000], ticks: 60 },
+      { wait: 90 },
+      { say: 'The same dresser with every drawer shut, and a lamp in each window. The sea is at the bottom, where I left it.' },
+      { camera: null, ticks: 60 },
+    ),
     afterChange(
       { camera: [880, 1000], ticks: 60 },
       { wait: 90 },

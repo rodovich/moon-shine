@@ -1,0 +1,417 @@
+// Act 3 above ground: the belfry, the surface halves of PZL-301 to PZL-303, the saved night and
+// the finale. Everything is done through a player's own input. Layouts: docs/ACT-3.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTENT } from '../src/data/index.js';
+import { MUSIC_TRACKS } from '../src/data/music/index.js';
+import { findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
+import { step } from '../src/engine/simulation.js';
+import { deserialize, serialize } from '../src/engine/state.js';
+import {
+  buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getRoom, getVisibleEntities, isBodyFree,
+  isDoorOpen, isInteractive, isSolidEntity, isWalker, musicFor,
+} from '../src/engine/world.js';
+import { createDriver } from './helpers/driver.js';
+import { C, CITY, N, T, use, walkThrough } from './helpers/story.js';
+
+const BELFRY = 'calavero.belfry';
+const B = BELFRY + '.';
+const world = createWorld(CONTENT);
+const INPUTS = ['keyboard', 'pointer'];
+const tile = (column, row) => [column * 16 + 8, row * 16 + 8];
+
+const SETTLED = Object.fromEntries([
+  ...['arrival_seen', 'changed_reveal_seen', 'first_descent_seen', 'act1_complete', 'p1_bakery_open',
+    'p2_tower_chute_open', 'p5_conservatory_open', 'conservatory_vines_cut', 'crank_oiled', 'felt_mat_placed',
+    'oil_can_lent', 'aldo_named', 'archive_open', 'archive_cabinet_open', 'bellini_named', 'tourist_moved',
+    'awning_retracted', 'scale_settled', 'weight_traded', 'clapper_given', 'met_tavern_keeper',
+    'bell_clapper_fitted', 'ferryman_awake', 'harbor_capstan_pulled'].map((flag) => [N + flag, true]),
+  ...['terrace.act0_complete', 'terrace.terrace_gate_open', 'terrace.coldbox_unlatched', 'terrace.coldbox_padlock_open',
+    'terrace.coldbox_shutter_closed', 'selenostat.p3_pipefitter_open', 'selenostat.trim_weight_placed',
+    'selenostat.act2_complete'].map((flag) => [flag, true]),
+]);
+
+function start({ phase = 'changed', room = CITY, spawn = 'from_p1', input, items = [], flags = {} } = {}) {
+  const d = createDriver(world, { room, spawn, input, startMode: 'play' });
+  d.state.cityPhase = phase;
+  Object.assign(d.state.flags, SETTLED, flags);
+  d.state.inventory = [N + 'oil_can', N + 'safety_exemption', ...items];
+  return d;
+}
+const has = (d, slug) => d.state.inventory.includes(N + slug);
+const flag = (d, slug) => d.state.flags[N + slug] === true;
+const note = (d, slug) => d.state.notebook.find(({ id }) => id === N + 'note.' + slug);
+const heard = (d, id) => d.events.some((event) => event.type === 'sfx' && event.id === id);
+
+/** Open a choice at a target, pick from it, and return everything said on the way. */
+function pick(d, target, option) {
+  const before = walkThrough(d, target);
+  d.choose(option);
+  return `${before} ${d.read().join(' ')}`;
+}
+
+function climb(d) {
+  pick(d, C + 'p2_chute', '(Climb belfry stairs)');
+  assert.equal(d.state.currentRoom, BELFRY);
+}
+
+// --- The belfry ------------------------------------------------------------------------
+
+test('the belfry is 16x14, and everything in it can be reached, stood beside and used', () => {
+  const d = start({ room: BELFRY, spawn: 'from_r04' });
+  const room = currentRoom(d.state, world);
+  assert.equal(room.ground.length, 14);
+  assert.ok(room.ground.every((row) => row.length === 16));
+  const grid = buildCollisionGrid(room, d.state, world);
+  const from = [d.state.cheryl.x, d.state.cheryl.y];
+  assert.deepEqual(from, [120, 184]);
+  assert.deepEqual(room.entities.map(({ id }) => id.replace(B, '')),
+    ['azimuth_mirror', 'speaking_tube', 'belfry_oculus', 'shaft_b_well', 'harbor_bell_frame']);
+  for (const entity of room.entities) {
+    assert.ok(findPathToEntity(grid, from, { ...entity, footprint: getFootprint(entity, world) }).reached, entity.id);
+    for (const at of reachPoints(entity)) assert.deepEqual(findPath(grid, from, at).at(-1) ?? from, at, entity.id);
+    if (isSolidEntity(entity, world)) assert.ok(!isBodyFree(grid, entity.x, entity.y), entity.id);
+  }
+});
+
+for (const input of INPUTS) {
+  test(`up the tower, along every detent, and down again by ${input}`, () => {
+    const d = start({ input });
+    climb(d);
+    assert.match(walkThrough(d, B + 'belfry_oculus'), /SEA-MARK III/);
+    assert.match(walkThrough(d, B + 'speaking_tube'), /AHOY!.*MILES inland/);
+    for (const [option, value, shout] of [
+      ['Detent 2 (Mid Landward)', '2', /One more click seaward/],
+      ['Detent 4 (Far Seaward)', '4', /overshot into the bay/],
+      ['Detent 1 (Far Landward)', '1', /Two clicks seaward/],
+    ]) {
+      assert.match(pick(d, B + 'azimuth_mirror', option), shout);
+      assert.equal(d.state.controls['calavero.belfry_mirror'], value);
+      assert.ok(!flag(d, 'beam_b_locked'));
+    }
+    assert.doesNotMatch(walkThrough(d, B + 'speaking_tube'), /AHOY/, 'introduced only once');
+    assert.match(pick(d, B + 'azimuth_mirror', 'Detent 3 (Harbor Horizon)'), /HOLD IT! Bullseye!/);
+    assert.equal(d.state.controls['calavero.belfry_mirror'], '3');
+    assert.ok(flag(d, 'beam_b_locked') && heard(d, 'beam_lock'));
+    // It latches: no more choice.
+    assert.match(walkThrough(d, B + 'azimuth_mirror'), /Locked on Detent 3/);
+    assert.equal(d.state.mode, 'play');
+    assert.match(walkThrough(d, B + 'speaking_tube'), /Beam's still on/);
+    walkThrough(d, B + 'stair_down');
+    assert.equal(d.state.currentRoom, CITY);
+    assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y], tile(86, 10));
+  });
+}
+
+test('the tube reads back every wrong detent, so the answer never depends on the ear or on memory', () => {
+  for (const [value, words] of [['1', /Two clicks seaward/], ['2', /One more click seaward/], ['4', /One click back landward/]]) {
+    const d = start({ room: BELFRY, spawn: 'from_r04', flags: { [N + 'tube_introduced']: true } });
+    d.state.controls['calavero.belfry_mirror'] = value;
+    assert.match(walkThrough(d, B + 'speaking_tube'), words);
+  }
+});
+
+test('the belfry stairs are only on offer after the Change, and the chute still works', () => {
+  const options = (phase) => {
+    const d = start({ phase });
+    walkThrough(d, C + 'p2_chute');
+    return d.state.script?.choice?.options.map(({ text }) => text) ?? [];
+  };
+  assert.deepEqual(options('normal'), ['(Slide down)', '(Not yet)']);
+  assert.deepEqual(options('changed'), ['(Climb belfry stairs)', '(Slide down)', '(Not yet)']);
+  assert.deepEqual(options('saved'), []);
+  const d = start();
+  pick(d, C + 'p2_chute', '(Slide down)');
+  assert.equal(d.state.currentRoom, 'selenostat.u02');
+});
+
+// --- PZL-301, beams A and C ------------------------------------------------------------
+
+for (const input of INPUTS) {
+  for (const holding of [true, false]) {
+    test(`beam A by ${input}, ${holding ? 'using the prism' : 'only by talking'}`, () => {
+      const d = start({ input });
+      assert.match(walkThrough(d, C + 'mosaic_plinth'), /sheared clean in two/);
+      assert.ok(has(d, 'cracked_prism') && note(d, 'plinth'));
+      assert.match(walkThrough(d, C + 'mosaic_plinth'), /cradle is empty/);
+      const mended = holding ? use(d, N + 'cracked_prism', N + 'aldo') : walkThrough(d, N + 'aldo');
+      assert.match(mended, /true the collar on grandfather's lathe.*Put it back in the square/);
+      assert.ok(!has(d, 'cracked_prism') && has(d, 'repaired_prism') && flag(d, 'prism_repaired'));
+      assert.match(walkThrough(d, N + 'aldo'), /brass cradle/);
+      if (holding) use(d, N + 'repaired_prism', C + 'mosaic_plinth');
+      else walkThrough(d, C + 'mosaic_plinth');
+      assert.ok(flag(d, 'beam_a_locked') && !has(d, 'repaired_prism') && heard(d, 'beam_lock'));
+      assert.match(walkThrough(d, C + 'mosaic_plinth'), /sits true in its cradle/);
+      assert.match(walkThrough(d, N + 'aldo'), /Ferretti repair in a Ferretti mount/);
+      assert.deepEqual(d.state.inventory, [N + 'oil_can', N + 'safety_exemption']);
+    });
+  }
+
+  test(`beam C by ${input}: Vera's sextant, then the zenith mirror`, () => {
+    const d = start({ input });
+    assert.match(walkThrough(d, C + 'zenith_mirror'), /Signora Vera mentioned a sextant/);
+    assert.equal(d.state.mode, 'play', 'no guessing without it');
+    assert.match(walkThrough(d, N + 'vera'), /exactly 34 DEG SW/);
+    assert.ok(has(d, 'botanical_sextant') && note(d, 'sextant') && !note(d, 'sextant').done);
+    for (const [value, words] of [['40 DEG SW', /Too steep/], ['28 DEG SW', /Too shallow/]]) {
+      assert.match(pick(d, C + 'zenith_mirror', value), words);
+      assert.equal(d.state.controls['calavero.conservatory_mirror'], value);
+      assert.ok(!flag(d, 'beam_c_locked'));
+    }
+    use(d, N + 'botanical_sextant', C + 'zenith_mirror');
+    d.choose('34 DEG SW');
+    d.read();
+    assert.equal(d.state.controls['calavero.conservatory_mirror'], '34 DEG SW');
+    assert.ok(flag(d, 'beam_c_locked') && has(d, 'botanical_sextant') && note(d, 'sextant').done);
+    assert.match(walkThrough(d, C + 'zenith_mirror'), /Locked at 34 DEG SW/);
+    assert.equal(d.state.mode, 'play');
+  });
+}
+
+test('the surface controls declare the domains of the build sheet', () => {
+  assert.deepEqual(world.controls['calavero.belfry_mirror'],
+    { id: 'calavero.belfry_mirror', default: '1', domain: ['1', '2', '3', '4'] });
+  assert.deepEqual(world.controls['calavero.conservatory_mirror'],
+    { id: 'calavero.conservatory_mirror', default: '28 DEG SW', domain: ['28 DEG SW', '34 DEG SW', '40 DEG SW'] });
+});
+
+// --- PZL-302 and PZL-303 ---------------------------------------------------------------
+
+for (const slug of ['rain_culvert', 'whispering_cistern']) {
+  test(`the ${slug} gives the whole chord, in words as well as sound, after the Change only`, () => {
+    const before = start({ phase: 'normal' });
+    walkThrough(before, C + slug);
+    assert.ok(!flag(before, 'chord_observed') && !note(before, 'chord_sketch'));
+    const d = start();
+    assert.match(walkThrough(d, C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)\. I sketch III - I - IV/);
+    assert.ok(flag(d, 'chord_observed') && note(d, 'chord_sketch') && heard(d, 'chord_triad'));
+    assert.match(world.notes[N + 'note.chord_sketch'].text, /LOW = III, MID = I, HIGH = IV/);
+  });
+}
+
+for (const input of INPUTS) {
+  test(`Bellini drops the spanner without having done any such thing, by ${input}`, () => {
+    const d = start({ input });
+    assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
+    walkThrough(d, N + 'bellini');
+    assert.match(walkThrough(d, N + 'bellini'), /stamped exemption/, 'he says what would move him');
+    assert.match(use(d, N + 'safety_exemption', N + 'bellini'),
+      /Clause Twelve-G.*really are trying to fix it.*remarkably interesting lamppost/);
+    assert.ok(flag(d, 'bellini_outsmarted') && has(d, 'safety_exemption'));
+    assert.equal(findEntity(d.state, world, N + 'bellini').facing, 'up');
+    const { x, y } = findEntity(d.state, world, C + 'dropped_spanner');
+    assert.deepEqual([x, y], tile(56, 39));
+    assert.match(use(d, N + 'safety_exemption', N + 'bellini'), /At the cobbles/);
+    assert.equal(d.state.equippedItem, N + 'safety_exemption');
+    d.state.equippedItem = null;
+    walkThrough(d, C + 'dropped_spanner');
+    assert.ok(has(d, 'tuning_spanner') && flag(d, 'spanner_taken'));
+    assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
+    assert.match(walkThrough(d, N + 'bellini'), /I have seen nobody/);
+  });
+
+  test(`the sluice pin lies beside the tackle-box, by ${input}`, () => {
+    const d = start({ input });
+    assert.match(walkThrough(d, N + 'fisherman'), /Best Tuesday.*bronze pin/);
+    walkThrough(d, C + 'sluice_pin');
+    assert.ok(has(d, 'sluice_pin') && flag(d, 'sluice_pin_taken'));
+    assert.equal(findEntity(d.state, world, C + 'sluice_pin'), null);
+    assert.doesNotMatch(walkThrough(d, N + 'fisherman'), /bronze pin/);
+  });
+}
+
+test('every new pickup is out of the way until the Change', () => {
+  const { state } = start({ phase: 'normal', flags: { [N + 'bellini_outsmarted']: true } });
+  const seen = getVisibleEntities(currentRoom(state, world), state, world).map(({ id }) => id);
+  for (const slug of ['dropped_spanner', 'sluice_pin', 'zenith_mirror', 'mosaic_plinth']) assert.ok(!seen.includes(C + slug), slug);
+});
+
+test('Cheryl never says a word to anybody', () => {
+  const steps = (list) => list.flatMap((entry) => [
+    entry, ...steps(entry.then ?? []), ...steps(entry.else ?? []), ...(entry.choice ?? []).flatMap(({ then }) => steps(then)),
+  ]);
+  for (const [id, script] of Object.entries(CONTENT.scripts)) {
+    for (const { by } of steps(script)) assert.notEqual(by, 'cheryl', id);
+  }
+});
+
+// --- The saved night -------------------------------------------------------------------
+
+const residents = Object.values(world.npcs).filter(({ room }) => room === CITY).map(({ id }) => id);
+const OBLIVIOUS = {
+  tommaso: /calm, quiet aura/, bellini: /tide-flushing protocol.*Good evening, madam/,
+  tourist: /Best municipal dinner-theater in Europe/, olive_seller: /already know it's a lovely night/,
+  postman: /cancel Umbria/, widow: /Umberto has quite forgiven/, laundry_auntie: /without even making a splash/,
+  nina: /mechanical whale went back to sleep/, dog_walker: /decent underfoot manners/, aldo: /chimed on the exact second/,
+  barber: /flat as butter knives/, vera: /Rosmarinus Cherylia/, waiter: /Best patio weather of the decade/,
+  tile_polisher: /My wax finally took/, fisherman: /grab my left boot/, ferryman: /smooth crossing/,
+  tavern_keeper: /look like you've earned it/,
+};
+
+test('all 17 residents are oblivious in their own way, whatever was left undone', () => {
+  assert.deepEqual(residents.map((id) => id.replace(N, '')).sort(), Object.keys(OBLIVIOUS).sort());
+  for (const flags of [{}, Object.fromEntries(Object.keys(SETTLED).map((id) => [id, id.startsWith('terrace.')]))]) {
+    const d = start({ phase: 'saved', spawn: 'from_epilogue', flags: { ...flags, [N + 'felt_mat_placed']: true, [N + 'arrival_seen']: true } });
+    const inventory = [...d.state.inventory];
+    for (const [slug, words] of Object.entries(OBLIVIOUS)) assert.match(walkThrough(d, N + slug), words, slug);
+    assert.deepEqual(d.state.inventory, inventory, 'nobody hands out a job');
+  }
+});
+
+test('on the saved night the bay is back, the hatches are bolted and the way home is open', () => {
+  const d = start({ phase: 'saved', spawn: 'from_epilogue' });
+  const room = currentRoom(d.state, world);
+  assert.equal(room.ground, getRoom(world, CITY, 'normal').ground);
+  assert.equal(musicFor(d.state, world), Object.hasOwn(MUSIC_TRACKS, 'music.epilogue') ? 'music.epilogue' : 'music.terrace');
+  const open = room.doors.filter((door) => isDoorOpen(door, d.state, world)).map(({ id }) => id);
+  assert.deepEqual(open, [C + 'terrace_door']);
+  for (const slug of ['p1_cellar', 'p3_door']) assert.match(walkThrough(d, C + slug), /earned its sleep/);
+  for (const slug of ['p2_chute', 'p5_grate']) {
+    assert.ok(walkThrough(d, C + slug).length > 0);
+    assert.equal(d.state.mode, 'play', `${slug} offers no way down`);
+  }
+  assert.equal(d.state.currentRoom, CITY);
+
+  const grid = buildCollisionGrid(room, d.state, world, isWalker);
+  const { x, y } = room.spawns.from_epilogue;
+  const visible = getVisibleEntities(room, d.state, world);
+  assert.deepEqual(visible.filter(isInteractive).filter((entity) => !findPathToEntity(grid, [x, y],
+    { ...entity, footprint: getFootprint(entity, world) }).reached).map(({ id }) => id), []);
+  assert.ok(!visible.some(({ sprite }) => sprite?.startsWith('walker_')), 'the strollers are in bed');
+  for (const slug of ['seawall_steps', 'skiff_mid', 'skiff_east', 'skiff_pier', 'quartz_medallion']) {
+    assert.ok(visible.some(({ id }) => id === C + slug), slug);
+  }
+});
+
+test('everyone goes to their place for the night, wherever a script or a round last left them', () => {
+  const ids = ['tourist', 'ferryman', 'bellini', 'fisherman'];
+  const homes = [[52, 35], [63, 65], [50, 35], [54, 57]].map(([c, r]) => tile(c, r));
+  // As the climax does it: from another room, in one script, over positions that Act 2 patched.
+  const staged = createWorld({
+    ...CONTENT,
+    scripts: { ...CONTENT.scripts, 'test.climax': [{ phase: 'saved' }, { goto: CITY, spawn: 'from_epilogue' }, { say: 'Home.' }] },
+    rooms: {
+      ...CONTENT.rooms,
+      [BELFRY]: { ...CONTENT.rooms[BELFRY], triggers: [{ id: B + 'test', rect: [0, 0, 256, 224], run: 'test.climax' }] },
+    },
+  });
+  const d = createDriver(staged, { room: BELFRY, spawn: 'from_r04', startMode: 'play' });
+  d.state.cityPhase = 'changed';
+  Object.assign(d.state.flags, SETTLED);
+  d.state.npcStates[N + 'tourist'] = { x: 728, y: 136, facing: 'down', routineAt: 2 };
+  d.state.npcStates[N + 'ferryman'] = { x: 408, y: 888, facing: 'down' };
+  d.idle();
+  d.read();
+  assert.deepEqual([d.state.cityPhase, d.state.currentRoom, d.state.mode], ['saved', CITY, 'play']);
+  assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y], tile(46, 36));
+  assert.deepEqual(ids.map((id) => {
+    const { x, y } = findEntity(d.state, staged, N + id);
+    return [x, y];
+  }), homes);
+});
+
+test('cats and pigeons keep to clear ground on the saved night, and have something to say about it', () => {
+  const { state } = start({ phase: 'saved', spawn: 'from_r00' });
+  const room = currentRoom(state, world);
+  const grid = buildCollisionGrid(room, state, world, isWalker);
+  const walkers = getVisibleEntities(room, state, world).filter(isWalker);
+  assert.equal(walkers.length, 5);
+  for (const { interact } of walkers) assert.match(interact, /\.night$/);
+  for (let i = 0; i < 3000; i++) {
+    step(state, world, {});
+    for (const { id } of walkers) {
+      const { x, y } = findEntity(state, world, id);
+      assert.ok(isBodyFree(grid, x, y), `${id} at tick ${i + 1}, ${x},${y}`);
+    }
+  }
+});
+
+// --- No. 4 Terrace ---------------------------------------------------------------------
+
+const CLAIMED = 'terrace.epilogue_moonshine_claimed';
+const atHome = (options = {}) => start({ phase: 'saved', room: 'terrace.r00', spawn: 'from_r01', ...options });
+
+test('next door and round the terrace, the saved night has been noticed and not understood', () => {
+  const d = atHome();
+  d.walkTo([248, 280]); // round the cold-box, which would have her attention first
+  assert.match(walkThrough(d, T + 'neighbor'), /funny little ding/);
+  for (const [slug, words] of [['patio_cat', /Two ears tonight/], ['parapet_gull', /one leg/], ['sea_parapet', /back in its place/]]) {
+    const other = atHome({ flags: { [CLAIMED]: true } });
+    assert.match(walkThrough(other, T + slug), words);
+  }
+  assert.match(walkThrough(atHome({ flags: { [CLAIMED]: true } }), T + 'neighbor'), /Was that a cork/);
+});
+
+for (const input of INPUTS) {
+  test(`home, the bottle, the toast, the credits, and the title and back by ${input}`, () => {
+    const d = start({ phase: 'saved', spawn: 'from_epilogue', input });
+    walkThrough(d, C + 'terrace_door');
+    assert.equal(d.state.currentRoom, 'terrace.r00');
+    const overlays = [];
+    const tick = d.tick;
+    d.tick = (intents) => {
+      const events = tick(intents);
+      const { overlay } = d.state.screen;
+      if (overlay !== overlays.at(-1)) overlays.push(overlay);
+      return events;
+    };
+    const text = walkThrough(d, T + 'garden_coldbox');
+    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*quiet competence/i);
+    assert.deepEqual(overlays, [null, 'moonshine_payoff', null, 'moonlit_toast', 'credits_roll']);
+    assert.ok(heard(d, 'dispatch_ding') && heard(d, 'cork_pop'));
+    assert.equal(d.state.flags[CLAIMED], true);
+    assert.ok(note(d, 'epilogue').done && d.state.notebook.find(({ id }) => id === 'selenostat.note.bottle').done);
+    assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y], [32, 120]);
+
+    // Stay, then have the whole thing again from the cold-box.
+    d.choose('(Stay on the Terrace)');
+    d.read();
+    assert.deepEqual([d.state.mode, d.state.screen.overlay, d.state.camera], ['play', null, null]);
+    assert.match(walkThrough(d, T + 'garden_coldbox'), /1974 Bottle of Moonshine/);
+    d.choose('(Return to Title)');
+    d.idle();
+    assert.deepEqual([d.state.mode, d.state.script, d.state.screen.overlay, d.state.camera], ['title', null, null, null]);
+    assert.ok(d.events.some(({ type }) => type === 'title'));
+
+    // Continue must come back to the finished game, never to a title that cannot be left.
+    assert.equal(deserialize(d.save, world).flags[CLAIMED], true);
+    d.resume();
+    d.read();
+    d.choose('(Stay on the Terrace)');
+    d.read();
+    assert.deepEqual([d.state.mode, d.state.currentRoom, d.state.cityPhase], ['play', 'terrace.r00', 'saved']);
+    assert.equal(d.state.flags[CLAIMED], true);
+    assert.equal(serialize(deserialize(serialize(d.state), world)), serialize(d.state));
+  });
+}
+
+test('walking up to the cold-box is enough the first time, and never again unasked', () => {
+  const d = atHome();
+  d.walkTo([328, 200]);
+  assert.equal(d.state.mode, 'script');
+  d.read();
+  d.choose('(Stay on the Terrace)');
+  d.read();
+  d.walkTo([328, 200]);
+  d.idle(5);
+  assert.equal(d.state.mode, 'play');
+});
+
+test('a new game from the title after the credits starts clean', () => {
+  const d = atHome({ flags: { [CLAIMED]: true } });
+  walkThrough(d, T + 'garden_coldbox');
+  d.choose('(Return to Title)');
+  d.idle();
+  d.start();
+  d.read();
+  assert.deepEqual([d.state.mode, d.state.cityPhase, d.state.flags, d.state.inventory], ['play', 'normal', {}, []]);
+});
+
+test('no other phase of the terrace can start the finale', () => {
+  for (const phase of ['normal', 'changed']) {
+    const d = atHome({ phase });
+    d.walkTo([328, 200]);
+    assert.equal(d.state.mode, 'play', phase);
+    assert.match(walkThrough(d, T + 'garden_coldbox'), /iron trapdoor/);
+  }
+});

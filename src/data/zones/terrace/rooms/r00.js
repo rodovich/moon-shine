@@ -5,7 +5,10 @@ export default {
   name: 'No. 4 Terrace',
   tileset: 'terrace',
   music: 'music.terrace',
-  variants: { changed: { music: trackOr('music.calavero_changed', 'music.terrace') } },
+  variants: {
+    changed: { music: trackOr('music.calavero_changed', 'music.terrace') },
+    saved: { music: trackOr('music.epilogue', 'music.terrace') },
+  },
   legend: {
     '.': 'limestone_paving',
     '#': 'limestone_wall',
@@ -73,6 +76,11 @@ export default {
   doors: [{
     id: 'terrace.r00.city_door', rect: [320, 304, 32, 16], to: 'calavero.city', spawn: 'from_r00',
     reach: [[328, 296]], when: { flag: 'terrace.terrace_gate_open' }, blocked: 'terrace.terrace_gate.look',
+  }],
+  triggers: [{
+    // Coming near the cold-box on the saved night is enough, once. After that she can lift the lid.
+    id: 'terrace.r00.epilogue_trigger', rect: [288, 176, 112, 80], run: 'terrace.epilogue.finale',
+    when: { all: [{ phase: 'saved' }, { not: { flag: 'terrace.epilogue_moonshine_claimed' } }] },
   }],
   entities: [
     {
