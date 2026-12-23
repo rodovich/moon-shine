@@ -568,6 +568,7 @@ function cardinalFacing(facing = 'down') {
 const STREET_SHADOWS = {
   lemon_urn: 'small', olive_urn: 'small', flower_planter: 'large', stone_bench: 'large', cafe_chair: 'small',
   striped_parasol: 'large', wall_lantern: 'small', harbor_barrel_stack: 'large', mooring_rope_crates: 'large',
+  signpost: 'small',
 };
 
 /** Someone who walks: facing picks the sprite, movement the frame. */
@@ -775,6 +776,24 @@ function glideTo(view, key, x, tick) {
   return at;
 }
 
+const EMOTE_TICKS = 75; // as in engine/simulation.js
+// Frame of each bubble by its age: dots add up and hold, a heart beats, a mark flutters.
+const EMOTE_FRAMES = {
+  busy: (age) => [0, 1, 2, 2][Math.floor(age / 9) % 4],
+  cat: (age) => Math.floor(age / 12) % 2,
+  pigeons: (age) => Math.floor(age / 7) % 2,
+};
+
+/** The bubble over a passer-by whom Cheryl has just clicked or bumped, clear of all lighting, or nothing. */
+function emoteProps(entity, props, state) {
+  const { kind, tick } = state.npcStates?.[entity.id]?.emote ?? {};
+  const age = state.tick - tick;
+  if (!Object.hasOwn(EMOTE_FRAMES, kind ?? '') || !(age >= 0 && age < EMOTE_TICKS) || props.length === 0) return [];
+  const head = Math.max(...props.map((p) => SPRITES[p.name].ay));
+  const rise = Math.max(0, 3 - Math.floor(age / 2)); // it pops up over the first six ticks
+  return [{ name: `emote_${kind}`, frame: EMOTE_FRAMES[kind](age), x: entity.x, y: Math.round(entity.y) - head + rise, high: true, above: true }];
+}
+
 function drawActors(ctx, sprites, room, state, world, cam, spans, view) {
   const low = [];
   const high = [];
@@ -788,6 +807,7 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view) {
       const x = glideTo(view, rail.glide, rail.x, state.tick);
       for (const p of props) if (p.glide) p.x = x;
     }
+    high.push(...emoteProps(entity, props, state));
     for (const p of props) (p.floor ? floor : p.high && !p.sorted ? high : low).push(p);
   }
   const { cheryl } = state;

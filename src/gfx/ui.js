@@ -34,6 +34,7 @@ export const FALLBACK_LAYOUT = {
   },
   notebook: {
     panel: PANEL, title: rect(56, 36, 272, 10), list: rect(56, 50, 256, 130), rows: 13, rowH: 10, indent: 12,
+    tabs: { leads: rect(260, 28, 40, 20), map: rect(301, 28, 40, 20) }, map: rect(56, 50, 272, 130),
     buttons: { up: rect(318, 50, 20, 20), down: rect(318, 160, 20, 20), close: rect(156, 184, 72, 20) },
   },
   help: {
@@ -63,18 +64,20 @@ const layout = {
   titleButtons: fallbackTitleButtons,
   choiceRects: fallbackChoiceRects,
   notebookLines: null,
+  hasCalaveroMap: (state) => Boolean(state.flags?.['calavero.arrival_seen']) || state.currentRoom !== 'terrace.r00',
   evaluateCondition: null,
 };
 
 /** Rectangles in use, for drawing that lives outside this module. */
 export const uiLayout = () => layout.ui;
 
-/** Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `notebookLines`. */
-export function configureUI({ UI_LAYOUT, titleButtons, choiceRects, notebookLines, evaluateCondition } = {}) {
+/** Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `notebookLines`, `hasCalaveroMap`. */
+export function configureUI({ UI_LAYOUT, titleButtons, choiceRects, notebookLines, hasCalaveroMap, evaluateCondition } = {}) {
   if (UI_LAYOUT) layout.ui = UI_LAYOUT;
   if (titleButtons) layout.titleButtons = titleButtons;
   if (choiceRects) layout.choiceRects = choiceRects;
   if (notebookLines) layout.notebookLines = notebookLines;
+  if (hasCalaveroMap) layout.hasCalaveroMap = hasCalaveroMap;
   if (evaluateCondition) layout.evaluateCondition = evaluateCondition;
 }
 
@@ -159,15 +162,19 @@ function paintPanel(ctx, w, h, style) {
   }
 }
 
-/** Double-bordered brass panel. Styles: 'indigo', 'active' and 'paper'. */
-export function drawPanel(ctx, { x, y, w, h }, style = 'indigo') {
-  const key = `${w}x${h}|${style}`;
+/** A picture painted once and then copied. Text costs a call per pixel, so whatever stays put is kept. */
+function drawCached(ctx, key, { x, y, w, h }, paint) {
   if (!panels.has(key)) {
     const s = createSurface(w, h);
-    paintPanel(s.ctx, w, h, style);
+    paint(s.ctx, w, h);
     panels.set(key, s.canvas);
   }
   ctx.drawImage(panels.get(key), x, y);
+}
+
+/** Double-bordered brass panel. Styles: 'indigo', 'active' and 'paper'. */
+export function drawPanel(ctx, { x, y, w, h }, style = 'indigo') {
+  drawCached(ctx, `${w}x${h}|${style}`, { x, y, w, h }, (to) => paintPanel(to, w, h, style));
 }
 
 function drawButton(ctx, r, label, { active = false, enabled = true } = {}) {
@@ -429,11 +436,276 @@ function drawScrollButton(ctx, r, up) {
   for (let i = 0; i < 4; i++) b(UI.accent, i, up ? 3 - i : i, 8 - i * 2, 1);
 }
 
+// --- District map ---------------------------------------------------------------------
+// Drawn by hand, but to scale, so that Cheryl's place in the city room is her place on the map.
+const CITY = 'calavero.city';
+const CITY_W = 1536;
+const CITY_H = 1152;
+
+const MAP_COLORS = {
+  normal: { land: '#ead2a0', hatch: '#d6b680', sea: '#6fb3bb', deep: '#4b91a3', wave: '#c4e8e2', roof: '#c96a48', window: '#fdf4dc' },
+  changed: { land: '#e2c09c', hatch: '#c99c7c', sea: '#8b8fa0', deep: '#6d7088', wave: '#c9c4c8', roof: '#a5525a', window: '#f0d0a8' },
+  saved: { land: '#dcd3bd', hatch: '#bcb6ac', sea: '#3f5f92', deep: '#2c4474', wave: '#b8d8f0', roof: '#7c628c', window: '#f5c76b' },
+};
+const PATH = { edge: '#8a6440', fill: '#fdf4dc', tread: '#c9a26c' };
+const OPEN_PATH = { edge: '#2f6b3a', fill: '#c8f0a8', tread: '#5fa84e' };
+const SHUT_PATH = { edge: '#7c665c', fill: '#cdb9a4', tread: '#a08a7a' };
+
+// [label, x, y, w, h, fill, label x, label y], all from the map's corner.
+const DISTRICTS = [
+  ['Conservatory', 10, 14, 76, 24, '#d3dfa8', 12, 24],
+  ['Terraces', 95, 13, 90, 17, '#f3cfa6', 100, 18],
+  ['Bell-Tower', 196, 16, 67, 14, '#e2d2e4', 200, 20],
+  ['Clockmaker', 12, 51, 60, 28, '#f0d68e', 15, 62],
+  ['Market', 94, 46, 84, 26, '#f7dfae', 106, 57],
+  ['Plaza', 193, 58, 70, 28, '#cfe4d8', 220, 74],
+  ['Harbor Quay', 20, 94, 242, 13, '#dcd4c6', 64, 97],
+];
+// Streets on the level, as [x, y, w, h].
+const STREETS = [[85, 18, 11, 6], [184, 20, 13, 6], [177, 63, 17, 6], [176, 46, 36, 6]];
+// Flights of stairs with their landings, as the corners of a line.
+const STAIRS = [
+  [[152, 29], [152, 33], [166, 33], [166, 40], [154, 40], [154, 46]], // Terraces to Market
+  [[211, 29], [211, 35], [200, 35], [200, 41], [211, 41], [211, 47]], // Bell-Tower to the lane
+  [[203, 51], [203, 58]], // and on to the Plaza
+  [[26, 37], [26, 43], [38, 43], [38, 51]], // Conservatory to Clockmaker
+  [[81, 37], [81, 43], [98, 43], [98, 47]], // Conservatory to Market
+  [[71, 66], [83, 66], [83, 59], [94, 59]], // Clockmaker to Market
+];
+const CLOCKMAKER_STAIRS = [[38, 78], [38, 86], [52, 86], [52, 95]];
+const FOOTBRIDGE = [[167, 71], [167, 94]];
+const HOUSES = [[108, 36], [122, 34], [133, 38], [180, 36], [226, 36], [238, 40], [250, 35], [224, 48], [240, 50], [252, 46], [54, 43], [66, 42],
+  [16, 84], [80, 78], [186, 77], [182, 87], [206, 90], [250, 90], [112, 2], [176, 4], [206, 6], [222, 4]];
+// Where the bay drains to, row by row from the seawall.
+const SILT = [[100, 256], [102, 254], [104, 253], [103, 254], [101, 255], [100, 256], [100, 255], [102, 253], [103, 250], [105, 248], [106, 247],
+  [107, 246], [108, 245], [110, 243], [112, 241], [115, 238], [118, 236], [121, 233], [126, 230], [132, 226], [138, 222], [146, 216], [154, 208]];
+const SHORE = 107;
+
+/** First and one-past-last columns of dry land in a row of the map. */
+function landSpan(y) {
+  const west = y < 13 ? 26 - Math.floor(y / 2) : 7;
+  return [west + Math.floor(hash(y >> 1, 71) * 3), 266 + Math.floor(hash(y >> 1, 72) * 3)];
+}
+
+/** A street or stair along `points`. Treads cross it every other pixel. */
+function mapPath(b, points, { edge, fill, tread }, half = 2) {
+  const runs = points.slice(1).map(([x1, y1], i) => {
+    const [x0, y0] = points[i];
+    return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+  });
+  for (const r of runs) b(edge, r.x - half - 1, r.y - half - 1, r.w + half * 2 + 2, r.h + half * 2 + 2);
+  for (const r of runs) b(fill, r.x - half, r.y - half, r.w + half * 2, r.h + half * 2);
+  for (const r of runs) {
+    for (let d = 0; d < r.h; d += 2) b(tread, r.x - half, r.y + d, half * 2, 1);
+    for (let d = 0; d < r.w; d += 2) b(tread, r.x + d, r.y - half, 1, half * 2);
+  }
+}
+
+function mapCross(b, x, y) {
+  for (const [color, grow] of [['#fdf4dc', 1], ['#c8281e', 0]]) {
+    for (let i = -4; i <= 4; i++) {
+      for (const at of [i, -i]) b(color, x + i - 1 - grow, y + at - 1 - grow, 2 + grow * 2, 2 + grow * 2);
+    }
+  }
+}
+
+function mapCompass(ctx, b, x, y) {
+  for (let i = 0; i <= 6; i++) {
+    const w = Math.max(1, 5 - i);
+    b(UI.outline, x - (w >> 1) - 1, y - i, w + 2, 1);
+    b(UI.outline, x - (w >> 1) - 1, y + i, w + 2, 1);
+    b(UI.outline, x - i, y - (w >> 1) - 1, 1, w + 2);
+    b(UI.outline, x + i, y - (w >> 1) - 1, 1, w + 2);
+  }
+  for (let i = 0; i <= 5; i++) {
+    const w = i < 2 ? 3 : 1;
+    b('#d94130', x - (w >> 1), y - i, w, 1);
+    b(UI.paperLight, x - (w >> 1), y + i, w, 1);
+  }
+  b(UI.brassLight, x - 4, y, 9, 1);
+  b(UI.outline, x, y);
+  shadowText(ctx, 'N', x - 2, y - 14, UI.paperLight);
+}
+
+function paintMap(ctx, w, h, phase) {
+  const b = brush(ctx);
+  const C = MAP_COLORS[phase];
+  const changed = phase === 'changed';
+  b(C.sea, 0, 0, w, h);
+  for (let y = 3; y < h - 2; y += 5) {
+    for (let x = 2 + ((y * 7) % 11); x < w - 6; x += 13) {
+      b(C.deep, x, y + 1, 4, 1);
+      b(C.wave, x + 1, y, 3, 1);
+    }
+  }
+  if (changed) {
+    SILT.forEach(([x0, x1], i) => {
+      b(UI.paperInk, x0 - 1, SHORE + i, x1 - x0 + 2, 1);
+      b(i % 6 === 3 ? '#a98c62' : '#bd9f72', x0, SHORE + i, x1 - x0, 1);
+    });
+    for (const [x, y] of [[112, 112], [126, 119], [148, 114], [158, 122], [204, 122], [216, 125], [232, 121]]) {
+      b('#7c6a4a', x, y, 5, 1);
+      b('#d9bf90', x + 1, y - 1, 3, 1);
+    }
+  }
+  for (let y = 0; y < SHORE; y++) {
+    const [x0, x1] = landSpan(y);
+    b(UI.paperInk, x0 - 1, y, x1 - x0 + 2, 1);
+    b(C.land, x0, y, x1 - x0, 1);
+  }
+  b(UI.paperInk, landSpan(SHORE - 1)[0], SHORE - 1, 258, 1);
+  // Pen strokes on the hillsides, slanting the way they fall.
+  for (let y = 2; y < SHORE - 4; y += 6) {
+    for (let x = 30 + ((y * 5) % 9); x < 260; x += 9) {
+      b(C.hatch, x, y, 2, 1);
+      b(C.hatch, x - 1, y + 1, 2, 1);
+    }
+  }
+  for (const [x, y] of HOUSES) {
+    b(UI.paperInk, x, y + 1, 7, 6);
+    b(C.roof, x + 1, y, 5, 3);
+    b(C.window, x + 1, y + 3, 5, 3);
+    b(UI.paperInk, x + 3, y + 4, 1, 2);
+  }
+
+  // The stream under the footbridge
+  b(PATH.edge, 157, 78, 21, 10);
+  b(C.deep, 158, 79, 19, 8);
+  for (const [x, y] of [[159, 81], [172, 83], [160, 85]]) b(C.wave, x, y, 3, 1);
+
+  // Pier
+  b(PATH.edge, 174, 106, 14, 10);
+  b(PATH.edge, 169, 114, 24, 11);
+  b('#b98a58', 175, 106, 12, 9);
+  b('#b98a58', 170, 115, 22, 9);
+  for (let y = 107; y < 124; y += 3) b('#8a6440', y < 115 ? 175 : 170, y, y < 115 ? 12 : 22, 1);
+
+  for (const [x, y, sw, sh] of STREETS) {
+    b(PATH.edge, x, y - 1, sw, sh + 2);
+    b(PATH.fill, x, y, sw, sh);
+  }
+  for (const flight of STAIRS) mapPath(b, flight, PATH);
+  mapPath(b, CLOCKMAKER_STAIRS, changed ? OPEN_PATH : PATH);
+  mapPath(b, FOOTBRIDGE, changed ? SHUT_PATH : PATH, 3);
+  mapPath(b, [[232, 85], [232, 94]], changed ? SHUT_PATH : PATH, 11);
+
+  for (const [, x, y, dw, dh, fill] of DISTRICTS) {
+    b(UI.paperInk, x + 1, y, dw - 2, dh);
+    b(UI.paperInk, x, y + 1, dw, dh - 2);
+    b(fill, x + 1, y + 1, dw - 2, dh - 2);
+    b(UI.paperLight, x + 2, y + 1, dw - 4, 1);
+    b('rgba(120,80,48,0.28)', x + 1, y + dh - 2, dw - 2, 1);
+  }
+  // The way down from the quay only leads anywhere once the bay has gone.
+  if (changed) mapPath(b, [[136, 109], [136, 112]], PATH, 4);
+
+  // Landmarks: No. 4, the glasshouse roof, the tower, the clock, the sun-dial.
+  b(UI.paperInk, 130, 3, 13, 11);
+  b(C.roof, 131, 2, 11, 5);
+  b(UI.paperInk, 131, 1, 11, 1);
+  b(C.window, 131, 7, 11, 6);
+  b('#4b7f86', 135, 9, 3, 5);
+  drawText(ctx, 'No. 4', 146, 4, UI.paperInk);
+  for (let i = 0; i < 6; i++) b(UI.paperInk, 40 - i * 2, 9 + i, 17 + i * 4, 1);
+  for (let i = 1; i < 6; i++) b(i % 2 ? '#a8d6c8' : '#d9f0e0', 41 - i * 2, 9 + i, 15 + i * 4, 1);
+  for (const x of [38, 48, 58]) b('#4b7f86', x, 11, 1, 4);
+  b(UI.paperInk, 242, 2, 11, 15);
+  b(C.roof, 243, 1, 9, 4);
+  b('#f4e4c1', 243, 5, 9, 11);
+  b(UI.paperInk, 246, 7, 3, 5);
+  b(UI.brass, 246, 8, 3, 2);
+  disc(ctx, 42, 56, 4, 4, UI.paperInk);
+  disc(ctx, 42, 56, 3, 3, UI.paperLight);
+  b(UI.paperInk, 42, 54, 1, 3);
+  b(UI.paperInk, 42, 56, 2, 1);
+  disc(ctx, 233, 66, 13, 6, UI.paperInk);
+  disc(ctx, 233, 66, 12, 5, '#8fc4bd');
+  disc(ctx, 233, 66, 7, 3, UI.brassLight);
+  b(UI.paperInk, 233, 62, 1, 4);
+
+  for (const [label, , , , , , x, y] of DISTRICTS) drawText(ctx, label, x, y, UI.paperInk);
+  if (changed) {
+    drawText(ctx, 'Sea-Bed', 200, 111, UI.paperInk);
+    b(OPEN_PATH.edge, 59, 80, 98, 11);
+    b('#e4f6cc', 60, 81, 96, 9);
+    drawText(ctx, 'Clockmaker Stairs', 62, 82, '#28562f');
+    mapCross(b, 167, 83);
+    mapCross(b, 232, 90);
+  }
+  mapCompass(ctx, b, 16, 122);
+
+  // Ruled border
+  for (const [color, d] of [[UI.paperInk, 0], [UI.brass, 1]]) {
+    b(color, d, d, w - d * 2, 1);
+    b(color, d, h - 1 - d, w - d * 2, 1);
+    b(color, d, d, 1, h - d * 2);
+    b(color, w - 1 - d, d, 1, h - d * 2);
+  }
+}
+
+/** Where Cheryl is, from the map's corner, or null when no street has her. */
+function mapPin(state, { w, h }) {
+  if (state.currentRoom === 'terrace.r00') return [136, 8];
+  if (state.currentRoom === 'calavero.belfry') return [247, 9];
+  if (state.currentRoom !== CITY) return null;
+  const { x, y } = state.cheryl;
+  const place = (v, size, room) => Math.min(Math.max(Math.round((v * size) / room), 5), size - 6);
+  return [place(x, w, CITY_W), place(y, h, CITY_H)];
+}
+
+function drawPin(ctx, x, y, tick) {
+  const beat = [0, 1, 2, 1][Math.floor(tick / 10) % 4];
+  disc(ctx, x, y, 4 + beat, 4 + beat, UI.accent);
+  disc(ctx, x, y, 4, 4, UI.outline);
+  disc(ctx, x, y, 3, 3, '#1d9a9e');
+  brush(ctx)('#c4fbff', x - 1, y - 2, 2, 2);
+}
+
+function drawMap(ctx, state, world, at) {
+  const phase = Object.hasOwn(MAP_COLORS, state.cityPhase ?? '') ? state.cityPhase : 'normal';
+  drawCached(ctx, `map|${phase}`, at, (to, w, h) => paintMap(to, w, h, phase));
+  const pin = mapPin(state, at);
+  if (pin) {
+    drawPin(ctx, at.x + pin[0], at.y + pin[1], state.tick);
+    drawCached(ctx, 'map|legend', rect(232, 188, 84, 12), (to) => {
+      drawPin(to, 6, 6, 0);
+      drawText(to, 'You are here', 14, 2, UI.paperInk);
+    });
+  } else if (state.currentRoom.startsWith('selenostat.')) {
+    const text = fitText(`Underground: ${world.rooms?.[state.currentRoom]?.name ?? 'the Selenostat'}`, at.w - 16);
+    const w = measureText(text) + 14;
+    drawCached(ctx, `map|${text}`, rect(at.x + ((at.w - w) >> 1), at.y + at.h - 21, w, 20), (to) => {
+      drawPanel(to, rect(0, 0, w, 20));
+      shadowText(to, text, 7, 7, UI.accent);
+    });
+  }
+}
+
+function drawTabs(ctx, { tabs }, open) {
+  for (const [id, label] of [['leads', 'Leads'], ['map', 'Map']]) {
+    const r = tabs[id];
+    drawPanel(ctx, r, id === open ? 'paper' : 'indigo');
+    drawText(ctx, label, centred(r, label), r.y + 7, id === open ? '#a84228' : UI.textDim);
+  }
+}
+
 function drawNotebook(ctx, state, world) {
   const at = layout.ui.notebook;
+  const open = !layout.hasCalaveroMap(state) ? null : state.ui?.noteTab === 'map' ? 'map' : 'leads';
   shade(ctx);
-  drawPages(ctx, at);
-  drawHeading(ctx, at.panel, 'Field Notebook');
+  drawCached(ctx, `notebook|${open}`, rect(0, 0, VIEW_W, VIEW_H), (to) => {
+    drawPages(to, at);
+    drawHeading(to, at.panel, 'Field Notebook');
+    if (open) {
+      drawTabs(to, at, open);
+      drawText(to, `Left/Right: ${open === 'map' ? 'Leads' : 'Map'}`, at.list.x, 190, UI.paperDim);
+    }
+    drawButton(to, at.buttons.close, 'Close', { active: true });
+  });
+  if (open === 'map') {
+    drawMap(ctx, state, world, at.map);
+    return;
+  }
   const all = (layout.notebookLines ?? fallbackNotebookLines)(state, world);
   const scroll = state.ui?.noteScroll ?? 0;
   const { list, rowH, indent, rows, buttons } = at;
@@ -455,7 +727,6 @@ function drawNotebook(ctx, state, world) {
   });
   if (scroll > 0) drawScrollButton(ctx, buttons.up, true);
   if (scroll + rows < all.length) drawScrollButton(ctx, buttons.down, false);
-  drawButton(ctx, buttons.close, 'Close', { active: true });
 }
 
 const HELP_ROWS = [

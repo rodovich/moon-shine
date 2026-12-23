@@ -489,3 +489,113 @@ test('U02 tuning forks match their drawn sprite x at all 12 notch positions', ()
     }
   }
 });
+
+test('the signpost and the passer-by bubbles have distinct frames in every palette', () => {
+  const sizes = { signpost: [16, 24, 1], emote_busy: [16, 14, 3], emote_cat: [16, 14, 2], emote_pigeons: [16, 14, 2] };
+  for (const P of Object.values(PALETTES)) {
+    const seen = new Set();
+    for (const [name, [w, h, frames]] of Object.entries(sizes)) {
+      assert.deepEqual([SPRITES[name].w, SPRITES[name].h, SPRITES[name].frames], [w, h, frames], name);
+      for (let f = 0; f < frames; f++) seen.add(cell(name, f, P));
+    }
+    assert.equal(seen.size, 8, P.name);
+  }
+  const looks = [PALETTES.surface, PALETTES.changed, PALETTES.saved];
+  assert.equal(new Set(looks.map((P) => cell('signpost', 0, P))).size, 3, 'the signpost belongs to its phase');
+  assert.equal(new Set(looks.map((P) => cell('emote_busy', 2, P))).size, 1, 'a bubble always reads the same');
+  const [post] = propsFor({ id: 'calavero.city.signpost', sprite: 'signpost', x: 40, y: 40 }, stateIn('calavero.city'));
+  assert.deepEqual([post.name, post.shadow], ['signpost', 'small']);
+});
+
+test('a bubble stands over its walker for 75 ticks, unshaded, wherever they are', () => {
+  const room = worldModule.getRoom(REAL, 'calavero.city', 'normal');
+  const draw = (id, tick, emote) => {
+    const s = createSurface(VIEW_W, VIEW_H);
+    const { x, y } = room.entities.find((e) => e.id === id);
+    const state = stateIn('calavero.city', { phase: 'normal', tick, x, y: y + 40, npcStates: emote ? { [id]: { emote } } : {} });
+    render(s.ctx, state, REAL, createViewState());
+    return s.canvas.data;
+  };
+  for (const [id, kind] of [['stroller_basket', 'busy'], ['cat_ginger', 'cat'], ['cat_ginger', 'pigeons']]) {
+    const walker = `calavero.city.${id}`;
+    for (const age of [0, 5, 40, 74]) {
+      const n = differing(draw(walker, 300 + age, { kind, tick: 300 }), draw(walker, 300 + age));
+      assert.ok(n > 80 && n <= 16 * 14, `${kind} at ${age}: ${n} pixels`);
+    }
+    for (const emote of [{ kind, tick: 225 }, { kind, tick: 400 }, { kind: 'odd', tick: 300 }, { kind }]) {
+      assert.equal(differing(draw(walker, 300, emote), draw(walker, 300)), 0, JSON.stringify(emote));
+    }
+  }
+});
+
+const { map: MAP } = layout.UI_LAYOUT.notebook;
+/** The notebook open at its map, or at the leads. */
+const notebook = (room, options = {}, noteTab = 'map') => {
+  const state = stateIn(room, { mode: 'notebook', ...options });
+  state.ui.noteTab = noteTab;
+  const s = createSurface(VIEW_W, VIEW_H);
+  const before = JSON.stringify(state);
+  render(s.ctx, state, REAL, createViewState());
+  assert.equal(JSON.stringify(state), before);
+  assertOpaque(s.canvas.data, room);
+  return s.canvas.data;
+};
+const onMap = (data) => {
+  const rows = [];
+  for (let y = MAP.y; y < MAP.y + MAP.h; y++) rows.push(...data.slice((y * VIEW_W + MAP.x) * 4, (y * VIEW_W + MAP.x + MAP.w) * 4));
+  return rows;
+};
+const at = (data, x, y) => [...data.slice(((MAP.y + y) * VIEW_W + MAP.x + x) * 4, ((MAP.y + y) * VIEW_W + MAP.x + x) * 4 + 3)];
+
+test('the notebook map draws in every phase and below ground, within budget', () => {
+  const places = [['calavero.city', 'normal'], ['calavero.city', 'changed'], ['calavero.city', 'saved'], ['selenostat.u04', 'changed'],
+    ['selenostat.u01', 'normal'], ['calavero.belfry', 'changed'], ['terrace.r00', 'saved']];
+  const pictures = places.map(([room, phase]) => {
+    const flags = on('calavero.arrival_seen');
+    notebook(room, { phase, flags });
+    calls = 0;
+    const data = notebook(room, { phase, flags });
+    assert.ok(calls < BUDGET, `${room} ${phase}: ${calls} calls`);
+    return Buffer.from(onMap(data)).toString('base64');
+  });
+  assert.equal(new Set(pictures).size, places.length);
+  // Nothing on the page depends on puzzles, so the map can give none away.
+  const solved = { phase: 'changed', flags: on('calavero.beam_a_locked', 'calavero.beam_b_locked', 'selenostat.core_iris_open') };
+  assert.equal(differing(onMap(notebook('calavero.city', solved)), onMap(notebook('calavero.city', { phase: 'changed' }))), 0);
+});
+
+test('after the Change the map drains the bay and crosses out the two ways that are shut', () => {
+  const [before, after] = ['normal', 'changed'].map((phase) => notebook('calavero.city', { phase, x: 700, y: 480 }));
+  const [r, g, b] = at(before, 145, 122);
+  assert.ok(b > r, `water: ${[r, g, b]}`);
+  const [r2, g2, b2] = at(after, 145, 122);
+  assert.ok(r2 > b2 + 30, `silt: ${[r2, g2, b2]}`);
+  for (const [x, y] of [[167, 83], [232, 90]]) {
+    assert.deepEqual(at(after, x, y), [200, 40, 30], 'a red cross');
+    assert.notDeepEqual(at(before, x, y), [200, 40, 30]);
+  }
+});
+
+test('the pin follows Cheryl to scale, waits at No. 4 and the tower, and is absent underground', () => {
+  const PIN = [29, 154, 158];
+  const pinned = (room, x, y, options) => assert.deepEqual(at(notebook(room, { phase: 'normal', flags: on('calavero.arrival_seen'), ...options }), x, y), PIN, room);
+  for (const [x, y] of [[744, 584], [264, 232], [1300, 700], [1024, 1060]]) {
+    pinned('calavero.city', Math.round((x * MAP.w) / 1536), Math.round((y * MAP.h) / 1152), { x, y });
+  }
+  pinned('terrace.r00', 136, 8);
+  pinned('calavero.belfry', 247, 9);
+  const below = notebook('selenostat.u04', { phase: 'normal' });
+  for (let i = 0; i < below.length; i += 4) {
+    const py = Math.floor(i / 4 / VIEW_W);
+    if (py > MAP.y && PIN.every((v, c) => below[i + c] === v)) assert.fail('a pin underground');
+  }
+});
+
+test('the notebook shows no tabs before Calavero, and leads and map as two pages after it', () => {
+  const home = { phase: 'normal', x: 200, y: 160 };
+  assert.equal(differing(notebook('terrace.r00', home, 'map'), notebook('terrace.r00', home, 'leads')), 0, 'no map to show yet');
+  const out = { ...home, flags: on('calavero.arrival_seen') };
+  const leads = notebook('terrace.r00', out, 'leads');
+  assert.ok(differing(leads, notebook('terrace.r00', home, 'leads')) > 300, 'tabs appear');
+  assert.ok(differing(leads, notebook('terrace.r00', out, 'map')) > 10000);
+});
