@@ -5,7 +5,7 @@
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { TILE, bakeRoom, brush, disc, dither, drawWaterCell, getTileAtlas, hash } from './tiles.js';
-import { SPRITES, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { SPRITES, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -42,9 +42,9 @@ export function configureRenderer({ getRoom, getVisibleEntities, cameraFor, eval
   configureUI({ ...layout, evaluateCondition });
 }
 
-/** Cosmetic state only. Losing it restarts the room banner and nothing else. */
+/** Cosmetic state only. Losing it restarts the room/district banner and nothing else. */
 export function createViewState() {
-  return { muted: false, room: null, bannerTick: 0 };
+  return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0 };
 }
 
 // --- Props -----------------------------------------------------------------------
@@ -106,27 +106,121 @@ const PROPS = {
   },
   coldbox_padlock: () => [],
   terrace_gate: ({ flag }) => [{ name: flag('terrace_gate_open') || flag('act0_complete') ? 'gate_open' : 'gate_chained' }],
+
+  // E8: All new city and Selenostat hooks keyed by FULL entity ID so slugs never clash with R00.
+  'calavero.city.widow_branch': ({ hasFlag }) => [{ name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true }],
+  'calavero.city.basket_pulley': ({ anim }) => [{ name: 'basket_pulley', frame: anim.anim ? 1 : 0, high: true }],
+  'calavero.city.rain_culvert': ({ tick }) => {
+    const beat = tick % 840;
+    const frame = beat < 150 ? (Math.floor(beat / 14) % 2) + 1 : 0;
+    return [{ name: 'rain_culvert', frame }];
+  },
+  'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
+  'calavero.city.whispering_cistern': ({ tick }) => {
+    const beat = tick % 840;
+    const frame = beat < 96 ? 3 : Math.floor(tick / 12) % 3;
+    return [{ name: 'whispering_cistern', frame, shadow: 'large' }];
+  },
+  'calavero.city.market_puddle': ({ tick }) => {
+    const beat = tick % 840;
+    const frame = beat < 140 ? (Math.floor(beat / 12) % 3) + 1 : 0;
+    return [{ name: 'market_puddle', frame, lift: -10 }];
+  },
+  'calavero.city.olive_stall': ({ hasFlag }) => [{ name: hasFlag('calavero.weight_traded') ? 'olive_stall_lead' : 'olive_stall', shadow: 'large' }],
+  'calavero.city.plaza_awning': ({ entity }) => [
+    { name: 'plaza_awning_shade', x: entity.x, y: entity.y + 12, high: false, lift: -200 },
+    { name: 'plaza_awning', x: entity.x, y: entity.y, high: true },
+  ],
+  'calavero.city.wax_kiosk': ({ tick }) => {
+    const beat = tick % 840;
+    const frame = beat < 120 ? Math.min(3, Math.floor(beat / 30)) : 0;
+    return [{ name: 'wax_kiosk', frame, shadow: 'small' }];
+  },
+  'calavero.city.humming_flagstone': ({ hasFlag, tick }) => {
+    if (hasFlag('calavero.felt_mat_placed')) return [{ name: 'humming_flagstone_muffled', lift: -10 }];
+    const beat = tick % 840;
+    return [{ name: 'humming_flagstone', frame: beat < 160 ? Math.floor(tick / 4) % 2 : 0, lift: -10 }];
+  },
+  'calavero.city.clock_wall': ({ tick }) => {
+    const beat = tick % 840;
+    const frame = beat < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4;
+    return [{ name: 'clock_wall', frame }];
+  },
+  'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
+    { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2 },
+  ],
+  'calavero.city.skylight_crank': ({ hasFlag, anim, tick }) => {
+    const oiled = hasFlag('calavero.crank_oiled') || hasFlag('calavero.p5_conservatory_open');
+    const spinning = anim.anim === 'dome_open' || hasFlag('calavero.p5_conservatory_open');
+    return [{ name: oiled ? 'skylight_crank_oiled' : 'skylight_crank', frame: spinning ? Math.floor(tick / 8) % 2 : 0, shadow: 'small' }];
+  },
+  'calavero.city.conservatory_vines': () => [{ name: 'conservatory_vines', lift: 3 }],
+  'calavero.city.p5_grate': ({ hasFlag, state, tick }) => {
+    const sealed = state.cityPhase && state.cityPhase !== 'normal';
+    const name = sealed ? 'p5_grate_sealed' : hasFlag('calavero.p5_conservatory_open') ? 'p5_grate_open' : 'p5_grate';
+    return [{ name, frame: Math.floor(tick / 22) % 2, lift: -10 }];
+  },
+  'calavero.city.bar_stools': ({ tick }) => {
+    const beat = tick % 840;
+    return [{ name: 'bar_stools', frame: beat < 140 ? 1 : 0, shadow: 'small' }];
+  },
+  'selenostat.u01.hatch_zero': ({ tick }) => [{ name: 'hatch_zero', frame: Math.floor(tick / 16) % 4, shadow: 'large' }],
+  'selenostat.u01.status_board': ({ tick }) => [{ name: 'status_board', frame: Math.floor(tick / 24) % 2 }],
+  'selenostat.u01.telemetry_card': ({ tick }) => [{ name: 'telemetry_card', frame: Math.floor(tick / 12) % 4, lift: 4 }],
+  'selenostat.u01.gear_tooth': ({ tick }) => [{ name: 'gear_tooth', frame: Math.floor(tick / 16) % 2, lift: 4 }],
+  'selenostat.u02.bulkhead_lever': ({ hasFlag, tick }) => [
+    { name: hasFlag('calavero.u02_bulkhead_open') ? 'bulkhead_lever_open' : 'bulkhead_lever', frame: Math.floor(tick / 20) % 2 },
+  ],
+  'selenostat.u02.baffle_low': ({ tick }) => [{ name: 'baffle_low', frame: Math.floor(tick / 9) % 4, shadow: 'large' }],
+  'selenostat.u02.baffle_mid': ({ tick }) => [{ name: 'baffle_mid', frame: Math.floor((tick + 3) / 7) % 4, shadow: 'large' }],
+  'selenostat.u02.baffle_high': ({ tick }) => [{ name: 'baffle_high', frame: Math.floor((tick + 5) / 6) % 4, shadow: 'large' }],
 };
 const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
 
 const slugOf = (id) => String(id).split('.').pop();
 
+function cardinalFacing(facing = 'down') {
+  if (facing === 'down' || facing === 'up' || facing === 'left' || facing === 'right') return facing;
+  if (String(facing).includes('left')) return 'left';
+  if (String(facing).includes('right')) return 'right';
+  if (String(facing).includes('up')) return 'up';
+  return 'down';
+}
+
 /** What to draw for an entity: `[{ name, x, y, frame, sort, high, shadow }]`. */
 export function propsFor(entity, state) {
   const slug = slugOf(entity.id);
   const zone = String(entity.id).split('.')[0];
-  const make = PROPS[slug];
+  // E8: Full entity ID first; short slug fallback restricted to terrace (R00).
+  const make = PROPS[entity.id] ?? (zone === 'terrace' ? PROPS[slug] : null);
   let list;
   if (make) {
     list = make({
-      entity, tick: state.tick, anim: animOf(state, entity.id),
+      entity, state, tick: state.tick, anim: animOf(state, entity.id),
       flag: (name) => Boolean(state.flags[`${zone}.${name}`]),
+      hasFlag: (fullId) => Boolean(state.flags[fullId]),
     });
-  } else if (SPRITES[entity.sprite]) list = [{ name: entity.sprite, frame: Math.floor(state.tick / 12) }];
-  // An entity that names art we lack shows a crate; one with no sprite is painted scenery.
-  else list = entity.sprite && !SCENERY.has(slug) ? [{ name: 'icon_unknown', x: entity.x - 8, y: entity.y - 8 }] : [];
+  } else if (entity.sprite && SPRITES[`${entity.sprite}_${cardinalFacing(entity.facing)}`]) {
+    // E6: Directional walking & idle sprites for npc_*, walker_*, cat_* (and any directional actor).
+    const dir = cardinalFacing(entity.facing);
+    const isCat = entity.sprite.startsWith('cat_');
+    list = [{
+      name: `${entity.sprite}_${dir}`,
+      frame: actorFrame(state.tick, Boolean(entity.moving), entity.moveTicks ?? 0, isCat),
+      shadow: 'feet',
+    }];
+  } else if (SPRITES[entity.sprite]) {
+    list = [{ name: entity.sprite, frame: Math.floor(state.tick / 12) }];
+  } else {
+    // An entity that names art we lack shows a crate; one with no sprite is painted scenery.
+    list = entity.sprite && !SCENERY.has(slug) ? [{ name: 'icon_unknown', x: entity.x - 8, y: entity.y - 8 }] : [];
+  }
   return list.map((p) => ({
-    x: entity.x, y: entity.y, frame: 0, ...p, sort: entity.y + (p.lift ?? 0) * 0.1, id: entity.id,
+    x: entity.x, y: entity.y, frame: 0, ...p,
+    // E5: Entity-level high: true lifts overhead props above Cheryl and NPCs.
+    high: p.high ?? Boolean(entity.high),
+    sort: entity.y + (p.lift ?? 0) * 0.1,
+    id: entity.id,
   }));
 }
 
@@ -142,6 +236,8 @@ function copyLayer(ctx, layer, cam, width, height) {
   if (w > 0 && h > 0) ctx.drawImage(layer, sx, sy, w, h, sx - cam.x, sy - cam.y, w, h);
 }
 
+const LIVE_KINDS = { 1: 'water', 2: 'parapet', 3: 'parapet_east', 4: 'outfall', 5: 'grating', 6: 'shaft' };
+
 function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
   const c0 = Math.max(0, Math.floor(cam.x / TILE));
   const r0 = Math.max(0, Math.floor(cam.y / TILE));
@@ -153,7 +249,7 @@ function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
       if (!v) continue;
       const x = c * TILE - cam.x;
       const y = r * TILE - cam.y;
-      if (v < 16) drawWaterCell(ctx, tiles, v === 2 ? 'parapet' : 'water', c, r, x, y, state.tick);
+      if (v < 16) drawWaterCell(ctx, tiles, LIVE_KINDS[v] ?? 'water', c, r, x, y, state.tick);
       else if (uphill) drawCreep(ctx, v - 16, x, y, state.tick);
     }
   }
@@ -188,11 +284,13 @@ function drawActors(ctx, sprites, room, state, world, cam) {
   const { cheryl } = state;
   const cx = Math.round(cheryl.x);
   const cy = Math.round(cheryl.y);
-  const reaching = state.mode === 'script' && /^reach/.test(cheryl.anim ?? '');
+  const cherylAnim = state.mode === 'script'
+    ? (/^reach/.test(cheryl.anim ?? '') ? 'reach' : cheryl.anim ?? null)
+    : null;
   // Props are wider than the tile they block, so level with one she stands in front.
   low.push({
     name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet',
-    frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, reaching ? 'reach' : null),
+    frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, cherylAnim),
   });
   low.sort((a, b) => a.sort - b.sort || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
@@ -873,8 +971,19 @@ export function render(ctx, state, world, viewState = createViewState()) {
     drawUI(ctx, state, world, viewState);
     return;
   }
+  const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
+  // E4: District banner tracking in viewState (cosmetic only; never mutates state).
+  const hitDistrict = (room.districts ?? []).find(({ rect: [rx, ry, rw, rh] }) => (
+    state.cheryl.x >= rx && state.cheryl.x < rx + rw && state.cheryl.y >= ry && state.cheryl.y < ry + rh
+  ));
   if (viewState.room !== state.currentRoom) {
     viewState.room = state.currentRoom;
+    viewState.district = hitDistrict ? hitDistrict.id : null;
+    viewState.bannerName = hitDistrict ? hitDistrict.name : room.name;
+    viewState.bannerTick = state.tick;
+  } else if (hitDistrict && hitDistrict.id !== viewState.district) {
+    viewState.district = hitDistrict.id;
+    viewState.bannerName = hitDistrict.name;
     viewState.bannerTick = state.tick;
   }
   const { fade = 0, shake = 0, wrongness = 0, overlay = null, overlayTick = 0 } = state.screen;
@@ -895,6 +1004,5 @@ export function render(ctx, state, world, viewState = createViewState()) {
     ctx.restore();
   }
   if (fade > 0) dim(ctx, clamp(fade, 0, 1));
-  const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
-  drawUI(ctx, state, world, { ...viewState, roomName: room.name });
+  drawUI(ctx, state, world, { ...viewState, roomName: viewState.bannerName ?? room.name });
 }

@@ -15,6 +15,9 @@ import { drawTitle } from '../src/gfx/title.js';
 import { measureText } from '../src/gfx/font.js';
 import { FACINGS } from '../src/engine/state.js';
 import terrace from '../src/data/zones/terrace/rooms/r00.js';
+import cityRoom from '../src/data/zones/calavero/rooms/city.js';
+import u01Room from '../src/data/zones/selenostat/rooms/u01.js';
+import u02Room from '../src/data/zones/selenostat/rooms/u02.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -266,4 +269,120 @@ const LAYOUT = new URL('../src/engine/ui-layout.js', import.meta.url);
 test('the built-in layout matches the engine', { skip: !existsSync(LAYOUT) && 'no engine in this branch' }, async () => {
   const { UI_LAYOUT } = await import(LAYOUT);
   assert.deepEqual(FALLBACK_LAYOUT, UI_LAYOUT);
+});
+
+test('E7: exact city and selenostat tile names resolve before pattern matching', () => {
+  const exact = {
+    street_paving: 'paving', plaza_mosaic: 'plaza_mosaic', limestone_steps: 'steps',
+    retaining_wall: 'retaining_wall', town_building: 'town_building', planting_bed: 'planting_bed',
+    door_recess: 'door_recess', cliff_parapet_west: 'parapet', cliff_parapet_east: 'parapet_east',
+    bay_water: 'water', outfall_water: 'outfall_water', bridge_planks: 'bridge_planks',
+    quay_stone: 'quay_stone', pier_planks: 'pier_planks', conservatory_frame: 'conservatory_frame',
+    courtyard_tile: 'courtyard_tile', harbor_silt: 'harbor_silt', barnacle_rock: 'barnacle_rock',
+    pier_piling: 'pier_piling', basalt_floor: 'basalt_floor', basalt_wall: 'basalt_wall',
+    iron_grating: 'iron_grating', mezzanine_deck: 'mezzanine_deck', catwalk_rail: 'catwalk_rail',
+    ladder_well: 'ladder_well', door_recess_dark: 'door_recess_dark', deep_shaft: 'deep_shaft',
+    baffle_track: 'baffle_track',
+  };
+  for (const [name, kind] of Object.entries(exact)) assert.equal(tileKind(name), kind, name);
+});
+
+test('E4: district banners update viewState on new district without mutating state', () => {
+  const world = { rooms: { 'calavero.city': cityRoom, 'selenostat.u01': u01Room }, items: {}, notes: {} };
+  const view = createViewState();
+  // Arrive in Upper Terraces (r01)
+  frame({ currentRoom: 'calavero.city', tick: 10, cheryl: { x: 760, y: 104, facing: 'down', moving: false } }, view, world);
+  assert.equal(view.district, 'r01');
+  assert.equal(view.bannerName, 'Upper Terraces');
+  assert.equal(view.bannerTick, 10);
+  // Step into a connecting street outside all districts: banner does not re-trigger
+  frame({ currentRoom: 'calavero.city', tick: 50, cheryl: { x: 480, y: 208, facing: 'down', moving: false } }, view, world);
+  assert.equal(view.district, 'r01');
+  assert.equal(view.bannerTick, 10);
+  // Cross into Market Square (r02): triggers new district banner
+  frame({ currentRoom: 'calavero.city', tick: 120, cheryl: { x: 680, y: 480, facing: 'down', moving: false } }, view, world);
+  assert.equal(view.district, 'r02');
+  assert.equal(view.bannerName, 'Market Square');
+  assert.equal(view.bannerTick, 120);
+  // Enter U01 (no districts): shows room.name
+  frame({ currentRoom: 'selenostat.u01', tick: 200, cheryl: { x: 56, y: 72, facing: 'down', moving: false } }, view, world);
+  assert.equal(view.district, null);
+  assert.equal(view.bannerName, 'Pneumatic Relay Hall');
+  assert.equal(view.bannerTick, 200);
+});
+
+test('E5, E6 & E8: high entities, directional walking NPCs/cats, and full-ID PROPS hooks', () => {
+  const state = makeState({ tick: 24, flags: { 'calavero.weight_traded': true, 'calavero.felt_mat_placed': true } });
+  // E5: high: true passes through
+  const [highProp] = propsFor({ id: 'calavero.city.laundry_a', sprite: 'laundry_line', x: 100, y: 100, high: true }, state);
+  assert.equal(highProp.high, true);
+  // E6: walking NPCs, ambient walkers, and cats pick facing & walk frames
+  const [tom] = propsFor({ id: 'calavero.tommaso', sprite: 'npc_tommaso', x: 100, y: 100, facing: 'left', moving: true, moveTicks: 8 }, state);
+  assert.equal(tom.name, 'npc_tommaso_left');
+  assert.equal(tom.frame, 0);
+  const [tomStep] = propsFor({ id: 'calavero.tommaso', sprite: 'npc_tommaso', x: 100, y: 100, facing: 'right', moving: true, moveTicks: 16 }, state);
+  assert.equal(tomStep.name, 'npc_tommaso_right');
+  assert.equal(tomStep.frame, 2);
+  const [cat] = propsFor({ id: 'calavero.city.cat_ginger', sprite: 'cat_ginger', x: 100, y: 100, facing: 'up', moving: true, moveTicks: 1 }, state);
+  assert.equal(cat.name, 'cat_ginger_up');
+  assert.equal(cat.frame, 1);
+  // E8: full-ID hooks react to flags & city entities do not clash with R00 short slugs
+  const [stall] = propsFor({ id: 'calavero.city.olive_stall', sprite: 'olive_stall', x: 200, y: 200 }, state);
+  assert.equal(stall.name, 'olive_stall_lead');
+  const [stone] = propsFor({ id: 'calavero.city.humming_flagstone', sprite: 'humming_flagstone', x: 200, y: 200 }, state);
+  assert.equal(stone.name, 'humming_flagstone_muffled');
+  const [noClash] = propsFor({ id: 'calavero.city.terrace_gate', sprite: 'postbox', x: 200, y: 200 }, state);
+  assert.equal(noClash.name, 'postbox');
+});
+
+test('E8: baking a new phase of a room drops the old cached phase bake', () => {
+  const first = bakeRoom(cityRoom, PALETTES.surface);
+  const changed = bakeRoom(cityRoom, PALETTES.changed);
+  assert.notEqual(first, changed);
+  const again = bakeRoom(cityRoom, PALETTES.surface);
+  assert.notEqual(again, first, 'the previous phase bake was dropped before baking changed');
+});
+
+test('all 18 new portraits, 17 NPCs, 9 ambient actors, and 11 new item icons exist and resolve', () => {
+  const expectedPortraits = [
+    'tommaso', 'bellini', 'vera', 'aldo', 'nina', 'widow', 'laundry_auntie',
+    'olive_seller', 'postman', 'waiter', 'tile_polisher', 'tourist',
+    'dog_walker', 'barber', 'fisherman', 'tavern_keeper', 'ferryman', 'vane',
+  ];
+  for (const name of expectedPortraits) {
+    assert.ok(PORTRAITS.includes(name), `missing portrait ${name}`);
+    assert.equal(portraitFor(`calavero.${name}`), name);
+  }
+  assert.equal(portraitFor('calavero.bellini_named'), 'bellini');
+  assert.equal(portraitFor('calavero.vera_named'), 'vera');
+  assert.equal(portraitFor('calavero.nina_named'), 'nina');
+  assert.equal(portraitFor('selenostat.vane'), 'vane');
+
+  const expectedActors = [
+    ...expectedPortraits.slice(0, 17).map((n) => `npc_${n}`),
+    'walker_basket', 'walker_porter', 'walker_couple', 'walker_child', 'walker_maid', 'walker_priest',
+    'cat_ginger', 'cat_grey', 'cat_white',
+  ];
+  for (const actor of expectedActors) {
+    for (const dir of ['down', 'up', 'left', 'right']) {
+      assert.ok(SPRITES[`${actor}_${dir}`], `missing ${actor}_${dir}`);
+      assert.equal(SPRITES[`${actor}_${dir}`].frames, 4);
+    }
+  }
+
+  const expectedItems = [
+    'anise_breadcrumbs', 'lead_sinker', 'meridian_brass_weight', 'bakery_cellar_key',
+    'oil_can', 'auntie_postcard', 'felt_mat', 'copper_coil',
+    'meridian_envelope', 'gear_tooth', 'telemetry_card',
+  ];
+  for (const slug of expectedItems) {
+    assert.equal(iconName({ icon: slug }), `icon_${slug}`, `missing icon_${slug}`);
+  }
+});
+
+test('calavero.city, selenostat.u01 and selenostat.u02 render full frames cleanly', () => {
+  const world = { rooms: { 'calavero.city': cityRoom, 'selenostat.u01': u01Room, 'selenostat.u02': u02Room }, items: {}, notes: {} };
+  frame({ currentRoom: 'calavero.city', cheryl: { x: 760, y: 104, facing: 'down', moving: false } }, createViewState(), world);
+  frame({ currentRoom: 'selenostat.u01', cheryl: { x: 176, y: 96, facing: 'up', moving: false } }, createViewState(), world);
+  frame({ currentRoom: 'selenostat.u02', cheryl: { x: 208, y: 160, facing: 'up', moving: false } }, createViewState(), world);
 });

@@ -1,4 +1,5 @@
-// Characters, props and item icons, packed into one atlas per palette.
+// Characters, props, underground machinery, ambient life and item icons,
+// packed into one atlas per palette.
 //
 // A sprite is `{ w, h, ax, ay, frames, paint(ctx, P, frame) }`. (ax, ay) is the
 // point drawn at an actor's (x, y): the feet of a character, or the centre of
@@ -6,6 +7,8 @@
 import { createSurface } from './surface.js';
 import { PALETTES } from './palette.js';
 import { brush, disc, foliage, stamp } from './tiles.js';
+
+const GLINT = '#fffbe8';
 
 // --- Cheryl ------------------------------------------------------------------
 // k ink, H/h/g/G hair from shade to silver, S/s/L skin, T/t/u jacket,
@@ -50,6 +53,16 @@ const REACH_DOWN = [
   '..kTutLssLttTk..',
   '..kkTkLssLkTbbk.',
   '...kTTkkkkTbyHk.',
+];
+const HIPS_DOWN = [
+  '...kkTcsscTkk...',
+  '..kutbccccttTk..',
+  '.kuTtubccctTTTk.',
+  'kuTktTcbcctTkTTk',
+  'kTtkTTccbctTktTk',
+  '.kTkTtcccbttTk..',
+  '..kkTTccccbbkk..',
+  '...kTTTccTbyHk..',
 ];
 const LEGS_DOWN = [
   ['...kpppkkpppk...', '...kpppkkpppk...', '...kpyykkyypk...', '...kyyykkyyyk...'],
@@ -172,12 +185,11 @@ const LEGS_UP_LEFT = [
   ['....kppkpppk....', '....kppkkppk....', '...kyypk.kkk....', '...kyyyk........'],
 ];
 
-// The four facings to the right mirror those to the left. `eyes` are the columns that blink.
 const LEFT = { head: HEAD_LEFT, body: BODY_LEFT, legs: LEGS_LEFT, eyes: [4] };
 const DOWN_LEFT = { head: HEAD_DOWN_LEFT, body: BODY_DOWN_LEFT, legs: LEGS_DOWN_LEFT, eyes: [4, 7] };
 const UP_LEFT = { head: HEAD_UP_LEFT, body: BODY_UP_LEFT, legs: LEGS_UP_LEFT, eyes: [] };
 const POSES = {
-  down: { head: HEAD_DOWN, body: BODY_DOWN, reach: REACH_DOWN, legs: LEGS_DOWN, eyes: [5, 10] },
+  down: { head: HEAD_DOWN, body: BODY_DOWN, reach: REACH_DOWN, hips: HIPS_DOWN, legs: LEGS_DOWN, eyes: [5, 10] },
   up: { head: HEAD_UP, body: BODY_UP, legs: LEGS_DOWN, eyes: [] },
   left: LEFT,
   right: { ...LEFT, flip: true },
@@ -187,34 +199,38 @@ const POSES = {
   'up-right': { ...UP_LEFT, flip: true },
 };
 
-/** Frame order for every facing: stand, step, other step, breathe, blink, reach. */
-export const CHERYL_FRAMES = 6;
+/** Frame order: 0 stand, 1 stepA, 2 stepB, 3 breathe, 4 blink, 5 reach/hold_up, 6 hands_on_hips, 7 nod, 8 eyebrow. */
+export const CHERYL_FRAMES = 9;
 
-function paintCheryl({ head, body, reach = body, legs, eyes, flip = false }) {
+function paintCheryl({ head, body, reach = body, hips = body, legs, eyes, flip = false }) {
   return (ctx, P, frame) => {
     const step = frame === 1 || frame === 2;
     const sink = step ? 1 : 0;
+    const headY = sink + (frame === 3 || frame === 5 || frame === 7 ? 1 : 0);
     stamp(ctx, legs[step ? frame : 0], CHERYL, 0, 20, flip);
-    stamp(ctx, frame === 5 ? reach : body, CHERYL, 0, 12 + sink, flip);
-    stamp(ctx, head, CHERYL, 0, sink + (frame === 3 || frame === 5 ? 1 : 0), flip);
+    stamp(ctx, frame === 5 ? reach : frame === 6 ? hips : body, CHERYL, 0, 12 + sink, flip);
+    stamp(ctx, head, CHERYL, 0, headY, flip);
     if (frame === 4) {
       const b = brush(ctx);
       for (const eye of eyes) {
         const x = flip ? 15 - eye : eye;
-        b(CHERYL.s, x, 8);
-        b(CHERYL.S, x, 9);
+        b(CHERYL.s, x, 8 + headY);
+        b(CHERYL.S, x, 9 + headY);
       }
+    } else if (frame === 8 && eyes.length) {
+      // Single raised eyebrow beat!
+      const b = brush(ctx);
+      const ex = flip ? 15 - eyes[eyes.length - 1] : eyes[eyes.length - 1];
+      b(CHERYL.L, ex, 7 + headY);
+      b(CHERYL.H, ex, 6 + headY, 2, 1);
     }
   };
 }
 
-// --- Props -------------------------------------------------------------------
-const GLINT = '#fffbe8';
-
+// --- M1 Terrace Props --------------------------------------------------------
 function paintTable(ctx, P, read) {
   const b = brush(ctx);
   const [w0, w1, w2, w3] = P.wood;
-  // Splayed legs, then an oval top with a lit rim.
   for (const x of [6, 19]) {
     b(P.ink, x - 1, 16, 5, 13);
     b(w1, x, 16, 3, 12);
@@ -229,19 +245,16 @@ function paintTable(ctx, P, read) {
   disc(ctx, 14, 12, 12, 5, w2);
   for (const [x, y, n] of [[5, 10, 6], [14, 9, 5], [8, 14, 9], [18, 13, 4]]) b(w3, x, y, n);
   b(w0, 3, 12, 3);
-  // Rosemary in a glazed cup.
   b(P.ink, 19, 6, 6, 7);
   b(P.sea[2], 20, 7, 4, 5);
   b(P.sea[3], 20, 7, 1, 4);
   foliage(ctx, 18, 0, 8, 7, P, 4);
   if (read) {
-    // Left open and flat, with the crease showing.
     b(P.ink, 5, 9, 13, 7);
     b('#fdf4dc', 6, 10, 11, 5);
     b('#dfc394', 11, 10, 1, 5);
     for (const [x, y, n] of [[7, 11, 3], [7, 13, 3], [13, 11, 3], [13, 13, 2]]) b('#927457', x, y, n);
   } else {
-    // Folded and propped upright, sealed in red: it wants reading.
     b(P.ink, 6, 3, 11, 11);
     b('#fdf4dc', 7, 4, 9, 9);
     b('#fffdf2', 7, 4, 9, 1);
@@ -253,7 +266,6 @@ function paintTable(ctx, P, read) {
   }
 }
 
-/** A corner post of the trellis. Its top is hidden by the front beam. */
 function paintTrellisPost(ctx, P) {
   const b = brush(ctx);
   b(P.ink, 0, 0, 6, 34);
@@ -267,7 +279,6 @@ function paintJug(ctx, P, stopper) {
   b(P.ink, 2, 4, 10, 13);
   b(P.ink, 1, 7, 12, 8);
   b(P.ink, 4, 2, 6, 3);
-  // Salt-glaze shoulder over a cream body.
   b('#9f6c40', 3, 5, 8, 4);
   b('#c8965c', 3, 5, 3, 3);
   b('#74492e', 9, 6, 2, 3);
@@ -279,7 +290,6 @@ function paintJug(ctx, P, stopper) {
   b('#a84228', 6, 12, 3, 1);
   b('#c8965c', 5, 3, 4, 1);
   b('#74492e', 5, 4, 4, 1);
-  // Ear handle.
   b(P.ink, 11, 3, 3, 5);
   b('#c8965c', 11, 4, 2, 1);
   b('#9f6c40', 12, 5, 1, 2);
@@ -293,7 +303,6 @@ function paintJug(ctx, P, stopper) {
 function paintPlanter(ctx, P) {
   const b = brush(ctx);
   const [r0, r1, r2, r3] = P.roof;
-  // Twin trunks climb to the canopy.
   for (let y = 0; y < 38; y++) {
     const sway = Math.round(Math.sin(y / 6) * 2);
     const w = 3 + (y > 30 ? 1 : 0) + (y > 34 ? 1 : 0);
@@ -309,7 +318,6 @@ function paintPlanter(ctx, P) {
   }
   foliage(ctx, 2, 24, 10, 8, P, 5);
   foliage(ctx, 17, 20, 11, 9, P, 6);
-  // Terracotta trough with a rolled rim.
   b(P.ink, 2, 36, 26, 18);
   b('#4a2f22', 4, 37, 22, 4);
   for (let i = 0; i < 9; i++) b(i & 1 ? '#74492e' : '#33201a', 5 + i * 2 + (i % 3), 38 + (i % 2), 2);
@@ -321,7 +329,6 @@ function paintPlanter(ctx, P) {
   b(r3, 4, 47, 3, 5);
   b(r1, 21, 46, 6, 7);
   b(r0, 3, 46, 24, 1);
-  // Pressed swag.
   for (let x = 9; x < 20; x += 5) {
     b(r1, x, 49, 4, 1);
     b(r3, x + 1, 50, 2, 1);
@@ -341,13 +348,11 @@ function paintWheel(ctx, cx, cy, P) {
 
 function paintSnag(ctx, P, cut) {
   const b = brush(ctx);
-  // Bracket from the front beam, and the far wheel of the laundry line.
   b(P.ink, 11, 0, 4, 9);
   b(P.brass[2], 12, 0, 1, 9);
   b(P.brass[1], 13, 0, 1, 9);
   paintWheel(ctx, 13, 12, P);
   if (cut) {
-    // A clean stub with pale sapwood, and trimmings on the ground.
     b(P.ink, 3, 0, 4, 10);
     b(P.wood[2], 4, 0, 2, 9);
     b(P.wood[3], 4, 0, 1, 9);
@@ -360,7 +365,6 @@ function paintSnag(ctx, P, cut) {
     }
     return;
   }
-  // The vine winds through the wheel and grips the wire.
   foliage(ctx, 1, 0, 11, 11, P, 11);
   foliage(ctx, 14, 8, 11, 10, P, 12);
   foliage(ctx, 4, 13, 9, 8, P, 13);
@@ -388,7 +392,6 @@ function paintPost(ctx, P) {
     b(b2, 5, y, 7, 2);
     b(b3, 5, y, 5, 1);
   }
-  // Finial and wheel, with a crank to pull.
   b(P.ink, 6, 0, 5, 3);
   b(b3, 7, 1, 2, 1);
   b(b2, 9, 1, 1, 1);
@@ -400,7 +403,6 @@ function paintPost(ctx, P) {
   b(P.wood[3], 15, 19, 1, 6);
 }
 
-/** The laundry line itself: wire, pegs and Margo's tea towels. */
 function paintWire(ctx, P) {
   const b = brush(ctx);
   const sag = (x) => Math.round(2 * Math.sin((x / 92) * Math.PI));
@@ -429,7 +431,6 @@ function paintWire(ctx, P) {
 function paintKey(ctx, P, frame) {
   const b = brush(ctx);
   const [, b1, b2, b3] = P.brass;
-  // An S-hook over the wire, then a fat brass key.
   b(P.iron[1], 5, 0, 1, 4);
   b(P.iron[3], 6, 0, 1, 1);
   b(P.ink, 2, 3, 8, 7);
@@ -467,7 +468,6 @@ function paintHook(ctx, P) {
 function paintCan(ctx, P, full) {
   const b = brush(ctx);
   const tin = ['#4b5563', '#7f8c96', '#b4bfc2', '#eef3ec'];
-  // Arched handle, body, long spout with a rose.
   b(P.ink, 5, 0, 8, 3);
   b(P.ink, 3, 2, 3, 6);
   b(tin[2], 6, 1, 6, 1);
@@ -503,7 +503,6 @@ function paintCan(ctx, P, full) {
 function paintTap(ctx, P, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  // Rounded back stone with a glazed tile, and a shallow trough.
   b(P.ink, 2, 1, 16, 32);
   b(P.ink, 4, 0, 12, 1);
   b(s2, 3, 2, 14, 30);
@@ -516,14 +515,12 @@ function paintTap(ctx, P, frame) {
   b(P.sea[1], 9, 5, 2, 5);
   b(P.sea[1], 7, 7, 6, 1);
   b(P.roof[3], 9, 7, 2, 1);
-  // Brass spout and cross handle.
   b(P.ink, 6, 12, 8, 3);
   b(P.brass[3], 7, 13, 6, 1);
   b(P.ink, 7, 14, 6, 6);
   b(P.brass[2], 8, 14, 4, 4);
   b(P.brass[3], 8, 14, 2, 3);
   b(P.brass[1], 8, 18, 2, 1);
-  // Trough.
   b(P.ink, 0, 25, 20, 9);
   b(s3, 1, 26, 18, 2);
   b(P.sea[0], 3, 27, 14, 2);
@@ -531,31 +528,18 @@ function paintTap(ctx, P, frame) {
   b(s2, 1, 29, 18, 3);
   b(s1, 1, 31, 18, 2);
   b(s0, 6, 30, 1, 2);
-  // Four drip frames: swell, fall, fall, splash.
   if (frame === 0) b(P.sea[3], 8, 20, 2, 1);
-  if (frame === 1) {
-    b(P.sea[3], 8, 20, 2, 2);
-    b(GLINT, 8, 20);
-  }
-  if (frame === 2) {
-    b(P.sea[2], 8, 23, 2, 2);
-    b(GLINT, 8, 23);
-  }
-  if (frame === 3) {
-    b(P.sea[3], 6, 27, 6, 1);
-    b(GLINT, 5, 26);
-    b(GLINT, 12, 26);
-  }
+  if (frame === 1) { b(P.sea[3], 8, 20, 2, 2); b(GLINT, 8, 20); }
+  if (frame === 2) { b(P.sea[2], 8, 23, 2, 2); b(GLINT, 8, 23); }
+  if (frame === 3) { b(P.sea[3], 6, 27, 6, 1); b(GLINT, 5, 26); b(GLINT, 12, 26); }
 }
 
-/** `state`: open, plugged, spill, filling, filled or uphill. */
 function paintBasin(ctx, P, state, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
   const wet = state === 'filled' || state === 'uphill';
   b(P.ink, 0, 9, 30, 21);
   b(P.ink, 1, 8, 28, 23);
-  // Rim, then the hollow.
   b(s3, 1, 9, 28, 14);
   b(s2, 1, 21, 28, 2);
   b(s1, 1, 23, 28, 1);
@@ -579,11 +563,9 @@ function paintBasin(ctx, P, state, frame) {
     b(s2, 9, 18, 5, 1);
     b('#5a4230', 14, 17, 3, 2);
   }
-  // Ballast line: a vermilion band with a brass arrow on the back wall.
   b('#d94130', 5, 13, 5, 1);
   b('#d94130', 20, 13, 5, 1);
   b(P.brass[3], 10, 12, 1, 3);
-  // Front face with its drain.
   b(s2, 1, 24, 28, 5);
   b(s1, 1, 27, 28, 3);
   b(s0, 8, 24, 1, 6);
@@ -607,7 +589,6 @@ function paintBasin(ctx, P, state, frame) {
     b(P.sea[3], 8 + frame * 4, 34, 6, 1);
     b(GLINT, 11 - frame, 33, 3, 1);
   }
-  // Float arm on its bracket: raised when dry, weighed down once filled.
   b(P.ink, 25, 1, 5, 13);
   b(P.brass[2], 26, 2, 3, 11);
   b(P.brass[3], 26, 2, 1, 11);
@@ -623,7 +604,6 @@ function paintBasin(ctx, P, state, frame) {
   b(P.copper[2], ball[0] - 2, ball[1] - 2, 3, 2);
   b(P.copper[3], ball[0] - 2, ball[1] - 2, 2, 1);
   if (state === 'uphill') {
-    // Wrong: a tongue of water climbing out of the basin.
     for (let i = 0; i < 9; i++) {
       const x = 4 + Math.round(Math.sin(i / 2 + frame * 1.5) * 1.5);
       b(P.ink, x - 1, 14 - i, 5, 1);
@@ -636,17 +616,16 @@ function paintBasin(ctx, P, state, frame) {
 
 const MICRO = {
   A: ['.#.', '#.#', '###', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'],
-  L: ['#..', '#..', '#..', '#..', '###'], S: ['.##', '#..', '.#.', '..#', '##.'],
-  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  I: ['###', '.#.', '.#.', '.#.', '###'], L: ['#..', '#..', '#..', '#..', '###'],
+  S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#.#', '#.#', '#.#', '#.#', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+  '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
 };
 
-/** Tiny engraved capitals, for plates too small for the game font. */
 function micro(ctx, text, x, y, color) {
-  [...text].forEach((ch, i) => stamp(ctx, MICRO[ch], { '#': color }, x + i * 4, y));
+  [...text].forEach((ch, i) => MICRO[ch] && stamp(ctx, MICRO[ch], { '#': color }, x + i * 4, y));
 }
 
-/** `state`: locked, latched, unlatched, open, shaft or shutter. The chest is low,
- *  because Cheryl works it from behind, and its lid folds towards the viewer. */
 function paintColdbox(ctx, P, state, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
@@ -659,7 +638,6 @@ function paintColdbox(ctx, P, state, frame) {
     b(P.iron[3], x + 1, y + h - 3, 1, 1);
   };
   if (open) {
-    // Rim and hollow, then the lid hanging down the front.
     b(P.ink, 0, 3, 40, 14);
     b(s3, 1, 4, 38, 11);
     b(s1, 36, 5, 3, 10);
@@ -667,7 +645,6 @@ function paintColdbox(ctx, P, state, frame) {
     if (state === 'open') {
       b('#143a30', 4, 6, 32, 7);
       b('#1f6b4c', 8, 6, 24, 7);
-      // The bottle lies cool and glowing on its shelf.
       b(P.ink, 9, 6, 21, 7);
       b('#2f8f57', 10, 7, 13, 5);
       b('#6fd68a', 10, 7, 13, 1);
@@ -703,7 +680,6 @@ function paintColdbox(ctx, P, state, frame) {
     strap(32, 13, 15);
     return;
   }
-  // Slab lid with an iron strap at each end.
   b(P.ink, 0, 4, 40, 13);
   b(P.ink, 2, 3, 36, 1);
   b(s3, 1, 5, 38, 7);
@@ -712,7 +688,6 @@ function paintColdbox(ctx, P, state, frame) {
   b(s2, 1, 12, 38, 2);
   b(s1, 1, 14, 38, 2);
   for (const [x, y, n] of [[11, 7, 4], [21, 9, 6], [15, 6, 3], [25, 6, 3]]) b(s2, x, y, n);
-  // Chest front with its engraved plate.
   b(P.ink, 1, 17, 38, 13);
   b(s2, 2, 17, 36, 12);
   b(s0, 2, 17, 36, 1);
@@ -721,7 +696,6 @@ function paintColdbox(ctx, P, state, frame) {
   strap(32, 3, 14);
   b(P.ink, 4, 18, 32, 9);
   if (state === 'locked') {
-    // Too tarnished to read until the padlock is off and it has been handled.
     b(P.brass[1], 5, 19, 30, 7);
     b(P.brass[2], 5, 19, 30, 1);
     b(P.brass[0], 8, 22, 13, 1);
@@ -733,7 +707,7 @@ function paintColdbox(ctx, P, state, frame) {
     b(P.brass[3], 23, 15, 11, 2);
     b(P.brass[3], 23, 15, 2, 9);
     b(P.brass[1], 32, 17, 2, 9);
-    b(P.sea[2], 24, 23, 3, 2); // verdigris
+    b(P.sea[2], 24, 23, 3, 2);
     b(P.ink, 28, 18, 2, 4);
     b(P.ink, 27, 19, 4, 1);
     return;
@@ -741,7 +715,6 @@ function paintColdbox(ctx, P, state, frame) {
   b(P.brass[3], 5, 19, 30, 7);
   b('#fff0c0', 5, 19, 30, 1);
   micro(ctx, 'BALLAST', 7, 20, P.brass[0]);
-  // Ballast latch: over the seam, or drawn aside with its keeper left empty.
   const x = state === 'latched' ? 16 : 25;
   b(P.ink, 14, 11, 18, 5);
   b(P.iron[0], 15, 12, 16, 3);
@@ -754,12 +727,10 @@ function paintColdbox(ctx, P, state, frame) {
   b(state === 'latched' ? '#d94130' : '#6fd68a', x + 2, 12, 2, 2);
 }
 
-/** The way down to Calavero, with the leaves shut and chained or thrown wide. */
 function paintGate(ctx, P, state) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
   const open = state === 'open';
-  // Treads fall away southwards, narrowing between banks of rosemary.
   b(P.leaf[0], 9, 12, 34, 24);
   for (let i = 0; i < 40; i++) {
     b(P.leaf[1 + (i % 3 === 0)], 9 + ((i * 7) % 33), 14 + ((i * 5) % 21), 2, 1);
@@ -774,7 +745,6 @@ function paintGate(ctx, P, state) {
     b(face, 10 + inset, 14 + i * 4, 32 - inset * 2, 1);
   });
   if (open) b('#fff6d8', 12, 12, 28, 1);
-  // Piers with ball finials.
   for (const x of [0, 42]) {
     b(P.ink, x, 7, 10, 29);
     b(s2, x + 1, 8, 8, 28);
@@ -788,7 +758,6 @@ function paintGate(ctx, P, state) {
     b(s3, x + 3, 2, 3, 2);
   }
   if (open) {
-    // Leaves folded back against the piers, foreshortened.
     for (const [x, inner] of [[10, 3], [37, 1]]) {
       b(P.ink, x, 10, 5, 26);
       b(P.iron[1], x + 1, 11, 3, 24);
@@ -797,7 +766,6 @@ function paintGate(ctx, P, state) {
       b(P.ink, x + inner, 25, 1, 8);
       b(P.brass[2], x + 1, 9, 3, 2);
     }
-    // The chain that used to matter.
     for (let i = 0; i < 7; i++) {
       const y = 19 + [0, 1, 1, 0, 1, 2, 1][i];
       b(P.ink, 18 + i * 2, y - 1, 3, 4);
@@ -817,7 +785,6 @@ function paintGate(ctx, P, state) {
     b(P.iron[3], 10, y, 32, 1);
     b(P.iron[1], 10, y + 1, 32, 1);
   }
-  // Rusted chain, looped twice, and a seized lock.
   const links = [];
   for (let i = 0; i < 10; i++) {
     for (const [y0, s] of [[18, 1], [25, -1]]) {
@@ -837,46 +804,842 @@ function paintGate(ctx, P, state) {
   b(P.ink, 25, 24, 2, 3);
 }
 
-// --- Item icons, 16x16 --------------------------------------------------------
+// --- Calavero City Landmarks & Props -----------------------------------------
+
+/** Whispering Cistern: carved limestone dolphin-and-shell wishing fountain (64x52). */
+function paintCistern(ctx, P, frame) {
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = P.stone;
+  const burp = frame === 3;
+  // Wide octagonal limestone basin
+  disc(ctx, 32, 34, 30, 16, P.ink);
+  disc(ctx, 32, 33, 29, 15, s1);
+  disc(ctx, 32, 29, 30, 15, P.ink);
+  disc(ctx, 32, 29, 29, 14, s3);
+  disc(ctx, 32, 29, 25, 11, P.ink);
+  disc(ctx, 32, 29, 24, 10, P.sea[1]);
+  disc(ctx, 32, 28, 22, 8, P.sea[2]);
+  // Sparkling water ripples in basin
+  const r = 6 + (frame % 3) * 5;
+  disc(ctx, 32, 29, r, Math.max(2, r >> 1), P.sea[3]);
+  disc(ctx, 32, 29, Math.max(1, r - 2), Math.max(1, (r - 2) >> 1), P.sea[2]);
+  // Scalloped stone shell pedestal
+  disc(ctx, 32, 24, 10, 6, P.ink);
+  disc(ctx, 32, 23, 9, 5, s2);
+  disc(ctx, 32, 22, 8, 4, s3);
+  // Sculpted oxidized-bronze dolphin arching gracefully upright!
+  const [c0, c1, c2, c3] = P.brass;
+  b(P.ink, 29, 7, 9, 17);
+  b(P.ink, 25, 11, 13, 10);
+  b(c1, 30, 8, 7, 15);
+  b(c2, 27, 12, 9, 9);
+  b(c3, 29, 10, 4, 9);
+  // Curved dorsal fin & flared tail fluke
+  b(P.ink, 36, 11, 4, 6);
+  b(c2, 36, 12, 3, 4);
+  b(P.ink, 28, 2, 11, 6);
+  b(c2, 29, 3, 9, 4);
+  b(c3, 30, 3, 6, 2);
+  // Verdigris patina accents on bronze dolphin
+  b(P.sea[2], 32, 13, 3, 5);
+  b(P.sea[3], 33, 14, 1, 3);
+  // Dolphin snout & eye
+  b(P.ink, 22, 14, 6, 4);
+  b(c2, 23, 15, 4, 2);
+  b(P.ink, 27, 13, 1, 1);
+  void c0;
+  // Animated arcing water spray (or cyan ozone burp on frame 3!)
+  if (burp) {
+    disc(ctx, 21, 13, 6, 5, P.lunar[2]);
+    disc(ctx, 19, 10, 5, 4, P.lunar[3]);
+    b('#ffffff', 18, 9, 2, 2);
+    b(P.lunar[2], 24, 18, 3, 6);
+  } else {
+    const dy = frame % 2;
+    b(P.sea[3], 20, 16 + dy, 4, 2);
+    b(P.sea[3], 18, 18, 3, 4);
+    b(GLINT, 18, 22 + dy, 3, 3);
+    b(P.sea[3], 16, 26, 6, 2);
+  }
+}
+
+/** Tommaso's Bakery warm sourdough oven counter with oversized rising loaves & steam. */
+function paintFlourShelf(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 0, 8, 34, 20);
+  b(P.wood[1], 1, 9, 32, 18);
+  b(P.wood[2], 1, 9, 32, 5);
+  b(P.wood[3], 1, 9, 32, 1);
+  // Flour dusting on counter
+  b('#fffbe8', 3, 11, 10, 2);
+  b('#f4e4c1', 18, 12, 9, 1);
+  // Three comically huge golden sourdough loaves!
+  for (const [lx, rx] of [[8, 6], [19, 7], [28, 4]]) {
+    disc(ctx, lx, 11, rx, 5, P.ink);
+    disc(ctx, lx, 10, rx - 1, 4, P.ochre[1]);
+    disc(ctx, lx - 1, 9, rx - 2, 3, P.ochre[2]);
+    b('#fffbe8', lx - 2, 7, 3, 1);
+    b(P.roof[1], lx - 2, 9, 4, 1);
+  }
+  // Rising warm steam curls
+  const sy = frame % 2;
+  b('#fffbe8', 8, 2 + sy, 2, 3);
+  b('#f4e4c1', 19, 1 - sy, 2, 4);
+  b('#fffbe8', 27, 3 + sy, 1, 3);
+}
+
+/** Flour-dusted bakery cellar door (P1) with iron grate & padlock. */
+function paintCellarDoor(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 32, 22);
+  b(P.stone[2], 1, 1, 30, 20);
+  b(P.ink, 3, 3, 26, 18);
+  b(P.wood[1], 4, 4, 24, 16);
+  for (let x = 8; x < 28; x += 4) b(P.wood[0], x, 4, 1, 16);
+  b(P.wood[2], 5, 4, 2, 16);
+  b(P.wood[2], 17, 4, 2, 16);
+  // Flour handprints & dust
+  b('#fffbe8', 6, 9, 4, 3);
+  b('#f4e4c1', 20, 12, 5, 2);
+  // Heavy iron cross-bar & padlock
+  b(P.ink, 4, 10, 24, 4);
+  b(P.iron[2], 5, 11, 22, 2);
+  b(P.ink, 13, 9, 6, 7);
+  b(P.brass[2], 14, 10, 4, 5);
+  b(P.brass[3], 14, 10, 2, 2);
+}
+
+/** Market Square puddle with concentric geometric 14-second ripple rings! */
+function paintPuddle(ctx, P, frame) {
+  const b = brush(ctx);
+  disc(ctx, 14, 8, 12, 6, P.sea[0]);
+  disc(ctx, 14, 8, 11, 5, P.sea[1]);
+  disc(ctx, 14, 8, 9, 4, P.sea[2]);
+  if (frame > 0) {
+    const rx = frame * 3 + 1;
+    const ry = Math.max(1, Math.round(rx * 0.45));
+    disc(ctx, 14, 8, rx, ry, P.sea[3]);
+    if (rx > 2) disc(ctx, 14, 8, rx - 2, Math.max(1, ry - 1), P.sea[1]);
+    b(GLINT, 14 - rx + 1, 8, 2, 1);
+  } else {
+    b(P.sea[3], 10, 7, 5, 1);
+  }
+}
+
+/** Olive-Seller market stall with barrels, olives & brass balance scale! */
+function paintOliveStall(ctx, P, hasBrassWeight) {
+  const b = brush(ctx);
+  // Striped Mediterranean stall canopy poles
+  for (const x of [2, 46]) {
+    b(P.ink, x, 0, 4, 34);
+    b(P.wood[2], x + 1, 1, 2, 32);
+  }
+  // Wooden counter & crates
+  b(P.ink, 1, 14, 50, 22);
+  b(P.wood[1], 2, 15, 48, 20);
+  b(P.wood[2], 2, 15, 48, 5);
+  b(P.wood[3], 2, 15, 48, 1);
+  // Three bowls of glistening green & black olives
+  for (const [bx, col] of [[10, P.leaf[2]], [21, '#3b2434'], [31, P.leaf[3]]]) {
+    disc(ctx, bx, 17, 5, 3, P.ink);
+    disc(ctx, bx, 17, 4, 2, P.roof[2]);
+    disc(ctx, bx, 16, 3, 2, col);
+    b('#fffbe8', bx - 1, 15, 1, 1);
+  }
+  // Balance scale on right side of stall
+  b(P.ink, 40, 8, 3, 11);
+  b(P.brass[2], 41, 9, 1, 9);
+  b(P.ink, 36, 9, 11, 2);
+  b(P.brass[3], 37, 9, 9, 1);
+  b(P.brass[2], 36, 14, 4, 2);
+  b(P.brass[2], 43, 14, 4, 2);
+  // The famous 1 kg weight on the right pan: gleaming gold Meridian brass vs dull grey lead!
+  if (hasBrassWeight) {
+    b(P.ink, 43, 10, 5, 5);
+    b(P.brass[3], 44, 11, 3, 3);
+    b('#ffffff', 44, 11, 1, 1);
+  } else {
+    b(P.ink, 43, 11, 4, 4);
+    b(P.iron[2], 44, 12, 2, 2);
+  }
+  // Scalloped green-and-cream stall valance at top
+  b(P.ink, 0, 0, 52, 8);
+  for (let x = 1; x < 51; x += 6) {
+    b(((x / 6) | 0) & 1 ? '#fbf0d2' : P.leaf[1], x, 1, 6, 6);
+    b(((x / 6) | 0) & 1 ? P.stone[2] : P.leaf[2], x, 1, 6, 2);
+  }
+}
+
+/** Municipal Notice / Bulletin Board. */
+function paintBulletin(ctx, P) {
+  const b = brush(ctx);
+  for (const x of [3, 26]) { b(P.ink, x, 18, 4, 16); b(P.wood[1], x + 1, 18, 2, 15); }
+  b(P.ink, 0, 2, 32, 20);
+  b(P.wood[2], 1, 3, 30, 18);
+  b(P.wood[0], 3, 5, 26, 14);
+  // Three pinned paper notices!
+  for (const [nx, ny, nw, nh] of [[4, 6, 7, 9], [13, 7, 7, 10], [21, 6, 6, 8]]) {
+    b('#fdf4dc', nx, ny, nw, nh);
+    b('#927457', nx + 1, ny + 2, nw - 2, 1);
+    b('#927457', nx + 1, ny + 4, nw - 3, 1);
+    b('#d94130', nx + (nw >> 1), ny, 1, 1);
+  }
+  b(P.roof[2], 0, 0, 32, 3);
+  b(P.roof[3], 0, 0, 32, 1);
+}
+
+/** Vintage Municipal Postbox + bulging mailbag. */
+function paintPostbox(ctx, P) {
+  const b = brush(ctx);
+  // Cast-iron red/brass postbox pillar
+  b(P.ink, 3, 3, 12, 26);
+  b(P.roof[1], 4, 4, 10, 24);
+  b(P.roof[2], 4, 4, 6, 24);
+  b(P.roof[3], 5, 4, 2, 22);
+  disc(ctx, 9, 4, 6, 3, P.ink);
+  disc(ctx, 9, 4, 5, 2, P.roof[2]);
+  b(P.ink, 6, 9, 6, 2); // whistling mail slot!
+  b(P.brass[3], 5, 12, 8, 4);
+  b(P.brass[1], 6, 13, 6, 2);
+  // Leather mailbag leaning beside it
+  b(P.ink, 13, 18, 8, 10);
+  b(P.wood[1], 14, 19, 6, 8);
+  b(P.wood[2], 14, 19, 3, 7);
+  b(P.brass[3], 16, 22, 2, 2);
+}
+
+/** Striped terracotta-and-cream Cafe Overhead Awning (144x48, high: true). */
+function paintPlazaAwning(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 144, 42);
+  for (let x = 1; x < 143; x += 8) {
+    const red = ((x >> 3) & 1) === 0;
+    const base = red ? P.roof[2] : '#fbf0d2';
+    const hi = red ? P.roof[3] : '#fffdf2';
+    const sh = red ? P.roof[1] : '#dfc394';
+    b(base, x, 1, 8, 36);
+    b(hi, x, 1, 8, 4);
+    b(sh, x, 33, 8, 4);
+    // Scalloped hanging valance along bottom edge
+    b(P.ink, x, 38, 8, 6);
+    b(base, x + 1, 38, 6, 4);
+    b(sh, x + 2, 42, 4, 1);
+  }
+  // Brass ridge bar & wrought-iron corner support caps
+  b(P.brass[2], 0, 0, 144, 2);
+  b(P.brass[3], 2, 0, 140, 1);
+  b(P.ink, 0, 0, 4, 46);
+  b(P.iron[2], 1, 1, 2, 44);
+  b(P.ink, 140, 0, 4, 46);
+  b(P.iron[2], 141, 1, 2, 44);
+}
+
+function paintAwningShade(ctx) {
+  ctx.fillStyle = 'rgba(26,20,42,0.22)';
+  ctx.fillRect(0, 0, 144, 56);
+}
+
+/** Bistro cafe table with white tablecloth & espresso cup. */
+function paintCafeTable(ctx, P) {
+  const b = brush(ctx);
+  b(P.ink, 10, 12, 4, 11);
+  b(P.iron[2], 11, 12, 2, 10);
+  b(P.ink, 6, 21, 12, 3);
+  disc(ctx, 12, 9, 11, 6, P.ink);
+  disc(ctx, 12, 9, 10, 5, '#e8dcc0');
+  disc(ctx, 12, 8, 10, 5, '#fffdf2');
+  // Tiny espresso cup & saucer
+  b(P.ink, 13, 5, 5, 4);
+  b('#fffbe8', 14, 6, 3, 2);
+  b(P.wood[0], 15, 6, 1, 1);
+}
+
+/** Mechanical crank (used for awning crank & skylight crank). */
+function paintCrank(ctx, P, state, frame) {
+  const b = brush(ctx);
+  const oiled = state === 'oiled' || state === 'open';
+  const [m0, m1, m2, m3] = oiled ? P.brass : P.iron;
+  b(P.ink, 5, 10, 10, 16);
+  b(m1, 6, 11, 8, 14);
+  b(m2, 6, 11, 5, 14);
+  b(m3, 7, 12, 2, 10);
+  // Gear teeth & rotating crank arm
+  disc(ctx, 10, 10, 6, 6, P.ink);
+  disc(ctx, 10, 10, 5, 5, m2);
+  disc(ctx, 10, 10, 2, 2, m0);
+  const dx = frame ? 6 : -6;
+  b(P.ink, Math.min(10, 10 + dx) - 1, 8, 8, 4);
+  b(P.brass[3], Math.min(10, 10 + dx), 9, 6, 2);
+  b(P.wood[2], 10 + dx, 6, 3, 5);
+  if (state === 'rusty') {
+    b('#a84228', 7, 13, 3, 3);
+    b('#d96b43', 11, 8, 2, 2);
+  }
+  if (oiled) b(GLINT, 8, 6, 2, 1);
+}
+
+/** Wooden kiosk with sliding brass-polish wax tin! */
+function paintWaxKiosk(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 2, 6, 20, 20);
+  b(P.wood[1], 3, 7, 18, 18);
+  b(P.wood[2], 3, 7, 18, 5);
+  b(P.wood[3], 3, 7, 18, 1);
+  // Sliding red-and-brass polish tin!
+  const tx = 5 + frame * 3;
+  b(P.ink, tx, 3, 6, 5);
+  b(P.vermilion[1], tx + 1, 4, 4, 3);
+  b(P.brass[3], tx + 1, 4, 4, 1);
+}
+
+/** Humming flagstone (vibrating gravel vs muffled with felt mat). */
+function paintFlagstone(ctx, P, muffled, frame) {
+  const b = brush(ctx);
+  b(P.ink, 2, 2, 20, 16);
+  b(P.stone[2], 3, 3, 18, 14);
+  b(P.stone[3], 3, 3, 18, 2);
+  if (muffled) {
+    // Thick dark-rubber & sage-felt mat laid squarely over it!
+    b(P.ink, 4, 4, 16, 12);
+    b('#3b4c45', 5, 5, 14, 10);
+    b('#5e756a', 5, 5, 14, 8);
+    b('#8aa395', 6, 6, 10, 2);
+    return;
+  }
+  // Etched meridian seam + jittering gravel grains + cyan hum shimmer!
+  b(P.lunar[2], 6, 8, 12, 2);
+  const j = frame ? 1 : 0;
+  for (const [gx, gy] of [[6, 5], [14, 6], [9, 12], [16, 11]]) {
+    b(P.stone[0], gx + j, gy - j, 2, 2);
+    b('#fffbe8', gx + j, gy - j, 1, 1);
+  }
+}
+
+/** Three tiny identical scruffy terriers! */
+function paintTerriers(ctx, P, resting, frame) {
+  const b = brush(ctx);
+  const pups = resting ? [[6, 12], [16, 13], [25, 11]] : [[6, 14], [17, 10], [26, 15]];
+  pups.forEach(([px, py], i) => {
+    const hop = !resting && ((frame + i) % 2 === 0) ? -2 : 0;
+    const y = py + hop;
+    // Scruffy tan-and-charcoal terrier silhouette
+    b(P.ink, px - 4, y - 4, 9, 7);
+    b('#8a684a', px - 3, y - 3, 7, 5);
+    b('#c9a67e', px - 2, y - 3, 4, 3);
+    // Pointy ears & wagging tail
+    b(P.ink, px - 4, y - 6, 2, 3);
+    b(P.ink, px - 1, y - 6, 2, 3);
+    b('#4a382c', px + 4, y - 5, 2, 3);
+    // Snout
+    b('#261e24', px - 3, y - 1, 1, 1);
+    if (!resting && (frame + i) % 3 === 0) {
+      // Bark exclamation tick!
+      b('#fffbe8', px - 5, y - 8, 2, 2);
+    }
+  });
+}
+
+/** Bell-Tower heavy door (closed with DANGER WHALE sign vs open P2 brass chute). */
+function paintTowerDoor(ctx, P, open) {
+  const b = brush(ctx);
+  b(P.ink, 2, 2, 32, 30);
+  b(P.stone[2], 3, 3, 30, 28);
+  b(P.ink, 6, 6, 24, 26);
+  if (!open) {
+    b(P.wood[1], 7, 7, 22, 24);
+    for (let x = 11; x < 29; x += 4) b(P.wood[0], x, 7, 1, 24);
+    b(P.iron[1], 7, 13, 22, 2);
+    b(P.iron[1], 7, 24, 22, 2);
+    // Hand-lettered wooden sign: DANGER WHALE
+    b(P.ink, 10, 14, 16, 9);
+    b('#fdf4dc', 11, 15, 14, 7);
+    b('#d94130', 12, 16, 12, 2);
+    b('#261e24', 13, 19, 10, 1);
+    return;
+  }
+  // Open vestibule revealing gleaming greased brass weight chute!
+  b('#141824', 7, 7, 22, 24);
+  b(P.brass[0], 10, 10, 16, 21);
+  b(P.brass[2], 12, 11, 12, 20);
+  b(P.brass[3], 14, 11, 4, 20);
+  b('#fffbe8', 15, 13, 2, 14);
+}
+
+/** Aldo's wall of 42 clocks all reading 3:14 and stuttering together! */
+function paintClockWall(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 0, 2, 52, 30);
+  b(P.wood[0], 1, 3, 50, 28);
+  b(P.wood[1], 2, 4, 48, 26);
+  const swing = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+  // Nine visible ornate brass clock faces & swinging pendulums
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 5; col++) {
+      const cx = 6 + col * 10;
+      const cy = 9 + row * 12;
+      disc(ctx, cx, cy, 4, 4, P.brass[2]);
+      disc(ctx, cx, cy, 3, 3, '#fffdf2');
+      // Hands reading 3:14!
+      b(P.ink, cx, cy, 3, 1);
+      b(P.ink, cx, cy - 2, 1, 2);
+      // Pendulum bob beneath
+      b(P.brass[3], cx + swing, cy + 5, 2, 2);
+    }
+  }
+}
+
+/** Barber's striped pole + shelf with scissors straining east toward copper coil! */
+function paintBarberMirror(ctx, P, calm, frame) {
+  const b = brush(ctx);
+  // Classic red-and-white striped barber pole on left
+  b(P.ink, 1, 2, 8, 30);
+  for (let y = 4; y < 30; y++) {
+    const stripe = Math.floor((y + frame * 2) / 3) % 2;
+    b(stripe ? '#d94130' : '#fffdf2', 2, y, 6, 1);
+  }
+  b(P.brass[3], 2, 2, 6, 2);
+  b(P.brass[3], 2, 30, 6, 2);
+  // Mirror & tool shelf on right
+  b(P.ink, 11, 3, 18, 20);
+  b(P.glass[2], 12, 4, 16, 16);
+  b(P.glass[3], 13, 5, 4, 10);
+  b(P.wood[2], 11, 22, 18, 4);
+  // Silver shears pointing aggressively east (jittering!) until coil is taken
+  const sx = calm ? 14 : 18 + (frame % 2);
+  b(P.iron[3], sx, 19, 6, 2);
+  b(P.iron[1], sx, 20, 4, 1);
+  if (!calm) {
+    // Glowing copper coil in barber's radio on the east end!
+    b(P.ink, 23, 15, 6, 7);
+    b(P.copper[2], 24, 16, 4, 5);
+    b(P.copper[3], 24, 17, 4, 1);
+    b(P.copper[3], 24, 19, 4, 1);
+  }
+}
+
+/** Conservatory P5 Glass & Iron Floor Grate (glittering cyan/brass catwalks below!). */
+function paintP5Grate(ctx, P, mode, frame) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 36, 34);
+  b(P.stone[2], 1, 1, 34, 32);
+  b(P.ink, 3, 3, 30, 28);
+  if (mode === 'sealed') {
+    b(P.iron[1], 4, 4, 28, 26);
+    for (let y = 8; y < 28; y += 5) b(P.iron[0], 4, y, 28, 1);
+    b(P.vermilion[1], 15, 14, 6, 4);
+    return;
+  }
+  // Deep glowing subterranean preview beneath the glass!
+  b('#0d1624', 4, 4, 28, 26);
+  b(P.lunar[1], 6, 6, 24, 22);
+  b(frame ? P.lunar[2] : P.lunar[3], 10, 10, 16, 14);
+  b(P.brass[2], 8, 16, 20, 3);
+  if (mode === 'open') {
+    // Open grate leaves folded back, revealing iron ladder rungs!
+    b(P.iron[2], 4, 4, 5, 26);
+    b(P.iron[2], 27, 4, 5, 26);
+    for (let y = 7; y < 28; y += 5) b(P.brass[3], 12, y, 12, 2);
+  } else {
+    // Closed wrought-iron lattice over glass
+    for (let x = 8; x < 30; x += 6) b(P.iron[0], x, 4, 2, 26);
+    for (let y = 8; y < 28; y += 6) b(P.iron[0], 4, y, 28, 2);
+    b(P.brass[3], 16, 15, 4, 4);
+  }
+}
+
+/** Heirloom Potted Lemon Tree bursting with sunlit golden lemons! */
+function paintLemonTree(ctx, P) {
+  const b = brush(ctx);
+  // Terracotta planter pot
+  b(P.ink, 7, 28, 14, 13);
+  b(P.roof[2], 8, 29, 12, 11);
+  b(P.roof[3], 8, 29, 12, 2);
+  b(P.roof[1], 16, 30, 4, 10);
+  // Trunk & dense foliage crown
+  b(P.ink, 12, 18, 4, 12);
+  b(P.wood[2], 13, 18, 2, 11);
+  foliage(ctx, 2, 2, 24, 22, P, 33);
+  // Bright Meyer lemons!
+  for (const [lx, ly] of [[7, 8], [16, 6], [12, 14], [19, 15], [6, 17]]) {
+    b(P.ink, lx - 1, ly - 1, 5, 4);
+    b('#f5c76b', lx, ly, 3, 2);
+    b('#fff6a8', lx, ly, 2, 1);
+  }
+}
+
+/** Harbor Iron Tide-Pier Capstan (harbor-blue painted cast-bronze winch!). */
+function paintCapstan(ctx, P) {
+  const b = brush(ctx);
+  // Heavy bolted octagonal baseplate
+  disc(ctx, 14, 26, 12, 5, P.ink);
+  disc(ctx, 14, 25, 11, 4, P.iron[1]);
+  disc(ctx, 14, 24, 9, 3, P.iron[2]);
+  // Waist drum painted peeling harbor-blue over cast bronze
+  b(P.ink, 7, 8, 14, 17);
+  b(P.sea[1], 8, 9, 12, 15);
+  b(P.sea[2], 8, 9, 6, 15);
+  // Flaking paint showing machined cast bronze underneath!
+  b(P.brass[2], 13, 13, 4, 6);
+  b(P.brass[3], 14, 14, 2, 3);
+  // Capstan crown & protruding vernier clutch lever
+  disc(ctx, 14, 8, 9, 4, P.ink);
+  disc(ctx, 14, 7, 8, 3, P.brass[2]);
+  disc(ctx, 14, 6, 6, 2, P.brass[3]);
+  b(P.ink, 18, 6, 10, 4);
+  b(P.brass[3], 19, 7, 8, 2);
+}
+
+/** Mounted Harbor Pier Bell (hollow, missing its clapper!). */
+function paintPierBell(ctx, P) {
+  const b = brush(ctx);
+  // Timber gallows post
+  b(P.ink, 3, 2, 5, 31);
+  b(P.wood[2], 4, 3, 3, 29);
+  b(P.ink, 3, 2, 18, 5);
+  b(P.wood[3], 4, 3, 16, 2);
+  // Hanging bronze harbor bell
+  b(P.ink, 11, 7, 10, 13);
+  b(P.brass[1], 12, 8, 8, 11);
+  b(P.brass[2], 12, 8, 5, 10);
+  b(P.brass[3], 13, 9, 2, 7);
+  b(P.ink, 10, 18, 12, 3);
+  b(P.brass[3], 11, 19, 10, 1);
+  b('#0d0b10', 13, 20, 6, 2); // empty mouth — no clapper!
+}
+
+/** Bobbing wooden harbor skiff on the sparkling bay. */
+function paintSkiff(ctx, P, frame) {
+  const b = brush(ctx);
+  const dy = frame % 2;
+  // Water wake ring
+  disc(ctx, 22, 19, 20, 6, P.sea[3]);
+  disc(ctx, 22, 19, 18, 5, P.sea[1]);
+  // Painted wooden hull
+  disc(ctx, 22, 15 + dy, 17, 7, P.ink);
+  disc(ctx, 22, 14 + dy, 16, 6, '#fbf0d2');
+  disc(ctx, 22, 13 + dy, 15, 5, P.roof[2]);
+  disc(ctx, 22, 12 + dy, 12, 4, P.wood[1]);
+  // Thwart benches & coiled fishing net
+  b(P.wood[3], 14, 10 + dy, 3, 6);
+  b(P.wood[3], 24, 10 + dy, 3, 6);
+  b(P.sea[2], 29, 11 + dy, 5, 4);
+}
+
+/** Overhead fluttering Mediterranean laundry line (high: true). */
+function paintLaundryLine(ctx, P, w, frame) {
+  const b = brush(ctx);
+  const sag = (x) => Math.round(3 * Math.sin((x / w) * Math.PI));
+  for (let x = 0; x < w; x++) {
+    b(P.iron[0], x, sag(x) + 1);
+    b(P.iron[3], x, sag(x));
+  }
+  const items = w > 80
+    ? [[10, 12, 14, '#fffdf2', '#d8cbb4'], [28, 11, 12, P.roof[2], P.roof[1]], [46, 14, 15, P.sea[2], P.sea[1]], [68, 11, 12, '#f5c76b', '#cf964c'], [86, 13, 14, '#fffdf2', '#d8cbb4']]
+    : [[8, 11, 13, '#fffdf2', '#d8cbb4'], [25, 11, 12, P.roof[2], P.roof[1]], [42, 12, 13, P.sea[2], P.sea[1]]];
+  for (const [ix, iw, ih, c1, c2] of items) {
+    const y = sag(ix + (iw >> 1));
+    const sway = frame ? 1 : 0;
+    b(P.ink, ix - 1, y, iw + 2, ih + 1);
+    b(c1, ix, y + 1, iw, ih - 2);
+    b(c2, ix + iw - 3, y + 1, 3, ih - 2);
+    b(c1, ix + sway, y + ih - 1, iw - 2, 1);
+  }
+}
+
+// --- Underground Selenostat Machinery & Props --------------------------------
+
+/** SHOWSTOPPER: Hatch #0 Pressurized Glass Manifold WITH AUNT MARGO'S BOTTLE INSIDE! */
+function paintHatchZero(ctx, P, frame) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = P.brass;
+  const [d0, d1, d2, d3] = P.basalt;
+  // Monumental riveted basalt & brass housing (80x48)
+  b(P.ink, 2, 2, 76, 44);
+  b(d1, 3, 3, 74, 42);
+  b(d2, 3, 3, 74, 6);
+  b(b2, 3, 8, 74, 3);
+  b(b3, 4, 8, 72, 1);
+  b(b1, 3, 41, 74, 4);
+  // Twin vertical brass pneumatic feed pipes flanking the glass chamber
+  for (const px of [7, 65]) {
+    b(P.ink, px, 0, 8, 46);
+    b(b1, px + 1, 0, 6, 45);
+    b(b2, px + 1, 0, 4, 45);
+    b(b3, px + 2, 0, 2, 45);
+    for (const cy of [12, 26, 38]) {
+      b(P.ink, px - 1, cy, 10, 4);
+      b(b3, px, cy + 1, 8, 2);
+    }
+  }
+  // Pressure gauges on left & right shoulders
+  for (const gx of [21, 59]) {
+    disc(ctx, gx, 16, 5, 5, P.ink);
+    disc(ctx, gx, 16, 4, 4, b3);
+    disc(ctx, gx, 16, 3, 3, '#fffbe8');
+    b(P.vermilion[1], gx, 14, 1, 3);
+    b(P.ink, gx - 1, 16, 2, 1);
+  }
+  // Central Pressurized Plate Glass Chamber (x=28..52, y=8..39)!
+  b(P.ink, 27, 7, 26, 34);
+  b(b2, 28, 8, 24, 32);
+  b(P.ink, 30, 10, 20, 28);
+  // Cold optical cyan backlit interior
+  b('#0b2836', 31, 11, 18, 26);
+  b(P.lunar[0], 32, 12, 16, 24);
+  b(frame % 2 ? P.lunar[1] : P.lunar[2], 34, 13, 12, 22);
+  // Brass pedestal carrier inside chamber
+  b(b1, 33, 33, 14, 4);
+  b(b3, 34, 33, 12, 1);
+  // AUNT MARGO'S GLEAMING GREEN 1974 MOONSHINE BOTTLE UPRIGHT INSIDE!
+  b(P.ink, 38, 13, 4, 6);
+  b(P.ink, 36, 18, 8, 16);
+  b('#d96b43', 39, 14, 2, 2); // terracotta wax cap!
+  b('#2f8f57', 39, 16, 2, 3); // green glass neck
+  b('#2f8f57', 37, 19, 6, 14); // emerald bottle body
+  b('#6fd68a', 37, 19, 2, 13); // bright green highlight
+  b('#c8ffd0', 38, 20, 1, 8);
+  b('#1a5c3c', 42, 19, 1, 14);
+  b('#fdf4dc', 37, 23, 6, 6); // cream '74 label!
+  b('#a84228', 38, 25, 4, 1);
+  b('#43302f', 38, 27, 4, 1);
+  // Diagonal plate-glass specular reflections & animated condensation glint!
+  b('rgba(196,251,255,0.55)', 32, 13, 2, 18);
+  b('rgba(255,255,255,0.75)', 33, 14, 1, 9);
+  if (frame === 1 || frame === 3) b('#ffffff', 45, 16 + frame * 2, 2, 2);
+  // Engraved "#0" brass plaque below chamber
+  b(P.ink, 33, 40, 14, 6);
+  b(b3, 34, 41, 12, 4);
+  micro(ctx, '0', 38, 41, P.ink);
+}
+
+/** Pneumatic dispatch tube bank (0-40) mounted against the basalt wall. */
+function paintTubeBank(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 0, 0, 40, 38);
+  b(P.basalt[1], 1, 1, 38, 36);
+  for (let i = 0; i < 6; i++) {
+    const tx = 3 + i * 6;
+    b(P.ink, tx, 0, 5, 36);
+    b(P.brass[1], tx + 1, 0, 3, 35);
+    b(P.brass[3], tx + 1, 0, 1, 35);
+    if (i === (frame % 6)) b(P.lunar[2], tx + 1, 14, 3, 4);
+  }
+  b(P.ink, 0, 10, 40, 4);
+  b(P.brass[2], 1, 11, 38, 2);
+  b(P.ink, 0, 28, 40, 4);
+  b(P.brass[2], 1, 29, 38, 2);
+}
+
+/** Selenostat Diagnostic Status Board with 3 glowing red/amber lamps & U04 arrow! */
+function paintStatusBoard(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 1, 1, 34, 42);
+  b(P.brass[1], 2, 2, 32, 40);
+  b(P.brass[3], 2, 2, 32, 2);
+  b(P.ink, 4, 4, 28, 36);
+  b('#090e18', 5, 5, 26, 34);
+  // Three glowing vermilion/amber diagnostic interlock lamps!
+  const lit = frame === 0;
+  for (let i = 0; i < 3; i++) {
+    const ly = 8 + i * 7;
+    disc(ctx, 10, ly + 2, 3, 3, lit ? P.vermilion[1] : P.vermilion[0]);
+    b(lit ? P.vermilion[3] : P.vermilion[1], 9, ly + 1, 2, 2);
+    // Label bar beside each lamp (AUX / TEL / BAL)
+    b(P.brass[2], 15, ly + 1, 13, 2);
+    b(P.lunar[1], 15, ly + 4, 9, 1);
+  }
+  // Glowing directional arrow pointing toward U04
+  b(P.vermilion[2], 8, 30, 14, 3);
+  b(P.vermilion[3], 22, 29, 2, 5);
+  b(P.vermilion[3], 24, 30, 2, 3);
+  b(P.vermilion[3], 26, 31, 1, 1);
+  micro(ctx, 'U04', 9, 34, P.lunar[3]);
+}
+
+/** Industrial shift Maintenance Desk with green-shaded brass lamp & mug ring. */
+function paintMaintenanceDesk(ctx, P) {
+  const b = brush(ctx);
+  for (const x of [3, 30]) { b(P.ink, x, 14, 4, 13); b(P.basalt[3], x + 1, 14, 2, 12); }
+  b(P.ink, 1, 6, 34, 13);
+  b(P.wood[1], 2, 7, 32, 11);
+  b(P.wood[2], 2, 7, 32, 4);
+  b(P.brass[2], 2, 16, 32, 2);
+  // Green-shaded brass banker's lamp on left!
+  b(P.ink, 5, 1, 9, 9);
+  b(P.brass[2], 8, 6, 3, 4);
+  b('#2f8f57', 6, 2, 7, 4);
+  b('#6fd68a', 7, 2, 5, 2);
+  // Open brass logbook & mug ring
+  b('#fdf4dc', 16, 8, 8, 6);
+  b('#927457', 17, 10, 6, 1);
+  disc(ctx, 28, 12, 2, 2, P.wood[0]);
+}
+
+/** Towering 12-ft Bronze Resonance Tuning-Fork Baffle (32x56, 4 frames) in U02! */
+function paintBaffle(ctx, P, idx, frame) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = P.brass;
+  const vib = (frame + idx) % 2 === 0 ? 1 : -1;
+  // Heavy riveted brass rail carriage base
+  b(P.ink, 3, 42, 26, 12);
+  b(P.basalt[2], 4, 43, 24, 10);
+  b(b2, 5, 44, 22, 6);
+  b(b3, 6, 44, 20, 2);
+  for (const wx of [7, 23]) disc(ctx, wx, 52, 3, 3, P.ink), disc(ctx, wx, 52, 2, 2, b2);
+  // Central pedestal stem
+  b(P.ink, 12, 32, 8, 12);
+  b(b1, 13, 32, 6, 11);
+  b(b3, 14, 32, 2, 11);
+  // Twin towering 12-ft bronze tuning-fork tines!
+  b(P.ink, 5, 29, 22, 6);
+  b(b2, 6, 30, 20, 4);
+  b(b3, 7, 30, 18, 1);
+  for (const tx of [6 + vib, 21 - vib]) {
+    b(P.ink, tx - 1, 4, 7, 27);
+    b(b1, tx, 5, 5, 25);
+    b(b2, tx, 5, 3, 25);
+    b(b3, tx + 1, 5, 1, 24);
+    b('#fff0c0', tx + 1, 6, 1, 5);
+  }
+  // Out-of-phase crimson/amber harmonic vibration arcs (visible with sound OFF!)
+  const arcCol = frame % 2 === 0 ? P.vermilion[1] : P.vermilion[2];
+  b(arcCol, 1, 10, 2, 14);
+  b(arcCol, 29, 10, 2, 14);
+  b(P.vermilion[3], 2, 13, 1, 8);
+  b(P.vermilion[3], 29, 13, 1, 8);
+  // Engraved Roman numeral plate (I, II, or III) on carriage!
+  const label = ['I', 'II', 'III'][idx];
+  b(P.ink, 10, 45, 12, 7);
+  b('#090e18', 11, 46, 10, 5);
+  micro(ctx, label, 16 - label.length * 2, 46, P.vermilion[3]);
+}
+
+/** Massive circular riveted bronze bulkhead wheel door (U03) & bulkhead (U04). */
+function paintWheelDoor(ctx, P, wheel) {
+  const b = brush(ctx);
+  b(P.ink, 1, 1, 36, 36);
+  b(P.basalt[2], 2, 2, 34, 34);
+  b(P.brass[1], 4, 4, 30, 30);
+  b(P.brass[2], 5, 5, 28, 28);
+  b(P.brass[0], 6, 6, 26, 26);
+  b(P.basalt[1], 7, 7, 24, 24);
+  if (wheel) {
+    disc(ctx, 19, 19, 11, 11, P.ink);
+    disc(ctx, 19, 19, 10, 10, P.brass[2]);
+    disc(ctx, 19, 19, 7, 7, P.basalt[0]);
+    b(P.brass[3], 18, 9, 2, 20);
+    b(P.brass[3], 9, 18, 20, 2);
+    disc(ctx, 19, 19, 3, 3, P.brass[3]);
+  } else {
+    // Heavy bolted U04 double bulkhead with glowing amber lock bar
+    b(P.brass[2], 18, 5, 2, 28);
+    for (const y of [10, 18, 26]) {
+      b(P.ink, 7, y, 24, 4);
+      b(P.brass[2], 8, y + 1, 22, 2);
+      b(P.brass[3], 8, y + 1, 12, 1);
+    }
+    b(P.vermilion[2], 16, 17, 6, 4);
+  }
+}
+
+/** Twin hammered-bronze ceiling/wall acoustic stethoscope horns in U02. */
+function paintHornCluster(ctx, P, frame) {
+  const b = brush(ctx);
+  for (const hx of [12, 34]) {
+    b(P.ink, hx - 3, 0, 6, 18);
+    b(P.brass[1], hx - 2, 0, 4, 17);
+    b(P.brass[3], hx - 1, 0, 2, 16);
+    disc(ctx, hx, 22, 10, 7, P.ink);
+    disc(ctx, hx, 21, 9, 6, P.brass[2]);
+    disc(ctx, hx, 21, 7, 4, P.brass[0]);
+    disc(ctx, hx, 21, 5, 3, '#07090f');
+    if (frame === 1) disc(ctx, hx, 28, 7, 2, P.lunar[2]);
+  }
+}
+
+// --- Item Icons (16x16) ------------------------------------------------------
 const ICON_KEY = {
   k: '#261e24', w: '#e6ece6', m: '#9aa4a8', d: '#5a636c', r: '#d94130', R: '#8e2a22', q: '#f6a08a',
-  y: '#f6dc8a', Y: '#d0a04a', b: '#8a6430', n: '#a86a4a',
+  y: '#f6dc8a', Y: '#d0a04a', b: '#8a6430', n: '#a86a4a', c: '#d98a55', C: '#a85a34',
+  g: '#6f9954', G: '#3f6338', s: '#4ea8a8', S: '#286f82', p: '#fdf4dc', P: '#dfc394',
 };
 const SHEARS = [
-  '................',
-  '..........kkk...',
-  '.........kwwwk..',
-  '........kwwmdk..',
-  '.......kwwmdk...',
-  '......kwnmdkkk..',
-  '.....kwwmdkwwk..',
-  '.....kwmdkwwmk..',
-  '....kkkYkwnmk...',
-  '...kqrkkkmmk....',
-  '..kqrRkkkkk.....',
-  '.kqrRkkqrRk.....',
-  '.krrkkqrRk......',
-  '.krrkkrrk.......',
-  '..kRRRRk........',
-  '...kkkk.........',
+  '................', '..........kkk...', '.........kwwwk..', '........kwwmdk..',
+  '.......kwwmdk...', '......kwnmdkkk..', '.....kwwmdkwwk..', '.....kwmdkwwmk..',
+  '....kkkYkwnmk...', '...kqrkkkmmk....', '..kqrRkkkkk.....', '.kqrRkkqrRk.....',
+  '.krrkkqrRk......', '.krrkkrrk.......', '..kRRRRk........', '...kkkk.........',
 ];
 const KEY = [
-  '................',
-  '..kkkkk.........',
-  '.kyyyYYk........',
-  'kyYkkkYYk.......',
-  'kyk...kYk.......',
-  'kyk...kYk.......',
-  'kYYkkkYYk.......',
-  '.kYYYYYyyk......',
-  '..kkkkkYyyk.....',
-  '......kkYyyk....',
-  '........kYyykk..',
-  '.........kYyybk.',
-  '........kykYyyk.',
-  '.........kbkYYbk',
-  '..........kbkbk.',
-  '...........k.k..',
+  '................', '..kkkkk.........', '.kyyyYYk........', 'kyYkkkYYk.......',
+  'kyk...kYk.......', 'kyk...kYk.......', 'kYYkkkYYk.......', '.kYYYYYyyk......',
+  '..kkkkkYyyk.....', '......kkYyyk....', '........kYyykk..', '.........kYyybk.',
+  '........kykYyyk.', '.........kbkYYbk', '..........kbkbk.', '...........k.k..',
+];
+const ICON_ANISE_CRUMBS = [
+  '....kkkkkkk.....', '...kbbbbbbbk....', '....kbbnbbk.....', '...kkssssskk....',
+  '..kswpppppwsk...', '..kswpyyYpwsk...', '..kswpyyYpwsk...', '..kswpYYypwsk...',
+  '..kswpYyyYwsk...', '..kswpYYypwsk...', '..kswpyYYpwsk...', '..kswpYyyYwsk...',
+  '..kswppYYpwsk...', '...ksssssssk....', '....kkkkkkk.....', '................',
+];
+const ICON_LEAD_SINKER = [
+  '......kkkk......', '.....kYkkYk.....', '.....kY..Yk.....', '......kkkk......',
+  '.....kmwwmk.....', '....kmwwmmmk....', '...kmwwmmmmmk...', '...kmwmmmmddk...',
+  '..kmwwmmmmdddk..', '..kmwmmmmmdddk..', '..kmwmmmmmdddk..', '..kmmmmmmddddk..',
+  '...kmmmmddddk...', '....kddddddk....', '.....kkkkkk.....', '................',
+];
+const ICON_MERIDIAN_WEIGHT = [
+  '.....kkkkkk.....', '....kkyyyykk....', '.....kkYYkk.....', '...kkkkkkkkkk...',
+  '..kkyyyyyyYYkk..', '..kyywwwwwwYYk..', '..kyyYYmmdYYbk..', '..kyyYYYYYYYbk..',
+  '..kyyYYbbYYYbk..', '..kyyYYYYYYYbk..', '..kyyYYYYYYbbk..', '..kyyYYYYYYbbk..',
+  '..kYYYYYYYYbbk..', '...kbbbbbbbbk...', '....kkkkkkkk....', '................',
+];
+const ICON_BAKERY_KEY = [
+  '................', '..kkkkk.........', '.kwwwmmk........', 'kwmkkkmmk.......',
+  'kwk...kmk.......', 'kwk...kmk.......', 'kmmkkkmmk.......', '.kmmmmmYYk......',
+  '..kkkkkmmwk.....', '......kkmdwk....', '........kmdwkk..', '.........kmdwdk.',
+  '........kwkmddk.', '.........kdkmddk', '..........kdkdk.', '...........k.k..',
+];
+const ICON_OIL_CAN = [
+  '.............kk.', '............kyk.', '...........kyYk.', '..........kyYk..',
+  '.........kyYk...', '........kyYk....', '....kkkkyYk.....', '...kccccYkk.....',
+  '..kccyccccCk....', '..kcyyccccCk....', '..kcyccccCCk....', '..kccccccCCk....',
+  '..kccCCCCCCCk...', '..kCCCCCCCCCk...', '...kkkkkkkkk....', '................',
+];
+const ICON_POSTCARD = [
+  '................', '................', '.kkkkkkkkkkkkkk.', 'kppppppppppppppk',
+  'kpSSSSpppppprrpk', 'kpSssSpppppprrpk', 'kpSggSpppppkkkkk', 'kpppppppkppppppk',
+  'kppkkkppkppkkkpk', 'kpppppppkppppppk', 'kppkkkkpkppkkkpk', 'kpppppppkppppppk',
+  'kPPPPPPPPPPPPPPk', '.kkkkkkkkkkkkkk.', '................', '................',
+];
+const ICON_FELT_MAT = [
+  '................', '................', '.....kkkkkkkkk..', '...kkggggggggkk.',
+  '..kggggggggggggk', '.kggGGGGGGGGgggk', '.kgGGGGGGGGGGggk', 'kggGGGGGGGGGGggk',
+  'kggggggggggggggk', 'kddddddddddddddk', 'kddkkkkkkkkkkddk', '.kddddddddddddk.',
+  '..kkkkkkkkkkkk..', '................', '................', '................',
+];
+const ICON_COPPER_COIL = [
+  '....kkkkkkkk....', '...kddddddddk...', '...kmmkkkkmmk...', '....kcccccck....',
+  '...kcCCCCCCck...', '...kccyccycck...', '...kcCCCCCCck...', '...kccyccycck...',
+  '...kcCCCCCCck...', '...kccyccycck...', '...kcCCCCCCck...', '...kmmkkkkmmk...',
+  '...kddddddddk...', '....kkkkkkkk....', '................', '................',
+];
+const ICON_ENVELOPE = [
+  '................', '................', '.kkkkkkkkkkkkkk.', 'kyyyyyyyyyyyyyyk',
+  'kykppppppppppkyk', 'kypkppppppppkpyk', 'kyppkppppppkppyk', 'kypppkrrrkpppyk.',
+  'kyppppkrkpppppyk', 'kypppkpppkppppyk', 'kyppkpppppkpppyk', 'kyppppppppppPPyk',
+  'kbbbbbbbbbbbbbbk', '.kkkkkkkkkkkkkk.', '................', '................',
+];
+const ICON_GEAR_TOOTH = [
+  '................', '.....kkkkkk.....', '....kyyyyyyk....', '....kyyYYyyk....',
+  '...kyyyYYYyyk...', '...kyyYYYYYbk...', '..kyyYYYYYYbbk..', '..kyyYYYYYYbbk..',
+  '.kkyyYYkkYYbbkk.', '.kyyYYk..kYYbbk.', '.kYYYYk..kYbbbk.', '.kbbbbk..kbbbbk.',
+  '..kkkk....kkkk..', '................', '................', '................',
+];
+const ICON_TELEMETRY_CARD = [
+  '................', '..kkkkkkkkkkkk..', '.kyyyyyyyyyyyYk.', '.kyykkYYkkYYyYk.',
+  '.kyyYYYYkkYYyYk.', '.kyykkYYkkYYyYk.', '.kyyYYYYYYYYYbk.', '.kyykkYYkkYYbbk.',
+  '.kyykkYYYYkkbbk.', '.kyyYYYYkkYYbbk.', '.kyykkYYYYYYbbk.', '.kyyYYYYkkYYbbk.',
+  '.kYbbbbbbbbbbbk.', '..kkkkkkkkkkkk..', '................', '................',
 ];
 
 function iconStopper(ctx) {
@@ -898,7 +1661,6 @@ function iconStopper(ctx) {
 function iconCan(ctx, P, full) {
   const cell = createSurface(24, 17);
   paintCan(cell.ctx, P, full);
-  // Squeeze the long spout: the body copied whole, the spout tucked in.
   ctx.drawImage(cell.canvas, 3, 0, 13, 17, 0, 0, 13, 16);
   const b = brush(ctx);
   const tin = ['#4b5563', '#b4bfc2', '#eef3ec'];
@@ -968,6 +1730,445 @@ const HUD_ICONS = {
   ],
 };
 
+// --- 17 NPCs + 6 Walkers + 3 Cats (4 facings x 4 frames each) ----------------
+const SKIN_LIGHT = ['#c4825e', '#ebaf88', '#fde0bc'];
+const SKIN_TAN = ['#a46543', '#d49065', '#f2bd94'];
+const SKIN_SUNBURN = ['#b8584a', '#e88272', '#ffb09e'];
+
+/**
+ * Modular 16x24 SNES character painter with 4 directional facings (right mirrors left)
+ * and 4 frames (0 stand, 1 stepA, 2 stepB, 3 bespoke idle gesture!).
+ */
+function paintHumanoid(ctx, cfg, dir, frame) {
+  const flip = dir === 'right';
+  const facing = flip ? 'left' : dir;
+  const k = '#261e24';
+  const [sk0, sk1, sk2] = cfg.skin ?? SKIN_LIGHT;
+  const [h0, h1, h2] = cfg.hair;
+  const [t0, t1, t2] = cfg.top;
+  const [a0, a1] = cfg.accent ?? [t2, t1];
+  const [p0, p1] = cfg.pants ?? ['#3d3848', '#5c556a'];
+  const shoe = cfg.shoe ?? '#4a2f22';
+  const child = Boolean(cfg.child);
+  const yOff = (child ? 2 : 0) + (frame === 1 || frame === 2 ? 1 : 0);
+  const idle = frame === 3;
+  const lean = cfg.lean && facing === 'left' ? -1 : 0;
+
+  const px = (color, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = color;
+    const rx = flip ? 16 - x - w : x;
+    ctx.fillRect(Math.round(rx), Math.round(y), Math.round(w), Math.round(h));
+  };
+
+  // Legs & shoes (y = 19..23)
+  if (facing === 'left') {
+    const spread = frame === 1 ? 2 : frame === 2 ? -1 : 0;
+    px(k, 5 - spread, 19, 6 + Math.abs(spread), 4);
+    px(p0, 6 - spread, 19, 4, 3);
+    px(p1, 6, 19, 3, 3);
+    px(k, 4 - spread, 21, 5, 3);
+    px(shoe, 5 - spread, 22, 3, 2);
+    if (frame === 1 || frame === 2) {
+      px(k, 8 + spread, 21, 4, 3);
+      px(shoe, 9 + spread, 22, 2, 2);
+    }
+  } else {
+    const lY = frame === 1 ? -1 : 0;
+    const rY = frame === 2 ? -1 : 0;
+    if (cfg.skirt) {
+      px(k, 3, 18, 10, 5);
+      px(p0, 4, 18, 8, 4);
+      px(p1, 5, 18, 5, 3);
+    } else {
+      px(k, 4, 19 + lY, 4, 4);
+      px(p0, 5, 19 + lY, 2, 3);
+      px(k, 8, 19 + rY, 4, 4);
+      px(p1, 9, 19 + rY, 2, 3);
+    }
+    px(k, 4, 21 + lY, 4, 3);
+    px(shoe, 5, 22 + lY, 2, 1);
+    px(k, 8, 21 + rY, 4, 3);
+    px(shoe, 9, 22 + rY, 2, 1);
+  }
+
+  // Torso & outfit (y = 11..19)
+  const ty = 11 + yOff;
+  if (facing === 'left') {
+    px(k, 4 + lean, ty, 8, 9);
+    px(t0, 5 + lean, ty + 1, 6, 7);
+    px(t1, 5 + lean, ty + 1, 4, 7);
+    px(t2, 6 + lean, ty + 1, 2, 5);
+    if (cfg.apron) { px(a0, 5 + lean, ty + 3, 4, 5); px(a1, 5 + lean, ty + 3, 2, 5); }
+    if (cfg.stripes) {
+      for (let sy = ty + 2; sy < ty + 8; sy += 2) px(a0, 5 + lean, sy, 6, 1);
+    }
+    // Arm
+    const armY = idle ? ty + 1 : ty + 3;
+    px(k, 4 + lean, armY, 4, 5);
+    px(t2, 5 + lean, armY + 1, 2, 3);
+    px(sk1, 5 + lean, armY + 3, 2, 1);
+  } else {
+    px(k, 2, ty, 12, 9);
+    px(t0, 3, ty + 1, 10, 7);
+    px(t1, 3, ty + 1, 8, 7);
+    px(t2, 4, ty + 1, 4, 6);
+    if (cfg.apron && facing === 'down') {
+      px(a0, 5, ty + 2, 6, 6);
+      px(a1, 6, ty + 2, 4, 5);
+    }
+    if (cfg.stripes) {
+      for (let sy = ty + 2; sy < ty + 8; sy += 2) px(a0, 3, sy, 10, 1);
+    }
+    if (cfg.bowtie && facing === 'down') {
+      px('#d94130', 6, ty + 1, 4, 2);
+      px('#fffbe8', 7, ty + 2, 2, 4);
+    }
+    // Arms & hands
+    const lArm = idle ? -1 : 0;
+    px(k, 2, ty + 2 + lArm, 2, 5);
+    px(sk1, 2, ty + 6 + lArm, 2, 1);
+    px(k, 12, ty + 2, 2, 5);
+    px(sk1, 12, ty + 6, 2, 1);
+  }
+
+  // Head & Face (y = 2..12)
+  const hy = 2 + yOff + (idle && cfg.nod ? 1 : 0);
+  px(k, 3 + lean, hy + 1, 10, 10);
+  px(k, 4 + lean, hy, 8, 11);
+  if (facing === 'up') {
+    px(h0, 4 + lean, hy + 1, 8, 9);
+    px(h1, 5 + lean, hy + 1, 6, 7);
+    px(h2, 6 + lean, hy + 2, 3, 4);
+  } else if (facing === 'left') {
+    px(sk1, 4 + lean, hy + 4, 5, 6);
+    px(sk2, 4 + lean, hy + 5, 3, 4);
+    px(sk0, 7 + lean, hy + 8, 2, 2);
+    // Hair back & top
+    px(h0, 4 + lean, hy + 1, 8, 4);
+    px(h1, 8 + lean, hy + 2, 4, 7);
+    px(h2, 6 + lean, hy + 1, 4, 2);
+    // Eye
+    px(cfg.asleep ? sk0 : k, 5 + lean, hy + 6, 1, cfg.asleep ? 1 : 2);
+    if (cfg.mustache) px(h0, 3 + lean, hy + 8, 4, 2);
+    if (cfg.glasses) px('#e8c568', 4 + lean, hy + 6, 3, 2);
+  } else {
+    // Facing down
+    px(sk1, 4, hy + 4, 8, 6);
+    px(sk2, 5, hy + 4, 5, 4);
+    px(sk0, 4, hy + 9, 8, 1);
+    // Hair fringe
+    px(h0, 4, hy + 1, 8, 4);
+    px(h1, 5, hy + 1, 6, 3);
+    px(h2, 6, hy + 1, 3, 2);
+    // Eyes
+    if (cfg.asleep) {
+      px(k, 5, hy + 7, 2, 1);
+      px(k, 9, hy + 7, 2, 1);
+    } else {
+      px(k, 5, hy + 6, 1, 2);
+      px(k, 10, hy + 6, 1, 2);
+    }
+    if (cfg.glasses) {
+      px('#e8c568', 4, hy + 6, 3, 2);
+      px('#e8c568', 9, hy + 6, 3, 2);
+      px(k, 5, hy + 6, 1, 1);
+      px(k, 10, hy + 6, 1, 1);
+    }
+    if (cfg.mustache) {
+      px(h0, 4, hy + 8, 8, 2);
+      px(h1, 5, hy + 8, 6, 1);
+    }
+    if (cfg.sunburnNose) px('#d94130', 7, hy + 7, 2, 2);
+  }
+
+  // Signature Hats & Props!
+  if (cfg.hat === 'sunhat_pigeons') {
+    // Widow's enormous straw sun-hat + TWO perched grey pigeons!
+    px(k, 0, hy + 1, 16, 4);
+    px('#e6a84c', 1, hy + 2, 14, 2);
+    px('#f6dc8a', 2, hy + 1, 12, 1);
+    px(k, 3, hy - 1, 10, 3);
+    px('#dfc394', 4, hy, 8, 2);
+    // Two tiny perched pigeons on brim!
+    px('#7b8594', 2, hy - 2, 3, 3);
+    px('#d0d8e0', 3, hy - 2, 1, 1);
+    px('#7b8594', 11, hy - 2 + (idle ? -1 : 0), 3, 3);
+    px('#d0d8e0', 12, hy - 2 + (idle ? -1 : 0), 1, 1);
+  } else if (cfg.hat === 'baker') {
+    px(k, 3, hy - 2, 10, 5);
+    px('#fffdf2', 4, hy - 1, 8, 3);
+    px('#dfc394', 4, hy + 1, 8, 1);
+  } else if (cfg.hat === 'cap') {
+    const capCol = cfg.capColor ?? '#2e4466';
+    px(k, 3 + lean, hy - 1, 10, 4);
+    px(capCol, 4 + lean, hy, 8, 2);
+    px('#e8c568', 7 + lean, hy, 2, 1);
+    px(k, 2 + lean, hy + 2, 12, 1);
+  } else if (cfg.hat === 'knit') {
+    px(k, 3, hy - 1, 10, 5);
+    px('#c94e38', 4, hy, 8, 3);
+    px('#e6825a', 5, hy, 4, 2);
+    px('#f4e4c1', 4, hy + 2, 8, 1);
+  } else if (cfg.hat === 'kerchief') {
+    px(k, 3, hy, 10, 5);
+    px('#d94130', 4, hy + 1, 8, 3);
+    px('#f6a08a', 5, hy + 1, 4, 1);
+  } else if (cfg.hat === 'souwester') {
+    px(k, 2, hy - 1, 12, 5);
+    px('#e6a84c', 3, hy, 10, 3);
+    px('#f6dc8a', 4, hy, 6, 1);
+    if (idle) px('#9bd9d2', 12, hy + 5, 1, 2); // water drip off cap!
+  } else if (cfg.hat === 'loupe') {
+    // Aldo's jeweler's magnifying visor flipped up onto forehead!
+    px(k, 4 + lean, hy + 1, 8, 3);
+    px('#e8c568', 5 + lean, hy + 2, 6, 1);
+    px('#9bd9d2', 6 + lean, hy + 1, 2, 2);
+  } else if (cfg.hat === 'botanist') {
+    px(k, 1, hy, 14, 3);
+    px('#dfc394', 2, hy + 1, 12, 2);
+    px('#6f9954', 4, hy, 8, 1);
+    // Brass loupe on neck
+    if (facing === 'down') px('#e8c568', 7, ty + 3, 2, 2);
+  } else if (cfg.hat === 'beret') {
+    px(k, 3, hy - 1, 11, 4);
+    px('#7e2f1e', 4, hy, 9, 2);
+    px('#a84228', 5, hy, 5, 1);
+  } else if (cfg.hat === 'priest') {
+    px(k, 1, hy + 1, 14, 3);
+    px('#1e1c26', 2, hy + 1, 12, 2);
+    px('#322e3d', 4, hy, 8, 2);
+  }
+
+  // Signature handheld props!
+  if (cfg.prop === 'clipboard') {
+    px(k, 10, ty + 2, 5, 6);
+    px('#c8965c', 11, ty + 3, 3, 4);
+    px('#fffdf2', 11, ty + 4, 3, 2);
+  } else if (cfg.prop === 'antenna') {
+    // Nina's tin-can & copper listening wand!
+    px(k, 12, ty - 2, 3, 10);
+    px('#d98a55', 13, ty - 1, 1, 8);
+    px('#9aa4a8', 11, ty + 4, 4, 3);
+    if (idle) px('#4ed8e6', 12, ty - 3, 3, 1);
+  } else if (cfg.prop === 'scoop') {
+    px(k, 12, ty - 1 + (idle ? -1 : 0), 3, 7);
+    px('#c8965c', 13, ty + (idle ? -1 : 0), 1, 5);
+  } else if (cfg.prop === 'satchel') {
+    px(k, 10, ty + 2, 5, 7);
+    px('#74492e', 11, ty + 3, 3, 5);
+    px('#e8c568', 12, ty + 4, 1, 1);
+  } else if (cfg.prop === 'fan') {
+    const fx = idle ? 12 : 11;
+    px(k, fx, ty + 1, 4, 5);
+    px('#fffdf2', fx + 1, ty + 2, 2, 3);
+  } else if (cfg.prop === 'scissors') {
+    px('#eef3ec', 12 + (idle ? 1 : 0), ty + 2, 3, 3);
+  } else if (cfg.prop === 'glass') {
+    px('#9bd9d2', 11, ty + 3, 3, 3);
+    px('#fffdf2', 12, ty + 3, 1, 1);
+  } else if (cfg.prop === 'snore' && idle) {
+    px('#fffdf2', 12, hy + 2, 3, 3);
+    px('#9bd9d2', 13, hy + 3, 1, 1);
+  } else if (cfg.prop === 'basket') {
+    px(k, 11, ty + 2, 5, 6);
+    px('#c8965c', 12, ty + 3, 3, 4);
+    px('#f5c76b', 12, ty + 2, 3, 1);
+  } else if (cfg.prop === 'crate') {
+    px(k, 9, ty - 3, 7, 7);
+    px('#9f6c40', 10, ty - 2, 5, 5);
+    px('#c8965c', 10, ty - 2, 5, 1);
+  } else if (cfg.prop === 'hoop') {
+    // Hollow rolling wooden hoop
+    const hx = flip ? 1 : 11;
+    px('#4a2f22', hx, 16, 5, 1);
+    px('#4a2f22', hx, 21, 5, 1);
+    px('#4a2f22', hx, 16, 1, 6);
+    px('#4a2f22', hx + 4, 16, 1, 6);
+    px('#c8965c', hx + 1, 16, 3, 1);
+    px('#c8965c', hx + 1, 21, 3, 1);
+    px('#c8965c', hx, 17, 1, 4);
+    px('#c8965c', hx + 4, 17, 1, 4);
+  }
+}
+
+/** 16x16 Coastal Cat sprite (4 facings x 4 frames: walk + idle sit/wash!). */
+function paintCat(ctx, fur, dir, frame) {
+  const flip = dir === 'right';
+  const facing = flip ? 'left' : dir;
+  const k = '#261e24';
+  const [c0, c1, c2] = fur;
+  const px = (color, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(flip ? 16 - x - w : x), Math.round(y), Math.round(w), Math.round(h));
+  };
+  const step = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+  const wash = frame === 3;
+  if (facing === 'left') {
+    // Sleek side-profile cat with raised curved tail
+    px(k, 4, 8, 9, 6);
+    px(c1, 5, 9, 7, 4);
+    px(c2, 6, 9, 5, 2);
+    // Head & pointy ears
+    px(k, 2, 5, 6, 5);
+    px(c1, 3, 6, 4, 3);
+    px(c2, 3, 6, 2, 2);
+    px(k, 3, 4, 2, 2);
+    px(k, 6, 4, 2, 2);
+    px('#6f9954', 3, 7, 1, 1);
+    // Tail curled high
+    px(k, 12, 4, 3, 6);
+    px(c0, 13, 5, 1, 4);
+    // Paws
+    px(k, 4 + step, 13, 2, 3);
+    px(c2, 4 + step, 14, 1, 2);
+    px(k, 10 - step, 13, 2, 3);
+    px(c2, 10 - step, 14, 1, 2);
+  } else {
+    // Front/back seated or strolling cat
+    px(k, 4, 7, 8, 7);
+    px(c1, 5, 8, 6, 5);
+    px(c2, 6, 9, 4, 3);
+    px(k, 4, 3, 8, 5);
+    px(c1, 5, 4, 6, 4);
+    px(k, 4, 2, 2, 2);
+    px(k, 10, 2, 2, 2);
+    if (facing === 'down') {
+      px('#6f9954', 6, 5, 1, 1);
+      px('#6f9954', 9, 5, 1, 1);
+      if (wash) px(c2, 7, 6, 2, 2); // licking paw!
+    } else {
+      px(k, 7, 9, 2, 5);
+      px(c0, 7, 10, 2, 3);
+    }
+    px(k, 5, 13 + (step > 0 ? 1 : 0), 2, 2);
+    px(k, 9, 13 + (step < 0 ? 1 : 0), 2, 2);
+  }
+}
+
+const NPC_CONFIGS = {
+  // 5 Named Supporting Characters
+  npc_tommaso: {
+    hair: ['#3a2620', '#5c3c30', '#7a5244'], top: ['#d8cbb4', '#f4e4c1', '#fffdf2'],
+    accent: ['#fffdf2', '#e8dcc0'], apron: true, mustache: true, hat: 'baker', pants: ['#3b3642', '#554e5e'],
+  },
+  npc_bellini: {
+    hair: ['#241e26', '#403846', '#62586b'], top: ['#9e7d50', '#c9a673', '#e6c896'],
+    pants: ['#785d3c', '#9e7d50'], hat: 'cap', capColor: '#5c4b3a', prop: 'clipboard',
+  },
+  npc_vera: {
+    hair: ['#8d868c', '#c2bcb8', '#ece6dc'], top: ['#3f6338', '#6f9954', '#a9c46c'],
+    accent: ['#dfc394', '#f4e4c1'], apron: true, skirt: true, glasses: true, hat: 'botanist', pants: ['#2b4629', '#3f6338'],
+  },
+  npc_aldo: {
+    hair: ['#9c9494', '#cfc8c4', '#f4f0ec'], top: ['#5e3a24', '#8a5938', '#b87d52'],
+    accent: ['#4a2f22', '#74492e'], apron: true, glasses: true, hat: 'loupe', pants: ['#36323e', '#524b5c'],
+  },
+  npc_nina: {
+    child: true, hair: ['#3f2620', '#6b4232', '#946248'], top: ['#183d56', '#286f82', '#4ea8a8'],
+    accent: ['#f4e4c1', '#dfc394'], stripes: true, hat: 'knit', prop: 'antenna', pants: ['#3a3c52', '#565872'],
+  },
+  // 12 Unnamed Quirky Locals
+  npc_widow: {
+    hair: ['#6e6870', '#a6a0a8', '#dcd6dc'], top: ['#2c2234', '#463852', '#645274'],
+    skirt: true, pants: ['#261e2c', '#3c3044'], hat: 'sunhat_pigeons',
+  },
+  npc_laundry_auntie: {
+    hair: ['#3b2420', '#623e34', '#8a5c4c'], top: ['#286f82', '#4ea8a8', '#9bd9d2'],
+    accent: ['#f4e4c1', '#e2bd80'], apron: true, skirt: true, hat: 'kerchief', pants: ['#3b3648', '#564e66'],
+  },
+  npc_olive_seller: {
+    skin: SKIN_TAN, hair: ['#261e24', '#463a40', '#685a60'], top: ['#2b4629', '#3f6338', '#6f9954'],
+    mustache: true, prop: 'scoop', pants: ['#4a3a2e', '#6e5846'],
+  },
+  npc_postman: {
+    hair: ['#463830', '#705a4c', '#987c6a'], top: ['#1d3252', '#2f4e78', '#4c72a4'],
+    hat: 'cap', capColor: '#1d3252', lean: true, prop: 'satchel', pants: ['#182842', '#263e64'],
+  },
+  npc_waiter: {
+    hair: ['#241e24', '#3f3640', '#5e5260'], top: ['#2c2834', '#464050', '#665e72'],
+    bowtie: true, prop: 'fan', pants: ['#1e1b24', '#34303e'],
+  },
+  npc_tile_polisher: {
+    skin: SKIN_TAN, hair: ['#3a2822', '#5e4238', '#846052'], top: ['#b8966a', '#dfc394', '#f4e4c1'],
+    hat: 'kerchief', pants: ['#284c66', '#3c6e8e'],
+  },
+  npc_tourist: {
+    skin: SKIN_SUNBURN, sunburnNose: true, hair: ['#a87436', '#d9a04e', '#f2c874'],
+    top: ['#d94130', '#f29f38', '#4ea8a8'], stripes: true, accent: ['#4ea8a8', '#fffbe8'],
+    hat: 'botanist', pants: ['#9e8660', '#c4ab82'],
+  },
+  npc_dog_walker: {
+    hair: ['#5c3828', '#8a5840', '#b88062'], top: ['#8a6428', '#b88a3e', '#e6b862'],
+    skirt: true, hat: 'beret', pants: ['#4a3a2e', '#6e5846'],
+  },
+  npc_barber: {
+    hair: ['#241e24', '#423842', '#645864'], top: ['#d94130', '#fffdf2', '#fffdf2'],
+    accent: ['#d94130', '#a84228'], stripes: true, mustache: true, prop: 'scissors', pants: ['#2c2a38', '#464256'],
+  },
+  npc_fisherman: {
+    skin: SKIN_TAN, hair: ['#4a3c36', '#726058', '#9c887e'], top: ['#a87624', '#d9a038', '#f5c76b'],
+    hat: 'souwester', pants: ['#183d56', '#286f82'],
+  },
+  npc_tavern_keeper: {
+    hair: ['#3a2824', '#60443c', '#88665a'], top: ['#5e1f2c', '#8e3242', '#b84e5e'],
+    accent: ['#fffdf2', '#dfc394'], apron: true, mustache: true, prop: 'glass', pants: ['#26222c', '#3c3646'],
+  },
+  npc_ferryman: {
+    skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
+    asleep: true, hat: 'cap', capColor: '#182c48', prop: 'snore', pants: ['#142034', '#223452'],
+  },
+  // 6 Strolling Ambient Townsfolk
+  walker_basket: {
+    hair: ['#3f2822', '#66443a', '#8c6254'], top: ['#a84228', '#d96b43', '#f2a072'],
+    skirt: true, prop: 'basket', pants: ['#463644', '#665064'],
+  },
+  walker_porter: {
+    skin: SKIN_TAN, hair: ['#2c2426', '#4c4044', '#6c5e62'], top: ['#8a7c66', '#b8a88e', '#ded0b6'],
+    prop: 'crate', pants: ['#2e3c54', '#445878'],
+  },
+  walker_couple: {
+    hair: ['#4c3428', '#785442', '#a47862'], top: ['#4ea8a8', '#86c8c2', '#c0e6e0'],
+    skirt: true, hat: 'botanist', pants: ['#385866', '#527c8c'],
+  },
+  walker_child: {
+    child: true, hair: ['#6a4224', '#9a6438', '#c88c52'], top: ['#d96b43', '#e6a84c', '#f6dc8a'],
+    prop: 'hoop', pants: ['#284c66', '#3c6e8e'],
+  },
+  walker_maid: {
+    hair: ['#2c2224', '#4e3c40', '#70585e'], top: ['#286f82', '#3c8e9e', '#68b4c0'],
+    apron: true, accent: ['#fffdf2', '#e8dcc0'], skirt: true, hat: 'kerchief', pants: ['#1c4a58', '#286f82'],
+  },
+  walker_priest: {
+    hair: ['#7a767c', '#a8a4aa', '#d8d4da'], top: ['#1c1a24', '#2e2b3a', '#444054'],
+    skirt: true, hat: 'priest', pants: ['#16141c', '#24212e'],
+  },
+};
+
+const CAT_CONFIGS = {
+  cat_ginger: ['#a84e24', '#d97a38', '#f6b86a'],
+  cat_grey: ['#4a505c', '#7c8492', '#b8c0cc'],
+  cat_white: ['#b8aa98', '#e6dcc8', '#fffdf6'],
+};
+
+const CARDINAL_DIRS = ['down', 'up', 'left', 'right'];
+
+function buildActorSprites() {
+  const out = {};
+  for (const [name, cfg] of Object.entries(NPC_CONFIGS)) {
+    for (const dir of CARDINAL_DIRS) {
+      out[`${name}_${dir}`] = prop(16, 24, 8, 23, (ctx, P, f) => paintHumanoid(ctx, cfg, dir, f), 4);
+    }
+    out[name] = out[`${name}_down`];
+  }
+  for (const [name, fur] of Object.entries(CAT_CONFIGS)) {
+    for (const dir of CARDINAL_DIRS) {
+      out[`${name}_${dir}`] = prop(16, 16, 8, 15, (ctx, P, f) => paintCat(ctx, fur, dir, f), 4);
+    }
+    out[name] = out[`${name}_down`];
+  }
+  return out;
+}
+
 // --- Sprite table --------------------------------------------------------------
 const prop = (w, h, ax, ay, paint, frames = 1) => ({ w, h, ax, ay, paint, frames });
 
@@ -976,6 +2177,7 @@ export const SPRITES = {
   shadow_small: prop(16, 6, 8, 3, (ctx, P) => { disc(ctx, 8, 3, 7, 3, P.shadow); }),
   shadow_large: prop(34, 8, 17, 4, (ctx, P) => { disc(ctx, 17, 4, 17, 4, P.shadow); }),
 
+  // M1 Terrace Props
   porch_table: prop(28, 30, 14, 22, (ctx, P) => paintTable(ctx, P, false)),
   porch_table_read: prop(28, 30, 14, 22, (ctx, P) => paintTable(ctx, P, true)),
   cider_jug: prop(14, 18, 7, 15, (ctx, P) => { ctx.translate(0, 1); paintJug(ctx, P, true); }),
@@ -999,12 +2201,424 @@ export const SPRITES = {
   gate_chained: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'chained')),
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
 
+  // M2 Calavero City Landmarks & Props
+  widow_branch: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, false)),
+  widow_branch_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),
+  basket_pulley: prop(20, 28, 10, 14, (ctx, P, f) => {
+    const b = brush(ctx);
+    const dy = f ? 8 : 0;
+    b(P.iron[2], 9, 0, 2, 10 + dy);
+    b(P.ink, 3, 10 + dy, 14, 10);
+    b(P.wood[2], 4, 11 + dy, 12, 8);
+    b(P.wood[3], 4, 11 + dy, 12, 2);
+    for (let x = 6; x < 15; x += 3) b(P.wood[1], x, 13 + dy, 1, 5);
+  }, 2),
+  rain_culvert: prop(24, 24, 12, 14, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 5, 4, 14, 14);
+    b(P.brass[1], 6, 5, 12, 12);
+    b(P.brass[2], 7, 6, 10, 10);
+    b('#0e121a', 8, 8, 8, 7);
+    for (let x = 9; x < 16; x += 2) b(P.brass[3], x, 8, 1, 7);
+    if (f > 0) {
+      disc(ctx, 12, 12, 6 + f * 2, 4 + f, P.lunar[2]);
+      disc(ctx, 12, 12, 5 + f * 2, 3 + f, P.brass[1]);
+    }
+  }, 3),
+  promenade_bench: prop(32, 20, 16, 14, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 1, 2, 30, 14);
+    b(P.wood[2], 2, 3, 28, 4);
+    b(P.wood[3], 2, 3, 28, 1);
+    b(P.wood[2], 2, 9, 28, 4);
+    b(P.iron[1], 4, 13, 3, 6);
+    b(P.iron[1], 25, 13, 3, 6);
+  }),
+  laundry_post: prop(18, 39, 8, 31, paintPost),
+  cellar_door: prop(32, 22, 8, 14, paintCellarDoor),
+  flour_shelf: prop(34, 28, 17, 20, paintFlourShelf, 2),
+  whispering_cistern: prop(64, 52, 24, 34, paintCistern, 4),
+  market_puddle: prop(28, 16, 14, 8, paintPuddle, 4),
+  olive_stall: prop(52, 38, 26, 26, (ctx, P) => paintOliveStall(ctx, P, true)),
+  olive_stall_lead: prop(52, 38, 26, 26, (ctx, P) => paintOliveStall(ctx, P, false)),
+  bulletin_board: prop(32, 34, 16, 26, paintBulletin),
+  postbox: prop(22, 30, 9, 24, paintPostbox),
+  quartz_medallion: prop(36, 36, 18, 18, (ctx, P, f) => {
+    const b = brush(ctx);
+    b('rgba(196,251,255,0.45)', 14, 14, 8, 8);
+    if (f) {
+      b('#ffffff', 17, 10, 2, 16);
+      b('#ffffff', 10, 17, 16, 2);
+    }
+  }, 2),
+  plaza_awning: prop(144, 46, 72, 24, paintPlazaAwning),
+  plaza_awning_shade: prop(144, 56, 72, 0, paintAwningShade),
+  awning_crank: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'oiled', f), 2),
+  cafe_table: prop(24, 24, 12, 18, paintCafeTable),
+  cafe_table_a: prop(24, 24, 12, 18, paintCafeTable),
+  cafe_table_b: prop(24, 24, 12, 18, paintCafeTable),
+  tourist_bench: prop(32, 20, 16, 14, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 1, 4, 30, 12);
+    b(P.wood[2], 2, 5, 28, 6);
+    b(P.wood[3], 2, 5, 28, 2);
+    b(P.iron[2], 4, 12, 3, 6);
+    b(P.iron[2], 25, 12, 3, 6);
+  }),
+  wax_kiosk: prop(24, 28, 12, 20, paintWaxKiosk, 4),
+  plaza_rail: prop(16, 36, 8, 18, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 4, 0, 8, 36);
+    b(P.stone[2], 5, 1, 6, 34);
+    b(P.stone[3], 5, 1, 3, 34);
+    for (let y = 6; y < 32; y += 8) b(P.stone[0], 5, y, 6, 2);
+  }),
+  humming_flagstone: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, false, f), 2),
+  humming_flagstone_muffled: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
+  terriers: prop(34, 24, 12, 14, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
+  terriers_resting: prop(34, 20, 17, 14, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
+  tower_door: prop(36, 34, 10, 22, (ctx, P) => paintTowerDoor(ctx, P, false)),
+  p2_chute: prop(36, 34, 10, 22, (ctx, P) => paintTowerDoor(ctx, P, true)),
+  tower_plaque: prop(18, 20, 9, 12, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 2, 14, 16);
+    b(P.brass[2], 3, 3, 12, 14);
+    b(P.brass[3], 4, 4, 10, 2);
+    b(P.brass[0], 5, 8, 8, 1);
+    b(P.brass[0], 5, 11, 8, 1);
+    b(P.brass[0], 5, 14, 6, 1);
+  }),
+  clock_wall: prop(52, 34, 26, 24, paintClockWall, 4),
+  clock_bench: prop(36, 24, 12, 16, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 1, 4, 34, 16);
+    b(P.wood[1], 2, 5, 32, 14);
+    b(P.wood[2], 2, 5, 32, 5);
+    b(P.brass[3], 6, 6, 4, 3);
+    b(P.brass[2], 14, 7, 5, 2);
+    b(P.iron[3], 24, 6, 6, 2);
+  }),
+  barber_mirror: prop(30, 34, 15, 24, (ctx, P, f) => paintBarberMirror(ctx, P, false, f), 2),
+  barber_mirror_calm: prop(30, 34, 15, 24, (ctx, P, f) => paintBarberMirror(ctx, P, true, f), 2),
+  barber_pole: prop(14, 34, 7, 26, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 3, 2, 8, 30);
+    for (let y = 4; y < 30; y++) b(Math.floor((y + f * 2) / 3) % 2 ? '#d94130' : '#fffdf2', 4, y, 6, 1);
+    b(P.brass[3], 4, 2, 6, 2);
+    b(P.brass[3], 4, 30, 6, 2);
+  }, 2),
+  archive_door: prop(38, 36, 11, 24, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 1, 1, 36, 34);
+    b(P.stone[2], 2, 2, 34, 32);
+    b(P.stone[3], 2, 2, 34, 4);
+    b(P.ink, 6, 8, 26, 26);
+    b('#181620', 7, 9, 24, 24);
+    for (let x = 10; x < 30; x += 4) { b(P.iron[2], x, 9, 2, 24); b(P.iron[3], x, 9, 1, 24); }
+    b(P.brass[3], 16, 19, 6, 5);
+  }),
+  drain_arch: prop(24, 32, 12, 20, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 2, 20, 28);
+    b(P.stone[1], 3, 3, 18, 26);
+    b(P.brass[1], 5, 6, 14, 22);
+    b('#12151e', 7, 8, 10, 20);
+    b(P.leaf[1], 3, 3, 6, 6);
+    b(P.leaf[2], 14, 5, 6, 5);
+  }),
+  skylight_crank: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'rusty', f), 2),
+  skylight_crank_oiled: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'oiled', f), 2),
+  conservatory_vines: prop(26, 26, 13, 16, (ctx, P) => {
+    foliage(ctx, 2, 2, 22, 20, P, 41);
+    const b = brush(ctx);
+    for (const [x, y] of [[6, 7], [15, 6], [10, 15], [18, 13]]) { b('#8a5aa0', x, y, 2, 2); b('#d8a6ee', x, y, 1, 1); }
+  }),
+  p5_grate: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'closed', f), 2),
+  p5_grate_open: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'open', f), 2),
+  p5_grate_sealed: prop(36, 34, 10, 10, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
+  lemon_tree: prop(28, 42, 14, 34, paintLemonTree),
+  sea_walk_rail: prop(16, 36, 8, 18, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 4, 0, 8, 36);
+    b(P.stone[2], 5, 1, 6, 34);
+    b(P.stone[3], 5, 1, 3, 34);
+  }),
+  tavern_bar: prop(64, 28, 24, 20, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 4, 64, 22);
+    b(P.wood[1], 1, 5, 62, 20);
+    b(P.wood[2], 1, 5, 62, 5);
+    b(P.wood[3], 1, 5, 62, 1);
+    // Gleaming bronze bell-clapper rod peeking behind the bar!
+    b(P.ink, 44, 1, 12, 4);
+    b(P.brass[3], 45, 2, 10, 2);
+    // Wine bottles & glasses
+    for (const bx of [8, 14, 28]) { b('#2f8f57', bx, 1, 3, 6); b('#fffdf2', bx, 3, 3, 2); }
+  }),
+  bar_stools: prop(24, 20, 12, 12, (ctx, P, f) => {
+    const b = brush(ctx);
+    const creep = f % 2;
+    // Scrape marks on quay stone
+    b(P.slate[3], 4, 14, 4, 1);
+    b(P.slate[3], 14, 15, 4, 1);
+    for (const sx of [6, 16]) {
+      b(P.ink, sx - 2, 6 + creep, 7, 10);
+      b(P.wood[2], sx - 1, 7 + creep, 5, 3);
+      b(P.wood[1], sx, 10 + creep, 3, 5);
+    }
+  }, 2),
+  pier_bell: prop(24, 34, 12, 26, paintPierBell),
+  harbor_capstan: prop(28, 32, 14, 24, paintCapstan),
+  seawall_steps: prop(32, 20, 16, 10, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.sea[2], 2, 4, 28, 12);
+    b(P.stone[2], 4, 2, 24, 4);
+    b(P.stone[1], 4, 7, 24, 4);
+    b(P.sea[3], 3 + f * 3, 12, 22, 2);
+  }, 2),
+  fish_crates: prop(34, 26, 10, 18, (ctx, P) => {
+    const b = brush(ctx);
+    for (const [cx, cy] of [[1, 8], [16, 10], [8, 1]]) {
+      b(P.ink, cx, cy, 16, 14);
+      b(P.wood[2], cx + 1, cy + 1, 14, 12);
+      b(P.wood[3], cx + 1, cy + 1, 14, 2);
+      b(P.wood[0], cx + 1, cy + 6, 14, 1);
+    }
+    b(P.sea[2], 22, 14, 10, 8);
+  }),
+
+  // Fixed Animated Ambient City Props
+  laundry_line: prop(112, 26, 0, 0, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 2),
+  laundry_line_short: prop(64, 24, 0, 0, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 2),
+  harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
+  skiff: prop(44, 28, 22, 16, paintSkiff, 2),
+  pigeon: prop(16, 14, 8, 12, (ctx, P, f) => {
+    const b = brush(ctx);
+    const peck = f === 1 ? 2 : 0;
+    b(P.ink, 4, 5, 8, 6);
+    b('#7b8594', 5, 6, 6, 4);
+    b('#c8d2dc', 6, 6, 3, 2);
+    b(P.ink, 2, 4 + peck, 4, 4);
+    b('#9aa4b2', 3, 5 + peck, 2, 2);
+    b('#e6a84c', 1, 6 + peck, 2, 1);
+    b('#a84228', 6, 11, 1, 2);
+    b('#a84228', 9, 11, 1, 2);
+  }, 4),
+  pigeons: prop(22, 14, 11, 12, (ctx, P, f) => {
+    const b = brush(ctx);
+    for (const [ox, ph] of [[1, 0], [11, 2]]) {
+      const peck = ((f + ph) % 4) === 1 ? 2 : 0;
+      b(P.ink, ox + 2, 5, 7, 5);
+      b('#7b8594', ox + 3, 6, 5, 3);
+      b('#d4dce4', ox + 4, 6, 3, 2);
+      b('#4c5868', ox + 7, 7, 3, 2);
+      b(P.ink, ox + 1, 3 + peck, 4, 4);
+      b('#9aa4b2', ox + 2, 4 + peck, 2, 2);
+      b('#e6a84c', ox, 5 + peck, 2, 1);
+      b('#a84228', ox + 4, 10, 1, 2);
+      b('#a84228', ox + 6, 10, 1, 2);
+    }
+  }, 4),
+  gull: prop(18, 16, 9, 13, (ctx, P, f) => {
+    const b = brush(ctx);
+    const dy = f % 2;
+    b(P.ink, 4, 5 + dy, 10, 6);
+    b('#fffdf2', 5, 6 + dy, 8, 4);
+    b('#8a98a8', 7, 7 + dy, 5, 2);
+    b('#e6a84c', 2, 7 + dy, 3, 1);
+    b('#e6a84c', 8, 11, 1, 3);
+  }, 2),
+  gulls: prop(26, 16, 13, 13, (ctx, P, f) => {
+    const b = brush(ctx);
+    for (const [ox, dy] of [[0, f % 2], [11, (f + 1) % 2]]) {
+      b(P.ink, ox + 3, 5 + dy, 9, 5);
+      b('#fffdf2', ox + 4, 6 + dy, 7, 3);
+      b('#8a98a8', ox + 6, 7 + dy, 4, 2);
+      b('#e6a84c', ox + 1, 7 + dy, 3, 1);
+    }
+  }, 2),
+  bunting: prop(80, 16, 0, 0, (ctx, P, f) => {
+    const b = brush(ctx);
+    const cols = ['#d94130', '#f5c76b', '#4ea8a8', '#fffdf2'];
+    for (let x = 0; x < 80; x++) b(P.ink, x, Math.round(3 * Math.sin((x / 80) * Math.PI)));
+    for (let i = 0; i < 10; i++) {
+      const fx = 2 + i * 8;
+      const fy = Math.round(3 * Math.sin(((fx + 3) / 80) * Math.PI)) + 1;
+      const c = cols[(i + f) % cols.length];
+      b(c, fx, fy, 6, 3);
+      b(c, fx + 1, fy + 3, 4, 2);
+      b(c, fx + 2, fy + 5, 2, 2);
+    }
+  }, 2),
+  bakery_steam: prop(16, 24, 8, 22, (ctx, P, f) => {
+    const b = brush(ctx);
+    const y = (f * 3) % 12;
+    b('rgba(255,251,232,0.65)', 5 + (f % 2), 14 - y, 4, 4);
+    b('rgba(255,251,232,0.45)', 7 - (f % 2), 8 - (y >> 1), 5, 4);
+  }, 4),
+  windsock: prop(26, 20, 4, 16, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 0, 3, 18);
+    b(P.iron[2], 3, 1, 1, 16);
+    const wave = f % 2;
+    for (let i = 0; i < 4; i++) {
+      b(i % 2 ? '#fffdf2' : '#d94130', 5 + i * 4, 2 + (i > 1 ? wave : 0), 4, 6 - i);
+    }
+  }, 2),
+
+  // M2 Selenostat Underground Machinery & Props
+  crash_bar: prop(24, 26, 12, 18, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 8, 20, 10);
+    b(P.basalt[2], 3, 9, 18, 8);
+    b(P.ink, 3, 10, 18, 6);
+    b(P.vermilion[1], 4, 11, 16, 4);
+    b(P.vermilion[3], 5, 11, 14, 1);
+    b(P.brass[3], 4, 11, 2, 4);
+    b(P.brass[3], 18, 11, 2, 4);
+  }),
+  hatch_zero: prop(80, 48, 40, 34, paintHatchZero, 4),
+  tube_bank: prop(40, 38, 20, 26, paintTubeBank, 6),
+  status_board: prop(36, 44, 10, 28, paintStatusBoard, 2),
+  maintenance_desk: prop(36, 28, 10, 18, paintMaintenanceDesk),
+  gear_tooth: prop(16, 16, 8, 10, (ctx, P, f) => {
+    stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0);
+    if (f) brush(ctx)('#ffffff', 6, 3, 2, 2);
+  }, 2),
+  ladder_foot: prop(32, 34, 8, 22, (ctx, P) => {
+    const b = brush(ctx);
+    // Folded iron ladder high up out of reach
+    b(P.ink, 5, 2, 22, 16);
+    b(P.basalt[3], 6, 3, 3, 14);
+    b(P.basalt[3], 23, 3, 3, 14);
+    for (let y = 5; y < 16; y += 4) b(P.brass[2], 9, y, 14, 2);
+    b(P.vermilion[2], 14, 14, 4, 3);
+  }),
+  mezz_ladder: prop(32, 22, 8, 12, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 4, 4, 24, 12);
+    b(P.brass[2], 5, 5, 22, 10);
+    b(P.brass[3], 6, 5, 20, 2);
+    b(P.vermilion[1], 12, 7, 8, 6);
+    b(P.vermilion[3], 13, 8, 6, 2);
+  }),
+  ladder_down: prop(32, 38, 8, 22, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 5, 0, 5, 38);
+    b(P.ink, 22, 0, 5, 38);
+    b(P.brass[2], 6, 0, 3, 38);
+    b(P.brass[3], 6, 0, 1, 38);
+    b(P.brass[2], 23, 0, 3, 38);
+    b(P.brass[3], 23, 0, 1, 38);
+    for (let y = 3; y < 36; y += 5) {
+      b(P.ink, 9, y, 14, 3);
+      b(P.basalt[3], 10, y + 1, 12, 1);
+    }
+  }),
+  relay_lectern: prop(24, 32, 12, 24, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 8, 12, 8, 18);
+    b(P.basalt[2], 9, 13, 6, 16);
+    b(P.brass[2], 11, 13, 2, 16);
+    b(P.ink, 2, 4, 20, 12);
+    b(P.brass[1], 3, 5, 18, 10);
+    b(P.brass[3], 4, 5, 16, 2);
+    b(P.basalt[1], 5, 7, 14, 6);
+  }),
+  telemetry_card: prop(16, 16, 8, 14, (ctx, P, f) => {
+    stamp(ctx, ICON_TELEMETRY_CARD, ICON_KEY, 0, 0);
+    if (f === 1) {
+      const b = brush(ctx);
+      b('#ffffff', 5, 5, 5, 1);
+      b('#ffffff', 7, 3, 1, 5);
+    }
+  }, 4),
+  vane_log_1: prop(22, 26, 11, 16, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 2, 18, 22);
+    b(P.brass[1], 3, 3, 16, 20);
+    b(P.brass[2], 4, 4, 14, 18);
+    b(P.brass[3], 4, 4, 14, 2);
+    for (const y of [8, 12, 16, 19]) b(P.brass[0], 6, y, 10, 1);
+    b(P.lunar[2], 9, 5, 4, 2);
+  }),
+  vane_log_2: prop(22, 26, 11, 16, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 2, 18, 22);
+    b(P.brass[1], 3, 3, 16, 20);
+    b(P.brass[2], 4, 4, 14, 18);
+    b(P.brass[3], 4, 4, 14, 2);
+    for (const y of [8, 12, 16, 19]) b(P.brass[0], 6, y, 10, 1);
+    b(P.vermilion[2], 9, 5, 4, 2);
+  }),
+  u03_wheel: prop(38, 38, 11, 20, (ctx, P) => paintWheelDoor(ctx, P, true)),
+  u04_bulkhead: prop(38, 38, 11, 20, (ctx, P) => paintWheelDoor(ctx, P, false)),
+  bulkhead_lever: prop(24, 32, 12, 22, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 6, 12, 12, 16);
+    b(P.basalt[2], 7, 13, 10, 14);
+    b(P.brass[2], 8, 14, 8, 10);
+    // Tall red emergency lever handle
+    b(P.ink, 10, 2, 4, 14);
+    b(P.brass[3], 11, 3, 2, 12);
+    disc(ctx, 12, 4, 3, 3, P.ink);
+    disc(ctx, 12, 4, 2, 2, f ? P.vermilion[3] : P.vermilion[1]);
+  }, 2),
+  bulkhead_lever_open: prop(24, 32, 12, 22, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 6, 12, 12, 16);
+    b(P.basalt[2], 7, 13, 10, 14);
+    b(P.brass[2], 8, 14, 8, 10);
+    b(P.ink, 10, 16, 4, 12);
+    b(P.brass[3], 11, 17, 2, 10);
+    disc(ctx, 12, 26, 3, 3, '#6fd68a');
+  }),
+  alcove_bulkhead: prop(22, 36, 11, 12, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 0, 18, 36);
+    b(P.brass[1], 3, 1, 16, 34);
+    b(P.brass[2], 4, 2, 10, 32);
+    for (let y = 6; y < 32; y += 8) { b(P.brass[0], 3, y, 16, 2); b(P.brass[3], 5, y - 2, 2, 2); }
+  }),
+  chute_mouth: prop(32, 36, 16, 22, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 4, 2, 24, 30);
+    b(P.brass[1], 5, 3, 22, 28);
+    b(P.brass[2], 7, 4, 18, 26);
+    b(P.brass[3], 9, 4, 6, 25);
+    disc(ctx, 16, 25, 10, 6, P.ink);
+    disc(ctx, 16, 25, 8, 4, '#090e18');
+    b('#e6d294', 10, 29, 12, 3); // gleaming tallow grease!
+  }),
+  baffle_low: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 0, f), 4),
+  baffle_mid: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 1, f), 4),
+  baffle_high: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 2, f), 4),
+  horn_cluster: prop(48, 34, 24, 22, paintHornCluster, 2),
+
+  // All 17 NPCs + 6 Walkers + 3 Cats
+  ...buildActorSprites(),
+
+  // Item icons (M1 + all 11 M2 items + convenience aliases)
   icon_pruning_shears: prop(16, 16, 0, 0, (ctx) => stamp(ctx, SHEARS, ICON_KEY, 0, 0)),
   icon_rubber_stopper: prop(16, 16, 0, 0, iconStopper),
   icon_watering_can: prop(16, 16, 0, 0, (ctx, P) => iconCan(ctx, P, false)),
   icon_watering_can_full: prop(16, 16, 0, 0, (ctx, P) => iconCan(ctx, P, true)),
   icon_coldbox_key: prop(16, 16, 0, 0, (ctx) => stamp(ctx, KEY, ICON_KEY, 0, 0)),
   icon_margo_bottle: prop(16, 16, 0, 0, iconBottle),
+  icon_anise_breadcrumbs: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_ANISE_CRUMBS, ICON_KEY, 0, 0)),
+  icon_lead_sinker: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_LEAD_SINKER, ICON_KEY, 0, 0)),
+  icon_meridian_brass_weight: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_MERIDIAN_WEIGHT, ICON_KEY, 0, 0)),
+  icon_meridian_weight: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_MERIDIAN_WEIGHT, ICON_KEY, 0, 0)),
+  icon_bakery_cellar_key: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_BAKERY_KEY, ICON_KEY, 0, 0)),
+  icon_bakery_key: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_BAKERY_KEY, ICON_KEY, 0, 0)),
+  icon_oil_can: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_OIL_CAN, ICON_KEY, 0, 0)),
+  icon_auntie_postcard: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_POSTCARD, ICON_KEY, 0, 0)),
+  icon_postcard: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_POSTCARD, ICON_KEY, 0, 0)),
+  icon_felt_mat: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_FELT_MAT, ICON_KEY, 0, 0)),
+  icon_copper_coil: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_COPPER_COIL, ICON_KEY, 0, 0)),
+  icon_meridian_envelope: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_ENVELOPE, ICON_KEY, 0, 0)),
+  icon_gear_tooth: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0)),
+  icon_telemetry_card: prop(16, 16, 0, 0, (ctx) => stamp(ctx, ICON_TELEMETRY_CARD, ICON_KEY, 0, 0)),
   icon_unknown: prop(16, 16, 0, 0, (ctx) => {
     const b = brush(ctx);
     b('#261e24', 2, 3, 12, 11);
@@ -1016,28 +2630,35 @@ export const SPRITES = {
     [name, prop(14, 14, 0, 0, (ctx) => stamp(ctx, rows, HUD_KEY, 0, 0))]))),
 };
 
-const ATLAS_W = 256;
+const ATLAS_W = 1024;
 const atlases = new Map();
 
 /** Sprite atlas for a palette: `{ canvas, cells: { name: [{ x, y }] } }`. */
 export function getSpriteAtlas(P = PALETTES.surface) {
   if (atlases.has(P.name)) return atlases.get(P.name);
-  // Shelf packing, tallest first, so shelves waste little.
   const cells = {};
+  const seenDef = new Map();
   const order = Object.entries(SPRITES).sort((a, b) => b[1].h - a[1].h);
   let x = 0;
   let y = 0;
   let shelf = 0;
   const jobs = [];
   for (const [name, s] of order) {
-    cells[name] = [];
+    // Aliased sprite definitions reuse identical atlas cells so packing stays tight & fast!
+    if (seenDef.has(s)) {
+      cells[name] = seenDef.get(s);
+      continue;
+    }
+    const list = [];
+    cells[name] = list;
+    seenDef.set(s, list);
     for (let f = 0; f < s.frames; f++) {
       if (x + s.w > ATLAS_W) {
         x = 0;
         y += shelf + 1;
         shelf = 0;
       }
-      cells[name].push({ x, y });
+      list.push({ x, y });
       jobs.push([s, f, x, y]);
       x += s.w + 1;
       shelf = Math.max(shelf, s.h);
@@ -1075,11 +2696,21 @@ export function iconName(item, id = '', flags = {}) {
   return SPRITES[`icon_${slug}`] ? `icon_${slug}` : 'icon_unknown';
 }
 
-/** Cheryl's frame for this tick: walk cycle, or idle breathing with a blink. */
+/** Cheryl's frame for this tick: walk cycle, silent beats, or idle breathing with a blink. */
 export function cherylFrame(tick, moving, anim) {
-  if (anim === 'reach') return 5;
+  if (anim === 'reach' || anim === 'hold_up') return 5;
+  if (anim === 'hands_on_hips') return 6;
+  if (anim === 'nod') return Math.floor(tick / 10) % 2 ? 7 : 0;
+  if (anim === 'eyebrow') return 8;
   if (moving) return [1, 0, 2, 0][Math.floor(tick / 8) % 4];
   const t = tick % 260;
   if (t > 200 && t < 208) return 4;
   return Math.floor(tick / 36) % 2 ? 3 : 0;
+}
+
+/** Walk or idle frame for an NPC, ambient walker, or cat (E6). */
+export function actorFrame(tick, moving, moveTicks = 0, isCat = false) {
+  if (moving) return [1, 0, 2, 0][Math.floor((moveTicks || tick) / 8) % 4];
+  if (isCat) return (tick % 240) > 150 ? 3 : 0;
+  return Math.floor(tick / 42) % 3 === 0 ? 3 : 0;
 }

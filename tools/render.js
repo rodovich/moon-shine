@@ -6,6 +6,9 @@ import { writePNG } from './png-writer.js';
 import { setCanvasFactory, createSurface, VIEW_W, VIEW_H } from '../src/gfx/surface.js';
 import { drawTitle } from '../src/gfx/title.js';
 import { drawText, LINE_HEIGHT } from '../src/gfx/font.js';
+import { PORTRAITS, drawPortrait } from '../src/gfx/portraits.js';
+import { getTileAtlas } from '../src/gfx/tiles.js';
+import { PALETTES } from '../src/gfx/palette.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -23,6 +26,21 @@ const VIEWS = {
     const lines = [...ascii.match(/.{1,24}/g), 'The quick brown fox jumps over', 'the lazy dog. "Really?" (Yes; 100%!)'];
     lines.forEach((line, i) => drawText(s.ctx, line, 6, 6 + i * (LINE_HEIGHT + 2), '#fff3c9'));
     return s.canvas;
+  },
+  portraits() {
+    const cols = 6;
+    const rows = Math.ceil(PORTRAITS.length / cols);
+    const s = createSurface(cols * 54 + 6, rows * 54 + 6);
+    s.ctx.fillStyle = '#1b1638';
+    s.ctx.fillRect(0, 0, s.width, s.height);
+    PORTRAITS.forEach((name, i) => drawPortrait(s.ctx, name, 6 + (i % cols) * 54, 6 + Math.floor(i / cols) * 54));
+    return s.canvas;
+  },
+  'tiles-city'() {
+    return getTileAtlas(PALETTES.surface).canvas;
+  },
+  'tiles-selenostat'() {
+    return getTileAtlas(PALETTES.underground).canvas;
   },
 };
 
