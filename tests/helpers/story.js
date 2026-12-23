@@ -1,0 +1,224 @@
+// The jobs of Acts 0 to 2 as steps for a driver from ./driver.js. Everything here goes
+// through the player's own input.
+import assert from 'node:assert/strict';
+import { getRoom, isDoorOpen } from '../../src/engine/world.js';
+
+export const CITY = 'calavero.city';
+export const U01 = 'selenostat.u01';
+export const U02 = 'selenostat.u02';
+export const U03 = 'selenostat.u03';
+export const U04 = 'selenostat.u04';
+export const T = 'terrace.r00.';
+export const C = CITY + '.';
+export const N = 'calavero.';
+
+export function walkThrough(d, id) {
+  d.interact(id);
+  d.idle();
+  return d.read().join(' ');
+}
+
+export function use(d, item, target) {
+  d.use(item, target);
+  return d.read().join(' ');
+}
+
+// --- Acts 0 and 1 ---
+
+export function finishTerrace(d) {
+  d.start();
+  d.read();
+  for (const id of ['porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears']) {
+    walkThrough(d, T + id);
+  }
+  use(d, 'terrace.pruning_shears', T + 'trellis_vine');
+  walkThrough(d, T + 'laundry_pulley');
+  use(d, 'terrace.coldbox_key', T + 'garden_coldbox');
+  use(d, 'terrace.rubber_stopper', T + 'catch_basin');
+  use(d, 'terrace.watering_can', T + 'terrace_tap');
+  use(d, 'terrace.watering_can', T + 'catch_basin');
+  walkThrough(d, T + 'garden_coldbox');
+  assert.equal(d.state.flags['terrace.act0_complete'], true);
+  assert.equal(d.state.screen.overlay, null);
+}
+
+export function enterCity(d) {
+  walkThrough(d, T + 'city_door');
+  assert.equal(d.state.currentRoom, CITY);
+  assert.equal(d.state.flags[N + 'arrival_seen'], true);
+  assert.equal(d.state.camera, null);
+}
+
+function post(d) {
+  walkThrough(d, N + 'postman');
+  use(d, N + 'auntie_postcard', N + 'laundry_auntie');
+  walkThrough(d, N + 'postman');
+}
+
+export const threads = {
+  P1(d) {
+    use(d, 'terrace.pruning_shears', C + 'widow_branch');
+    walkThrough(d, N + 'widow');
+    walkThrough(d, N + 'tommaso');
+    walkThrough(d, N + 'olive_seller');
+    if (!d.state.flags[N + 'envelope_given']) post(d);
+    use(d, N + 'anise_breadcrumbs', N + 'fisherman');
+    use(d, N + 'lead_sinker', N + 'olive_seller');
+    use(d, N + 'meridian_brass_weight', N + 'tommaso');
+    if (!d.state.flags[N + 'p1_bakery_open']) {
+      use(d, N + 'bakery_cellar_key', C + 'cellar_door');
+    } else {
+      assert.ok(!d.state.inventory.includes(N + 'bakery_cellar_key'));
+    }
+    assert.equal(d.state.flags[N + 'scale_settled'], true);
+  },
+  P5(d) {
+    walkThrough(d, N + 'aldo');
+    walkThrough(d, N + 'barber');
+    use(d, 'terrace.pruning_shears', C + 'conservatory_vines');
+    use(d, N + 'oil_can', C + 'skylight_crank');
+    walkThrough(d, C + 'skylight_crank');
+    assert.equal(d.state.flags[N + 'p5_conservatory_open'], true);
+  },
+  P2(d) {
+    if (!d.state.flags[N + 'envelope_given']) post(d);
+    if (!d.state.inventory.includes(N + 'copper_coil')) walkThrough(d, N + 'barber');
+    use(d, N + 'felt_mat', C + 'humming_flagstone');
+    use(d, N + 'copper_coil', N + 'nina');
+    assert.equal(d.state.flags[N + 'p2_tower_chute_open'], true);
+  },
+};
+
+export const drops = { P2: C + 'p2_chute', P5: C + 'p5_grate' };
+
+export function descend(d, portal, decline = false) {
+  walkThrough(d, drops[portal] ?? C + 'p1_cellar');
+  if (drops[portal]) {
+    d.choose(decline ? '(Not yet)' : 0);
+    d.read();
+    d.idle();
+    d.read();
+  }
+  assert.equal(d.state.currentRoom, decline ? CITY : portal === 'P2' ? U02 : U01);
+}
+
+/** Back up to the city. `released` is called after each new way out, with its flag. */
+export function leave(d, portal, released = () => {}) {
+  const release = (target, flag) => {
+    const bottleSeen = d.state.flags['selenostat.bottle_seen'];
+    walkThrough(d, target);
+    if (!bottleSeen && d.state.flags['selenostat.bottle_seen'] && !d.state.flags[N + flag]) {
+      walkThrough(d, target);
+    }
+    assert.equal(d.state.flags[N + flag], true);
+    released(flag);
+  };
+  if (portal === 'P2') {
+    release(U02 + '.bulkhead_lever', 'u02_bulkhead_open');
+    walkThrough(d, U02 + '.west_door');
+  }
+  assert.equal(d.state.currentRoom, U01);
+  if (portal === 'P5') {
+    walkThrough(d, U01 + '.telemetry_card');
+    release(U01 + '.mezz_ladder', 'u01_mezzanine_ladder_down');
+  }
+  if (!d.state.flags[N + 'p1_bakery_open']) release(U01 + '.crash_bar', 'p1_bakery_open');
+  if (!d.state.flags['selenostat.bottle_seen']) walkThrough(d, U01 + '.hatch_zero');
+  if (!d.state.inventory.includes('selenostat.gear_tooth')) walkThrough(d, U01 + '.gear_tooth');
+  walkThrough(d, U01 + '.p1_ladder');
+  assert.equal(d.state.currentRoom, CITY);
+}
+
+export function finishAct1(d) {
+  for (const portal of ['P1', 'P5', 'P2']) {
+    threads[portal](d);
+    descend(d, portal);
+    leave(d, portal);
+  }
+  assert.equal(d.state.flags[N + 'act1_complete'], true);
+}
+
+// --- Act 2 ---
+
+/** Walk to another room by the fewest doors that are open now. */
+export function travel(d, to) {
+  const { state, world } = d;
+  const seen = new Set([state.currentRoom]);
+  const queue = [{ room: state.currentRoom, route: [] }];
+  for (const { room, route } of queue) {
+    if (room === to) {
+      for (const door of route) walkThrough(d, door);
+      assert.equal(d.state.currentRoom, to);
+      return;
+    }
+    for (const door of getRoom(world, room, state.cityPhase).doors) {
+      if (seen.has(door.to) || !isDoorOpen(door, state, world)) continue;
+      seen.add(door.to);
+      queue.push({ room: door.to, route: [...route, door.id] });
+    }
+  }
+  assert.fail(`no open way from ${state.currentRoom} to ${to}`);
+}
+
+export function openCabinet(d) {
+  if (!d.state.flags[N + 'aldo_named']) walkThrough(d, N + 'aldo');
+  use(d, N + 'archive_key', C + 'archive_door');
+  walkThrough(d, C + 'archive_cabinet');
+  for (const digit of ['1', '8', '6']) d.choose(digit);
+  const text = d.read().join(' ');
+  assert.ok(d.state.inventory.includes(N + 'sunlight_covenant'));
+  assert.ok(d.state.inventory.includes(N + 'safety_exemption'));
+  return text;
+}
+
+export function retractAwning(d) {
+  openCabinet(d);
+  walkThrough(d, N + 'tile_polisher');
+  use(d, N + 'photo_map', N + 'tourist');
+  const text = use(d, N + 'sunlight_covenant', N + 'bellini');
+  assert.equal(d.state.flags[N + 'awning_retracted'], true);
+  return text;
+}
+
+export function pullCapstan(d) {
+  if (!d.state.inventory.includes(N + 'cork_pads')) walkThrough(d, C + 'clock_bench');
+  use(d, N + 'cork_pads', N + 'tavern_keeper');
+  use(d, N + 'bell_clapper', C + 'pier_bell');
+  walkThrough(d, C + 'pier_bell');
+  assert.equal(d.state.flags[N + 'ferryman_awake'], true);
+  walkThrough(d, C + 'harbor_capstan');
+  assert.equal(d.state.flags[N + 'harbor_capstan_pulled'], true);
+}
+
+/** The three interlocks, each finished from wherever Cheryl happens to be. */
+export const interlocks = {
+  aux(d) {
+    travel(d, CITY);
+    retractAwning(d);
+    travel(d, U01);
+    walkThrough(d, U01 + '.u03_wheel');
+    travel(d, U03);
+    walkThrough(d, U03 + '.mirror_a');
+    d.choose('(Aim at Auxiliary Power Relay)');
+    d.read();
+    assert.equal(d.state.flags['selenostat.act2_aux_power_on'], true);
+  },
+  telemetry(d) {
+    travel(d, U04);
+    use(d, 'selenostat.telemetry_card', U04 + '.interlock_console');
+    assert.equal(d.state.flags['selenostat.act2_telemetry_on'], true);
+  },
+  ballast(d) {
+    travel(d, CITY);
+    pullCapstan(d);
+    travel(d, U04);
+    use(d, N + 'meridian_brass_weight', U04 + '.trim_pan');
+    assert.equal(d.state.flags['selenostat.act2_ballast_ready'], true);
+  },
+};
+
+export function pullLever(d) {
+  travel(d, U04);
+  walkThrough(d, U04 + '.emergency_lever');
+  assert.equal(d.state.cityPhase, 'changed');
+}

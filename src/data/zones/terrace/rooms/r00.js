@@ -1,8 +1,11 @@
+import { trackOr } from '../../../track-or.js';
+
 export default {
   id: 'terrace.r00',
   name: 'No. 4 Terrace',
   tileset: 'terrace',
   music: 'music.terrace',
+  variants: { changed: { music: trackOr('music.calavero_changed', 'music.terrace') } },
   legend: {
     '.': 'limestone_paving',
     '#': 'limestone_wall',

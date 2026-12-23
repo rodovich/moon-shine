@@ -1,5 +1,5 @@
 // R06 The Glass Conservatory, PZL-102 and P5. docs/ACT-1.md sections 4.6, 7 and 9.2.
-import { at, promptName, tile, walker } from '../shared.js';
+import { afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   // The glass roof, over the solid iron frame of rows 8 to 10. `y` is its base.
@@ -138,6 +138,11 @@ export const scripts = {
   ],
 
   'calavero.vera.talk': [
+    afterChange(
+      { note: 'calavero.note.belfry' },
+      { by: 'calavero.vera_named', say: "Fabulous humidity! My ferns haven't looked this theatrical since 1981!" },
+      { by: 'calavero.vera_named', say: "And such a Moon coming, dear, enormous, and very low. When you want to know exactly where, ask me. I've a sextant somewhere under the begonias." },
+    ),
     { if: { flag: 'calavero.p5_conservatory_open' }, then: [
       { by: 'calavero.vera_named', say: 'They bloom by the moon, you know. Those marvelous columns of light under the tiles. Whoever built this was simply mad about citrus.' },
       { end: true },
@@ -151,6 +156,9 @@ export const scripts = {
 
   // P5 drops one way onto the mezzanine of U01, so it asks first.
   'calavero.p5_grate.use': [
+    afterChange(
+      { say: 'Something below has sucked the grate down flat and is holding on. I could stand on it, and I do. Not a whisper. Nobody is going down that way tonight.' },
+    ),
     { if: { not: { flag: 'calavero.p5_conservatory_open' } }, then: [
       { say: 'Glass, and a great deal of nothing under it. Then brass catwalks, glittering. That is not a root cellar.' },
       { end: true },
@@ -167,9 +175,18 @@ export const scripts = {
   ],
 
   'calavero.lemon_tree.look': [
+    afterChange(
+      { say: 'Every blossom has turned to face the bell tower. Citrus does not usually take instruction.' },
+    ),
     { say: 'In full bloom on the shady side only. Nobody told it about seasons.' },
   ],
   'calavero.sea_walk_rail.look': [
+    afterChange(
+      { camera: [192, 1000], ticks: 60 },
+      { wait: 90 },
+      { say: "Margo's terrace is just up there. Her sea view is now mostly view." },
+      { camera: null, ticks: 60 },
+    ),
     { camera: [192, 1000], ticks: 60 },
     { wait: 90 },
     { say: "Margo's terrace is just up there. Same sea, better lemons." },

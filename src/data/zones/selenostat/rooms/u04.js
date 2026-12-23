@@ -1,4 +1,5 @@
 // U04 Hydraulic Counterweight Shaft & Control Gallery (36x26 tiles): docs/ACT-2-UNDERGROUND.md section 3.
+import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
 const GROUND_NORMAL = [
@@ -50,9 +51,9 @@ export default {
   variants: {
     changed: {
       ground: GROUND_CHANGED,
+      music: trackOr('music.selenostat_changed', 'music.selenostat'),
     },
   },
-  // P3 becomes a bidirectional door to calavero.city once the surface city overhaul adds spawn `from_p3`.
   doors: [
     {
       id: 'selenostat.u04.north_door', name: 'Dampener Gallery',
@@ -64,6 +65,12 @@ export default {
       rect: [0, 192, 16, 32], to: 'selenostat.u03', spawn: 'from_u04',
       reach: [[24, 200], [24, 216]], when: { flag: 'selenostat.u04_u03_hatch_open' },
       blocked: 'selenostat.u04.u03_hatch.open',
+    },
+    {
+      id: 'selenostat.u04.p3_door', name: "Clockmaker's Lane",
+      rect: [0, 304, 16, 32], to: 'calavero.city', spawn: 'from_p3',
+      reach: [[24, 312], [24, 328]], when: { flag: 'selenostat.p3_pipefitter_open' },
+      blocked: 'selenostat.u04.p3_deadbolt.unbolt',
     },
   ],
   entities: [
@@ -86,10 +93,8 @@ export default {
       interact: 'selenostat.u04.p3_deadbolt.unbolt', useAny: 'selenostat.u04.p3_deadbolt.unbolt',
     },
     {
-      id: 'selenostat.u04.p3_stair_door', name: "Clockmaker's Lane",
-      x: 8, y: 320, footprint: [0, 304, 16, 32], solid: true,
-      reach: [[24, 312], [24, 328]], sprite: 'p3_stair_door',
-      interact: 'selenostat.u04.p3_stair_door.look', useAny: 'selenostat.u04.p3_stair_door.look',
+      // Art only. The door selenostat.u04.p3_door does the work.
+      id: 'selenostat.u04.p3_stair_door', x: 8, y: 320, solid: false, sprite: 'p3_stair_door',
     },
     {
       id: 'selenostat.u04.counterweight_west',

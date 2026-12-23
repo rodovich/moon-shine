@@ -51,13 +51,13 @@ export const CITY_GROUND = [
   '~~~~~~<######SSSeeee##GGG#cBBBccQQQQQcHHHc##GG###########SSSS####kkk##########eeeeeSSS####>~~~~~',
   '~~~~~~<GGGG##SSSeeee#kkkkkcPPPc#############GG###########SSSS##########GGGG###eeeeeSSS####>~~~~~',
   '~~~~~~<kkkk##SSSeeee##############GGGG#####kkkk#GGGG#####SSSS##GGG#####kkkk########SSS####>~~~~~',
-  '~~~~~<#######SSS#########qqqqqq###kkkk##########kkkk#####SSSS##kkk#################SSS####>~~~~~',
-  '~~~~~<###qqqqqqqqqqqqqqqqqqqqqqqqq###########qqqqqqqqqqqqqqqqqq#############qqqqqqqqqqqq##>~~~~~',
-  '~~~~~<##qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq###>~~~',
-  '~~~~~<#qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq#>~~~',
+  '~~~~~<#######SSS#########uuuuuu###kkkk##########kkkk#####SSSS##kkk#################SSS####>~~~~~',
+  '~~~~~<###qqqq...qqqqqqquuuuuuuuuuq###########qqqqqqqqqqqq....qq#############qqqqqqq...qq##>~~~~~',
+  '~~~~~<##qqqq.....qqqqqquuuuuuuuuuuqqqqqqqqqqqqqqqqqqqqqq......qqqqqqqqqqqqqqqqqqqq....qqq###>~~~',
+  '~~~~~<#qqqqqqqqqqqqqqqqquuuuuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq#>~~~',
   '~~~~~<#qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq>~~~',
-  '~~~~~<##qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq##>~~~',
-  '~~~~~<#######qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq###>~~~',
+  '~~~~~<##qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq##>~~~',
+  '~~~~~<#######qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq###>~~~',
   '~~~~##########################################SSSS############wwww###########################~~~',
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~wwww~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~wwww~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -73,6 +73,36 @@ export const CITY_GROUND = [
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
 ];
+
+/** Replace part of one row, leaving its length alone. */
+const patch = (row, column, tiles) => row.slice(0, column) + tiles + row.slice(column + tiles.length);
+
+// The Great City Change. The bay falls twelve feet and the seawall steps carry on down to it.
+const SEA_BED = [
+  '~~~~##########################################SSSS############wwww###########################~~~',
+  '~~~~##########################################SSSS###########pwwwwp#########DD###############~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmSSSSmmmmmmmmmmmpwwwwpmmmmmmmmmmmmmmmmmmmmmm~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmmmmmmpwwwwpmmmmmmmmmmmmmmmmmrmmmm~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmmmmmmmpwwwwpmmmmmmmmmmmmmmmmmmmmm~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmrrmmmmppwwwwppmmmmmmmmmmmmmrrmmmmmmm~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmrrmmmmmmmmmmmmmmmmpwwwwwwwwpmmmmmmmmmmmrrmmmmmmm~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmrrmmmmmmmmmmmmmmmmpwwwwwwwwpmmmmmmmmmmmmmmmmmm~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmmmmpwwwwwwwwpmmmmmmmmmmmmmmmmm~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmrrmmmmmpwwwwwwwwpmmmrmmmmmmmmmmmm~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmrrmmmmmppppppppppmmmrmmmmmmmmmm~~~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm~~~~~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mmmmmmmmmmmmmmmmmmmmmmmmmmm~~~~~~~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+];
+
+// Nothing else changes underfoot: the risen plaza has sheared the South Steps from wall to
+// wall. The plinth itself is made of entities, in quarters/plaza.js.
+const CHANGED_ROWS = { 48: [78, 'rrrrrrrr'] };
+const SEA_BED_ROW = CITY_GROUND.length - SEA_BED.length;
+
+export const CITY_GROUND_CHANGED = CITY_GROUND.map((row, r) => (
+  r >= SEA_BED_ROW ? SEA_BED[r - SEA_BED_ROW] : CHANGED_ROWS[r] ? patch(row, ...CHANGED_ROWS[r]) : row
+));
 
 // Spans sit above the street and leave the ground collision intact.
 export const CITY_OVERHEAD = [
@@ -185,6 +215,10 @@ const tiles = {
   'A': { id: 'vaulted_stone_arch', solid: false },
   'v': { id: 'vine_pergola', solid: false },
   'b': { id: 'high_balcony_bridge', solid: false },
+  // After the Great City Change only.
+  'm': { id: 'harbor_silt', solid: false },
+  'r': { id: 'barnacle_rock', solid: true },
+  'p': { id: 'pier_piling', solid: true },
 };
 
 export const CITY_LEGEND = Object.fromEntries(Object.entries(tiles).map(([symbol, { id }]) => [symbol, id]));

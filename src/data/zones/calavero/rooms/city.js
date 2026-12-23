@@ -1,4 +1,6 @@
-import { CITY_GROUND, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
+import { trackOr } from '../../../track-or.js';
+import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
+import { BEFORE_CHANGE } from '../shared.js';
 import * as terraces from '../quarters/terraces.js';
 import * as market from '../quarters/market.js';
 import * as plaza from '../quarters/plaza.js';
@@ -8,6 +10,31 @@ import * as conservatory from '../quarters/conservatory.js';
 import * as harbor from '../quarters/harbor.js';
 
 export const quarters = [terraces, market, plaza, belltower, clockmakers, conservatory, harbor];
+
+const spawns = {
+  from_r00: { x: 760, y: 104, facing: 'down' },
+  from_p1: { x: 680, y: 440, facing: 'down' },
+  from_p3: { x: 120, y: 664, facing: 'right' },
+  from_p4: { x: 1208, y: 632, facing: 'left' },
+};
+
+const doors = [
+  { id: 'calavero.city.terrace_door', rect: [752, 64, 32, 16], to: 'terrace.r00', spawn: 'from_r01' },
+  {
+    id: 'calavero.city.p1_cellar', rect: [672, 400, 32, 16], to: 'selenostat.u01', spawn: 'from_p1',
+    reach: [[680, 424], [696, 424]], when: { flag: 'calavero.p1_bakery_open' },
+    blocked: 'calavero.cellar_door.look',
+  },
+  {
+    // Under the arch drawn by calavero.city.drain_arch. The deadbolt is on the U04 side.
+    id: 'calavero.city.p3_door', name: 'Drainage arch', verb: 'Try', rect: [80, 656, 16, 16], hitRect: [80, 648, 16, 24],
+    to: 'selenostat.u04', spawn: 'from_p3', reach: [[104, 664]],
+    when: { flag: 'selenostat.p3_pipefitter_open' }, blocked: 'calavero.drain_arch.look',
+  },
+];
+
+const entities = quarters.flatMap((quarter) => quarter.entities);
+const triggers = quarters.flatMap((quarter) => quarter.triggers);
 
 export default {
   id: 'calavero.city',
@@ -33,24 +60,45 @@ export default {
     { id: 'r07', name: 'Harbor Quay', rect: [960, 944, 128, 144] },
     { id: 'r08', name: 'The Exposed Sea-Bed', rect: [576, 944, 848, 192] },
   ],
-  spawns: {
-    from_r00: { x: 760, y: 104, facing: 'down' },
-    from_p1: { x: 680, y: 440, facing: 'down' },
-  },
-  doors: [
-    { id: 'calavero.city.terrace_door', rect: [752, 64, 32, 16], to: 'terrace.r00', spawn: 'from_r01' },
-    {
-      id: 'calavero.city.p1_cellar', rect: [672, 400, 32, 16], to: 'selenostat.u01', spawn: 'from_p1',
-      reach: [[680, 424], [696, 424]], when: { flag: 'calavero.p1_bakery_open' },
-      blocked: 'calavero.cellar_door.look',
-    },
-  ],
-  entities: quarters.flatMap(({ entities }) => entities),
+  spawns,
+  doors,
+  entities,
   triggers: [
     {
       id: 'calavero.city.arrival', rect: [560, 80, 400, 64], run: 'calavero.arrival',
       when: { not: { flag: 'calavero.arrival_seen' } },
     },
-    ...quarters.flatMap(({ triggers }) => triggers),
+    ...triggers,
   ],
+  variants: {
+    changed: {
+      ground: CITY_GROUND_CHANGED,
+      music: trackOr('music.calavero_changed', 'music.calavero'),
+      musicZones: [
+        { id: 'upper', rect: [0, 0, 1536, 720], music: trackOr('music.calavero_changed', 'music.calavero') },
+        { id: 'waterfront', rect: [0, 800, 1536, 352], music: trackOr('music.harbor_changed', 'music.harbor') },
+      ],
+      // Where P6 will let Cheryl out in M4. The sluice arch itself is an entity until then.
+      spawns: { ...spawns, from_p6: { x: 1224, y: 984, facing: 'down' } },
+      doors: [
+        ...doors,
+        {
+          id: 'calavero.city.p4_door', name: 'Plinth hatch', verb: 'Climb into', rect: [1232, 624, 16, 16],
+          hitRect: [1232, 616, 16, 24], to: 'selenostat.u03', spawn: 'from_p4', reach: [[1224, 632]],
+        },
+      ],
+      entities: [
+        ...entities.filter((entity) => entity.when !== BEFORE_CHANGE),
+        ...quarters.flatMap((quarter) => quarter.changedEntities ?? []),
+      ],
+      triggers: [
+        {
+          // The whole map, so that it runs from whichever passage she comes up.
+          id: 'calavero.city.changed_reveal', rect: [0, 0, 1536, 1152], run: 'calavero.changed_reveal',
+          when: { not: { flag: 'calavero.changed_reveal_seen' } },
+        },
+        ...triggers,
+      ],
+    },
+  },
 };

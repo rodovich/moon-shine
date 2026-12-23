@@ -1,6 +1,6 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
-import { at, walker } from '../shared.js';
+import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -50,7 +50,7 @@ export const entities = [
   { id: 'calavero.city.tower_windsock', x: 1424, y: 64, solid: false, high: true, sprite: 'tower_windsock' },
 
   {
-    id: 'calavero.city.stroller_priest', x: 1112, y: 184, facing: 'down', solid: false, sprite: 'walker_priest',
+    id: 'calavero.city.stroller_priest', when: BEFORE_CHANGE, x: 1112, y: 184, facing: 'down', solid: false, sprite: 'walker_priest',
     routine: [
       { wait: 210 },
       { to: [1192, 392], speed: 0.5 }, { wait: 90 },
@@ -65,6 +65,16 @@ export const entities = [
   { id: 'calavero.city.bell_bench', sprite: 'stone_bench', ...at(70, 14), solid: true },
   { id: 'calavero.city.bell_olive', sprite: 'olive_urn', ...at(79, 10), solid: true },
   { id: 'calavero.city.bell_lantern', sprite: 'wall_lantern', ...at(76, 16), solid: true },
+];
+
+export const changedEntities = [
+  {
+    // Up in the belfry, and examined from the foot of the tower.
+    id: 'calavero.city.tower_shutter', name: 'Belfry shutter',
+    x: 1392, y: 76, footprint: [1408, 144, 16, 16], hitRect: [1376, 62, 32, 28], reach: [tile(88, 10)],
+    solid: false, high: true, sprite: 'p5_grate_open',
+    interact: 'calavero.tower_shutter.look', useAny: 'calavero.tower_shutter.look',
+  },
 ];
 
 export const triggers = [];
@@ -100,6 +110,9 @@ export const items = {};
 
 export const scripts = {
   'calavero.humming_flagstone.look': [
+    afterChange(
+      { say: 'The mat is still in place. The stone underneath has stopped humming, which I find I like less.' },
+    ),
     { if: { flag: 'calavero.felt_mat_placed' }, then: [
       { say: 'Not a murmur. The mat has earned its keep.' },
     ], else: [
@@ -122,6 +135,10 @@ export const scripts = {
     { say: 'Three terriers, one opinion. They are looking at that flagstone the way I look at a time-share.' },
   ],
   'calavero.dog_walker.talk': [
+    afterChange(
+      { by: 'calavero.dog_walker', say: 'You see? I TOLD the council this alley lacked structural poise!' },
+      { by: 'calavero.dog_walker', say: 'Barnaby has been lying down in protest since lunchtime. He is never wrong about masonry.' },
+    ),
     { if: { flag: 'calavero.felt_mat_placed' }, then: [
       { by: 'calavero.dog_walker', say: "They've gone to sit in the sun. They so rarely approve of anything." },
     ], else: [
@@ -132,6 +149,12 @@ export const scripts = {
   ],
 
   'calavero.nina.talk': [
+    afterChange(
+      { note: 'calavero.note.belfry' },
+      { by: 'calavero.nina_named', say: "He's AWAKE! Lady, did you feel him roll over? He drank the WHOLE HARBOR!" },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.nina_named', say: "And the big shutter up top opened all by itself! I'm writing it down. 'Whale. Very thirsty. Not cross with us.'" },
+    ),
     { if: { flag: 'calavero.p2_tower_chute_open' }, then: [
       { by: 'calavero.nina_named', say: "Don't wake the whale, lady. Just poke its ribs gently." },
       { end: true },
@@ -174,6 +197,10 @@ export const scripts = {
       ] },
       { text: '(Not yet)', cancel: true, then: [] },
     ] },
+  ],
+  'calavero.tower_shutter.look': [
+    { note: 'calavero.note.belfry' },
+    { say: 'The big iron shutter up in the belfry has cranked itself wide open. There is a mirror behind it, turning a little, as if it were looking for somebody.' },
   ],
   'calavero.tower_plaque.look': [
     { say: 'SEA-BEACON, GIFT OF THE MERIDIAN COMMISSION, 1871. Generous people. They gave this town a remarkable number of holes.' },

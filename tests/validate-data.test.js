@@ -3,7 +3,7 @@ import test from 'node:test';
 import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
 import { FACINGS, createState } from '../src/engine/state.js';
-import { buildCollisionGrid, createWorld, currentRoom, isBodyFree } from '../src/engine/world.js';
+import { buildCollisionGrid, createWorld, currentRoom, evaluateCondition, isBodyFree } from '../src/engine/world.js';
 
 const { rooms, npcs, items, scripts, notes, tilesets } = CONTENT;
 const world = createWorld(CONTENT);
@@ -129,22 +129,39 @@ function validateRegions(room, width, height, context) {
   }
 }
 
+/** False only when a phase in `when` rules it out: flags may still go either way. */
+function possibleIn(when, phase) {
+  if (when?.phase !== undefined) return when.phase === phase;
+  if (when?.not?.phase !== undefined) return when.not.phase !== phase;
+  if (when?.all) return when.all.every((child) => possibleIn(child, phase));
+  if (when?.any) return when.any.some((child) => possibleIn(child, phase));
+  return true;
+}
+
 function validatePlacements(room, phase, context) {
   const placed = (room.entities ?? []).map((entity) => ({ ...npcs[entity.id], ...entity }));
   const ids = new Set(placed.map(({ id }) => id));
   for (const [id, npc] of Object.entries(npcs)) {
     if (npc.room === room.id && !ids.has(id)) placed.push({ ...npc, id });
   }
-  const withNpcs = {
-    ...room,
-    entities: placed.map((entity) => ({ ...entity, solid: entity.solid ?? Object.hasOwn(npcs, entity.id) })),
-  };
   const state = createState(world, { room: room.id, startMode: 'play' });
   state.cityPhase = phase;
+  // Where everyone stands when the phase is all there is to go by.
+  const standing = (entity) => ({
+    ...entity, ...entity.spriteStates?.find(({ when }) => evaluateCondition(when, state, world)),
+  });
+  const withNpcs = {
+    ...room,
+    entities: placed.map((entity) => ({ ...standing(entity), solid: entity.solid ?? Object.hasOwn(npcs, entity.id) })),
+  };
   for (const entity of placed) {
     const at = `${context}: ${entity.id}`;
     validateObjectReferences(entity, at);
-    for (const appearance of [entity, ...(entity.spriteStates ?? []).map((variant) => ({ ...entity, ...variant }))]) {
+    const appearances = (entity.spriteStates ?? []).filter(({ when }) => possibleIn(when, phase))
+      .map((variant) => ({ ...entity, ...variant }));
+    // In a phase that has its own state for somebody, nobody ever sees them without it.
+    const always = appearances.some(({ when }) => when.phase === phase);
+    for (const appearance of [...(always ? [] : [entity]), ...appearances]) {
       if (Object.hasOwn(npcs, entity.id)) {
         const { x, y } = appearance;
         assert.ok(Number.isFinite(x) && Number.isFinite(y) && room.ground[Math.floor(y / 16)]?.[Math.floor(x / 16)],

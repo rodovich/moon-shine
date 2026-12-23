@@ -5,104 +5,13 @@ import { deserialize, serialize } from '../src/engine/state.js';
 import { END_CARD } from '../src/engine/ui-layout.js';
 import { createWorld } from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
+import {
+  C, CITY, N, U01, U02, descend, drops, enterCity, finishTerrace, leave, threads, use, walkThrough,
+} from './helpers/story.js';
 
 const world = createWorld(CONTENT);
-const CITY = 'calavero.city';
-const U01 = 'selenostat.u01';
-const U02 = 'selenostat.u02';
-const T = 'terrace.r00.';
-const C = CITY + '.';
-const N = 'calavero.';
 const required = [N + 'meridian_brass_weight', 'selenostat.gear_tooth',
   N + 'meridian_envelope', 'selenostat.telemetry_card'];
-
-function walkThrough(d, id) {
-  d.interact(id);
-  d.idle();
-  return d.read().join(' ');
-}
-
-function use(d, item, target) {
-  d.use(item, target);
-  return d.read().join(' ');
-}
-
-function finishTerrace(d) {
-  d.start();
-  d.read();
-  for (const id of ['porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears']) {
-    walkThrough(d, T + id);
-  }
-  use(d, 'terrace.pruning_shears', T + 'trellis_vine');
-  walkThrough(d, T + 'laundry_pulley');
-  use(d, 'terrace.coldbox_key', T + 'garden_coldbox');
-  use(d, 'terrace.rubber_stopper', T + 'catch_basin');
-  use(d, 'terrace.watering_can', T + 'terrace_tap');
-  use(d, 'terrace.watering_can', T + 'catch_basin');
-  walkThrough(d, T + 'garden_coldbox');
-  assert.equal(d.state.flags['terrace.act0_complete'], true);
-  assert.equal(d.state.screen.overlay, null);
-}
-
-function enterCity(d) {
-  walkThrough(d, T + 'city_door');
-  assert.equal(d.state.currentRoom, CITY);
-  assert.equal(d.state.flags[N + 'arrival_seen'], true);
-  assert.equal(d.state.camera, null);
-}
-
-function post(d) {
-  walkThrough(d, N + 'postman');
-  use(d, N + 'auntie_postcard', N + 'laundry_auntie');
-  walkThrough(d, N + 'postman');
-}
-
-const threads = {
-  P1(d) {
-    use(d, 'terrace.pruning_shears', C + 'widow_branch');
-    walkThrough(d, N + 'widow');
-    walkThrough(d, N + 'tommaso');
-    walkThrough(d, N + 'olive_seller');
-    if (!d.state.flags[N + 'envelope_given']) post(d);
-    use(d, N + 'anise_breadcrumbs', N + 'fisherman');
-    use(d, N + 'lead_sinker', N + 'olive_seller');
-    use(d, N + 'meridian_brass_weight', N + 'tommaso');
-    if (!d.state.flags[N + 'p1_bakery_open']) {
-      use(d, N + 'bakery_cellar_key', C + 'cellar_door');
-    } else {
-      assert.ok(!d.state.inventory.includes(N + 'bakery_cellar_key'));
-    }
-    assert.equal(d.state.flags[N + 'scale_settled'], true);
-  },
-  P5(d) {
-    walkThrough(d, N + 'aldo');
-    walkThrough(d, N + 'barber');
-    use(d, 'terrace.pruning_shears', C + 'conservatory_vines');
-    use(d, N + 'oil_can', C + 'skylight_crank');
-    walkThrough(d, C + 'skylight_crank');
-    assert.equal(d.state.flags[N + 'p5_conservatory_open'], true);
-  },
-  P2(d) {
-    if (!d.state.flags[N + 'envelope_given']) post(d);
-    if (!d.state.inventory.includes(N + 'copper_coil')) walkThrough(d, N + 'barber');
-    use(d, N + 'felt_mat', C + 'humming_flagstone');
-    use(d, N + 'copper_coil', N + 'nina');
-    assert.equal(d.state.flags[N + 'p2_tower_chute_open'], true);
-  },
-};
-
-const drops = { P2: C + 'p2_chute', P5: C + 'p5_grate' };
-
-function descend(d, portal, decline = false) {
-  walkThrough(d, drops[portal] ?? C + 'p1_cellar');
-  if (drops[portal]) {
-    d.choose(decline ? '(Not yet)' : 0);
-    d.read();
-    d.idle();
-    d.read();
-  }
-  assert.equal(d.state.currentRoom, decline ? CITY : portal === 'P2' ? U02 : U01);
-}
 
 function checkpoint(d, flag) {
   assert.equal(d.state.flags[N + flag], true);
@@ -111,34 +20,6 @@ function checkpoint(d, flag) {
   assert.equal(deserialize(d.save, world).flags[N + flag], true, 'release autosaves');
   d.state = deserialize(save, world);
   assert.equal(serialize(d.state), save);
-}
-
-function leave(d, portal, { reload = false, frontier } = {}) {
-  const release = (target, flag) => {
-    const bottleSeen = d.state.flags['selenostat.bottle_seen'];
-    walkThrough(d, target);
-    if (!bottleSeen && d.state.flags['selenostat.bottle_seen'] && !d.state.flags[N + flag]) {
-      walkThrough(d, target);
-    }
-    assert.equal(d.state.flags[N + flag], true);
-    if (reload) checkpoint(d, flag);
-  };
-  if (portal === 'P2') {
-    release(U02 + '.bulkhead_lever', 'u02_bulkhead_open');
-    frontier?.(U02 + '.u04_bulkhead');
-    walkThrough(d, U02 + '.west_door');
-  }
-  assert.equal(d.state.currentRoom, U01);
-  if (portal === 'P5') {
-    walkThrough(d, U01 + '.telemetry_card');
-    release(U01 + '.mezz_ladder', 'u01_mezzanine_ladder_down');
-  }
-  if (!d.state.flags[N + 'p1_bakery_open']) release(U01 + '.crash_bar', 'p1_bakery_open');
-  if (!d.state.flags['selenostat.bottle_seen']) walkThrough(d, U01 + '.hatch_zero');
-  if (!d.state.inventory.includes('selenostat.gear_tooth')) walkThrough(d, U01 + '.gear_tooth');
-  frontier?.(U01 + '.u03_wheel');
-  walkThrough(d, U01 + '.p1_ladder');
-  assert.equal(d.state.currentRoom, CITY);
 }
 
 function finish(d) {
@@ -192,7 +73,7 @@ for (const order of orders) {
     assert.ok(!d.state.flags[N + 'act1_complete'], 'surface jobs alone do not finish the act');
     for (const portal of order) {
       descend(d, portal);
-      leave(d, portal, { reload: true });
+      leave(d, portal, (flag) => checkpoint(d, flag));
     }
     finish(d);
   });
@@ -208,11 +89,11 @@ for (const first of portals) {
       .map(({ to }) => to), [landed[first]]);
     assert.equal(d.state.flags[N + 'first_descent_seen'], true);
     assert.ok(!d.state.flags[N + 'act1_complete']);
-    leave(d, first, { reload: true });
+    leave(d, first, (flag) => checkpoint(d, flag));
     for (const portal of portals.filter((portal) => portal !== first)) {
       threads[portal](d);
       descend(d, portal);
-      leave(d, portal, { reload: true });
+      leave(d, portal, (flag) => checkpoint(d, flag));
     }
     finish(d);
   });
@@ -291,10 +172,10 @@ test('offering the wrong item to a trade NPC does not consume a different carrie
   assert.ok(!d.state.flags[N + 'weight_traded']);
 });
 
-test('all 13 Act 1 items stay equipped when offered to an unrelated NPC early or late', () => {
+test('all 19 carried items stay equipped when offered to an unrelated NPC early or late', () => {
   const items = Object.keys(world.items)
     .filter((id) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
-  assert.equal(items.length, 13);
+  assert.equal(items.length, 19);
   for (const complete of [false, true]) {
     const d = createDriver(world, { room: CITY, spawn: 'from_p1', startMode: 'play' });
     // A purpose-built inventory isolates refusal logic, including mutually exclusive inventories

@@ -1,3 +1,4 @@
+import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
 export default {
@@ -6,6 +7,7 @@ export default {
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: 'music.selenostat',
+  variants: { changed: { music: trackOr('music.selenostat_changed', 'music.selenostat') } },
   ground: [
     '##################################',
     '##################################',

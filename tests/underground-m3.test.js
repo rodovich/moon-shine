@@ -160,7 +160,7 @@ for (const roomId of [U03, U04]) {
   });
 }
 
-test('all 13 carried items fit the Use prompt on every U03 and U04 target', () => {
+test('all 19 carried items fit the Use prompt on every U03 and U04 target', () => {
   const items = Object.values(world.items)
     .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
   for (const roomId of [U03, U04]) {
@@ -205,7 +205,10 @@ for (const input of ['keyboard', 'pointer']) {
     // Unbolt P3 inner deadbolt and unlatch U04 <-> U03 cross-gallery hatch.
     assert.match(walkThrough(d, U04 + '.p3_deadbolt'), /heavy brass deadbolt/);
     assert.equal(d.state.flags['selenostat.p3_pipefitter_open'], true);
-    assert.match(walkThrough(d, U04 + '.p3_stair_door'), /deadbolt is drawn/);
+    walkThrough(d, U04 + '.p3_door');
+    assert.equal(d.state.currentRoom, 'calavero.city');
+    walkThrough(d, 'calavero.city.p3_door');
+    assert.equal(d.state.currentRoom, U04);
 
     assert.match(walkThrough(d, U04 + '.u03_hatch'), /bronze latch clears/);
     assert.equal(d.state.flags['selenostat.u04_u03_hatch_open'], true);

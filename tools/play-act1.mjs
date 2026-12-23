@@ -1,8 +1,10 @@
 // Plays Acts 0 and 1 in real Chrome, using trusted input only.
 // Usage: node tools/play-act1.mjs keyboard|touch [url]
 // The page's main.js gets one extra line so state can be read. State is never written.
+// tools/play-act2.mjs runs this file too, and carries on from the end of it through `onward`.
 import { mkdir } from 'node:fs/promises';
 const mode = process.argv[2];
+const onward = globalThis.playOnward;
 if (!['keyboard', 'touch'].includes(mode)) {
   console.error('Usage: node tools/play-act1.mjs keyboard|touch [url]');
   process.exit(2);
@@ -15,11 +17,11 @@ const touch = mode === 'touch';
 const url = process.argv[3] ?? 'https://rodovich.github.io/moon-shine/';
 const T = 'terrace.r00.', I = 'terrace.', N = 'calavero.', C = 'calavero.city.';
 const U01 = 'selenostat.u01', U02 = 'selenostat.u02';
-const output = 'out/act1-chrome';
+const output = onward ? 'out/act2-chrome' : 'out/act1-chrome';
 await mkdir(output, { recursive: true });
 const started = Date.now();
 const log = (...a) => console.log(mode, `${((Date.now() - started) / 1000).toFixed(1)}s`, ...a);
-setTimeout(() => { log('TIMED OUT'); process.exit(2); }, 300000).unref();
+setTimeout(() => { log('TIMED OUT'); process.exit(2); }, onward ? 900000 : 300000).unref();
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const ctx = await browser.newContext(touch
@@ -70,7 +72,7 @@ const S = () => page.evaluate(() => {
   const s = window.__g.state;
   return { mode: s.mode, x: s.cheryl?.x, y: s.cheryl?.y, facing: s.cheryl?.facing, focus: s.ui.focusTarget, path: !!s.path,
     inv: s.inventory, eq: s.equippedItem, cur: s.ui.invCursor, invFocus: s.ui.invFocus, overlay: s.screen.overlay,
-    flags: s.flags, tick: s.tick, room: s.currentRoom, fade: s.screen.fade, camera: s.camera,
+    flags: s.flags, phase: s.cityPhase, notes: s.notebook.map(({ id }) => id), tick: s.tick, room: s.currentRoom, fade: s.screen.fade, camera: s.camera,
     choice: s.script?.choice?.options.map(({ text }) => text),
     choiceCursor: s.script?.choice?.cursor, titleCursor: s.ui.titleCursor,
     scene: s.script?.stack[0]?.id,
@@ -193,11 +195,25 @@ async function read(ms = 20000) {
     if (s.say) { if (touch) await tapRect('e.UI_LAYOUT.dialog.box'); else await press('Enter'); } else await sleep(20);
   }
 }
-async function look(id) {
+async function look(id, ms) {
   await interact(id);
-  return read();
+  return read(ms);
 }
-async function use(item, id) {
+/** Pick an option of the open choice by its text, crossing a grid of them if there are many. */
+async function choose(text) {
+  let s = await read();
+  const index = s.choice?.indexOf(text) ?? -1;
+  if (index < 0) throw new Error(`no option ${text} in ${JSON.stringify(s.choice)}`);
+  if (touch) return tapRect(`e.choiceRects(s)[${index}]`);
+  const columns = Math.max(1, Math.ceil(s.choice.length / await rect('e.UI_LAYOUT.choice.maxRows')));
+  for (let n = 0; n < 12 && (s = await S()).choiceCursor !== index; n++) {
+    const gap = index - s.choiceCursor;
+    await press(columns === 1 || Math.abs(gap) >= columns
+      ? (gap > 0 ? 'ArrowDown' : 'ArrowUp') : (gap > 0 ? 'ArrowRight' : 'ArrowLeft'));
+  }
+  await press('Enter');
+}
+async function use(item, id, ms) {
   let s = await S();
   if (s.eq !== item) {
     if (touch) await tapRect('e.UI_LAYOUT.hud.bag'); else await press(process.env.BAG || 'KeyI');
@@ -220,7 +236,7 @@ async function use(item, id) {
     }
     await until(q => q.eq === item && q.mode === 'play', `equip ${item}`, 3000);
   }
-  return look(id);
+  return look(id, ms);
 }
 const check = (ok, what, extra = '') => { if (!ok) problems++; log(ok ? 'ok  ' : 'FAIL', what, extra); };
 const shot = name => page.screenshot({ path: `${output}/${mode}-${name}.png` });
@@ -390,6 +406,7 @@ try {
   check(s.room === final.room && !s.overlay && [...s.inv].sort().join() === [...final.inv].sort().join() &&
     Object.keys(final.flags).every(id => s.flags[id] === final.flags[id]), 'Act 1 progress survives reload');
   await shot('complete');
+  await onward?.({ look, use, door, choose, read, until, check, shot, state: S });
 } catch (e) {
   problems++;
   log('FAIL', e.message);
