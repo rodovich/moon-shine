@@ -16,6 +16,7 @@ const spawns = {
   from_p1: { x: 680, y: 440, facing: 'down' },
   from_p3: { x: 120, y: 664, facing: 'right' },
   from_p4: { x: 1208, y: 632, facing: 'left' },
+  from_lens_lift: { x: 1208, y: 632, facing: 'right' },
   from_belfry: { x: 1384, y: 168, facing: 'down' },
   from_epilogue: { x: 744, y: 584, facing: 'down' },
 };

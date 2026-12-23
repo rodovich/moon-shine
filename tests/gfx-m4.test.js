@@ -98,7 +98,7 @@ test('the four Act 3 tiles have kinds and art of their own in every palette', ()
 
 test('every Act 3 sprite and icon in the contract exists and is unlike the others', () => {
   const contract = [
-    'azimuth_mirror', 'speaking_tube', 'belfry_oculus', 'optical_shaft_well', 'belfry_bell', 'zenith_mirror', 'dropped_spanner', 'sluice_pin_pickup',
+    'azimuth_mirror', 'speaking_tube', 'belfry_oculus', 'optical_shaft_well', 'belfry_bell', 'zenith_mirror', 'dropped_spanner', 'sluice_pin_pickup', 'lens_lift',
     'iris_door_open', 'intake_turbine', 'intake_gear', 'siphon_log', 'kelp_drift', 'pressure_pillar', 'pressure_valve', 'reset_chain', 'arch_gauge_board',
     'vane_log_4', 'arch_fig_roots', 'arch_fractures', 'foucault_pendulum', 'lunar_ephemeris', 'vernier_console', 'phaselock_lever', 'epilogue_lift',
   ];

@@ -42,17 +42,17 @@ function changed({ room = CITY, spawn = 'from_p1', input, revealed = true, flags
 const gridOf = (state) => buildCollisionGrid(getRoom(world, state.currentRoom, state.cityPhase), state, world);
 
 test('from every way in, everything in the changed town can be reached', () => {
-  const { state } = changed({ flags: { 'selenostat.p3_pipefitter_open': true } });
+  const { state } = changed({ flags: { 'selenostat.p3_pipefitter_open': true, [N + 'prism_repaired']: true } });
   const room = getRoom(world, CITY, 'changed');
   const grid = gridOf(state);
   const targets = getVisibleEntities(room, state, world).filter(isInteractive);
   for (const slug of ['tackle_box', 'skiff_bella_fortuna', 'footbridge_barricade', 'cracked_steps',
-    'mosaic_plinth', 'tower_shutter', 'archive_cabinet']) {
+    'mosaic_plinth', 'tower_shutter', 'archive_cabinet', 'lens_lift']) {
     assert.ok(targets.some(({ id }) => id === C + slug), slug);
   }
   assert.ok(room.doors.some(({ id }) => id === C + 'p6_door'), 'p6_door');
   assert.deepEqual(Object.keys(room.spawns).sort(), [
-    'from_belfry', 'from_epilogue', 'from_p1', 'from_p3', 'from_p4', 'from_p6', 'from_r00',
+    'from_belfry', 'from_epilogue', 'from_lens_lift', 'from_p1', 'from_p3', 'from_p4', 'from_p6', 'from_r00',
   ]);
   for (const [spawn, { x, y }] of Object.entries(room.spawns)) {
     assert.ok(isBodyFree(grid, x, y), spawn);

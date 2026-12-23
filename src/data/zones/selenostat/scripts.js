@@ -211,6 +211,9 @@ export const scripts = {
     ], else: [
       { say: 'A rotating brass gimbal mirror directly beneath Optical Shaft A. Two engraved brass stops mark UNALIGNED and AUXILIARY RELAY (west).' },
     ] },
+    { run: 'selenostat.u03.mirror_a.choose' },
+  ],
+  'selenostat.u03.mirror_a.choose': [
     { choice: [
       {
         text: '(Aim at Auxiliary Power Relay)',
@@ -224,6 +227,7 @@ export const scripts = {
           ], else: [
             { note: 'selenostat.note.aux_power' },
             { say: 'The gimbal clicks into the AUXILIARY RELAY stop, pointing straight at the selenium cell. Only problem: Shaft A is dark. Something up on Mosaic Plaza is blocking the sky.' },
+            { run: 'selenostat.u03.mirror_a.choose', tail: true },
           ] },
         ],
       },
@@ -234,9 +238,10 @@ export const scripts = {
           { writeControls: [{ id: 'selenostat.mirror_a', value: 'off' }] },
           { sfx: 'lever_latch' },
           { say: 'The gimbal swings back to its neutral stop.' },
+          { run: 'selenostat.u03.mirror_a.choose', tail: true },
         ],
       },
-      { text: '(Leave it)', cancel: true, then: [] },
+      { text: '(Step back)', cancel: true, then: [] },
     ] },
   ],
   'selenostat.u03.aux_power_relay.look': [

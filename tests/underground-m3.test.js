@@ -233,11 +233,14 @@ test('PZL-201 underground: Mirror A control and awning retraction resolve in eit
   assert.equal(controlValue(d1.state, world, 'selenostat.mirror_a'), 'aux');
   assert.ok(!d1.state.flags['selenostat.act2_aux_power_on']);
   // Returning to unaligned works cleanly.
-  d1.interact(U03 + '.mirror_a');
-  d1.read();
   d1.choose('(Return to Unaligned)');
-  d1.read();
+  const neutral = d1.read().join(' ');
+  assert.match(neutral, /neutral stop/);
+  assert.doesNotMatch(neutral, /rotating brass gimbal/);
   assert.equal(controlValue(d1.state, world, 'selenostat.mirror_a'), 'off');
+  d1.choose('(Step back)');
+  d1.read();
+  assert.equal(d1.state.mode, 'play');
 
   // Order 2: Awning already retracted before rotating Mirror A.
   const d2 = createDriver(world, { room: U03, spawn: 'from_u01', startMode: 'play' });
@@ -247,6 +250,7 @@ test('PZL-201 underground: Mirror A control and awning retraction resolve in eit
   d2.choose('(Aim at Auxiliary Power Relay)');
   const litLine = d2.read().join(' ');
   assert.match(litLine, /AUX POWER is green/);
+  assert.equal(d2.state.mode, 'play');
   assert.equal(d2.state.flags['selenostat.act2_aux_power_on'], true);
   assert.match(walkThrough(d2, U03 + '.aux_power_relay'), /steady green lamp/);
 });

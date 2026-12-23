@@ -80,17 +80,23 @@ for (const input of INPUTS) {
     climb(d);
     assert.match(walkThrough(d, B + 'belfry_oculus'), /SEA-MARK III/);
     assert.match(walkThrough(d, B + 'speaking_tube'), /AHOY!.*MILES inland/);
+    assert.match(walkThrough(d, B + 'azimuth_mirror'), /AZIMUTH COLLIMATOR/);
     for (const [option, value, shout] of [
       ['Detent 2 (Mid Landward)', '2', /One more click seaward/],
       ['Detent 4 (Far Seaward)', '4', /overshot into the bay/],
       ['Detent 1 (Far Landward)', '1', /Two clicks seaward/],
     ]) {
-      assert.match(pick(d, B + 'azimuth_mirror', option), shout);
+      d.choose(option);
+      const feedback = d.read().join(' ');
+      assert.match(feedback, shout);
+      assert.doesNotMatch(feedback, /AZIMUTH COLLIMATOR/);
       assert.equal(d.state.controls['calavero.belfry_mirror'], value);
       assert.ok(!flag(d, 'beam_b_locked'));
+      assert.ok(d.state.script.choice.options.some(({ text }) => text === '(Step back)'));
     }
-    assert.doesNotMatch(walkThrough(d, B + 'speaking_tube'), /AHOY/, 'introduced only once');
-    assert.match(pick(d, B + 'azimuth_mirror', 'Detent 3 (Harbor Horizon)'), /HOLD IT! Bullseye!/);
+    d.choose('Detent 3 (Harbor Horizon)');
+    assert.match(d.read().join(' '), /HOLD IT! Bullseye!/);
+    assert.equal(d.state.mode, 'play');
     assert.equal(d.state.controls['calavero.belfry_mirror'], '3');
     assert.ok(flag(d, 'beam_b_locked') && heard(d, 'beam_lock'));
     // It latches: no more choice.
@@ -127,6 +133,21 @@ test('the belfry stairs are only on offer after the Change, and the chute still 
 
 // --- PZL-301, beams A and C ------------------------------------------------------------
 
+test('the Lens Lift is solid and reachable only after the repair during the Change', () => {
+  const id = C + 'lens_lift';
+  assert.equal(findEntity(start().state, world, id), null);
+  const flags = { [N + 'prism_repaired']: true };
+  for (const phase of ['normal', 'saved']) assert.equal(findEntity(start({ phase, flags }).state, world, id), null);
+  const { state } = start({ spawn: 'from_p3', flags });
+  const room = currentRoom(state, world);
+  const lift = findEntity(state, world, id);
+  const grid = buildCollisionGrid(room, state, world);
+  assert.ok(isSolidEntity(lift, world) && !isBodyFree(grid, lift.x, lift.y));
+  for (const point of lift.reach) {
+    assert.deepEqual(findPath(grid, [state.cheryl.x, state.cheryl.y], point).at(-1), point);
+  }
+});
+
 for (const input of INPUTS) {
   for (const holding of [true, false]) {
     test(`beam A by ${input}, ${holding ? 'using the prism' : 'only by talking'}`, () => {
@@ -136,9 +157,16 @@ for (const input of INPUTS) {
       assert.match(walkThrough(d, C + 'mosaic_plinth'), /cradle is empty/);
       const mended = holding ? use(d, N + 'cracked_prism', N + 'aldo') : walkThrough(d, N + 'aldo');
       assert.match(mended, /true the collar on grandfather's lathe.*Put it back in the square/);
+      assert.match(mended, /Meridian Lens Lift.*1866.*counterweight is humming/);
       assert.ok(!has(d, 'cracked_prism') && has(d, 'repaired_prism') && flag(d, 'prism_repaired'));
       assert.match(walkThrough(d, N + 'aldo'), /brass cradle/);
-      if (holding) use(d, N + 'repaired_prism', C + 'mosaic_plinth');
+      if (holding) {
+        assert.match(walkThrough(d, C + 'lens_lift'), /The 1866 Commission had priorities/);
+        assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [1208, 632, 'right']);
+        assert.deepEqual(['deadbolt_slide', 'weight_clunk', 'dispatch_ding'].map((id) => heard(d, id)), [true, true, true]);
+        assert.doesNotMatch(walkThrough(d, C + 'lens_lift'), /The 1866 Commission had priorities/);
+        use(d, N + 'repaired_prism', C + 'mosaic_plinth');
+      }
       else walkThrough(d, C + 'mosaic_plinth');
       assert.ok(flag(d, 'beam_a_locked') && !has(d, 'repaired_prism') && heard(d, 'beam_lock'));
       assert.match(walkThrough(d, C + 'mosaic_plinth'), /sits true in its cradle/);
@@ -153,20 +181,38 @@ for (const input of INPUTS) {
     assert.equal(d.state.mode, 'play', 'no guessing without it');
     assert.match(walkThrough(d, N + 'vera'), /exactly 34 DEG SW/);
     assert.ok(has(d, 'botanical_sextant') && note(d, 'sextant') && !note(d, 'sextant').done);
+    assert.match(use(d, N + 'botanical_sextant', C + 'zenith_mirror'), /hold the sextant/);
     for (const [value, words] of [['40 DEG SW', /Too steep/], ['28 DEG SW', /Too shallow/]]) {
-      assert.match(pick(d, C + 'zenith_mirror', value), words);
+      d.choose(value);
+      const feedback = d.read().join(' ');
+      assert.match(feedback, words);
+      assert.doesNotMatch(feedback, /hold the sextant/);
       assert.equal(d.state.controls['calavero.conservatory_mirror'], value);
       assert.ok(!flag(d, 'beam_c_locked'));
     }
-    use(d, N + 'botanical_sextant', C + 'zenith_mirror');
     d.choose('34 DEG SW');
     d.read();
+    assert.equal(d.state.mode, 'play');
     assert.equal(d.state.controls['calavero.conservatory_mirror'], '34 DEG SW');
     assert.ok(flag(d, 'beam_c_locked') && has(d, 'botanical_sextant') && note(d, 'sextant').done);
     assert.match(walkThrough(d, C + 'zenith_mirror'), /Locked at 34 DEG SW/);
     assert.equal(d.state.mode, 'play');
   });
 }
+
+test('both surface mirror menus can be left after a miss', () => {
+  const belfry = start({ room: BELFRY, spawn: 'from_r04' });
+  const garden = start({ flags: { [N + 'sextant_lent']: true } });
+  for (const [d, mirror, miss] of [
+    [belfry, B + 'azimuth_mirror', 'Detent 2 (Mid Landward)'],
+    [garden, C + 'zenith_mirror', '40 DEG SW'],
+  ]) {
+    pick(d, mirror, miss);
+    d.choose('(Step back)');
+    d.read();
+    assert.equal(d.state.mode, 'play');
+  }
+});
 
 test('the surface controls declare the domains of the build sheet', () => {
   assert.deepEqual(world.controls['calavero.belfry_mirror'],

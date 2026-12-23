@@ -157,6 +157,9 @@ const STOPS = {
   'changed-barricade': () => view(pt(58, 43), CHANGED),
   'changed-belfry': () => view(pt(88, 10), CHANGED),
   'changed-lane': () => view(pt(9, 40), CHANGED),
+  'lens-lift': () => view({ ...pt(15, 29), facing: 'right' }, {
+    ...CHANGED, flags: { ...CHANGED.flags, 'calavero.prism_repaired': true },
+  }),
   'changed-quay': () => view(pt(26, 55), CHANGED),
   'changed-seawall-steps': () => view(pt(47, 61), CHANGED),
   'changed-tide-pier': () => view(pt(63, 63), CHANGED),

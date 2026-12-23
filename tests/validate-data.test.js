@@ -274,6 +274,7 @@ function validateSteps(steps, context) {
         break;
       case 'run':
         reference(scripts, value, at);
+        if (step.tail !== undefined) assert.equal(typeof step.tail, 'boolean', at);
         break;
       case 'goto':
         reference(reference(rooms, value, at).spawns, step.spawn, at);

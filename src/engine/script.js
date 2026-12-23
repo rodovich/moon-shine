@@ -490,6 +490,8 @@ const STEPS = {
     changeRoom(ctx, step.goto, step.spawn);
   },
   run({ state, world }, step) {
+    // A menu can restart itself after a choice without keeping a frame for each attempt.
+    if (step.tail) state.script.stack.pop();
     pushFrame(state, world, step.run);
   },
   end({ state }, step) {

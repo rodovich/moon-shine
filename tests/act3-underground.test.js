@@ -16,7 +16,7 @@ import {
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
 import { createDriver } from './helpers/driver.js';
-import { CITY, U01, U02, U03, U04, travel, use, walkThrough } from './helpers/story.js';
+import { CITY, U01, U02, U03, U04, setVernierRing, travel, use, walkThrough } from './helpers/story.js';
 
 const U05 = 'selenostat.u05';
 const U06 = 'selenostat.u06';
@@ -118,7 +118,6 @@ function pick(d, target, ...options) {
 const tune = (d, slug, notch) => pick(d, `${U02}.baffle_${slug}`, `Notch ${notch}`);
 const aim = (d, letter, stop) => pick(d, `${U03}.mirror_${letter}`, stop);
 const pull = (d, letter) => walkThrough(d, `${U06}.valve_${letter.toLowerCase()}`);
-const setRing = (d, ring, stop) => pick(d, U07 + '.vernier_console', ring, stop);
 
 /** Each master lock, from wherever Cheryl is. */
 const locks = {
@@ -342,15 +341,30 @@ test('PZL-301: Mirrors B and C only turn after the Change', () => {
 for (const input of ['keyboard', 'pointer']) {
   test(`PZL-301: three beams and two centered mirrors make the optical lock, by ${input}`, () => {
     const d = begin(U03, { input, flags: BEAMS });
-    aim(d, 'b', 'Right');
-    aim(d, 'c', 'Center');
+    walkThrough(d, U03 + '.mirror_b');
+    d.choose('Right');
+    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the right/);
+    assert.equal(value(d, 'mirror_b'), 'right');
+    d.choose('(Step back)');
+    d.read();
+    assert.equal(d.state.mode, 'play');
+    walkThrough(d, U03 + '.mirror_c');
+    d.choose('Left');
+    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the left/);
+    d.choose('Center');
+    d.read();
+    assert.equal(d.state.mode, 'play');
     assert.match(walkThrough(d, U03 + '.phase_comparator'), /A \(PLAZA\): GREEN.*B \(BEACON\): AMBER.*C \(DOME\): GREEN.*OPTICAL LOCK: OPEN/);
     assert.equal(d.state.flags[OPTICAL], undefined);
-    pick(d, U03 + '.mirror_b', '(Leave it)');
-    assert.equal(value(d, 'mirror_b'), 'right');
+    walkThrough(d, U03 + '.mirror_b');
+    d.choose('Left');
+    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the left/);
+    assert.equal(value(d, 'mirror_b'), 'left');
 
     d.events.length = 0;
-    assert.match(aim(d, 'b', 'Center'), /Three cyan beams meet/);
+    d.choose('Center');
+    assert.match(d.read().join(' '), /Three cyan beams meet/);
+    assert.equal(d.state.mode, 'play');
     assert.equal(d.state.flags[OPTICAL], true);
     for (const id of ['mirror_turn', 'beam_lock', 'puzzle_solve']) assert.ok(sounds(d).includes(id), id);
     for (const slug of ['plinth', 'belfry', 'sextant']) assert.equal(noteOf(d, 'calavero.note.' + slug).done, true);
@@ -520,9 +534,9 @@ for (const order of orders) {
 // --- PZL-304 ---
 
 const RINGS = [
-  ['vernier_outer', 'Outer Ring (Optical)', ['28 DEG SW', '34 DEG SW', '40 DEG SW'], '34 DEG SW'],
-  ['vernier_middle', 'Middle Ring (Acoustic)', ['I-III-IV', 'III-I-IV', 'IV-I-III'], 'III-I-IV'],
-  ['vernier_inner', 'Inner Ring (Hydraulic)', ['30 BAR', '40 BAR', '50 BAR'], '40 BAR'],
+  ['vernier_outer', 'Outer Ring', ['28 DEG SW', '34 DEG SW', '40 DEG SW'], '34 DEG SW'],
+  ['vernier_middle', 'Middle Ring', ['I-III-IV', 'III-I-IV', 'IV-I-III'], 'III-I-IV'],
+  ['vernier_inner', 'Inner Ring', ['30 BAR', '40 BAR', '50 BAR'], '40 BAR'],
 ];
 const inCore = (options) => begin(U07, { flags: DONE, ...options });
 
@@ -535,7 +549,7 @@ test('PZL-304: the lever names every ring that disagrees, and no other', () => {
     RINGS.forEach(([slug], i) => { d.state.controls[S + slug] = stops[i]; });
     const text = walkThrough(d, U07 + '.phaselock_lever');
     RINGS.forEach(([, label, , target], i) => {
-      const complaint = `${label.split(' (')[0]}: set to ${stops[i]}, but the Lunar Readout says ${target}.`;
+      const complaint = `${label}: set to ${stops[i]}, but the Lunar Readout says ${target}.`;
       assert.equal(text.includes(complaint), stops[i] !== target, `${stops}: ${text}`);
     });
   }
@@ -546,15 +560,22 @@ test('PZL-304: the lever names every ring that disagrees, and no other', () => {
 
 test('PZL-304: moving a ring off its mark takes the alignment away again', () => {
   const d = inCore();
-  for (const [, label, , target] of RINGS) setRing(d, label, target);
+  const console = U07 + '.vernier_console';
+  walkThrough(d, console);
+  for (const [, label, , target] of RINGS) setVernierRing(d, label, target);
   assert.equal(d.state.flags[S + 'vernier_aligned'], true);
-  setRing(d, 'Middle Ring (Acoustic)', 'IV-I-III');
+  walkThrough(d, console);
+  setVernierRing(d, 'Middle Ring', 'IV-I-III');
   assert.equal(d.state.flags[S + 'vernier_aligned'], undefined);
+  d.choose('(Step back)');
+  d.read();
+  assert.equal(d.state.mode, 'play');
   assert.match(walkThrough(d, U07 + '.phaselock_lever'), /Middle Ring: set to IV-I-III/);
   assert.equal(d.state.cityPhase, 'changed');
-  pick(d, U07 + '.vernier_console', '(Step back)');
-  pick(d, U07 + '.vernier_console', 'Inner Ring (Hydraulic)', '(Step back)');
-  assert.match(setRing(d, 'Middle Ring (Acoustic)', 'III-I-IV'), /white-gold crosshair/);
+  walkThrough(d, console);
+  d.choose('Inner Ring: 40 BAR / target 40 BAR');
+  d.choose('(Back to rings)');
+  assert.match(setVernierRing(d, 'Middle Ring', 'III-I-IV'), /white-gold crosshair/);
   assert.equal(d.state.flags[S + 'vernier_aligned'], true);
 });
 
@@ -564,10 +585,18 @@ for (const input of ['keyboard', 'pointer']) {
     d.state.notebook.push({ id: S + 'note.dry_dock', done: false }, { id: S + 'note.core', done: false });
     assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum/);
     assert.equal(d.state.currentRoom, U07);
+    assert.match(walkThrough(d, U07 + '.vernier_console'), /Master Vernier Console/);
     for (const [slug, label, , target] of RINGS) {
-      setRing(d, label, target);
+      assert.deepEqual(d.state.script.choice.options.map(({ text }) => text), [
+        ...RINGS.map(([id, name, , mark]) => `${name}: ${value(d, id)} / target ${mark}`),
+        '(Step back)',
+      ]);
+      const text = setVernierRing(d, label, target);
+      assert.doesNotMatch(text, /Master Vernier Console/);
       assert.equal(value(d, slug), target);
     }
+    assert.equal(d.state.mode, 'play');
+    assert.equal(d.state.flags[S + 'vernier_aligned'], true);
 
     d.events.length = 0;
     d.save = null;

@@ -80,6 +80,9 @@ const detent = (value, text, ...steps) => ({
   ],
 });
 const shouts = (say) => ({ by: NINA, say });
+const tryAgain = (value, text, feedback) => detent(value, text,
+  shouts(`Detent ${value}. ${feedback}`),
+  { run: 'calavero.azimuth_mirror.choose', tail: true });
 
 export const scripts = {
   'calavero.azimuth_mirror.turn': [
@@ -89,16 +92,19 @@ export const scripts = {
     ] },
     { note: 'calavero.note.belfry' },
     { say: 'AZIMUTH COLLIMATOR, MERIDIAN 1871. Four brass detents, landward to seaward, and oil in the bearing. It wants pointing at something.' },
+    { run: 'calavero.azimuth_mirror.choose' },
+  ],
+  'calavero.azimuth_mirror.choose': [
     { choice: [
-      detent('1', 'Detent 1 (Far Landward)', shouts('Too far inland, First Mate! Two clicks seaward!')),
-      detent('2', 'Detent 2 (Mid Landward)', shouts('Warmer! One more click seaward!')),
+      tryAgain('1', 'Detent 1 (Far Landward)', 'Too far inland, First Mate! Two clicks seaward!'),
+      tryAgain('2', 'Detent 2 (Mid Landward)', 'Warmer! One more click seaward!'),
       detent('3', 'Detent 3 (Harbor Horizon)',
         { set: 'calavero.beam_b_locked' },
         { sfx: 'beam_lock' },
         { sfx: 'puzzle_solve' },
         shouts('HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!'),
         { run: 'calavero.act3.check_optical' }),
-      detent('4', 'Detent 4 (Far Seaward)', shouts('Whoa, overshot into the bay! One click back landward!')),
+      tryAgain('4', 'Detent 4 (Far Seaward)', 'Whoa, overshot into the bay! One click back landward!'),
       { text: '(Step back)', cancel: true, then: [] },
     ] },
   ],
