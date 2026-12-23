@@ -80,7 +80,7 @@ export default {
     },
     {
       id: 'selenostat.u01.status_board', name: 'Status board', verb: 'Read',
-      x: 8, y: 184, reach: [[24, 184]], solid: true, sprite: 'status_board',
+      x: 8, y: 184, hitRect: [0, 158, 32, 38], reach: [[24, 184]], solid: true, sprite: 'status_board',
       interact: 'selenostat.status_board.look',
     },
     {
@@ -92,21 +92,21 @@ export default {
     {
       id: 'selenostat.u01.gear_tooth', name: 'Brass gear-tooth', verb: 'Pick up',
       x: 104, y: 248, reach: [[104, 264]], solid: false, // the desk beneath it blocks the way
-      hitRect: [97, 234, 14, 12], sprite: 'gear_tooth',
+      hitRect: [96, 238, 16, 16], sprite: 'gear_tooth',
       when: { not: { flag: 'selenostat.gear_tooth_taken' } },
       interact: 'selenostat.gear_tooth.take', useAny: 'selenostat.gear_tooth.take',
     },
     {
       id: 'selenostat.u01.ladder_foot', name: 'Raised ladder',
       x: 384, y: 136, reach: [[376, 152], [392, 152]], solid: true,
-      footprint: [368, 128, 32, 16], hitRect: [368, 128, 32, 16], sprite: 'ladder_foot',
+      footprint: [368, 128, 32, 16], hitRect: [368, 122, 36, 22], sprite: 'ladder_foot',
       when: { not: { flag: 'calavero.u01_mezzanine_ladder_down' } },
       interact: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.mezz_ladder', name: 'Folded ladder', verb: 'Kick',
       x: 384, y: 120, reach: [[376, 104], [392, 104]], solid: true,
-      footprint: [368, 112, 32, 16], hitRect: [368, 112, 32, 16], sprite: 'mezz_ladder',
+      footprint: [368, 112, 32, 16], hitRect: [368, 112, 32, 10], sprite: 'mezz_ladder',
       when: { not: { flag: 'calavero.u01_mezzanine_ladder_down' } },
       interact: 'selenostat.mezz_ladder.kick', useAny: 'selenostat.mezz_ladder.kick',
     },

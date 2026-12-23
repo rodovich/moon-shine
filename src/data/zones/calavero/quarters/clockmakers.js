@@ -4,7 +4,7 @@ import { afterChange, afterSaved, at, promptName, tile, walker, offerItem } from
 export const entities = [
   {
     id: 'calavero.city.clock_wall', name: 'Wall of clocks', sprite: 'clock_wall',
-    ...at(11, 28), reach: [tile(11, 29)], solid: false, hitRect: [144, 440, 48, 24],
+    ...at(11, 28), reach: [tile(11, 29)], solid: false, hitRect: [144, 404, 48, 60],
     interact: 'calavero.clock_wall.look',
   },
   {

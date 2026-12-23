@@ -18,7 +18,7 @@ export const entities = [
   {
     // Over the gear-box of the crank, so either part takes either item.
     id: 'calavero.city.conservatory_vines', name: 'Rosemary vines', sprite: 'conservatory_vines',
-    ...at(11, 12), reach: [tile(12, 12)], solid: false, hitRect: [178, 195, 14, 12],
+    ...at(11, 12), reach: [tile(12, 12)], solid: false, hitRect: [174, 186, 20, 20],
     when: { not: { flag: 'calavero.conservatory_vines_cut' } },
     interact: 'calavero.skylight_crank.turn',
     use: {
@@ -65,7 +65,7 @@ export const changedEntities = [
   {
     // PZL-301, beam C. It comes up out of the floor with the Change, and goes back down after it.
     id: 'calavero.city.zenith_mirror', name: 'Zenith mirror', verb: 'Adjust', sprite: 'zenith_mirror',
-    ...at(15, 13), reach: [tile(15, 14), tile(15, 12), tile(14, 13), tile(16, 13)], solid: true,
+    ...at(15, 13), hitRect: [228, 176, 40, 48], reach: [tile(15, 14), tile(15, 12), tile(14, 13), tile(16, 13)], solid: true,
     interact: 'calavero.zenith_mirror.adjust',
     use: { 'calavero.botanical_sextant': 'calavero.zenith_mirror.adjust' },
     useAny: 'calavero.zenith_mirror.adjust',

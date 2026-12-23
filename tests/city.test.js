@@ -787,7 +787,7 @@ test('every lead names the district of whoever or whatever it is about, and stil
   };
   for (const [id, names] of Object.entries(all)) {
     for (const name of names) assert.ok(world.notes[id].text.includes(name), `${id}: ${name}`);
-    const lines = notebookLines({ notebook: [{ id }] }, world).filter((line) => line.id === id);
+    const lines = notebookLines({ notebook: [{ id }], flags: {}, inventory: [], controls: {} }, world).filter((line) => line.id === id);
     assert.ok(lines.length <= 5, `${id} takes ${lines.length} lines`);
     for (const { text } of world.notes[id].states ?? []) {
       const { list, indent } = UI_LAYOUT.notebook;

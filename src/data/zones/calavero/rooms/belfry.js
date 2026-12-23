@@ -39,7 +39,7 @@ export default {
   entities: [
     {
       id: 'calavero.belfry.azimuth_mirror', name: 'Azimuth Mirror', verb: 'Turn', sprite: 'azimuth_mirror',
-      x: 128, y: 104, footprint: [112, 96, 32, 16], solid: true,
+      x: 128, y: 104, footprint: [112, 96, 32, 16], hitRect: [104, 64, 48, 48], solid: true,
       reach: [tile(7, 7), tile(8, 7), tile(7, 5), tile(8, 5), tile(6, 6), tile(9, 6)],
       interact: 'calavero.azimuth_mirror.turn', useAny: 'calavero.azimuth_mirror.turn',
     },
@@ -50,7 +50,7 @@ export default {
     },
     {
       id: 'calavero.belfry.belfry_oculus', name: 'Open Oculus', sprite: 'belfry_oculus',
-      x: 216, y: 112, footprint: [208, 96, 16, 32], solid: false, reach: [tile(12, 6), tile(12, 7)],
+      x: 216, y: 112, footprint: [208, 96, 16, 32], hitRect: [208, 68, 48, 60], solid: false, reach: [tile(12, 6), tile(12, 7)],
       interact: 'calavero.belfry_oculus.look',
     },
     {

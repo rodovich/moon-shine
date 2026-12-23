@@ -11,12 +11,12 @@ export const entities = [
   },
   {
     id: 'calavero.city.basket_pulley', name: 'Basket pulley', sprite: 'basket_pulley',
-    ...at(54, 10), reach: [tile(54, 11)], solid: false, hitRect: [864, 152, 16, 24],
+    ...at(54, 10), reach: [tile(54, 11)], solid: false, hitRect: [862, 154, 20, 40],
     interact: 'calavero.basket_pulley.look',
   },
   {
     id: 'calavero.city.rain_culvert', name: 'Rain culvert', sprite: 'rain_culvert',
-    ...at(49, 10), reach: [tile(49, 11)], solid: false, hitRect: [784, 156, 16, 20],
+    ...at(49, 10), reach: [tile(49, 11)], solid: false, hitRect: [780, 148, 24, 28],
     interact: 'calavero.rain_culvert.look', spriteStates: hearsChord('calavero.rain_culvert.look'),
   },
   {

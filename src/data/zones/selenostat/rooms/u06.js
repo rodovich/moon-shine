@@ -8,7 +8,7 @@ const pillar = (letter, name, column) => {
   const script = `selenostat.u06.pillar_${letter}.look`;
   return {
     id: `selenostat.u06.pillar_${letter}`, name, verb: 'Inspect',
-    x: x + 16, y: 120, footprint: [x, 96, 32, 32], solid: true,
+    x: x + 16, y: 120, footprint: [x, 96, 32, 32], hitRect: [x - 2, 44, 36, 84], solid: true,
     reach: [[x + 8, 136], [x + 24, 136], [x + 8, 88], [x + 24, 88], [x - 8, 104], [x + 40, 104]],
     sprite: 'pressure_pillar',
     interact: script,
@@ -85,10 +85,10 @@ export default {
     control('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
     control('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
     control('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
-    control('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'),
+    { ...control('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'), hitRect: [412, 142, 24, 50] },
     {
       id: 'selenostat.u06.fig_roots', name: 'Fig Tree Roots',
-      x: 264, y: 56, solid: false, high: true, reach: [[264, 72], [248, 56], [280, 56]],
+      x: 264, y: 56, hitRect: [240, 10, 48, 32], solid: false, high: true, reach: [[264, 72], [248, 56], [280, 56]],
       sprite: 'arch_fig_roots',
       interact: 'selenostat.u06.fig_roots.look',
     },

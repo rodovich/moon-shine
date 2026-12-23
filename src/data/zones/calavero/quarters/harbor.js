@@ -96,17 +96,17 @@ export const changedEntities = [
   },
   {
     id: 'calavero.city.skiff_bella_fortuna', name: 'Bella Fortuna', sprite: 'skiff',
-    x: 832, y: 1032, footprint: [816, 1024, 32, 16], solid: true,
+    x: 832, y: 1032, footprint: [816, 1024, 32, 16], hitRect: [800, 996, 64, 44], solid: true,
     interact: 'calavero.bella_fortuna.look',
   },
   {
     id: 'calavero.city.skiff_pier_aground', name: 'Grounded skiff', sprite: 'skiff',
-    x: 1136, y: 1000, footprint: [1120, 992, 32, 16], solid: true,
+    x: 1136, y: 1000, footprint: [1120, 992, 32, 16], hitRect: [1104, 964, 64, 44], solid: true,
     interact: 'calavero.grounded_skiff.look',
   },
   {
     id: 'calavero.city.skiff_east_aground', name: 'Grounded skiff', sprite: 'skiff',
-    x: 1360, y: 1032, footprint: [1344, 1024, 32, 16], solid: true,
+    x: 1360, y: 1032, footprint: [1344, 1024, 32, 16], hitRect: [1328, 996, 64, 44], solid: true,
     interact: 'calavero.grounded_skiff.look',
   },
   {

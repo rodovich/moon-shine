@@ -12,7 +12,7 @@ const baffle = (slug, name, west, rest) => {
   ] };
   const place = (i) => {
     const x = west + i * 32;
-    return { x, reach: [[x, 168], [x, 136]] };
+    return { x, hitRect: [x - 14, 108, 28, 52], reach: [[x, 168], [x, 136]] };
   };
   return {
     id, name, ...place(NOTCHES.indexOf(rest)), y: 152, solid: true, sprite: `baffle_${slug}`,

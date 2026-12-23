@@ -52,7 +52,7 @@ export default {
     { id: 'selenostat.u07.foucault_pendulum', x: 288, y: 208, solid: false, high: true, sprite: 'foucault_pendulum' },
     {
       id: 'selenostat.u07.lunar_ephemeris', name: 'Lunar Readout', verb: 'Read',
-      x: 280, y: 120, solid: true, reach: [[280, 136], [280, 104], [264, 120], [296, 120]],
+      x: 280, y: 120, hitRect: [194, 52, 98, 76], solid: true, reach: [[280, 136], [280, 104], [264, 120], [296, 120]],
       sprite: 'lunar_ephemeris',
       interact: 'selenostat.u07.lunar_ephemeris.read',
     },
@@ -65,13 +65,13 @@ export default {
     },
     {
       id: 'selenostat.u07.phaselock_lever', name: 'Phase-Lock Lever', verb: 'Pull',
-      x: 280, y: 344, solid: true, reach: [[280, 360], [280, 328], [264, 344], [296, 344]],
+      x: 280, y: 344, hitRect: [262, 296, 36, 56], solid: true, reach: [[280, 360], [280, 328], [264, 344], [296, 344]],
       sprite: 'phaselock_lever',
       interact: 'selenostat.u07.phaselock_lever.pull', useAny: 'selenostat.u07.phaselock_lever.pull',
     },
     {
       id: 'selenostat.u07.epilogue_lift', name: 'Maintenance Lift',
-      x: 400, y: 360, footprint: [384, 352, 32, 16], solid: true,
+      x: 400, y: 360, footprint: [384, 352, 32, 16], hitRect: [374, 304, 52, 64], solid: true,
       reach: [[392, 344], [408, 344], [376, 360], [424, 360], [392, 376], [408, 376]],
       sprite: 'epilogue_lift',
       interact: 'selenostat.u07.epilogue_lift.look',

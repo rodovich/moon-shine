@@ -912,3 +912,39 @@ test('Issue #32: underground arrival banners prefix U01-U07 and Map tab draws th
   }
   assert.equal(footerDiff, 0, 'underground footer reuses the clean unclipped "You are here" pin legend');
 });
+
+test('every interactive entity accepts a tap on its visible primary sprite center', () => {
+  // Four intentional exceptions where a decorative wire, pot, or overhead canopy sits off the interactive target.
+  const INTENTIONAL = new Set([
+    'terrace.r00.trellis_vine',
+    'terrace.r00.laundry_pulley',
+    'terrace.r00.fig_planter',
+    'calavero.city.plaza_awning',
+  ]);
+  const misses = [];
+  for (const roomId of Object.keys(REAL.rooms)) {
+    for (const phase of ['normal', 'changed', 'saved']) {
+      const state = stateIn(roomId, { phase });
+      const room = worldModule.getRoom(REAL, roomId, phase);
+      for (const entity of room.entities ?? []) {
+        if ((!entity.interact && !entity.use) || INTENTIONAL.has(entity.id)) continue;
+        const primary = propsFor(entity, state).filter((p) => !p.floor && SPRITES[p.name]);
+        if (primary.length === 0) continue;
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const p of primary) {
+          const s = SPRITES[p.name];
+          x0 = Math.min(x0, p.x - s.ax);
+          y0 = Math.min(y0, p.y - s.ay);
+          x1 = Math.max(x1, p.x - s.ax + s.w);
+          y1 = Math.max(y1, p.y - s.ay + s.h);
+        }
+        const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+        const [hx, hy, hw, hh] = worldModule.getHitRect(entity, REAL);
+        if (!(mx >= hx && mx < hx + hw && my >= hy && my < hy + hh)) {
+          misses.push(`${roomId} (${phase}) ${entity.id}: middle [${mx}, ${my}] sprite [${x0},${y0},${x1 - x0},${y1 - y0}] outside hitRect [${hx},${hy},${hw},${hh}]`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(misses, []);
+});

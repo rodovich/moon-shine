@@ -157,7 +157,9 @@ export function inventorySlotRect(i) {
 /** Resolve a note's display text, applying the first matching `states` entry if present. */
 export function noteText(note, state, world, fallback = '') {
   if (!note) return fallback;
-  const match = note.states?.find((s) => evaluateCondition(s.when, state, world));
+  const match = state?.flags && state?.inventory
+    ? note.states?.find((s) => evaluateCondition(s.when, state, world))
+    : undefined;
   return match?.text ?? note.text ?? note.title ?? fallback;
 }
 
