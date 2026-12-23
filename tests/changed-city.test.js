@@ -50,7 +50,9 @@ test('from every way in, everything in the changed town can be reached', () => {
     'mosaic_plinth', 'tower_shutter', 'archive_cabinet']) {
     assert.ok(targets.some(({ id }) => id === C + slug), slug);
   }
-  assert.deepEqual(Object.keys(room.spawns).sort(), ['from_p1', 'from_p3', 'from_p4', 'from_p6', 'from_r00']);
+  assert.deepEqual(Object.keys(room.spawns).sort(), [
+    'from_belfry', 'from_epilogue', 'from_p1', 'from_p3', 'from_p4', 'from_p6', 'from_r00',
+  ]);
   for (const [spawn, { x, y }] of Object.entries(room.spawns)) {
     assert.ok(isBodyFree(grid, x, y), spawn);
     assert.deepEqual(targets.filter((entity) => !findPathToEntity(grid, [x, y],

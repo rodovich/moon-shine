@@ -1,6 +1,6 @@
 // R07 Harbor Quay and the tide-pier, and R08, the sea-bed the Change uncovers. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -46,7 +46,7 @@ export const entities = [
   { id: 'calavero.city.pier_gulls', sprite: 'gulls', ...at(66, 67), solid: false },
 
   {
-    id: 'calavero.city.stroller_porter', when: BEFORE_CHANGE, sprite: 'walker_porter', ...at(11, 55),
+    id: 'calavero.city.stroller_porter', when: BY_DAY, sprite: 'walker_porter', ...at(11, 55),
     ...passerby('stroller_porter'),
     routine: [
       { wait: 113 }, { to: tile(45, 56), speed: 0.75 },
@@ -85,7 +85,7 @@ export const entities = [
 
 export const changedEntities = [
   {
-    // P6. It becomes a door to selenostat.u05 in M4; rooms/city.js already has the spawn from_p6.
+    // P6. It becomes a door to selenostat.u05 when that room lands: see the note in rooms/city.js.
     id: 'calavero.city.sluice_arch', name: 'Sluice arch', sprite: 'drain_arch',
     x: 1232, y: 952, footprint: [1216, 944, 32, 16], hitRect: [1216, 932, 32, 28],
     reach: [tile(76, 60), tile(77, 60)], solid: true,
@@ -110,6 +110,13 @@ export const changedEntities = [
     id: 'calavero.city.tackle_box', name: 'Tackle-box', sprite: 'fish_crates',
     ...at(74, 65), solid: true,
     interact: 'calavero.tackle_box.look', useAny: 'calavero.tackle_box.look',
+  },
+  {
+    // PZL-303. Uncovered by the fisherman, on his way to something more important.
+    id: 'calavero.city.sluice_pin', name: 'Bronze Sluice Pin', verb: 'Pick up', sprite: 'sluice_pin_pickup',
+    ...at(73, 66), reach: [tile(73, 66), tile(73, 65), tile(72, 66), tile(74, 66)], solid: false,
+    when: { all: [{ phase: 'changed' }, { not: { flag: 'calavero.sluice_pin_taken' } }] },
+    interact: 'calavero.sluice_pin.take', useAny: 'calavero.sluice_pin.take',
   },
 ];
 
@@ -144,7 +151,11 @@ export const npcs = {
     room: 'calavero.city', name: 'Sleeping Ferryman',
     spriteStates: [
       {
-        when: { any: [{ flag: 'calavero.ferryman_awake' }, { phase: 'changed' }] }, name: 'Ferryman', ...at(25, 55), facing: 'down',
+        // Not on the saved night, when he has gone back to holding up the capstan.
+        when: { all: [
+          { not: { phase: 'saved' } }, { any: [{ flag: 'calavero.ferryman_awake' }, { phase: 'changed' }] },
+        ] },
+        name: 'Ferryman', ...at(25, 55), facing: 'down',
         reach: [tile(26, 55), tile(25, 54)],
       },
       promptName('Ferryman'),
@@ -159,12 +170,25 @@ export const items = {};
 export const notes = {};
 
 export const scripts = {
+  'calavero.sluice_pin.take': [
+    { set: 'calavero.sluice_pin_taken' },
+    { give: 'calavero.sluice_pin' },
+    { sfx: 'pickup' },
+    { run: 'calavero.act3.note_sluice' },
+    { say: 'A bronze crank pin, stamped TIDAL INTAKE U05. Somebody down there has been missing this for a very long time.' },
+  ],
   'calavero.fisherman.talk': [
+    afterSaved(
+      { by: 'calavero.fisherman', say: "Got my tackle-box, didn't I? Though the sea could have waited five more minutes so I could grab my left boot." },
+    ),
     afterChange(
       { note: 'calavero.note.seabed' },
       { by: 'calavero.fisherman', say: 'Best Tuesday of my LIFE! Three years with a hook on a string, and I just walked down here and picked it up! Dry-shod! Well. Damp-shod.' },
       { anim: 'cheryl', play: 'nod', ticks: 30 },
       { by: 'calavero.fisherman', say: "There's a great bronze arch in the wall there too. Never seen it before, and I've been staring straight at it since I was nine." },
+      { if: { not: { flag: 'calavero.sluice_pin_taken' } }, then: [
+        { by: 'calavero.fisherman', say: 'Had to shove a rotten old timber off my box, and there was a dirty great bronze pin underneath! Take it, if you like. It is no good for bream.' },
+      ] },
     ),
     { if: { flag: 'calavero.sinker_traded' }, then: [
       { by: 'calavero.fisherman', say: 'One nibble so far. It might be my own boot. I had two when I started.' },
@@ -190,6 +214,9 @@ export const scripts = {
   ],
 
   'calavero.tavern_keeper.talk': [
+    afterSaved(
+      { by: 'calavero.tavern_keeper', say: "Quiet stools, full harbor, happy regulars. Pour yourself something nice tonight, miss. You look like you've earned it." },
+    ),
     afterChange(
       { by: 'calavero.tavern_keeper', say: "The whole floor's tilted, see? Spill a house red and it runs straight out to the gutter. I haven't mopped since the bang. Genius!" },
       { by: 'calavero.tavern_keeper', say: "And the stools haven't budged. Everything else in town has moved, but not my stools." },
@@ -224,6 +251,9 @@ export const scripts = {
     { by: 'calavero.tavern_keeper', say: "All right. The rod. It's out of the pier bell. I took the clapper so there'd be one less thing clanging at me. Put it back, would you? Quietly?" },
   ],
   'calavero.ferryman.talk': [
+    afterSaved(
+      { by: 'calavero.ferryman', say: 'Zzz... smooth crossing, folks... right on time for the six-fifteen... zzz...' },
+    ),
     afterChange(
       { by: 'calavero.ferryman_awake', say: "Hm? Oh, I've seen it. Low tide's a bit theatrical today." },
       { by: 'calavero.ferryman_awake', say: "Still, a boat can't sink if there's nothing to sink in. Safest fleet I've ever had. Wake me for the 6:15." },
@@ -238,6 +268,7 @@ export const scripts = {
   ],
 
   'calavero.bar_stools.look': [
+    afterSaved({ say: 'Four stools, all exactly where they were this morning. He has written the date on the wall.' }),
     afterChange(
       { say: 'The floor has tilted and the stools have not. That is good cork.' },
     ),
@@ -248,6 +279,7 @@ export const scripts = {
     { say: 'There are scrape marks across the flagstones, all heading out to sea.' },
   ],
   'calavero.pier_bell.look': [
+    afterSaved({ say: 'It has its clapper and it has its bay. I will not ring it. There is a man asleep two feet away, and the whole town behind him.' }),
     afterChange(
       { say: 'I leave it be. There is nobody out there to call in, and nothing for them to come in on.' },
     ),
@@ -284,6 +316,7 @@ export const scripts = {
     { say: 'He has gone off toward the tavern with his eyes half shut. That leaves one capstan, unattended.' },
   ],
   'calavero.harbor_capstan.look': [
+    afterSaved({ say: 'The pointer says MOORED. I believe that means the town.' }),
     afterChange(
       { say: 'The pointer has gone past DISENGAGED to DRY DOCK. I did not know it had a DRY DOCK. I am learning a lot today.' },
     ),
@@ -328,9 +361,11 @@ export const scripts = {
     { say: 'One brass tackle-box, green all over. Inside: eleven hooks, a sandwich from another decade, and a boot.' },
   ],
   'calavero.seawall_steps.look': [
+    afterSaved({ say: 'The steps go down under the water, as if they had never been anywhere else. I know what is at the bottom, and it can stay there.' }),
     { say: 'The steps carry on down under the water, neat as you like. Somebody expected to use them.' },
   ],
   'calavero.fish_crates.look': [
+    afterSaved({ say: 'Three bream, on ice, looking put out. It has been a long day for everybody.' }),
     afterChange(
       { say: 'Still empty. The bream left with the water, and I cannot say I blame them.' },
     ),

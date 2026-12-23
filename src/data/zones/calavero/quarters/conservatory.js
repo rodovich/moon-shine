@@ -1,6 +1,6 @@
 // R06 The Glass Conservatory, PZL-102 and P5. docs/ACT-1.md sections 4.6, 7 and 9.2.
 import { passerby } from '../passersby.js';
-import { afterChange, at, promptName, tile, walker } from '../shared.js';
+import { afterChange, afterSaved, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   // The glass roof, over the solid iron frame of rows 8 to 10. `y` is its base.
@@ -61,6 +61,17 @@ export const entities = [
   { id: 'calavero.city.promenade_inlay', sprite: 'mosaic_floor_medallion', ...at(15, 20), solid: false },
 ];
 
+export const changedEntities = [
+  {
+    // PZL-301, beam C. It comes up out of the floor with the Change, and goes back down after it.
+    id: 'calavero.city.zenith_mirror', name: 'Zenith mirror', verb: 'Adjust', sprite: 'zenith_mirror',
+    ...at(15, 13), reach: [tile(15, 14), tile(15, 12), tile(14, 13), tile(16, 13)], solid: true,
+    interact: 'calavero.zenith_mirror.adjust',
+    use: { 'calavero.botanical_sextant': 'calavero.zenith_mirror.adjust' },
+    useAny: 'calavero.zenith_mirror.adjust',
+  },
+];
+
 export const triggers = [];
 
 export const npcs = {
@@ -80,8 +91,43 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
+/** A setting of the zenith mirror that is not tonight's. */
+const misses = (value, say) => ({ text: value, then: [
+  { writeControls: [{ id: 'calavero.conservatory_mirror', value }] },
+  { sfx: 'mirror_turn' },
+  { say },
+] });
+
 export const scripts = {
+  // Lending is what counts, not carrying: the sextant is hers to keep for the night.
+  'calavero.zenith_mirror.adjust': [
+    { if: { flag: 'calavero.beam_c_locked' }, then: [
+      { say: 'Locked at 34 DEG SW. The beam goes down the floor well like a plumb line, and the lemons are lit up from below.' },
+      { end: true },
+    ] },
+    { if: { not: { flag: 'calavero.sextant_lent' } }, then: [
+      { note: 'calavero.note.belfry' },
+      { say: 'A brass mirror under the top of the dome, with a degree ring too fine to set by eye. I need the exact lunar declination, and something to sight it with. Signora Vera mentioned a sextant.' },
+      { end: true },
+    ] },
+    { say: 'I hold the sextant up to the ring. The fine marks swim together and stop. Declination:' },
+    { choice: [
+      misses('28 DEG SW', 'A faint cyan shaft slides down the glass and lands on the near rim of the floor well. Too shallow. A begonia is enjoying it.'),
+      { text: '34 DEG SW', then: [
+        { writeControls: [{ id: 'calavero.conservatory_mirror', value: '34 DEG SW' }] },
+        { set: 'calavero.beam_c_locked' },
+        { noteDone: 'calavero.note.sextant' },
+        { sfx: 'beam_lock' },
+        { sfx: 'puzzle_solve' },
+        { say: 'Thirty-four, on the hair. The whole dome catches at once, and one clean cyan shaft drops down the floor well without touching the sides.' },
+        { run: 'calavero.act3.check_optical' },
+      ] },
+      misses('40 DEG SW', 'A faint cyan shaft swings over the floor well and out the other side. Too steep. It has lit up a watering can very nicely.'),
+      { text: '(Step back)', cancel: true, then: [] },
+    ] },
+  ],
   'calavero.skylight_crank.turn': [
+    afterSaved({ say: 'It turns with one finger. I leave the roof open. The lemons are looking at the Moon.' }),
     { if: { flag: 'calavero.p5_conservatory_open' }, then: [
       { say: 'It turns with one finger now. Good machinery only ever wanted a little attention.' },
       { end: true },
@@ -140,10 +186,27 @@ export const scripts = {
   ],
 
   'calavero.vera.talk': [
+    afterSaved(
+      { by: 'calavero.vera_named', say: 'Extraordinarily crisp moonlight tonight, dear! My nocturnal lemons are positively beaming.' },
+      { by: 'calavero.vera_named', say: 'I am naming my new hardy rosemary cultivar Rosmarinus Cherylia. It thrives on neglect and never complains.' },
+    ),
+    { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_c_locked' }] }, then: [
+      { by: 'calavero.vera_named', say: 'Oh, look at it, dear! Every blossom has opened at once! Do keep the sextant for tonight. I should only lose it under the begonias again.' },
+      { end: true },
+    ] },
+    { if: { all: [{ phase: 'changed' }, { flag: 'calavero.sextant_lent' }] }, then: [
+      { by: 'calavero.vera_named', say: "Thirty-four degrees south-west, dear. The zenith mirror, right in the middle of the glasshouse. Mind the begonias, they've only just forgiven me." },
+      { end: true },
+    ] },
     afterChange(
       { note: 'calavero.note.belfry' },
+      { set: 'calavero.sextant_lent' },
       { by: 'calavero.vera_named', say: "Fabulous humidity! My ferns haven't looked this theatrical since 1981!" },
-      { by: 'calavero.vera_named', say: "And such a Moon coming, dear, enormous, and very low. When you want to know exactly where, ask me. I've a sextant somewhere under the begonias." },
+      { by: 'calavero.vera_named', say: "And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is exactly 34 DEG SW." },
+      { give: 'calavero.botanical_sextant' },
+      { note: 'calavero.note.sextant' },
+      { sfx: 'pickup' },
+      { by: 'calavero.vera_named', say: 'Take my brass sextant, dear, and set the dome zenith mirror right in the middle of the glasshouse.' },
     ),
     { if: { flag: 'calavero.p5_conservatory_open' }, then: [
       { by: 'calavero.vera_named', say: 'They bloom by the moon, you know. Those marvelous columns of light under the tiles. Whoever built this was simply mad about citrus.' },
@@ -158,6 +221,7 @@ export const scripts = {
 
   // P5 drops one way onto the mezzanine of U01, so it asks first.
   'calavero.p5_grate.use': [
+    afterSaved({ say: 'The grate is back in its frame with the catch on. Below it, a very long way down, something is turning over slowly in its sleep.' }),
     afterChange(
       { say: 'Something below has sucked the grate down flat and is holding on. I could stand on it, and I do. Not a whisper. Nobody is going down that way tonight.' },
     ),
@@ -177,12 +241,19 @@ export const scripts = {
   ],
 
   'calavero.lemon_tree.look': [
+    afterSaved({ say: 'The lemons are glowing like small lamps. In bloom on every side, and not one of them facing the bell tower.' }),
     afterChange(
       { say: 'Every blossom has turned to face the bell tower. Citrus does not usually take instruction.' },
     ),
     { say: 'In full bloom on the shady side only. Nobody told it about seasons.' },
   ],
   'calavero.sea_walk_rail.look': [
+    afterSaved(
+      { camera: [192, 1000], ticks: 60 },
+      { wait: 90 },
+      { say: "Margo's terrace is just up there, and there is a sea under it again. I had got quite used to worrying." },
+      { camera: null, ticks: 60 },
+    ),
     afterChange(
       { camera: [192, 1000], ticks: 60 },
       { wait: 90 },

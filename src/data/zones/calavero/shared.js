@@ -15,18 +15,24 @@ export const at = (column, row) => ({ x: column * 16 + 8, y: row * 16 + 8 });
  */
 export const BEFORE_CHANGE = { not: { phase: 'changed' } };
 
+/** On the strollers, who are indoors after the Change and in bed on the saved night. */
+export const BY_DAY = { phase: 'normal' };
+
 /** The first step of a script whose subject has something new to say after the Change. */
 export const afterChange = (...steps) => ({ if: { phase: 'changed' }, then: [...steps, { end: true }] });
 
+/** The same for the saved night. It goes ahead of everything else, unfinished business included. */
+export const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [...steps, { end: true }] });
+
 /**
  * Local circuits start and finish at their first landmark. Strollers stay indoors after the
- * Change, when half their streets are shut. Cats and pigeons carry on. Everyone is solid, so
+ * Change, when half their streets are shut, and at night. Cats and pigeons carry on. Everyone is solid, so
  * stops belong where Cheryl can pass on at least one side: lanes two tiles wide or more.
  */
 export function walker(slug, sprite, stops, { speed = 0.75, pause = 90 } = {}) {
   return {
     id: 'calavero.city.' + slug, sprite, ...at(...stops[0]), ...passerby(slug),
-    ...(sprite.startsWith('walker_') ? { when: BEFORE_CHANGE } : {}),
+    ...(sprite.startsWith('walker_') ? { when: BY_DAY } : {}),
     routine: [...stops.slice(1), stops[0]].flatMap((stop) => [
       { wait: pause }, { to: tile(...stop), speed },
     ]),
@@ -125,6 +131,32 @@ export const items = {
     icon: 'bell_clapper',
     look: 'Cast bronze and heavier than it looks. For a decorative rod, it has a very clear idea of its job.',
   },
+  // Act 3.
+  'calavero.cracked_prism': {
+    name: 'Cracked prism',
+    icon: 'cracked_prism',
+    look: 'Ground quartz in a brass collar, sheared clean in two. It splits the light, and also itself.',
+  },
+  'calavero.repaired_prism': {
+    name: 'Repaired prism',
+    icon: 'repaired_prism',
+    look: 'One prism again, in a collar trued on a hundred-and-fifty-year-old lathe. You would have to know where to look.',
+  },
+  'calavero.botanical_sextant': {
+    name: 'Brass sextant',
+    icon: 'botanical_sextant',
+    look: "Signora Vera's. The scale is in degrees, with the lemons' bedtimes pencilled down the side.",
+  },
+  'calavero.tuning_spanner': {
+    name: 'Tuning spanner',
+    icon: 'tuning_spanner',
+    look: 'Heavy bronze, stamped BAFFLES ONLY. There is a municipal evidence tag on it that nobody signed.',
+  },
+  'calavero.sluice_pin': {
+    name: 'Sluice pin',
+    icon: 'sluice_pin',
+    look: 'A bronze crank pin as thick as my wrist. TIDAL INTAKE U05. It has been holding down a boot.',
+  },
 };
 
 export const notes = {
@@ -186,6 +218,16 @@ export const notes = {
   },
   'calavero.note.seabed': {
     text: "The harbor floor is dry. Clockmaker's Stairs still reach the quay, and there is a bronze arch in the seawall east of the pier.",
+  },
+  // Act 3.
+  'calavero.note.sextant': {
+    text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the Conservatory zenith mirror.",
+  },
+  'calavero.note.chord_sketch': {
+    text: 'Surface chord from culvert and cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02.',
+  },
+  'calavero.note.epilogue': {
+    text: 'Calavero is holding steady under the moon. Walk home to No. 4 Terrace and check the garden cold-box.',
   },
 };
 
@@ -249,8 +291,27 @@ export const scripts = {
     ] },
   ],
 
+  // --- Hooks into the underground, which names these from its side (docs/ACT-3.md section 9) ---
+  // Run after each surface beam locks. MERGE: once selenostat.act3.check_optical exists, this is
+  //   [{ run: 'selenostat.act3.check_optical' }]
+  'calavero.act3.check_optical': [],
+  // Run when Cheryl picks up the sluice pin. MERGE: once selenostat.note.sluice exists, this is
+  //   [{ note: 'selenostat.note.sluice' }]
+  'calavero.act3.note_sluice': [],
+
+  // The post-Change chord, heard at the culvert or the cistern (PZL-302). Neither ever ends the
+  // script that called it.
+  'calavero.chord.observe': [
+    { sfx: 'chord_triad' },
+    { set: 'calavero.chord_observed' },
+    { note: 'calavero.note.chord' },
+    { note: 'calavero.note.chord_sketch' },
+    { say: 'Three distinct pulses rise through the cold mist, ringing out in clean order: LOW (III), MID (I), HIGH (IV). I sketch III - I - IV into my notebook.' },
+  ],
+
   // Shared by the door in rooms/city.js and the entity in quarters/market.js.
   'calavero.cellar_door.look': [
+    afterSaved({ say: 'Bolted quiet for the night. Whatever hums down there has earned its sleep.' }),
     { say: 'Locked, floury, and humming in a key no oven uses. There is a draft under it that smells of ozone.' },
   ],
 };

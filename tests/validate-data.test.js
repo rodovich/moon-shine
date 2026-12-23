@@ -236,7 +236,7 @@ function validateRoom(room, phase) {
 const operations = [
   'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'note', 'noteDone',
   'walk', 'face', 'anim', 'npc', 'camera', 'wait', 'fade', 'shake', 'wrongness', 'overlay',
-  'sfx', 'music', 'phase', 'goto', 'run', 'end',
+  'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title',
 ];
 
 function validateSteps(steps, context) {

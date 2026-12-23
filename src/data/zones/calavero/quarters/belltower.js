@@ -1,7 +1,7 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, afterChange, at, tile, walker } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -36,10 +36,15 @@ export const entities = [
     interact: 'calavero.tower_door.look', useAny: 'calavero.tower_door.look',
   },
   {
-    // An entity with a choice rather than a door, so nobody falls in by brushing past.
+    // An entity with a choice rather than a door, so nobody falls in by brushing past. After the
+    // Change it is also the way up to calavero.belfry.
     id: 'calavero.city.p2_chute', name: 'Brass chute',
     x: 1392, y: 160, footprint: [1376, 144, 32, 16], solid: true, reach: [[1384, 168], [1400, 168]],
     sprite: 'p2_chute', when: { flag: 'calavero.p2_tower_chute_open' },
+    spriteStates: [
+      { when: { phase: 'changed' }, name: 'Tower door', verb: 'Enter' },
+      { when: { phase: 'saved' }, name: 'Tower door' },
+    ],
     interact: 'calavero.p2_chute.use', useAny: 'calavero.p2_chute.use',
   },
   {
@@ -51,7 +56,7 @@ export const entities = [
   { id: 'calavero.city.tower_windsock', x: 1424, y: 64, solid: false, high: true, sprite: 'tower_windsock' },
 
   {
-    id: 'calavero.city.stroller_priest', when: BEFORE_CHANGE, x: 1112, y: 184, facing: 'down', sprite: 'walker_priest',
+    id: 'calavero.city.stroller_priest', when: BY_DAY, x: 1112, y: 184, facing: 'down', sprite: 'walker_priest',
     ...passerby('stroller_priest'),
     routine: [
       { wait: 210 },
@@ -112,6 +117,7 @@ export const items = {};
 
 export const scripts = {
   'calavero.humming_flagstone.look': [
+    afterSaved({ say: 'One paving stone under one mat, neither of them humming. I leave the mat. The terriers have got used to it.' }),
     afterChange(
       { say: 'The mat is still in place. The stone underneath has stopped humming, which I find I like less.' },
     ),
@@ -137,6 +143,9 @@ export const scripts = {
     { say: 'Three terriers, one opinion. They are looking at that flagstone the way I look at a time-share.' },
   ],
   'calavero.dog_walker.talk': [
+    afterSaved(
+      { by: 'calavero.dog_walker', say: 'Finally, a town with decent underfoot manners! Barnaby trotted the whole length of the alley without a single critique.' },
+    ),
     afterChange(
       { by: 'calavero.dog_walker', say: 'You see? I TOLD the council this alley lacked structural poise!' },
       { by: 'calavero.dog_walker', say: 'Barnaby has been lying down in protest since lunchtime. He is never wrong about masonry.' },
@@ -151,11 +160,22 @@ export const scripts = {
   ],
 
   'calavero.nina.talk': [
+    afterSaved(
+      { say: 'She has her tin can pressed to the cobbles and one finger in the air.' },
+      { by: 'calavero.nina_named', say: 'Shh... hear that? Nothing. The mechanical whale went back to sleep. Good work, First Mate.' },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.nina_named', say: "And if anybody says 'hydraulics' to me, I'm not listening. I KNOW a snore when I hear one." },
+    ),
     afterChange(
       { note: 'calavero.note.belfry' },
       { by: 'calavero.nina_named', say: "He's AWAKE! Lady, did you feel him roll over? He drank the WHOLE HARBOR!" },
       { anim: 'cheryl', play: 'nod', ticks: 30 },
       { by: 'calavero.nina_named', say: "And the big shutter up top opened all by itself! I'm writing it down. 'Whale. Very thirsty. Not cross with us.'" },
+      { if: { flag: 'calavero.beam_b_locked' }, then: [
+        { by: 'calavero.nina_named', say: "You got the light right down his blowhole, First Mate! He LOVED it!" },
+      ], else: [
+        { by: 'calavero.nina_named', say: "The stairs go all the way up now. There's a speaking tube at the top. You turn the mirror, First Mate, and I'll shout where it's pointing!" },
+      ] },
     ),
     { if: { flag: 'calavero.p2_tower_chute_open' }, then: [
       { by: 'calavero.nina_named', say: "Don't wake the whale, lady. Just poke its ribs gently." },
@@ -189,8 +209,19 @@ export const scripts = {
     { say: 'Locked, with a hand-lettered sign: DANGER, WHALE. It is the most honest notice in town.' },
   ],
   'calavero.p2_chute.use': [
-    { say: 'A brass chute, greased with tallow and polished by falling weights. Down only, by the look of it.' },
+    afterSaved({ say: 'The chute is quiet, and so are the stairs. There is a new sign on the door: SHH. WHALE.' }),
+    { if: { phase: 'changed' }, then: [
+      { note: 'calavero.note.belfry' },
+      { say: 'A brass chute going down, and behind it a stone stair going up. There is cold moonlight on the top steps, where the belfry shutter has opened.' },
+    ], else: [
+      { say: 'A brass chute, greased with tallow and polished by falling weights. Down only, by the look of it.' },
+    ] },
     { choice: [
+      { text: '(Climb belfry stairs)', when: { phase: 'changed' }, then: [
+        { fade: 1, ticks: 16 },
+        { goto: 'calavero.belfry', spawn: 'from_r04' },
+        { fade: 0, ticks: 16 },
+      ] },
       { text: '(Slide down)', then: [
         { sfx: 'chute_slide' },
         { fade: 1, ticks: 16 },
@@ -201,6 +232,10 @@ export const scripts = {
     ] },
   ],
   'calavero.tower_shutter.look': [
+    { if: { flag: 'calavero.beam_b_locked' }, then: [
+      { say: 'Wide open, with a cyan light standing in it as steady as a candle in church. That was me. Well, me and Nina.' },
+      { end: true },
+    ] },
     { note: 'calavero.note.belfry' },
     { say: 'The big iron shutter up in the belfry has cranked itself wide open. There is a mirror behind it, turning a little, as if it were looking for somebody.' },
   ],
