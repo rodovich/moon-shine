@@ -18,7 +18,7 @@ export const entities = [
     ...at(16, 29), hitRect: [247, 430, 34, 42],
     reach: [tile(16, 28), tile(15, 29)], solid: true,
     when: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] },
-    interact: 'calavero.lens_lift.ride',
+    interact: 'calavero.lens_lift.ride', useAny: 'calavero.lens_lift.ride',
   },
   {
     id: 'calavero.city.barber_mirror', name: "Barber's shelf", sprite: 'barber_mirror',
