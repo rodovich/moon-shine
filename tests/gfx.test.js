@@ -407,3 +407,32 @@ test('calavero.city, selenostat.u01 and selenostat.u02 render full frames cleanl
   frame({ currentRoom: 'selenostat.u01', cheryl: { x: 176, y: 96, facing: 'up', moving: false } }, createViewState(), world);
   frame({ currentRoom: 'selenostat.u02', cheryl: { x: 208, y: 160, facing: 'up', moving: false } }, createViewState(), world);
 });
+
+test('No. 4 Terrace is never still: towels, gull, neighbor, bay, butterflies, smoke and basin all move', () => {
+  const entity = (slug) => terrace.entities.find((e) => e.id === id(slug));
+  const frames = (slug, name, patch = {}) => new Set(Array.from({ length: 480 }, (_, tick) => (
+    propsFor(entity(slug), makeState({ tick, ...patch })).find((p) => p.name === name).frame % SPRITES[name].frames)));
+  assert.equal(frames('trellis_vine', 'laundry_wire').size, SPRITES.laundry_wire.frames);
+  assert.equal(frames('parapet_gull', 'parapet_gull').size, 4);
+  assert.equal(frames('catch_basin', 'basin_filled', { flags: flags('basin_plugged', 'basin_filled') }).size, 4);
+  // She waves, and between waves her eyes follow Cheryl.
+  const eyes = (x) => propsFor(entity('neighbor'), makeState({ tick: 100, cheryl: { x, y: 104, facing: 'up', moving: false } }))[0].frame;
+  assert.deepEqual([eyes(100), eyes(232), eyes(360)], [1, 0, 2]);
+  assert.ok(frames('neighbor', 'neighbor_wall').has(3));
+
+  // The cosmetic groups, by the part of the view each one has to itself.
+  const at = (tick) => frame({ tick, mode: 'script', cheryl: { x: 104, y: 104, facing: 'up', moving: false } });
+  const region = (data, [x, y, w, h]) => Array.from({ length: h }, (_, r) => data.slice(((y + r) * VIEW_W + x) * 4, ((y + r) * VIEW_W + x + w) * 4).join()).join();
+  const [early, late] = [at(0), at(30)];
+  for (const [what, rect] of Object.entries({ skiff: [0, 22, 11, 30], smoke: [110, 0, 60, 14], butterflies: [280, 60, 90, 45] })) {
+    assert.notEqual(region(early, rect), region(late, rect), what);
+  }
+});
+
+test('terrace life survives the camera at every edge, in every phase', () => {
+  for (const cityPhase of ['normal', 'changed', 'saved']) {
+    for (const [x, y] of [[24, 40], [424, 40], [24, 290], [424, 290]]) {
+      for (const tick of [0, 77, 1234]) frame({ cityPhase, tick, cheryl: { x, y, facing: 'down', moving: false } });
+    }
+  }
+});

@@ -196,6 +196,133 @@ export const scripts = {
   'terrace.fig_planter.look': [
     { say: 'A fig tree in a pot big enough to bathe a spaniel. The roots are already negotiating for the terrace.' },
   ],
+  // The neighbor does all the talking. Cheryl answers with her hands and her eyebrow.
+  'terrace.neighbor.talk': [
+    { if: { flag: 'terrace.act0_complete' }, then: [
+      { run: 'terrace.neighbor.aftershock' },
+      { end: true },
+    ] },
+    { if: { not: { flag: 'terrace.neighbor_met' } }, then: [
+      { run: 'terrace.neighbor.greet' },
+      { end: true },
+    ] },
+    { if: { flag: 'terrace.coldbox_unlatched' }, then: [
+      { by: 'terrace.r00.neighbor', say: "That was a clunk, dear. A good one. Go and lift that lid before I climb over and do it myself." },
+      { end: true },
+    ] },
+    { if: { flag: 'terrace.basin_filled' }, then: [
+      { by: 'terrace.r00.neighbor', say: "You've filled the basin! Margo did that every Sunday, then stood by the cold-box looking pleased with herself." },
+      { end: true },
+    ] },
+    { if: { flag: 'terrace.got_key' }, then: [
+      { by: 'terrace.r00.neighbor', say: 'A brass key, off a washing line! All I ever get off mine is socks.' },
+      { end: true },
+    ] },
+    { if: { flag: 'terrace.pulley_freed' }, then: [
+      { by: 'terrace.r00.neighbor', say: "You've given that fig a haircut! Now pull the pulley, dear. I've been wondering what's up there since Easter." },
+      { end: true },
+    ] },
+    { by: 'terrace.r00.neighbor', say: "Don't mind me, dear. I'm not watching. I'm just facing this way until supper." },
+    { run: 'terrace.neighbor.gesture' },
+  ],
+  'terrace.neighbor.greet': [
+    { set: 'terrace.neighbor_met' },
+    { by: 'terrace.r00.neighbor', say: "Yoo-hoo! You'll be Margo's! Welcome to Number Four, dear. I'm next door. I notice things." },
+    { by: 'terrace.r00.neighbor', say: 'Anything worth having, Margo hung it on the high wire. She said gulls and tax inspectors never look up.' },
+    { run: 'terrace.neighbor.gesture' },
+  ],
+  'terrace.neighbor.gesture': [
+    { choice: [
+      { text: '(Wave politely)', cancel: true, then: [
+        { by: 'terrace.r00.neighbor', say: 'A waver! Lovely. Margo only ever waved a wrench.' },
+      ] },
+      { text: '(Point at the fig vine)', when: { not: { flag: 'terrace.pulley_freed' } }, then: [
+        { by: 'terrace.r00.neighbor', say: "Oh, that fig! It's had the laundry pulley in a headlock since spring. Margo kept shears by the pot for exactly that." },
+      ] },
+      { text: '(Raise an eyebrow)', then: [
+        { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+        { by: 'terrace.r00.neighbor', say: "There it is! Margo's eyebrow! That eyebrow once got a refund out of the ferry company." },
+      ] },
+    ] },
+  ],
+  'terrace.neighbor.aftershock': [
+    { if: { flag: 'terrace.neighbor_felt_it' }, then: [
+      { by: 'terrace.r00.neighbor', say: "Off down the steps? If you meet a woman with my face and a pulley, that's my sister. Tell her I'm still right." },
+      { end: true },
+    ] },
+    { set: 'terrace.neighbor_met' },
+    { set: 'terrace.neighbor_felt_it' },
+    { by: 'terrace.r00.neighbor', say: 'Did you feel that? Tommaso dropped a forty-pound sack of flour again, mark my words!' },
+    { choice: [
+      { text: '(Point at the cold-box)', then: [
+        { by: 'terrace.r00.neighbor', say: "Oh, was there something in it? Never mind, dear. Margo's things always turn up. Usually underneath something." },
+      ] },
+      { text: '(Point at the open gate)', then: [
+        { by: 'terrace.r00.neighbor', say: "Well, look at that, the chain's come off! That'll be the flour. Forty pounds, dear. It carries." },
+      ] },
+      { text: '(Nod slowly)', cancel: true, then: [
+        { anim: 'cheryl', play: 'nod', ticks: 30 },
+        { by: 'terrace.r00.neighbor', say: "You're very calm about it. Margo was calm. It worried everybody." },
+      ] },
+    ] },
+  ],
+  // Showing her a thing never uses it up, so it stays in hand.
+  'terrace.neighbor.see_shears': [
+    { if: { flag: 'terrace.pulley_freed' }, then: [
+      { by: 'terrace.r00.neighbor', say: "Very smart, dear. Now put them away, you're making the other plants nervous." },
+    ], else: [
+      { by: 'terrace.r00.neighbor', say: "Ooh, Margo's shears! Don't point them at me, dear. Point them at that fig on the pulley." },
+    ] },
+    { end: true, success: false },
+  ],
+  'terrace.neighbor.see_can': [
+    { if: { flag: 'terrace.watering_can_full' }, then: [
+      { by: 'terrace.r00.neighbor', say: 'Full to the brim! Mind the cat. It has never forgiven water in general.' },
+    ], else: [
+      { by: 'terrace.r00.neighbor', say: "That can's older than my knees and it leaks less. The tap's by the east wall, dear." },
+    ] },
+    { end: true, success: false },
+  ],
+  'terrace.neighbor.see_stopper': [
+    { by: 'terrace.r00.neighbor', say: "Out of the cider jug! Margo swore that stopper fitted every hole on the terrace. I never asked how she knew." },
+    { end: true, success: false },
+  ],
+  'terrace.neighbor.see_key': [
+    { by: 'terrace.r00.neighbor', say: "That'll be the cold-box! She padlocked it, you know. Nobody padlocks lettuce, dear." },
+    { end: true, success: false },
+  ],
+  'terrace.neighbor.see_other': [
+    { by: 'terrace.r00.neighbor', say: 'Very nice, dear. I had one just like it, until I looked at it properly.' },
+    { end: true, success: false },
+  ],
+  'terrace.patio_cat.pet': [
+    { if: { flag: 'terrace.act0_complete' }, then: [
+      { say: 'The cat is washing one paw with enormous concentration. We have agreed not to discuss the noise.' },
+    ], else: [
+      { if: { flag: 'terrace.coldbox_unlatched' }, then: [
+        { say: 'The purring has stopped. The cat is watching the cold-box the way I watch a dentist choose a drill.' },
+      ], else: [
+        { say: "Margo's cat, doing the rounds. I am permitted one ear, briefly, and then it has a terrace to run." },
+      ] },
+    ] },
+    { end: true, success: false },
+  ],
+  'terrace.parapet_gull.look': [
+    { if: { flag: 'terrace.act0_complete' }, then: [
+      { say: 'The whole terrace jumped and the gull did not. Nerves of steel, or nobody home.' },
+    ], else: [
+      { if: { flag: 'terrace.got_key' }, then: [
+        { say: 'It watched me take the key. I would not call it angry. It is just revising its opinion of me.' },
+      ], else: [
+        { if: { flag: 'terrace.margo_note_read' }, then: [
+          { say: 'So this is why Margo hid the key. It has the eye of a bird that has swallowed a key before and would do it again.' },
+        ], else: [
+          { say: 'A gull, reading the washing line like a menu. Anything small and shiny out here had better be well hung up.' },
+        ] },
+      ] },
+    ] },
+    { end: true, success: false },
+  ],
   'terrace.use.refuse': [
     { say: "I can put that to better use somewhere else. Margo's things generally give you a clue where." },
     { end: true, success: false },

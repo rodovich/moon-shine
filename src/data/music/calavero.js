@@ -76,7 +76,7 @@ export default {
   loopFrom: 48,
   channels: [
     {
-      instrument: 'accordion', volume: 0.8, echo: 0.14, pan: 0.1,
+      instrument: 'accordion', volume: 1, echo: 0.14, pan: 0.1,
       notes: [
         REST, REST, REST, './8 D4/2? G4/2?',
 
@@ -106,9 +106,9 @@ export default {
         'E4/12?', 'D4/12?', 'E4/12?', 'D4/12?', 'E4/12?', 'G4/12?', 'D4/12?', 'C4/4? D4/4? F#4/4',
       ],
     },
-    { instrument: 'mandolin', volume: 0.5, echo: 0.1, pan: -0.32, notes: part(0) },
+    { instrument: 'mandolin', volume: 0.68, echo: 0.1, pan: -0.32, notes: part(0) },
     {
-      instrument: 'mandolin', volume: 0.85, echo: 0.24, pan: 0.36,
+      instrument: 'mandolin', volume: 1, echo: 0.24, pan: 0.36,
       notes: [
         './4 D5/2? G5/2 B5/4?', './8 G5/2? E5/2?', './4 D5/2? G5/2 B5/4?', './4 A5/2? F#5/2? D5/4?',
         REST, REST, REST, './4 A5/2? F#5/2? D5/4?', REST, REST, REST, './8 D5/2? F#5/2?',
@@ -128,7 +128,7 @@ export default {
       ],
     },
     {
-      instrument: 'accordion', volume: 0.36, echo: 0.2, pan: -0.12,
+      instrument: 'accordion', volume: 0.49, echo: 0.2, pan: -0.12,
       notes: [
         ...rests(12),
         ...harmonyA2,
@@ -137,10 +137,10 @@ export default {
         ...rests(8),
       ],
     },
-    { instrument: 'nylon_guitar', volume: 0.24, pan: 0.22, notes: part(1) },
-    { instrument: 'upright_bass', volume: 0.6, notes: part(2) },
+    { instrument: 'nylon_guitar', volume: 0.32, pan: 0.22, notes: part(1) },
+    { instrument: 'upright_bass', volume: 0.81, notes: part(2) },
     {
-      instrument: 'woodblock', volume: 0.45, echo: 0.08, pan: -0.15,
+      instrument: 'woodblock', volume: 0.61, echo: 0.08, pan: -0.15,
       notes: [REST, REST, CLOP, TURN, ...block8, ...block8, ...block8, ...block8, ...block8],
     },
   ],

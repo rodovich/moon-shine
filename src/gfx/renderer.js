@@ -53,6 +53,9 @@ const WIRE = { x0: 300, x1: 392, y: 64 };
 const KEY_REST = 52;
 const KEY_HOME = 82;
 const KEY_SLIDE_TICKS = 24;
+const NEIGHBOR_X = 232;
+// Bob, bob, look back for snacks, ruffle: one entry per 9 ticks.
+const GULL_BEATS = [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0, 3, 0, 3, 0, 0, 0, 1, 0, 0];
 
 /** The animation playing on an entity and how long ago it began. */
 function animOf(state, id) {
@@ -66,8 +69,16 @@ const PROPS = {
   fig_planter: () => [{ name: 'fig_planter', shadow: 'large' }],
   pruning_shears: () => [{ name: 'shears_on_lip', lift: 1 }],
   watering_can: () => [{ name: 'watering_can', shadow: 'small' }],
-  trellis_vine: ({ flag, entity }) => [
-    { name: 'laundry_wire', x: entity.x + 4, y: entity.y - 10, high: true },
+  neighbor: ({ state, tick }) => {
+    // Nosy: she watches Cheryl wherever she goes, and waves every few seconds.
+    const beat = tick % 280;
+    if (state.mode === 'play' && beat < 64) return [{ name: 'neighbor_wall', frame: 3 + (Math.floor(beat / 8) % 2) }];
+    const away = state.cheryl.x - NEIGHBOR_X;
+    return [{ name: 'neighbor_wall', frame: Math.abs(away) < 40 ? 0 : away < 0 ? 1 : 2 }];
+  },
+  parapet_gull: ({ tick }) => [{ name: 'parapet_gull', frame: GULL_BEATS[Math.floor(tick / 9) % GULL_BEATS.length] }],
+  trellis_vine: ({ flag, entity, tick }) => [
+    { name: 'laundry_wire', x: entity.x + 4, y: entity.y - 10, frame: Math.floor(tick / 18), high: true },
     { name: flag('pulley_freed') ? 'vine_cut' : 'vine_snag', high: true },
   ],
   laundry_pulley: ({ flag, anim, tick, entity }) => {
@@ -278,6 +289,58 @@ function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
   }
 }
 
+// Life on No. 4 Terrace that nobody can touch, so it lives here and not in the room data.
+// Everything is placed from the tick alone: `at` offsets keep the group out of step.
+const SKIFFS = [
+  { name: 'bay_skiff_red', x: 5, y: 36, at: 0 },
+  { name: 'bay_skiff_cream', x: 5, y: 176, at: 95 },
+];
+const BUTTERFLIES = [
+  { name: 'butterfly_white', x: 306, y: 74, rx: 26, ry: 9, turn: 58, at: 0 },
+  { name: 'butterfly_yellow', x: 350, y: 90, rx: 22, ry: 8, turn: 47, at: 130 },
+  { name: 'butterfly_blue', x: 268, y: 62, rx: 18, ry: 11, turn: 66, at: 260 },
+];
+const CHIMNEY = { x: 169, y: 5, puffs: 5, every: 44 };
+
+/** Skiffs rocking in the strip of bay west of the parapet. The bay is empty once the city changes. */
+function drawSkiffs(ctx, sprites, cam, tick) {
+  for (const { name, x, y, at } of SKIFFS) {
+    const t = tick + at;
+    const bob = Math.round(Math.sin(t / 38) * 2 + Math.sin(t / 131) * 5);
+    const { w, h, ax, ay } = SPRITES[name];
+    if (!onScreen(x - ax - cam.x, y + bob - ay - cam.y, w, h)) continue;
+    drawSprite(ctx, sprites, name, x - cam.x, y + bob - cam.y, Math.floor(t / 26));
+  }
+}
+
+function drawButterflies(ctx, sprites, cam, tick) {
+  for (const { name, x, y, rx, ry, turn, at } of BUTTERFLIES) {
+    const t = tick + at;
+    const a = t / turn;
+    const bx = Math.round(x + Math.sin(a) * rx) - cam.x;
+    const by = Math.round(y + Math.sin(a * 2) * ry + Math.sin(t / 9)) - cam.y;
+    // A few quick beats, then a glide with the wings open.
+    const frame = t % 70 < 50 ? [0, 1, 2, 1][Math.floor(t / 4) % 4] : 0;
+    if (onScreen(bx - 4, by - 3, 9, 7)) drawSprite(ctx, sprites, name, bx, by, frame);
+  }
+}
+
+/** The chimney stands at the top of the map, so its smoke curls away west over the roof to be seen. */
+function drawSmoke(ctx, sprites, cam, tick) {
+  const { x, y, puffs, every } = CHIMNEY;
+  ctx.save();
+  for (let i = puffs - 1; i >= 0; i--) {
+    const age = (tick % every) + i * every;
+    const k = age / (puffs * every);
+    const px = Math.round(x - 58 * k ** 1.2) - cam.x;
+    const py = Math.round(y + 4 * k - 2.5 * Math.sin(k * 9)) - cam.y;
+    if (!onScreen(px - 7, py - 7, 15, 15)) continue;
+    ctx.globalAlpha = Math.min(1, age / 10) * (0.92 - 0.72 * k);
+    drawSprite(ctx, sprites, 'chimney_puff', px, py, Math.min(4, Math.floor(k * 5)));
+  }
+  ctx.restore();
+}
+
 /** Water that has escaped the basin and is climbing along the pipe. */
 function drawCreep(ctx, mask, x, y, tick) {
   const [, mid, lit, foam] = RAMPS.sea;
@@ -405,6 +468,7 @@ function drawHighlight(ctx, room, state, world, cam) {
       b(color, x - d, Math.min(y, y + sy * 3) - d, 1 + d * 2, 4 + d * 2);
     }
   }
+  if (ey < 11) return; // at the top of the map the arrow would land on the target itself
   const ax = Math.round((x0 + x1) / 2);
   const ay = Math.max(2, y0 - 11 + (Math.floor(state.tick / 10) % 4 === 0 ? 1 : 0));
   for (let i = 0; i < 5; i++) b(UI.outline, ax - 5 + i, ay + i - 1, 11 - i * 2, 3);
@@ -973,11 +1037,18 @@ function drawWorld(ctx, state, world, cam) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   copyLayer(ctx, baked.ground, cam, baked.width, baked.height);
   drawLiveCells(ctx, baked, getTileAtlas(P), cam, state, uphill);
+  const onTerrace = room.id === 'terrace.r00';
+  const calm = P.name !== 'changed';
+  if (onTerrace && calm) drawSkiffs(ctx, sprites, cam, state.tick);
   const playing = state.mode === 'play';
   if (playing) drawDestination(ctx, state, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   for (const p of high) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+  if (onTerrace) {
+    if (calm) drawButterflies(ctx, sprites, cam, state.tick);
+    drawSmoke(ctx, sprites, cam, state.tick);
+  }
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHighlight(ctx, room, state, world, cam);
 }

@@ -191,6 +191,28 @@ export default {
       sprite: 'fig_planter', hitRect: [288, 88, 16, 8],
       interact: 'terrace.fig_planter.look', useAny: 'terrace.use.refuse',
     },
+    {
+      // Leaning over from next door. Cheryl talks from two tiles back, so as not to stand in front of her.
+      id: 'terrace.r00.neighbor', name: 'Next-Door Neighbor',
+      x: 232, y: 8, reach: [[232, 40]], solid: true,
+      footprint: [224, 0, 16, 16], hitRect: [217, 0, 32, 26],
+      sprite: 'neighbor_wall',
+      interact: 'terrace.neighbor.talk',
+      use: {
+        'terrace.pruning_shears': 'terrace.neighbor.see_shears',
+        'terrace.watering_can': 'terrace.neighbor.see_can',
+        'terrace.rubber_stopper': 'terrace.neighbor.see_stopper',
+        'terrace.coldbox_key': 'terrace.neighbor.see_key',
+      },
+      useAny: 'terrace.neighbor.see_other',
+    },
+    {
+      id: 'terrace.r00.parapet_gull', name: 'Gull',
+      x: 16, y: 76, reach: [[24, 72]], solid: false,
+      footprint: [0, 64, 16, 16], hitRect: [4, 58, 18, 20],
+      sprite: 'parapet_gull',
+      interact: 'terrace.parapet_gull.look', useAny: 'terrace.parapet_gull.look',
+    },
     // Scenery: only the foot of each post blocks the way.
     {
       id: 'terrace.r00.trellis_post_west', x: 276, y: 92,

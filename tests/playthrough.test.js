@@ -160,8 +160,9 @@ test('every terrace entity can be reached and clicked from the start', () => {
   for (const entity of getVisibleEntities(room, state, world).filter(isInteractive)) {
     const path = findPathToEntity(grid, [state.cheryl.x, state.cheryl.y], entity);
     assert.ok(path.reached, entity.id);
-    const [x, y] = entity.reach[0];
-    assert.deepEqual(path.points.at(-1) ?? [state.cheryl.x, state.cheryl.y], [x, y], entity.id);
+    const [x, y] = path.points.at(-1) ?? [state.cheryl.x, state.cheryl.y];
+    // The cat has no authored spot because it will not stay in one: she walks up beside it.
+    if (entity.id !== T + 'patio_cat') assert.deepEqual([x, y], entity.reach[0], entity.id);
     assert.notEqual(targetAt(state, world, x, y)?.id, entity.id, `${entity.id} leaves its reach point clickable`);
   }
   for (const { name: item } of Object.values(world.items)) {
@@ -362,6 +363,7 @@ test('every terrace entity answers the keyboard from every side she can stand on
     terrace_tap: 'north south west', catch_basin: 'north south west east', basin_drain: 'north south west east',
     garden_coldbox: 'north south west east', coldbox_padlock: 'north south east', terrace_gate: 'north',
     fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south', copper_pipe: 'north south west east',
+    neighbor: 'south', parapet_gull: 'east', patio_cat: 'north south west east',
   };
   assert.deepEqual(sidesOf({}), fresh);
   // With the parts gone, the planter and the box must answer for themselves.
@@ -372,8 +374,9 @@ test('every terrace entity answers the keyboard from every side she can stand on
 });
 
 test('nothing standing on the terrace can be walked through, from any direction', () => {
-  // The vine hangs overhead and the pipe is set in the paving. Everything else is in the way.
-  const passable = [`${T}trellis_vine`, `${T}copper_pipe`];
+  // The vine hangs overhead, the pipe is set in the paving, and the cat must never pen her in.
+  // Everything else is in the way.
+  const passable = [`${T}trellis_vine`, `${T}copper_pipe`, `${T}patio_cat`];
   const state = createState(world, { startMode: 'play' });
   const room = getRoom(world, 'terrace.r00');
   const grid = buildCollisionGrid(room, state, world);
@@ -400,4 +403,115 @@ test('nothing standing on the terrace can be walked through, from any direction'
     }
   }
   assert.ok(pushes > 50, `${pushes} approaches`);
+});
+
+// --- Client issue 3 ---------------------------------------------------------------
+
+/** Follow the cat until it holds still long enough, as a player would. */
+function petCat({ look }) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return look('patio_cat');
+    } catch (error) {
+      if (tries >= 10 || !/^Facing/.test(error.message)) throw error;
+    }
+  }
+}
+
+test('the neighbor answers gestures, notices progress and hands back what she is shown', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const game = begin(input);
+    const { d, look, use, has } = game;
+    d.interact(`${T}neighbor`);
+    assert.match(d.read().join(' '), /Welcome to Number Four.*high wire/);
+    assert.deepEqual(d.state.script.choice.options.map((o) => o.text),
+      ['(Wave politely)', '(Point at the fig vine)', '(Raise an eyebrow)']);
+    d.choose('(Point at the fig vine)');
+    assert.match(d.read().join(' '), /shears/);
+    assert.match(look('neighbor'), /until supper/);
+    d.choose('(Raise an eyebrow)');
+    assert.match(d.read().join(' '), /ferry company/);
+
+    look('pruning_shears');
+    assert.match(use('pruning_shears', 'neighbor'), /that fig on the pulley/);
+    assert.equal(d.state.equippedItem, 'terrace.pruning_shears', 'she gives them back');
+    use('pruning_shears', 'trellis_vine');
+    assert.match(look('neighbor'), /haircut/);
+    look('laundry_pulley');
+    assert.match(look('neighbor'), /socks/);
+    look('watering_can');
+    look('rubber_stopper');
+    assert.match(use('rubber_stopper', 'neighbor'), /cider jug/);
+    use('rubber_stopper', 'basin_drain');
+    use('watering_can', 'terrace_tap');
+    assert.match(use('watering_can', 'neighbor'), /brim/);
+    use('watering_can', 'basin_drain');
+    assert.match(look('neighbor'), /filled the basin/);
+    assert.match(use('coldbox_key', 'neighbor'), /lettuce/);
+    use('coldbox_key', 'coldbox_padlock');
+    assert.match(look('neighbor'), /clunk/);
+    assert.match(petCat(game), /cold-box/);
+    look('garden_coldbox');
+    assert.ok(has('act0_complete'));
+    assert.match(look('neighbor'), /forty-pound sack of flour/);
+    d.choose('(Nod slowly)');
+    d.read();
+    assert.match(look('neighbor'), /still right/);
+    assert.match(petCat(game), /not to discuss/);
+    assert.match(look('parapet_gull'), /did not/);
+  }
+});
+
+test('the neighbor needs no introduction after the tremor, and Cheryl never speaks aloud', () => {
+  const state = createState(world, { startMode: 'play' });
+  Object.assign(state.cheryl, { x: 232, y: 40, facing: 'up' });
+  state.flags['terrace.act0_complete'] = true;
+  step(state, world, { interact: true });
+  assert.match(state.script.dialog.pages.flat().join(' '), /Did you feel that/);
+
+  const visit = (steps) => {
+    for (const s of steps) {
+      if ('say' in s) assert.equal(s.by, `${T}neighbor`, s.say);
+      for (const option of s.choice ?? []) {
+        assert.match(option.text, /^\(.+\)$/);
+        visit(option.then);
+      }
+      visit(s.then ?? []);
+      visit(s.else ?? []);
+    }
+  };
+  for (const [id, steps] of Object.entries(world.scripts)) if (id.startsWith('terrace.neighbor.')) visit(steps);
+});
+
+test('the cat does its whole round, and never takes the prompt from a puzzle', () => {
+  const state = createState(world, { startMode: 'play' });
+  const room = getRoom(world, 'terrace.r00');
+  const { cheryl } = state;
+  const cat = `${T}patio_cat`;
+  const spots = room.entities.filter((e) => isInteractive(e)).flatMap((e) => e.reach.map((at) => ({ id: e.id, at })));
+  const { routine } = world.npcs[cat];
+  const left = new Set(routine.filter((s) => s.to).map((s) => s.to.join()));
+  for (let i = 0; i < 4000; i++) {
+    step(state, world, {});
+    const { x, y } = state.npcStates[cat];
+    if (x === undefined) continue;
+    left.delete([x, y].join());
+    // While it rests, everything else must still answer from its own reach point.
+    if (state.movers[cat] || state.npcStates[cat].routineWait !== 60) continue;
+    for (const { id, at } of spots) {
+      const target = getVisibleEntities(room, state, world).find((e) => e.id === id);
+      if (!target) continue;
+      const [fx, fy, fw, fh] = getFootprint(target, world);
+      const [dx, dy] = [fx + fw / 2 - at[0], fy + fh / 2 - at[1]];
+      const there = structuredClone(state);
+      Object.assign(there.cheryl, {
+        x: at[0], y: at[1],
+        facing: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'),
+      });
+      step(there, world, {});
+      assert.notEqual(there.ui.focusTarget, cat, `${id} with the cat at ${x},${y}`);
+    }
+  }
+  assert.deepEqual([...left], [], 'every stop is visited');
+  assert.deepEqual([cheryl.x, cheryl.y], [104, 104]);
 });

@@ -6,7 +6,7 @@
 // the anchor tile for a prop.
 import { createSurface } from './surface.js';
 import { PALETTES } from './palette.js';
-import { brush, disc, foliage, stamp } from './tiles.js';
+import { brush, disc, dither, foliage, stamp } from './tiles.js';
 
 const GLINT = '#fffbe8';
 
@@ -403,29 +403,39 @@ function paintPost(ctx, P) {
   b(P.wood[3], 15, 19, 1, 6);
 }
 
-function paintWire(ctx, P) {
+const TOWEL_FRAMES = 6;
+
+function paintWire(ctx, P, frame) {
   const b = brush(ctx);
   const sag = (x) => Math.round(2 * Math.sin((x / 92) * Math.PI));
   for (let x = 0; x < 92; x++) {
     b(P.iron[0], x, sag(x) + 1);
     b(x % 9 < 6 ? P.iron[3] : P.iron[2], x, sag(x));
   }
-  const cloth = (x, w, h, base, shade, stripe) => {
+  // Pegged at the top, so each row swings a little farther than the one above it.
+  const cloth = (x, w, h, base, shade, stripe, lag) => {
     const y = sag(x + (w >> 1));
-    b(P.ink, x - 1, y, w + 2, h + 1);
-    b(P.ink, x, y + h + 1, w - 2, 1);
-    b(base, x, y + 1, w, h - 1);
-    b(base, x, y + h, w - 3, 1);
-    b(shade, x + w - 3, y + 1, 2, h - 1);
-    b(shade, x + 3, y + 4, 1, h - 5);
-    if (stripe) for (const sy of [h - 6, h - 3]) b(stripe, x, y + sy, w, 1);
+    for (let r = 0; r <= h + 1; r++) {
+      const at = x + Math.round(Math.sin((frame / TOWEL_FRAMES) * Math.PI * 2 - r * 0.22 - lag) * 2.4 * (r / h));
+      if (r === h + 1) {
+        b(P.ink, at, y + r, w - 2, 1);
+        continue;
+      }
+      b(P.ink, at - 1, y + r, w + 2, 1);
+      if (r === 0) continue;
+      const lit = stripe && (r === h - 6 || r === h - 3) ? stripe : base;
+      b(lit, at, y + r, r === h ? w - 3 : w, 1);
+      if (r === h) continue;
+      if (lit === base) b(shade, at + w - 3, y + r, 2, 1);
+      if (r >= 4 && lit === base) b(shade, at + 3, y + r, 1, 1);
+    }
     for (const px of [x + 1, x + w - 3]) {
       b(P.ink, px - 1, y - 2, 3, 5);
       b(P.wood[3], px, y - 1, 1, 3);
     }
   };
-  cloth(15, 13, 15, '#fbf4e0', '#d8c9b4', P.sea[2]);
-  cloth(31, 9, 11, P.roof[3], P.roof[2], null);
+  cloth(15, 13, 15, '#fbf4e0', '#d8c9b4', P.sea[2], 0);
+  cloth(31, 9, 11, P.roof[3], P.roof[2], null, 0.7);
 }
 
 function paintKey(ctx, P, frame) {
@@ -548,7 +558,20 @@ function paintBasin(ctx, P, state, frame) {
   b(s1, 5, 12, 20, 4);
   b('#5a4230', 5, 12, 20, 1);
   b(s1, 7, 17, 16, 2);
-  if (wet) {
+  if (state === 'filled') {
+    b(P.sea[0], 5, 13, 20, 7);
+    b(P.sea[1], 5, 14, 20, 6);
+    b(P.sea[2], 6, 15, 18, 4);
+    // Rings spread from the float and fade at the rim.
+    const r = 2 + frame * 2;
+    const ring = frame === 3 ? P.sea[1] : P.sea[3];
+    for (const s of [-1, 1]) {
+      b(ring, 14 + s * r - (s > 0 ? 1 : 0), 16, 1, 2);
+      b(ring, 14 + s * (r - 1) - (s > 0 ? 2 : 0), 18, 2, 1);
+    }
+    b(ring, 15 - r, 19, r * 2 - 2, 1);
+    b(GLINT, [20, 21, 7, 8][frame], [15, 15, 17, 17][frame], 2, 1);
+  } else if (wet) {
     b(P.sea[0], 5, 13, 20, 7);
     b(P.sea[1], 5, 14, 20, 6);
     b(P.sea[2], 6, 15, 18, 3);
@@ -2320,6 +2343,162 @@ function buildActorSprites() {
   return out;
 }
 
+// --- Life on No. 4 Terrace -------------------------------------------------------
+/**
+ * The next-door neighbor, elbows on a rug thrown over the garden wall.
+ * Frames: 0 facing us, 1 looking left, 2 looking right, 3 and 4 waving.
+ */
+function paintNeighbor(ctx, P, frame) {
+  const b = brush(ctx);
+  const k = '#261e24';
+  const [sk0, sk1, sk2] = SKIN_LIGHT;
+  const { top, hair } = NPC_CONFIGS.npc_laundry_auntie;
+  const turn = [0, -2, 2, 0, 0][frame];
+  const waving = frame >= 3;
+
+  // Shoulders, then the face, then the kerchief with its knot at the back.
+  b(k, 6, 13, 22, 5);
+  b(k, 5, 14, 24, 5);
+  b(top[1], 6, 14, 22, 5);
+  b(top[2], 7, 14, 20, 1);
+  b(k, 11, 4, 12, 10);
+  b(k, 12, 3, 10, 12);
+  b(sk1, 12, 5, 10, 9);
+  b(sk2, 13 + (turn >> 1), 6, 7, 6);
+  b(sk0, 13, 13, 8, 1);
+  if (turn >= 0) b(hair[1], 12, 6, turn ? 3 : 1, 5);
+  if (turn <= 0) b(hair[1], turn ? 19 : 21, 6, turn ? 3 : 1, 5);
+  b(hair[1], 13, 6, 3, 1);
+  b(hair[1], 18, 6, 3, 1);
+  b(k, 14 + turn, 8, 1, 2);
+  b(k, 19 + turn, 8, 1, 2);
+  b('#e88272', 13 + turn, 10, 2, 1);
+  b('#e88272', 19 + turn, 10, 2, 1);
+  if (turn) b('#a84228', turn < 0 ? 14 : 18, 12, 2, 1);
+  else {
+    b('#7e2f1e', 15, 11, 4, 1);
+    b(waving ? '#fffdf2' : '#7e2f1e', 16, waving ? 11 : 12, 2, 1);
+    if (waving) b('#7e2f1e', 16, 12, 2, 1);
+  }
+  b(k, 11, 1, 12, 5);
+  b(k, 12, 0, 10, 1);
+  const knot = turn > 0 ? 8 : 22;
+  b(k, knot, 4, 4, 4);
+  b('#d94130', knot + 1, 5, 2, 2);
+  b('#d94130', 12, 1, 10, 4);
+  b('#f6a08a', 13, 1, 5, 1);
+  for (const [x, y] of [[14, 3], [17, 2], [20, 3]]) b('#fff3d6', x, y);
+
+  // The rug hides her from the elbows down, and the wall below them.
+  b(k, 3, 18, 28, 8);
+  b(P.roof[1], 4, 18, 26, 7);
+  b(P.roof[2], 4, 18, 26, 2);
+  b('#f4e4c1', 4, 21, 26, 1);
+  for (let x = 5; x < 29; x += 4) b(P.sea[2], x, 22, 2, 1);
+  b('#f4e4c1', 4, 23, 26, 1);
+  for (let x = 4; x < 30; x += 2) b('#f4e4c1', x, 25, 1, 1);
+
+  // Forearms along the top of it, hands folded.
+  b(k, 6, 16, 22, 4);
+  b(top[1], 7, 17, 20, 2);
+  b(top[0], 7, 18, 20, 1);
+  b(k, 13, 15, 8, 5);
+  b(sk1, 14, 16, 6, 3);
+  b(sk2, 14, 16, 4, 1);
+  b(k, 17, 17, 1, 2);
+  if (!waving) return;
+  const swing = frame === 3 ? 0 : 2;
+  b(k, 25, 7, 6, 9);
+  b(top[1], 26, 8, 4, 8);
+  b(top[2], 26, 8, 1, 7);
+  b(k, 25 + swing, 1, 6, 7);
+  b(sk1, 26 + swing, 2, 4, 5);
+  b(sk2, 26 + swing, 2, 3, 3);
+}
+
+/** A gull on the parapet, facing the sea. Frames: 0 still, 1 bob, 2 looking back, 3 ruffle. */
+function paintParapetGull(ctx, P, frame) {
+  const b = brush(ctx);
+  const [white, shade, grey, tip, bill] = ['#fffdf2', '#d3dbe0', '#8a98a8', '#3b4252', '#e6a84c'];
+  b('#a86a2c', 8, 14, 1, 4);
+  b('#a86a2c', 11, 14, 1, 4);
+  b(bill, 7, 17, 2, 1);
+  b(bill, 10, 17, 2, 1);
+  b(P.ink, 13, 8, 6, 4);
+  b(P.ink, 5, 7, 11, 8);
+  b(white, 6, 8, 9, 6);
+  b(shade, 7, 13, 7, 1);
+  if (frame === 3) {
+    b(P.ink, 8, 3, 9, 8);
+    b(grey, 9, 4, 7, 6);
+    b(shade, 9, 9, 6, 1);
+    b(tip, 14, 4, 2, 3);
+  } else {
+    b(grey, 9, 8, 6, 4);
+    b(shade, 9, 11, 5, 1);
+    b(tip, 14, 9, 4, 2);
+  }
+  const back = frame === 2;
+  const x = 3;
+  const y = frame === 1 ? 4 : 1;
+  b(P.ink, x, y, 7, 8);
+  b(white, x + 1, y + 1, 5, 7);
+  b(P.ink, back ? x + 4 : x + 2, y + 2, 1, 2);
+  b(P.ink, back ? x + 6 : x - 3, y + 3, 4, 4);
+  b(bill, back ? x + 6 : x - 2, y + 4, 3, 2);
+  b('#d94130', back ? x + 7 : x - 1, y + 5, 1, 1);
+}
+
+/** A fishing skiff seen from above, slim enough for the strip of bay in view. It rolls a little. */
+function paintBaySkiff(ctx, P, [dark, mid, light], frame) {
+  const b = brush(ctx);
+  const roll = [0, 1, 0, -1][frame];
+  const half = (y) => (y < 7 ? Math.min(3, 1 + (y >> 1)) : y > 20 ? 3 : 4);
+  for (let y = 0; y < 23; y++) {
+    const h = half(y);
+    b(P.ink, 5 - h - 1, y + 1, h * 2 + 3);
+    b(roll < 0 ? mid : light, 5 - h, y + 1);
+    b(roll > 0 ? dark : mid, 5 + h, y + 1);
+    b(P.wood[1], 6 - h, y + 1, h * 2 - 1);
+  }
+  b(P.ink, 4, 0, 3);
+  b(P.ink, 2, 24, 7);
+  b(light, 2, 23, 7);
+  for (const y of [8, 15]) {
+    b(P.wood[3], 2, y, 7, 2);
+    b(P.wood[0], 2, y + 2, 7);
+  }
+  // A heap of net and a float.
+  b(P.sea[2], 3, 19, 4, 3);
+  b(P.sea[3], 4 + roll, 19, 2);
+  b('#d94130', 7, 20, 1, 2);
+  // Foam along whichever side is dipping.
+  b(P.sea[3], roll < 0 ? 0 : 10, 11, 1, 4);
+  b(P.sea[3], roll < 0 ? 10 : 0, 17, 1, 3);
+}
+
+/** Wings open, half closed, shut. */
+function paintButterfly(ctx, [lit, shade], frame) {
+  const b = brush(ctx);
+  const span = [3, 2, 1][frame];
+  for (const s of [-1, 1]) {
+    const at = (w) => (s < 0 ? 4 - w : 5);
+    b('#4a3040', s < 0 ? 3 - span : 5, 0, span + 1, 4);
+    b(lit, at(span), 1, span, 2);
+    b(shade, at(Math.min(span, 2)), 4, Math.min(span, 2), 2);
+  }
+  b('#261e24', 4, 1, 1, 5);
+}
+
+/** Chimney smoke: a puff that swells, then frays at the edge. The renderer fades it. */
+function paintPuff(ctx, frame) {
+  const r = [2, 3, 4, 5, 6][frame];
+  disc(ctx, 7, 7, r, r, (x, y) => {
+    if (frame > 2 && Math.hypot(x, y) > r - 2 && dither(x + 32, y + 32) < 0.4) return null;
+    return x + y > r * 0.6 ? '#d3c4c2' : '#fffaf0';
+  });
+}
+
 // --- Sprite table --------------------------------------------------------------
 const prop = (w, h, ax, ay, paint, frames = 1) => ({ w, h, ax, ay, paint, frames });
 
@@ -2339,18 +2518,27 @@ export const SPRITES = {
   vine_snag: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, false)),
   vine_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),
   pulley_post: prop(18, 39, 8, 31, paintPost),
-  laundry_wire: prop(92, 22, 0, 0, (ctx, P) => { ctx.translate(0, 2); paintWire(ctx, P); }),
+  laundry_wire: prop(92, 22, 0, 0, (ctx, P, f) => { ctx.translate(0, 2); paintWire(ctx, P, f); }, TOWEL_FRAMES),
   hanging_key: prop(12, 18, 5, 0, paintKey, 4),
   empty_hook: prop(8, 10, 5, 0, paintHook),
   watering_can: prop(24, 17, 12, 12, (ctx, P) => paintCan(ctx, P, false)),
   watering_can_full: prop(24, 17, 12, 12, (ctx, P) => paintCan(ctx, P, true)),
   terrace_tap: prop(20, 34, 10, 26, paintTap, 4),
   ...Object.fromEntries(['open', 'plugged', 'spill', 'filling', 'filled', 'uphill'].map((s) => (
-    [`basin_${s}`, prop(30, 38, 15, 23, (ctx, P, f) => paintBasin(ctx, P, s, f), 2)]))),
+    [`basin_${s}`, prop(30, 38, 15, 23, (ctx, P, f) => paintBasin(ctx, P, s, f), s === 'filled' ? 4 : 2)]))),
   ...Object.fromEntries(['locked', 'latched', 'unlatched', 'open', 'shaft', 'shutter'].map((s) => (
     [`coldbox_${s}`, prop(40, 30, 20, 22, (ctx, P, f) => paintColdbox(ctx, P, s, f), 2)]))),
   gate_chained: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'chained')),
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
+
+  neighbor_wall: prop(34, 26, 17, 8, paintNeighbor, 5),
+  parapet_gull: prop(19, 18, 9, 17, paintParapetGull, 4),
+  bay_skiff_red: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.roof[0], P.roof[2], P.roof[3]], f), 4),
+  bay_skiff_cream: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.stone[1], '#f4e4c1', '#fffbe8'], f), 4),
+  butterfly_white: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#fffdf2', '#e4e0c4'], f), 3),
+  butterfly_yellow: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#ffe082', '#f29f38'], f), 3),
+  butterfly_blue: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#c4e4fb', '#7ba6dc'], f), 3),
+  chimney_puff: prop(15, 15, 7, 7, (ctx, P, f) => paintPuff(ctx, f), 5),
 
   // M2 Calavero City Landmarks & Props
   // Multi-tile props use footprint center (ax=w/2, ay=center) except whispering_cistern,
