@@ -1,0 +1,304 @@
+// A person at real Chrome: trusted key presses or taps only. Every Chrome playthrough uses this.
+// The page's main.js gets one extra line so state can be read. State is never written, though
+// a playthrough may begin from a save, as if the player had stopped there earlier.
+import { mkdir } from 'node:fs/promises';
+import { SAVE_KEY } from '../src/browser/storage.js';
+
+export const LIVE = 'https://rodovich.github.io/moon-shine/';
+
+const findChromium = async () => (await import('playwright').catch((error) => {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  return import('/tmp/moon-shine-pw/node_modules/playwright/index.mjs');
+})).chromium;
+
+/**
+ * `mode` is 'keyboard' or 'touch'. `save` is the text of a save to find on arrival.
+ * `chromium`, `now` and `print` are for tests, which bring a browser and clock of their own.
+ */
+export async function createPlayer({
+  mode, output, url = LIVE, label = mode, limit = 300000, save = null,
+  chromium = null, now = Date.now, print = console.log,
+}) {
+  chromium ??= await findChromium();
+  const touch = mode === 'touch';
+  await mkdir(output, { recursive: true });
+  const started = now();
+  const log = (...a) => print(label, `${((now() - started) / 1000).toFixed(1)}s`, ...a);
+  const timer = setTimeout(() => { log('TIMED OUT'); process.exit(2); }, limit);
+  timer.unref();
+
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const ctx = await browser.newContext(touch
+    ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }
+    : { viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  let problems = 0;
+  let browserErrors = 0;
+  page.on('console', m => { if (m.type() === 'error') { browserErrors++; log('console error', m.text()); } });
+  page.on('pageerror', e => { browserErrors++; log('page error', e.message); });
+  await page.route('**/src/main.js', async route => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: `${await res.text()}\nwindow.__g = { get state() { return state; }, world };\n` });
+  });
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest, ...rest) {
+      if (dest === this.context.destination && this.context instanceof AudioContext) {
+        const an = this.context.createAnalyser();
+        an.fftSize = 2048;
+        connect.call(this, an);
+        window.__audio = { ctx: this.context, an };
+      }
+      return connect.call(this, dest, ...rest);
+    };
+    window.__peak = async (ms) => {
+      if (!window.__audio) return { state: 'none', peak: 0 };
+      const { ctx, an } = window.__audio, buf = new Float32Array(an.fftSize);
+      let peak = 0; const end = performance.now() + ms;
+      while (performance.now() < end) {
+        an.getFloatTimeDomainData(buf);
+        for (const v of buf) peak = Math.max(peak, Math.abs(v));
+        await new Promise(r => setTimeout(r, 20));
+      }
+      return { state: ctx.state, peak: +peak.toFixed(4) };
+    };
+  });
+
+  if (save) {
+    // Only an empty store gets the seed, so a reload goes on from the game's own save.
+    await page.addInitScript(([key, text]) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, text);
+    }, [SAVE_KEY, save]);
+  }
+
+  async function load() {
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__g);
+    await page.evaluate(async () => {
+      const at = p => import(new URL(p, document.baseURI).href);
+      window.__e = { ...(await at('src/engine/world.js')), ...(await at('src/engine/pathfinding.js')), ...(await at('src/engine/ui-layout.js')) };
+    });
+  }
+  const S = () => page.evaluate(() => {
+    const s = window.__g.state;
+    return { mode: s.mode, x: s.cheryl?.x, y: s.cheryl?.y, facing: s.cheryl?.facing, focus: s.ui.focusTarget, path: !!s.path,
+      inv: s.inventory, eq: s.equippedItem, cur: s.ui.invCursor, invFocus: s.ui.invFocus, overlay: s.screen.overlay,
+      flags: s.flags, phase: s.cityPhase, notes: s.notebook.map(({ id }) => id),
+      tick: s.tick, room: s.currentRoom, fade: s.screen.fade, camera: s.camera,
+      choice: s.script?.choice?.options.map(({ text }) => text),
+      choiceCursor: s.script?.choice?.cursor, titleCursor: s.ui.titleCursor,
+      scene: s.script?.stack[0]?.id,
+      say: s.script?.wait?.type === 'say' && s.script.wait.left === null };
+  });
+  const sleep = ms => page.waitForTimeout(ms);
+  async function until(test, what, ms = 15000) {
+    const end = now() + ms;
+    for (;;) {
+      const s = await S();
+      if (test(s)) return s;
+      if (now() > end) throw new Error(`gave up: ${what} ${JSON.stringify(s)}`);
+      await sleep(10);
+    }
+  }
+  const press = async key => { await page.keyboard.press(key, { delay: 50 }); await sleep(50); };
+  async function tapAt(x, y) {
+    const b = await page.evaluate(() => { const r = document.querySelector('canvas').getBoundingClientRect(); return [r.x, r.y, r.width / 384]; });
+    await page.touchscreen.tap(b[0] + (x + 0.5) * b[2], b[1] + (y + 0.5) * b[2]);
+    await sleep(60);
+  }
+  // expr is evaluated in the page with e = engine exports and s = state
+  const rect = (expr) => page.evaluate(`(() => { const e = window.__e, s = window.__g.state; return ${expr}; })()`);
+  const tapRect = async expr => { const r = await rect(expr); await tapAt(Math.floor(r.x + r.w / 2), Math.floor(r.y + r.h / 2)); };
+
+  const plan = id => page.evaluate(id => {
+    const e = window.__e, { state: s, world: w } = window.__g;
+    const room = e.currentRoom(s, w);
+    const door = room.doors?.find((candidate) => candidate.id === id);
+    const ent = door ?? e.findEntity(s, w, id);
+    if (!ent) throw new Error(`No ${id} in ${room.id}`);
+    const open = door && e.isDoorOpen(door, s, w);
+    const grid = e.buildCollisionGrid(room, s, w);
+    const place = door
+      ? { footprint: door.rect, reach: open ? e.rectCenter(door.rect) : door.reach }
+      : { ...ent, footprint: e.getFootprint(ent, w) };
+    const p = e.findPathToEntity(grid, [s.cheryl.x, s.cheryl.y], place, { smooth: false });
+    const cam = e.cameraFor(s, w);
+    const vis = (x, y) => x >= 0 && y >= 0 && x < 384 && y < 216 && !e.hitTestUI(x, y, s, w);
+    let hit = null, ground = null;
+    const [hx, hy, hw, hh] = door ? door.hitRect ?? door.rect : e.getHitRect(ent, w);
+    const spots = [[hx + hw / 2, hy + hh / 2]];
+    for (let y = hy; y < hy + hh; y += 2) for (let x = hx; x < hx + hw; x += 2) spots.push([x, y]);
+    for (const [wx, wy] of spots) {
+      const x = Math.floor(wx - cam.x), y = Math.floor(wy - cam.y);
+      if (vis(x, y) && e.targetAt(s, w, x + cam.x, y + cam.y)?.id === id) { hit = [x, y]; break; }
+    }
+    for (const [px, py] of [...p.points].reverse()) {
+      const x = Math.floor(px - cam.x), y = Math.floor(py - cam.y);
+      if (vis(x, y) && !e.targetAt(s, w, x + cam.x, y + cam.y)) { ground = [x, y]; break; }
+    }
+    return { points: p.points, facing: p.facing, reached: p.reached, hit, ground, open, to: door?.to };
+  }, id);
+
+  const held = new Set();
+  async function hold(keys) {
+    for (const k of [...held]) if (!keys.includes(k)) { await page.keyboard.up(k); held.delete(k); }
+    for (const k of keys) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
+  }
+  async function interact(id) {
+    const origin = (await S()).room;
+    const initial = await plan(id);
+    if (!initial.reached) throw new Error(`cannot reach ${id}`);
+    if (touch) {
+      for (let i = 0; i < 24; i++) {
+        const p = await plan(id);
+        const at = p.hit ?? p.ground;
+        if (!at) throw new Error(`nothing to tap for ${id}`);
+        await tapAt(...at);
+        const s = await until(s => !s.path || s.mode !== 'play' || s.room !== origin, `walk to ${id}`);
+        if (s.mode !== 'play' || s.room !== origin) return;
+        if (p.hit) break;
+      }
+    } else {
+      const p = initial;
+      const tolerance = 1.5;
+      for (const [x, y] of p.points) {
+        const end = now() + 5000;
+        for (;;) {
+          const s = await S();
+          const keys = [];
+          if (s.x < x - tolerance) keys.push('ArrowRight'); else if (s.x > x + tolerance) keys.push('ArrowLeft');
+          if (s.y < y - tolerance) keys.push('ArrowDown'); else if (s.y > y + tolerance) keys.push('ArrowUp');
+          if (s.mode !== 'play' || s.room !== origin) {
+            await hold([]);
+            return;
+          }
+          if (!keys.length) break;
+          if (now() > end) throw new Error(`stuck walking to ${id} at ${s.x},${s.y} wanting ${x},${y}`);
+          await hold(keys);
+        }
+      }
+      await hold([]);
+      if (p.open) {
+        await until(s => s.room === p.to, `enter ${p.to}`);
+        return;
+      }
+      await sleep(40);
+      if ((await S()).focus !== id) {
+        const facing = p.facing.split('-').map(dir => ({
+          up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
+        })[dir]);
+        await hold(facing);
+        await sleep(20);
+        await hold([]);
+      }
+      await sleep(60);
+      const s = await S();
+      if (s.mode !== 'play') return; // Turning can press her into a shut door, which answers.
+      if (s.focus !== id) throw new Error(`facing ${s.focus}, not ${id}`);
+      await press('Enter');
+    }
+    await until(s => s.mode !== 'play' || s.room !== origin, `interaction with ${id}`, 4000);
+  }
+  /** Read on until the script ends, a choice opens, or `stop` says so. */
+  async function read(ms = 20000, stop = () => false) {
+    const end = now() + ms;
+    for (;;) {
+      const s = await S();
+      if (s.mode !== 'script' || s.choice || stop(s)) return s;
+      if (now() > end) throw new Error('script did not end');
+      if (s.say) { if (touch) await tapRect('e.UI_LAYOUT.dialog.box'); else await press('Enter'); } else await sleep(20);
+    }
+  }
+  async function look(id, ms) {
+    await interact(id);
+    return read(ms);
+  }
+  /** Pick an option of the open choice by its text, crossing a grid of them if there are many. */
+  async function choose(text) {
+    let s = await read();
+    const index = s.choice?.indexOf(text) ?? -1;
+    if (index < 0) throw new Error(`no option ${text} in ${JSON.stringify(s.choice)}`);
+    if (touch) return tapRect(`e.choiceRects(s)[${index}]`);
+    const columns = Math.max(1, Math.ceil(s.choice.length / await rect('e.UI_LAYOUT.choice.maxRows')));
+    for (let n = 0; n < 12 && (s = await S()).choiceCursor !== index; n++) {
+      const gap = index - s.choiceCursor;
+      await press(columns === 1 || Math.abs(gap) >= columns
+        ? (gap > 0 ? 'ArrowDown' : 'ArrowUp') : (gap > 0 ? 'ArrowRight' : 'ArrowLeft'));
+    }
+    await press('Enter');
+  }
+  async function use(item, id, ms) {
+    let s = await S();
+    if (s.eq !== item) {
+      if (touch) await tapRect('e.UI_LAYOUT.hud.bag'); else await press(process.env.BAG || 'KeyI');
+      s = await until(q => q.mode === 'inventory', 'inventory opens', 3000);
+      const idx = s.inv.indexOf(item);
+      if (idx < 0) throw new Error(`not carrying ${item}`);
+      if (touch) {
+        await tapRect(`e.inventorySlotRect(${idx})`);
+        s = await S();
+        if (s.eq !== item && s.mode === 'inventory') await tapRect(`e.inventorySlotRect(${idx})`);
+      } else {
+        const columns = await rect('e.UI_LAYOUT.inventory.columns');
+        while ((s = await S()).invFocus !== 'items') await press('ArrowUp');
+        for (let n = 0; n < 12 && (s = await S()).cur !== idx; n++) {
+          const gap = idx - s.cur;
+          await press(Math.abs(gap) >= columns
+            ? (gap > 0 ? 'ArrowDown' : 'ArrowUp') : (gap > 0 ? 'ArrowRight' : 'ArrowLeft'));
+        }
+        await press('Enter');
+      }
+      await until(q => q.eq === item && q.mode === 'play', `equip ${item}`, 3000);
+    }
+    return look(id, ms);
+  }
+  const check = (ok, what, extra = '') => { if (!ok) problems++; log(ok ? 'ok  ' : 'FAIL', what, extra); };
+  const shot = name => page.screenshot({ path: `${output}/${mode}-${name}.png` });
+  const peak = ms => page.evaluate(ms => window.__peak(ms), ms);
+  async function start(id) {
+    const index = await rect(`e.titleButtons(s).findIndex(b => b.id === '${id}')`);
+    if (index < 0) throw new Error(`title option ${id} is missing`);
+    if (touch) return tapRect(`e.titleButtons(s)[${index}].rect`);
+    while ((await S()).titleCursor !== index) await press('ArrowRight');
+    await press('Enter');
+  }
+  const mute = () => touch ? tapRect('e.UI_LAYOUT.hud.mute') : press('KeyM');
+
+  async function door(id, to) {
+    await interact(id);
+    await until(s => s.room === to, `enter ${to}`);
+  }
+
+  async function drop(id, label, to) {
+    const s = await look(id);
+    if (s.choice?.[0] !== label || s.choice?.[1] !== '(Not yet)') {
+      throw new Error(`missing one-way warning for ${id}`);
+    }
+    if (touch) await tapRect('e.choiceRects(s)[0]');
+    else {
+      if (s.choiceCursor !== 0) await press('ArrowUp');
+      await press('Enter');
+    }
+    await until(q => q.room === to, `land in ${to}`);
+    return read();
+  }
+
+  async function fail(error) {
+    problems++;
+    log('FAIL', error.message);
+    await shot('failure').catch((e) => log('screenshot failed', e.message));
+  }
+  /** Close the browser and report. Returns the number of problems. */
+  async function finish() {
+    clearTimeout(timer);
+    await browser.close();
+    check(browserErrors === 0, 'zero console or page errors', String(browserErrors));
+    log(problems ? `${problems} problem(s)` : 'all passed');
+    return problems;
+  }
+
+  return {
+    page, log, load, start, state: S, sleep, until, read, look, use, choose, door, drop,
+    interact, press, rect, check, shot, peak, mute, fail, finish,
+  };
+}

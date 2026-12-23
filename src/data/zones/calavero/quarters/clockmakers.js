@@ -1,5 +1,5 @@
 // R05 Clockmaker's Lane. docs/ACT-1.md sections 4.5, 7, 9.2, 9.3 and 9.5.
-import { at, promptName, tile, walker } from '../shared.js';
+import { afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -23,13 +23,22 @@ export const entities = [
     x: 160, y: 616, footprint: [144, 608, 32, 16], hitRect: [144, 596, 32, 28],
     reach: [tile(9, 39), tile(10, 39)], solid: true,
     when: { not: { flag: 'calavero.archive_open' } },
-    interact: 'calavero.archive_door.look', useAny: 'calavero.archive_door.look',
+    interact: 'calavero.archive_door.look',
+    use: { 'calavero.archive_key': 'calavero.archive_door.unlock' },
+    useAny: 'calavero.archive_door.look',
   },
   {
-    id: 'calavero.city.drain_arch', name: 'Drainage arch', sprite: 'drain_arch',
-    ...at(5, 41), reach: [tile(6, 41)], solid: false, hitRect: [80, 648, 16, 24],
-    interact: 'calavero.drain_arch.look', useAny: 'calavero.drain_arch.look',
+    // The annex is one deep cupboard: with the gate open, the cabinet stands in the doorway.
+    id: 'calavero.city.archive_cabinet', name: 'Blueprint cabinet', sprite: 'bulletin_board',
+    x: 160, y: 616, footprint: [144, 608, 32, 16], hitRect: [144, 596, 32, 28],
+    reach: [tile(9, 39), tile(10, 39)], solid: true,
+    when: { flag: 'calavero.archive_open' },
+    interact: 'calavero.archive_cabinet.look',
+    use: { 'calavero.meridian_envelope': 'calavero.archive_cabinet.look' },
+    useAny: 'calavero.archive_cabinet.look',
   },
+  // Art only: the P3 door in rooms/city.js is under it.
+  { id: 'calavero.city.drain_arch', sprite: 'drain_arch', ...at(5, 41), solid: false },
   walker('clock_porter', 'walker_porter', [[12, 29], [13, 33], [18, 35], [21, 36]], { pause: 83 }),
   walker('archive_cat', 'cat_grey', [[8, 41], [12, 40], [15, 41], [14, 43]], { speed: 1, pause: 215 }),
   { id: 'calavero.city.archive_olive', sprite: 'olive_urn', ...at(11, 37), solid: true },
@@ -40,9 +49,10 @@ export const entities = [
 export const triggers = [];
 
 export const npcs = {
-  // He gives his name in M3, when he recognizes the Meridian stamp (PZL-201).
+  // He gives his name when he recognizes the Meridian stamp (PZL-201).
   'calavero.aldo': {
-    room: 'calavero.city', name: 'The Old Clockmaker', spriteStates: [promptName('Clockmaker')],
+    room: 'calavero.city', name: 'The Old Clockmaker',
+    spriteStates: [{ when: { flag: 'calavero.aldo_named' }, name: 'Aldo' }, promptName('Clockmaker')],
     sprite: 'npc_aldo', portrait: 'aldo', voice: 'aldo',
     ...at(15, 31), facing: 'right', reach: [tile(15, 32), tile(15, 30), tile(14, 31), tile(16, 31)],
     routine: [{ wait: 260 }, { face: 'down' }, { wait: 80 }, { face: 'right' }],
@@ -50,6 +60,7 @@ export const npcs = {
     use: {
       'calavero.meridian_brass_weight': 'calavero.aldo.meridian',
       'calavero.meridian_envelope': 'calavero.aldo.meridian',
+      'selenostat.gear_tooth': 'calavero.aldo.meridian',
     },
     useAny: 'calavero.aldo.talk',
   },
@@ -65,12 +76,79 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
+// Any one of these proves the point. The weight may already be on its pan in U04, but the
+// envelope is Cheryl's to keep.
+const HAS_PROOF = { any: [
+  { item: 'calavero.meridian_brass_weight' }, { item: 'selenostat.gear_tooth' }, { item: 'calavero.meridian_envelope' },
+] };
+// Before the first descent the stamp means nothing to anybody.
+const MAY_RECOGNIZE = { all: [
+  HAS_PROOF, { flag: 'calavero.first_descent_seen' }, { not: { flag: 'calavero.aldo_named' } },
+] };
+const WANTS_PADS = { all: [{ flag: 'calavero.met_tavern_keeper' }, { not: { flag: 'calavero.cork_pads_taken' } }] };
+
+const MISDIALED = 'calavero.cabinet_misdialed';
+/** One number dial of the cabinet. Every digit goes on to the next, so a wrong code is only told at the end. */
+const dial = (right) => ({
+  choice: Array.from({ length: 10 }, (_, digit) => ({
+    text: String(digit), then: digit === right ? [] : [{ set: MISDIALED }],
+  })),
+});
+
 export const scripts = {
   'calavero.aldo.talk': [
-    { if: { flag: 'calavero.oil_can_lent' }, then: [
-      { by: 'calavero.aldo', say: 'Four minutes and twelve seconds, all of them. My gears are not wrong, signora. The tide is running behind.' },
+    afterChange(
+      { note: 'calavero.note.plinth' },
+      { by: 'calavero.aldo_named', say: 'Listen, signora. Forty-two pendulums, all swinging together. Not one of them asked me first.' },
+      { by: 'calavero.aldo_named', say: 'My great-grandfather used to say there was a clock under the town. We thought he meant it as a compliment.' },
+      { by: 'calavero.aldo_named', say: 'If something small and brass has broken up there, bring it here. I still have his lathe.' },
+    ),
+    { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [
+      { run: 'calavero.aldo.lend_oil' },
+      { if: MAY_RECOGNIZE, then: [{ run: 'calavero.aldo.recognize' }] },
+      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
       { end: true },
     ] },
+    { if: MAY_RECOGNIZE, then: [
+      { run: 'calavero.aldo.recognize' },
+      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
+      { end: true },
+    ] },
+    { if: WANTS_PADS, then: [
+      { run: 'calavero.aldo.offer_pads' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.aldo_named' }, then: [
+      { by: 'calavero.aldo_named', say: 'Four minutes and twelve seconds. My great-grandfather would have known why. He would not have told us, but he would have known.' },
+    ], else: [
+      { by: 'calavero.aldo', say: 'Four minutes and twelve seconds, all of them. My gears are not wrong, signora. The tide is running behind.' },
+    ] },
+  ],
+  'calavero.aldo.recognize': [
+    { set: 'calavero.aldo_named' },
+    { give: 'calavero.archive_key' },
+    { note: 'calavero.note.archive' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.aldo', say: 'Meridian. Eighteen sixty-six. I know that stamp. It was on the lid of the box my great-grandfather kept his spectacles in.' },
+    { by: 'calavero.aldo', say: 'He built a harbor bridge that nobody has ever found, and he would not have a magnet at the dinner table. We were told he was eccentric.' },
+    { by: 'calavero.aldo_named', say: 'Ferretti. Aldo Ferretti. Forgive me, signora. It has been a long time since anyone brought me something of his.' },
+    { sfx: 'pickup' },
+    { by: 'calavero.aldo_named', say: 'He left me the key to the Records Annex, at the foot of the lane. I never had a reason to use it. I think you have one.' },
+  ],
+  'calavero.aldo.offer_pads': [
+    { if: { flag: 'calavero.aldo_named' }, then: [
+      { by: 'calavero.aldo_named', say: 'Stools that walk? I would walk too, on that floor. Take some cork for them, from the tray.' },
+    ], else: [
+      { by: 'calavero.aldo', say: 'Stools that walk? I would walk too, on that floor. Take some cork for them, from the tray.' },
+    ] },
+    { run: 'calavero.cork_pads.take' },
+  ],
+  'calavero.cork_pads.take': [
+    { set: 'calavero.cork_pads_taken' },
+    { give: 'calavero.cork_pads' },
+    { sfx: 'pickup' },
+  ],
+  'calavero.aldo.lend_oil': [
     { set: 'calavero.oil_can_lent' },
     { give: 'calavero.oil_can' },
     { noteDone: 'calavero.note.oil' },
@@ -80,15 +158,30 @@ export const scripts = {
     { sfx: 'pickup' },
     { by: 'calavero.aldo', say: 'You have a squeak to see to? Take my oil can. Only keep it away from the barber. His magnets are terrible gossips.' },
   ],
-  // A first glimmer only: the recognition itself belongs to PZL-201 in M3. Cheryl keeps the
-  // item, and the ordinary talk follows, so showing him something never hides the oil can.
+  // Cheryl keeps the item, and the ordinary talk follows, so showing him something never hides
+  // the oil can. Before the first descent it gets a first glimmer and no more.
   'calavero.aldo.meridian': [
+    afterChange(
+      { by: 'calavero.aldo_named', say: 'His stamp again. It turns up everywhere, once you know it. I used to think that was sad.' },
+    ),
+    { if: { flag: 'calavero.aldo_named' }, then: [
+      { by: 'calavero.aldo_named', say: 'Keep it with you, signora. I like to think of it being used.' },
+      { end: true, success: false },
+    ] },
+    { if: { flag: 'calavero.first_descent_seen' }, then: [
+      { run: 'calavero.aldo.talk' },
+      { end: true },
+    ] },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
     { by: 'calavero.aldo', say: 'Meridian. Eighteen sixty-six. Now where have I seen that stamp? Give me a moment, signora. I am four minutes behind.' },
     { run: 'calavero.aldo.talk' },
   ],
 
   'calavero.barber.talk': [
+    afterChange(
+      { by: 'calavero.barber', say: 'Look at that mirror go! Must be an awfully vigorous hair-dryer next door.' },
+      { by: 'calavero.barber', say: 'And the scissors have stopped pointing at the wall. Now they point at the floor. I have given four very daring sideburns.' },
+    ),
     { if: { flag: 'calavero.coil_taken' }, then: [
       { by: 'calavero.barber', say: 'Look! They go where I point them! Though I still blame the tonic.' },
       { end: true },
@@ -103,12 +196,23 @@ export const scripts = {
   ],
 
   'calavero.clock_wall.look': [
+    afterChange(
+      { say: 'Forty-two pendulums, swinging in perfect step, like a small and very serious choir. They have all agreed that it is still 3:14.' },
+    ),
     { say: 'Forty-two meticulously maintained timepieces, all agreeing it is 3:14 when my wristwatch reads 3:18:12. Either every mainspring went on strike together, or gravity is having a mood.' },
   ],
   'calavero.clock_bench.look': [
+    { if: { not: { flag: 'calavero.cork_pads_taken' } }, then: [
+      { run: 'calavero.cork_pads.take' },
+      { say: 'Every tool square to the edge of the bench. I could retire here. There is a tray marked FREE VIBRATION PADS, so I take one stack, squarely.' },
+      { end: true },
+    ] },
     { say: 'Every tool square to the edge of the bench. I could retire here.' },
   ],
   'calavero.barber_mirror.look': [
+    afterChange(
+      { say: 'The mirror is rattling in its frame. I look like somebody seen through a train window.' },
+    ),
     { if: { flag: 'calavero.coil_taken' }, then: [
       { say: 'The scissors are resting. One pair still twitches in its sleep.' },
     ], else: [
@@ -118,6 +222,49 @@ export const scripts = {
   ],
   'calavero.archive_door.look': [
     { say: 'MUNICIPAL RECORDS ANNEX, 1866. Locked, naturally. Nothing guards a secret like a filing system.' },
+  ],
+  'calavero.archive_door.unlock': [
+    { set: 'calavero.archive_open' },
+    { sfx: 'archive_unlock' },
+    { sfx: 'puzzle_solve' },
+    { say: 'The key turns as if it had been waiting for the question. Inside, one deep shelf of dust and one steel blueprint cabinet.' },
+  ],
+  // Three dials, one digit each. The envelope is what gives Cheryl the numbers, so without it
+  // she does not guess.
+  'calavero.archive_cabinet.look': [
+    { if: { flag: 'calavero.archive_cabinet_open' }, then: [
+      { say: 'Open, and in better order than I found it. The rest is drain permits. I read a few anyway.' },
+      { end: true },
+    ] },
+    { if: { not: { item: 'calavero.meridian_envelope' } }, then: [
+      { note: 'calavero.note.archive' },
+      { say: 'A steel cabinet with three number dials and a Meridian stamp. A thousand combinations, and I am on vacation. Somebody must have had it in writing.' },
+      { end: true },
+    ] },
+    { unset: MISDIALED },
+    { say: 'Three number dials. The envelope has three stamped digits. First dial:' },
+    dial(1),
+    { say: 'Second dial:' },
+    dial(8),
+    { say: 'Third dial:' },
+    dial(6),
+    { if: { flag: MISDIALED }, then: [
+      { unset: MISDIALED },
+      { sfx: 'ui_cancel' },
+      { say: 'Nothing. The dials drop back to zero, one after another, with a patience I recognize. The envelope says 1 - 8 - 6.' },
+      { end: true, success: false },
+    ] },
+    { set: 'calavero.archive_cabinet_open' },
+    { sfx: 'archive_unlock' },
+    { sfx: 'puzzle_solve' },
+    { noteDone: 'calavero.note.archive' },
+    { noteDone: 'calavero.note.envelope' },
+    { give: 'calavero.sunlight_covenant' },
+    { give: 'calavero.safety_exemption' },
+    { note: 'calavero.note.blueprint' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { say: "Dr. Helena Vane's drawings. The town is standing on a hollow arch, and there is a machine down there keeping the tide from shaking it to bits. Presently it is doing the opposite." },
+    { say: 'Under those, a Civic Sunlight Covenant and a Safety Exemption stamp, both still in force. She drew the machine, and then she did the paperwork. I think I love her.' },
   ],
   'calavero.drain_arch.look': [
     { say: 'A storm drain with a machined bronze frame and a deadbolt on the inside. That is a lot of door for some rain.' },

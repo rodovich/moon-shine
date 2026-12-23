@@ -1,5 +1,5 @@
-// R07 Harbor Quay and the tide-pier. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
-import { at, promptName, tile, walker } from '../shared.js';
+// R07 Harbor Quay and the tide-pier, and R08, the sea-bed the Change uncovers. docs/ACT-1.md sections 3.2, 4.7, 7, 9.1, 9.4 and 9.5.
+import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -16,7 +16,9 @@ export const entities = [
   {
     id: 'calavero.city.pier_bell', name: 'Pier bell', sprite: 'pier_bell',
     ...at(66, 64), reach: [tile(66, 65), tile(65, 64)], solid: true, hitRect: [1056, 1012, 16, 28],
-    interact: 'calavero.pier_bell.look', useAny: 'calavero.pier_bell.look',
+    interact: 'calavero.pier_bell.look',
+    use: { 'calavero.bell_clapper': 'calavero.pier_bell.fit' },
+    useAny: 'calavero.pier_bell.look',
   },
   {
     id: 'calavero.city.harbor_capstan', name: 'Tide-pier capstan', sprite: 'harbor_capstan',
@@ -26,7 +28,7 @@ export const entities = [
   {
     id: 'calavero.city.seawall_steps', name: 'Seawall steps', sprite: 'seawall_steps',
     ...at(47, 59), reach: [tile(47, 58)], solid: false, hitRect: [736, 944, 64, 16],
-    when: { phase: 'normal' },
+    when: BEFORE_CHANGE,
     interact: 'calavero.seawall_steps.look', useAny: 'calavero.seawall_steps.look',
   },
   {
@@ -37,13 +39,13 @@ export const entities = [
   },
 
   { id: 'calavero.city.skiff_west', sprite: 'skiff', ...at(2, 17), solid: false },
-  { id: 'calavero.city.skiff_mid', sprite: 'skiff', ...at(54, 64), solid: false },
-  { id: 'calavero.city.skiff_east', sprite: 'skiff', ...at(74, 62), solid: false },
-  { id: 'calavero.city.skiff_pier', sprite: 'skiff', ...at(71, 66), solid: false },
+  { id: 'calavero.city.skiff_mid', when: BEFORE_CHANGE, sprite: 'skiff', ...at(54, 64), solid: false },
+  { id: 'calavero.city.skiff_east', when: BEFORE_CHANGE, sprite: 'skiff', ...at(74, 62), solid: false },
+  { id: 'calavero.city.skiff_pier', when: BEFORE_CHANGE, sprite: 'skiff', ...at(71, 66), solid: false },
   { id: 'calavero.city.pier_gulls', sprite: 'gulls', ...at(66, 67), solid: false },
 
   {
-    id: 'calavero.city.stroller_porter', sprite: 'walker_porter', ...at(11, 55), solid: false,
+    id: 'calavero.city.stroller_porter', when: BEFORE_CHANGE, sprite: 'walker_porter', ...at(11, 55), solid: false,
     routine: [
       { wait: 113 }, { to: tile(45, 56), speed: 0.75 },
       { wait: 150 }, { to: tile(56, 55), speed: 0.75 },
@@ -78,11 +80,49 @@ export const entities = [
   { id: 'calavero.city.quay_olive', sprite: 'olive_urn', ...at(88, 56), solid: true },
 ];
 
+export const changedEntities = [
+  {
+    // P6. It becomes a door to selenostat.u05 in M4; rooms/city.js already has the spawn from_p6.
+    id: 'calavero.city.sluice_arch', name: 'Sluice arch', sprite: 'drain_arch',
+    x: 1232, y: 952, footprint: [1216, 944, 32, 16], hitRect: [1216, 932, 32, 28],
+    reach: [tile(76, 60), tile(77, 60)], solid: true,
+    interact: 'calavero.sluice_arch.look', useAny: 'calavero.sluice_arch.look',
+  },
+  {
+    id: 'calavero.city.skiff_bella_fortuna', name: 'Bella Fortuna', sprite: 'skiff',
+    x: 832, y: 1032, footprint: [816, 1024, 32, 16], solid: true,
+    interact: 'calavero.bella_fortuna.look', useAny: 'calavero.bella_fortuna.look',
+  },
+  {
+    id: 'calavero.city.skiff_pier_aground', name: 'Grounded skiff', sprite: 'skiff',
+    x: 1136, y: 1000, footprint: [1120, 992, 32, 16], solid: true,
+    interact: 'calavero.grounded_skiff.look', useAny: 'calavero.grounded_skiff.look',
+  },
+  {
+    id: 'calavero.city.skiff_east_aground', name: 'Grounded skiff', sprite: 'skiff',
+    x: 1360, y: 1032, footprint: [1344, 1024, 32, 16], solid: true,
+    interact: 'calavero.grounded_skiff.look', useAny: 'calavero.grounded_skiff.look',
+  },
+  {
+    id: 'calavero.city.tackle_box', name: 'Tackle-box', sprite: 'fish_crates',
+    ...at(74, 65), solid: true,
+    interact: 'calavero.tackle_box.look', useAny: 'calavero.tackle_box.look',
+  },
+];
+
 export const triggers = [];
 
 export const npcs = {
   'calavero.fisherman': {
-    room: 'calavero.city', name: 'Damp Fisherman', spriteStates: [promptName('Fisherman')],
+    room: 'calavero.city', name: 'Damp Fisherman',
+    spriteStates: [
+      {
+        // Down on the sea-bed, beside what he has been after for three years.
+        when: { phase: 'changed' }, name: 'Fisherman', ...at(72, 65), facing: 'right',
+        reach: [tile(72, 64), tile(72, 66), tile(71, 65), tile(73, 65)],
+      },
+      promptName('Fisherman'),
+    ],
     sprite: 'npc_fisherman', portrait: 'fisherman', voice: 'fisherman',
     ...at(54, 57), facing: 'down', reach: [tile(54, 56), tile(53, 57), tile(55, 57)],
     routine: [{ wait: 270 }, { face: 'left' }, { wait: 60 }, { face: 'down' }],
@@ -94,11 +134,18 @@ export const npcs = {
     sprite: 'npc_tavern_keeper', portrait: 'tavern_keeper', voice: 'tavern_keeper',
     ...at(28, 51), facing: 'down', reach: [tile(28, 53)],
     routine: [{ wait: 100 }, { face: 'right' }, { wait: 110 }, { face: 'down' }],
-    interact: 'calavero.tavern_keeper.talk', useAny: 'calavero.tavern_keeper.talk',
+    interact: 'calavero.tavern_keeper.talk', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },
-  // Asleep on his feet: no routine.
+  // Asleep on his feet, in either place: no routine.
   'calavero.ferryman': {
-    room: 'calavero.city', name: 'Sleeping Ferryman', spriteStates: [promptName('Ferryman')],
+    room: 'calavero.city', name: 'Sleeping Ferryman',
+    spriteStates: [
+      {
+        when: { any: [{ flag: 'calavero.ferryman_awake' }, { phase: 'changed' }] }, name: 'Ferryman', ...at(25, 55), facing: 'down',
+        reach: [tile(26, 55), tile(25, 54)],
+      },
+      promptName('Ferryman'),
+    ],
     sprite: 'npc_ferryman', portrait: 'ferryman', voice: 'ferryman',
     ...at(63, 65), facing: 'down', reach: [tile(63, 66), tile(62, 65)],
     interact: 'calavero.ferryman.talk', useAny: 'calavero.ferryman.talk',
@@ -110,6 +157,12 @@ export const notes = {};
 
 export const scripts = {
   'calavero.fisherman.talk': [
+    afterChange(
+      { note: 'calavero.note.seabed' },
+      { by: 'calavero.fisherman', say: 'Best Tuesday of my LIFE! Three years with a hook on a string, and I just walked down here and picked it up! Dry-shod! Well. Damp-shod.' },
+      { anim: 'cheryl', play: 'nod', ticks: 30 },
+      { by: 'calavero.fisherman', say: "There's a great bronze arch in the wall there too. Never seen it before, and I've been staring straight at it since I was nine." },
+    ),
     { if: { flag: 'calavero.sinker_traded' }, then: [
       { by: 'calavero.fisherman', say: 'One nibble so far. It might be my own boot. I had two when I started.' },
       { end: true },
@@ -134,31 +187,150 @@ export const scripts = {
   ],
 
   'calavero.tavern_keeper.talk': [
+    afterChange(
+      { by: 'calavero.tavern_keeper', say: "The whole floor's tilted, see? Spill a house red and it runs straight out to the gutter. I haven't mopped since the bang. Genius!" },
+      { by: 'calavero.tavern_keeper', say: "And the stools haven't budged. Everything else in town has moved, but not my stools." },
+    ),
+    { if: { flag: 'calavero.clapper_given' }, then: [
+      { by: 'calavero.tavern_keeper', say: 'Not a scrape all afternoon! I polished a glass and it stayed where I put it. I nearly wept.' },
+      { end: true },
+    ] },
+    { if: { item: 'calavero.cork_pads' }, then: [
+      { run: 'calavero.tavern_keeper.pads' },
+      { end: true },
+    ] },
+    { note: 'calavero.note.stools' },
     { if: { flag: 'calavero.met_tavern_keeper' }, then: [
       { by: 'calavero.tavern_keeper', say: "What rod? There's no rod behind the bar. It's a... decorative rod." },
       { end: true },
     ] },
     { set: 'calavero.met_tavern_keeper' },
     { by: 'calavero.tavern_keeper', say: "Did you see that? The stools moved. Three inches seaward, every afternoon. It's those mainland disco ferries." },
+    { by: 'calavero.tavern_keeper', say: "Peace and quiet, that's all I want. I'd do anything. I HAVE done things. Forget I said that." },
+  ],
+  'calavero.tavern_keeper.pads': [
+    { take: 'calavero.cork_pads' },
+    { set: 'calavero.met_tavern_keeper' },
+    { set: 'calavero.clapper_given' },
+    { give: 'calavero.bell_clapper' },
+    { noteDone: 'calavero.note.stools' },
+    { note: 'calavero.note.bell' },
+    { by: 'calavero.tavern_keeper', say: 'Cork? Under each leg? Let me just... oh. Oh, listen to that. Nothing!' },
+    { anim: 'cheryl', play: 'nod', ticks: 30 },
+    { sfx: 'pickup' },
+    { by: 'calavero.tavern_keeper', say: "All right. The rod. It's out of the pier bell. I took the clapper so there'd be one less thing clanging at me. Put it back, would you? Quietly?" },
   ],
   'calavero.ferryman.talk': [
+    afterChange(
+      { by: 'calavero.ferryman_awake', say: "Hm? Oh, I've seen it. Low tide's a bit theatrical today." },
+      { by: 'calavero.ferryman_awake', say: "Still, a boat can't sink if there's nothing to sink in. Safest fleet I've ever had. Wake me for the 6:15." },
+    ),
+    { if: { flag: 'calavero.ferryman_awake' }, then: [
+      { by: 'calavero.ferryman_awake', say: "I'm not asleep. I'm early. Capstan's all yours, if you want it. I was only holding it up." },
+      { end: true },
+    ] },
+    { note: 'calavero.note.bell' },
     { by: 'calavero.ferryman', say: 'Zzz... six-fifteen to the mainland... zzz...' },
     { say: 'He is asleep standing up, with one arm round the capstan. I have worked with worse.' },
   ],
 
   'calavero.bar_stools.look': [
+    afterChange(
+      { say: 'The floor has tilted and the stools have not. That is good cork.' },
+    ),
+    { if: { flag: 'calavero.clapper_given' }, then: [
+      { say: 'Four stools on four sets of cork, not going anywhere. A nice clean fix.' },
+      { end: true },
+    ] },
     { say: 'There are scrape marks across the flagstones, all heading out to sea.' },
   ],
   'calavero.pier_bell.look': [
-    { say: 'A fine bronze bell with no clapper. Somebody wanted a quiet life.' },
+    afterChange(
+      { say: 'I leave it be. There is nobody out there to call in, and nothing for them to come in on.' },
+    ),
+    { if: { flag: 'calavero.bell_clapper_fitted' }, then: [
+      { run: 'calavero.pier_bell.ring' },
+    ], else: [
+      { note: 'calavero.note.bell' },
+      { say: 'A fine bronze bell with no clapper. Somebody wanted a quiet life.' },
+    ] },
+  ],
+  'calavero.pier_bell.fit': [
+    { take: 'calavero.bell_clapper' },
+    { set: 'calavero.bell_clapper_fitted' },
+    { sfx: 'lever_latch' },
+    { say: 'It hooks on as if it had only stepped out for a minute. Now it wants ringing.' },
+  ],
+  'calavero.pier_bell.ring': [
+    { anim: 'calavero.city.pier_bell', play: 'bell_swing', async: true },
+    { sfx: 'pier_bell' },
+    { wait: 40 },
+    { if: { flag: 'calavero.ferryman_awake' }, then: [
+      { say: 'A good round note. Somewhere up the quay, a tavern-keeper has sat down.' },
+      { end: true },
+    ] },
+    { set: 'calavero.ferryman_awake' },
+    // The flag would put him on the patio at once, so he is held here until he has walked off.
+    { npc: 'calavero.ferryman', patch: { ...at(63, 65), facing: 'right' } },
+    { by: 'calavero.ferryman_awake', say: 'All aboard for the... hm? What time is it?' },
+    { by: 'calavero.ferryman_awake', say: 'Too early for the 6:15. Nobody ever rings for the 5:40.' },
+    { walk: 'calavero.ferryman', to: tile(63, 56), speed: 1.5 },
+    { npc: 'calavero.ferryman', patch: { ...at(25, 55), facing: 'down' } },
+    { noteDone: 'calavero.note.bell' },
+    { sfx: 'puzzle_solve' },
+    { say: 'He has gone off toward the tavern with his eyes half shut. That leaves one capstan, unattended.' },
   ],
   'calavero.harbor_capstan.look': [
+    afterChange(
+      { say: 'The pointer has gone past DISENGAGED to DRY DOCK. I did not know it had a DRY DOCK. I am learning a lot today.' },
+    ),
+    { if: { flag: 'calavero.harbor_capstan_pulled' }, then: [
+      { say: 'Pulled round to DISENGAGED and locked there. Under the pier, something enormous has stopped leaning on the brakes.' },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.ferryman_awake' }, then: [
+      { run: 'calavero.harbor_capstan.pull' },
+      { end: true },
+    ] },
+    { note: 'calavero.note.bell' },
     { say: "Painted charming harbor-blue over three inches of marine-grade cast bronze. Nobody builds a mooring cleat with a vernier clutch unless they're parking a submarine. Or a peninsula." },
+  ],
+  'calavero.harbor_capstan.pull': [
+    { set: 'calavero.harbor_capstan_pulled' },
+    { anim: 'cheryl', play: 'hands_on_hips', ticks: 20 },
+    { anim: 'calavero.city.harbor_capstan', play: 'capstan_turn', async: true },
+    { sfx: 'capstan_turn' },
+    { shake: 0.2, ticks: 24 },
+    { wait: 30 },
+    { run: 'selenostat.act2.check_ballast' },
+    { if: { flag: 'selenostat.act2_ballast_ready' }, then: [
+      { say: 'Half a turn, and the clutch lets go with a thud I feel in both knees. With the weight already on its pan, that is BALLAST.' },
+    ], else: [
+      { note: 'selenostat.note.ballast' },
+      { say: 'Half a turn, and the clutch lets go with a thud I feel in both knees. The pointer says DISENGAGED. Whatever it was holding back still wants balancing.' },
+    ] },
+  ],
+  'calavero.sluice_arch.look': [
+    { note: 'calavero.note.seabed' },
+    { say: 'A riveted bronze arch in the foot of the seawall: TIDAL INTAKE, P6. An hour ago this was twelve feet under water, and nobody up there knows it exists.' },
+    { say: 'The gate stands a hand open, dripping, and it is breathing. That tunnel is as far as Calavero goes for now.' },
+  ],
+  'calavero.bella_fortuna.look': [
+    { say: "The 'Bella Fortuna,' resting gracefully at forty-five degrees in wet kelp. On the bright side, nobody has to pay mooring fees in the mud." },
+  ],
+  'calavero.grounded_skiff.look': [
+    { say: 'Lying on its side with its oars folded. I have had vacations like that. Not this one.' },
+  ],
+  'calavero.tackle_box.look': [
+    { say: 'One brass tackle-box, green all over. Inside: eleven hooks, a sandwich from another decade, and a boot.' },
   ],
   'calavero.seawall_steps.look': [
     { say: 'The steps carry on down under the water, neat as you like. Somebody expected to use them.' },
   ],
   'calavero.fish_crates.look': [
+    afterChange(
+      { say: 'Still empty. The bream left with the water, and I cannot say I blame them.' },
+    ),
     { say: 'Empty. The bream are holding out for anise.' },
   ],
 };

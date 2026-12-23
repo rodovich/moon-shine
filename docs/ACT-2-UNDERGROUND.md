@@ -1,10 +1,10 @@
 # Milestone 3 underground build sheet - U03 and U04
 
-**This document spoils Act 2 underground spaces and the Great City Change sequence inside U04.** It covers ONLY the deep Selenostat chambers `selenostat.u03` (Optical Prism Vault) and `selenostat.u04` (Hydraulic Counterweight Shaft & Control Gallery), plus the opened links from `selenostat.u01` and `selenostat.u02`. Surface Calavero Act 2 and Post-Change work is intentionally held until the Calavero surface architecture overhaul lands.
+**This document spoils Act 2 underground spaces and the Great City Change sequence inside U04.** It covers ONLY the deep Selenostat chambers `selenostat.u03` (Optical Prism Vault) and `selenostat.u04` (Hydraulic Counterweight Shaft & Control Gallery), plus the opened links from `selenostat.u01` and `selenostat.u02`. The surface half of Act 2, the changed town and passages `P3` and `P4` are in [ACT-2](ACT-2.md).
 
 Read [Architecture](ARCHITECTURE.md) and [Conventions](CONVENTIONS.md) first. [Puzzles](PUZZLES.md) covers the full dependency DAG across Acts 0-3 and [ACT-1](ACT-1.md) covers `U01` and `U02`.
 
-Contents: [1 Scope and topology](#1-scope-and-topology) - [2 U03 Optical Prism Vault](#2-u03-optical-prism-vault) - [3 U04 Hydraulic Counterweight Shaft](#3-u04-hydraulic-counterweight-shaft-and-control-gallery) - [4 Tileset additions](#4-tileset-additions) - [5 Flags, controls and notebook](#5-flags-controls-and-notebook) - [6 Scripts and puzzles](#6-scripts-and-puzzles) - [7 Art and audio hooks](#7-art-and-audio-hooks) - [8 Future surface city wiring](#8-future-surface-city-wiring) - [9 Verified reachability](#9-verified-reachability)
+Contents: [1 Scope and topology](#1-scope-and-topology) - [2 U03 Optical Prism Vault](#2-u03-optical-prism-vault) - [3 U04 Hydraulic Counterweight Shaft](#3-u04-hydraulic-counterweight-shaft-and-control-gallery) - [4 Tileset additions](#4-tileset-additions) - [5 Flags, controls and notebook](#5-flags-controls-and-notebook) - [6 Scripts and puzzles](#6-scripts-and-puzzles) - [7 Art and audio hooks](#7-art-and-audio-hooks) - [8 Surface city wiring](#8-surface-city-wiring) - [9 Verified reachability](#9-verified-reachability)
 
 **Conventions in this sheet.** Tiles are `(column, row)` from the top-left, starting at 0. Tile foot centers are `[16*c+8, 16*r+8]`. Ranges are inclusive. All in-game text is printable ASCII.
 
@@ -27,12 +27,12 @@ With M3 Underground, the four upper Selenostat chambers form a full four-room lo
   +------------------------+      west_door       +------------------------+
   |   selenostat.u03       | <=================>  |   selenostat.u04       |
   | Optical Prism Vault    | (u04_u03_hatch_open) | Counterweight & Ctrl   |
-  |  [P4 hatch -> R03*]    |                      |  [P3 deadbolt -> R05*] |
+  |  [P4 door -> R03]      |                      |  [P3 door -> R05]      |
   |  [Iris Door -> U07 M4] |                      |  [Ladder -> U05 M4]    |
   +------------------------+                      +------------------------+
 ```
 
-`*` Because the Calavero surface city is undergoing an architecture overhaul in parallel, `P3` (`u04.p3_deadbolt` + `u04.p3_stair_door`) and `P4` (`u03.p4_ceiling_hatch`) are implemented as interactive scripted entities inside `U03`/`U04` rather than cross-map doors, keeping `src/data/zones/calavero/*` untouched with zero merge conflicts. Section 8 specifies the exact door definitions to enable once the overhauled city exposes `from_p3` and `from_p4`.
+`P3` opens with its deadbolt in either phase. `P4` opens with the Change. Both go to `calavero.city` and back.
 
 ### Former M2 frontier doors opened
 
@@ -92,6 +92,7 @@ Symmetrical optical rotunda with three vertical light-wells (`A` north beneath M
 | --- | --- | --- | --- | --- | --- |
 | `selenostat.u03.north_door` | `16-17,2` | `[256, 32, 32, 16]` | `selenostat.u01` `from_u03` | `selenostat.u03_door_open` | `selenostat.u01.u03_wheel.turn` |
 | `selenostat.u03.east_door` | `33,12-13` | `[528, 192, 16, 32]` | `selenostat.u04` `from_u03` | `selenostat.u04_u03_hatch_open` | `selenostat.u03.east_door.look` |
+| `selenostat.u03.p4_door` | `22-23,2` | `[352, 32, 32, 16]` | `calavero.city` `from_p4` | changed phase only | - |
 
 ### 2.3 Entities
 
@@ -106,7 +107,7 @@ All IDs are `selenostat.u03.<slug>`. Every standing prop is solid and responds t
 | `mirror_b` | `Gimbal Mirror B` | `(25,13)` | yes | `(25,14) (25,12) (24,13) (26,13)` | `gimbal_mirror_b` | Shaft B (Sea-Beacon Bell-Tower) reflector; tuned in M4 |
 | `mirror_c` | `Gimbal Mirror C` | `(8,13)` | yes | `(8,14) (8,12) (7,13) (9,13)` | `gimbal_mirror_c` | Shaft C (Glass Conservatory) reflector; tuned in M4 |
 | `vane_log_3` | `Engraved plate` | `(10,2)` | yes | `(10,3)` | `vane_log_3` | Dr. Helena Vane's Log #3 (disguised civic skylights) |
-| `p4_ceiling_hatch` | `Ceiling hatch` | `22-23,2` `[352,32,32,16]` | yes | `(22,3) (23,3)` | `p4_ceiling_hatch` | Passage P4 under Mosaic Plaza (sealed pre-Change; unsealed preview post-Change until city overhaul) |
+| `p4_ceiling_hatch` | `Ceiling hatch` | `22-23,2` `[352,32,32,16]` | yes | `(22,3) (23,3)` | `p4_ceiling_hatch` | Passage P4 under Mosaic Plaza. Sealed before the Change; after it, art only, beneath `p4_door` |
 | `iris_door` | `Bronze Iris Door` | `15-18,24` `[240,384,64,16]` | yes | `(16,23) (17,23)` | `iris_door` | M3 frontier door to `U07` (The Selenostat Core); 3 dark master lock lamps |
 
 ## 3. U04, Hydraulic Counterweight Shaft and Control Gallery
@@ -162,6 +163,7 @@ Normal phase (`w` is flooded `brine_water`). In `variants.changed.ground`, rows 
 | --- | --- | --- | --- | --- | --- |
 | `selenostat.u04.north_door` | `22-23,2` | `[352, 32, 32, 16]` | `selenostat.u02` `from_u04` | always | - |
 | `selenostat.u04.west_door` | `0,12-13` | `[0, 192, 16, 32]` | `selenostat.u03` `from_u04` | `selenostat.u04_u03_hatch_open` | `selenostat.u04.u03_hatch.open` |
+| `selenostat.u04.p3_door` | `0,19-20` | `[0, 304, 16, 32]` | `calavero.city` `from_p3` | `selenostat.p3_pipefitter_open` | `selenostat.u04.p3_deadbolt.unbolt` |
 
 ### 3.3 Entities
 
@@ -170,8 +172,8 @@ All IDs are `selenostat.u04.<slug>`.
 | Slug | Prompt name | Tile / Footprint | Solid | Reach | When | Sprite | Role |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `u03_hatch` | `Vault hatch` | `(1,11)` | yes | `(2,11) (1,12) (1,10)` | not `u04_u03_hatch_open` | `u03_hatch` | Unconditional release opening `U04` <-> `U03` |
-| `p3_deadbolt` | `Passage deadbolt` | `(1,18)` | yes | `(2,18) (1,19) (1,17)` | always | `p3_deadbolt` | Unconditional release setting `selenostat.p3_pipefitter_open` (ready for `R05` P3 door) |
-| `p3_stair_door` | `Clockmaker's Lane` | `0,19-20` `[0,304,16,32]` | yes | `(1,19) (1,20)` | always | `p3_stair_door` | Passage P3 maintenance door (entity until city overhaul adds `from_p3`) |
+| `p3_deadbolt` | `Passage deadbolt` | `(1,18)` | yes | `(2,18) (1,19) (1,17)` | always | `p3_deadbolt` | Unconditional release setting `selenostat.p3_pipefitter_open` |
+| `p3_stair_door` | - | `(0,19)` | no | none | always | `p3_stair_door` | Art only, beneath `p3_door` |
 | `counterweight_west` | - | `(11,8)` | no | none | always | `counterweight` | Colossal iron counterweight hanging in shaft (dropped post-Change) |
 | `counterweight_east` | - | `(15,8)` | no | none | always | `counterweight` | Second colossal iron counterweight (dropped post-Change) |
 | `shaft_plaque` | `Counterweights` | `(13,12)` | no | `(13,13)` | always | `shaft_plaque` | Mounted on south shaft rail; inspect counterweights pre/post-Change |
@@ -298,20 +300,16 @@ All new entity sprites fall back cleanly to placeholder crates until M3 Art pain
 
 ### 7.2 Audio hooks for M3 Audio
 
-- `u01`–`u04` currently use `music.selenostat`. Once M3 Audio ships `music.selenostat_changed` (7/8, 104 BPM intensified pressure pulse), add `variants.changed.music = 'music.selenostat_changed'` to `u01.js`–`u04.js`.
+- `u01` to `u04` use `music.selenostat`, and `music.selenostat_changed` after the Change as soon as M3 Audio ships it. See [ACT-2](ACT-2.md#10-for-art-and-audio).
 - All SFX used in `u03`/`u04` scripts (`bulkhead_open`, `lever_latch`, `puzzle_solve`, `ui_cancel`, `wrongness_thrum`, `shaft_drop`, `shutter_slam`, `magnetic_clack`) already exist in `src/audio/synth.js`.
 
-## 8. Future surface city wiring
+## 8. Surface city wiring
 
-Once the Calavero surface architecture overhaul lands and Act 2 surface quests are added:
+Done, and described in [ACT-2](ACT-2.md):
 
-1. **Cross-zone interlock triggers:**
-   - When `PZL-201` retracts the Mosaic Plaza awning, set `calavero.awning_retracted` and call `{ run: 'selenostat.act2.check_aux_power' }`.
-   - When `PZL-203` pulls the Harbor Pier Capstan, set `calavero.harbor_capstan_pulled` and call `{ run: 'selenostat.act2.check_ballast' }`.
-2. **Passage `P3` (`U04` <-> `R05`):**
-   - Replace `selenostat.u04.p3_stair_door` with door `selenostat.u04.p3_door` (`rect: [0, 304, 16, 32]`, `to: 'calavero.city'`, `spawn: 'from_p3'`, `when: { flag: 'selenostat.p3_pipefitter_open' }`, `blocked: 'selenostat.u04.p3_deadbolt.unbolt'`), paired with `calavero.city.p3_drain` pointing to `selenostat.u04` spawn `from_p3`.
-3. **Passage `P4` (`U03` <-> `R03`):**
-   - Add `variants.changed.doors` to `selenostat.u03` with `selenostat.u03.p4_hatch` (`rect: [352, 32, 32, 16]`, `to: 'calavero.city'`, `spawn: 'from_p4'`) and add `when: { not: { phase: 'changed' } }` to `p4_ceiling_hatch`, paired with `calavero.city` `variants.changed.doors` pointing to `selenostat.u03` spawn `from_p4`.
+- The awning sets `calavero.awning_retracted` and runs `selenostat.act2.check_aux_power`. The capstan sets `calavero.harbor_capstan_pulled` and runs `selenostat.act2.check_ballast`.
+- `P3` joins `selenostat.u04.p3_door` and `calavero.city.p3_door`.
+- `P4` joins `selenostat.u03.p4_door` and `calavero.city.p4_door`, in the changed phase of both rooms.
 
 ## 9. Verified reachability
 
@@ -323,6 +321,6 @@ All checks below are enforced automatically in `tests/underground-m3.test.js` us
 | Full spawn-to-target reachability | Every spawn in `U01`, `U02`, `U03`, and `U04` reaches every interactive entity and every open doorway in both `normal` and `changed` phases |
 | Standing props & keyboard interaction | Every solid prop in `U03` and `U04` blocks Cheryl and answers keyboard interaction from every walkable cardinal side |
 | Four-room underground loop | `U01` <-> `U03` <-> `U04` <-> `U02` <-> `U01` traversed end-to-end by both keyboard-only and pointer-only drivers |
-| Prompt width | All 13 carried items fit `Use ITEM on NAME` within `UI_LAYOUT.prompt.w - 12` on every `U03` and `U04` target |
+| Prompt width | All 19 carried items fit `Use ITEM on NAME` within `UI_LAYOUT.prompt.w - 12` on every `U03` and `U04` target |
 | Puzzle mechanics | `PZL-201` (Mirror A control, both orders), `PZL-202` (Telemetry card slot), `PZL-203` (Trim Balance Pan + `P3` deadbolt), and `PZL-204` (every missing-interlock refusal + full Great City Change climax) verified via player intents |
 | Software-canvas render smoke test | `U03` and `U04` render opaque full frames cleanly in both `normal` and `changed` phases |

@@ -185,6 +185,10 @@ export const scripts = {
     ] },
   ],
   'terrace.sea_parapet.look': [
+    { if: { phase: 'changed' }, then: [
+      { say: 'Copper dusk, wet silt, and a red pier with nothing to stand in. Margo picked this spot for the view. I seem to have mislaid it.' },
+      { end: true },
+    ] },
     { say: 'Salt in the mortar and little silver seams out on the bay. Margo picked a good spot to be left alone.' },
   ],
   'terrace.cottage_door.look': [
@@ -198,6 +202,10 @@ export const scripts = {
   ],
   // The neighbor does all the talking. Cheryl answers with her hands and her eyebrow.
   'terrace.neighbor.talk': [
+    { if: { phase: 'changed' }, then: [
+      { run: 'terrace.neighbor.after_change' },
+      { end: true },
+    ] },
     { if: { flag: 'terrace.act0_complete' }, then: [
       { run: 'terrace.neighbor.aftershock' },
       { end: true },
@@ -244,6 +252,12 @@ export const scripts = {
         { by: 'terrace.r00.neighbor', say: "There it is! Margo's eyebrow! That eyebrow once got a refund out of the ferry company." },
       ] },
     ] },
+  ],
+  'terrace.neighbor.after_change': [
+    { by: 'terrace.r00.neighbor', say: "Did you see the sea go out, dear? Not a word to anyone. I'd only just got it how I like it." },
+    { by: 'terrace.r00.neighbor', say: "Margo always said that if the view went missing, somebody had finally pulled the big lever. I took it for a figure of speech." },
+    { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
+    { by: 'terrace.r00.neighbor', say: "And there's the eyebrow. I'm not asking, dear. I'm only facing this way." },
   ],
   'terrace.neighbor.aftershock': [
     { if: { flag: 'terrace.neighbor_felt_it' }, then: [
@@ -296,6 +310,10 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.patio_cat.pet': [
+    { if: { phase: 'changed' }, then: [
+      { say: 'The cat has looked over the wall and found that the sea was full of fish. I get no ear today. It is making plans.' },
+      { end: true, success: false },
+    ] },
     { if: { flag: 'terrace.act0_complete' }, then: [
       { say: 'The cat is washing one paw with enormous concentration. We have agreed not to discuss the noise.' },
     ], else: [
@@ -308,6 +326,10 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.parapet_gull.look': [
+    { if: { phase: 'changed' }, then: [
+      { say: 'Twelve feet of harbor gone, the whole buffet uncovered, and the gull cannot decide where to begin.' },
+      { end: true, success: false },
+    ] },
     { if: { flag: 'terrace.act0_complete' }, then: [
       { say: 'The whole terrace jumped and the gull did not. Nerves of steel, or nobody home.' },
     ], else: [

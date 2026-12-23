@@ -157,13 +157,6 @@ export const scripts = {
     { sfx: 'puzzle_solve' },
     { say: "A heavy brass deadbolt, oiled well enough to slide on one tug. The stairs beyond smell of damp limestone and Clockmaker's Lane." },
   ],
-  'selenostat.u04.p3_stair_door.look': [
-    { if: { flag: 'selenostat.p3_pipefitter_open' }, then: [
-      { say: "The deadbolt is drawn and the pipefitter's stairs rise toward Clockmaker's Lane. Loose masonry blocks the street grating for now." },
-    ], else: [
-      { say: "A riveted maintenance door marked CLOCKMAKER'S LANE (P3). Bolted from inside here; the deadbolt is right beside the frame." },
-    ] },
-  ],
 
   // --- Shared Cross-Zone Interlock Checks (recomputed when either input changes) ---
   'selenostat.act2.check_aux_power': [
@@ -194,11 +187,7 @@ export const scripts = {
     { say: 'Dogged shut from the far side. There must be a release latch inside the Hydraulic Counterweight Shaft (U04).' },
   ],
   'selenostat.u03.p4_hatch.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'The quartz hatch above has unsealed, letting cool copper dusk mist curl down from Mosaic Plaza. Fallen masonry blocks the upper rung for now.' },
-    ], else: [
-      { say: 'A quartz-rimmed ceiling hatch marked PLAZA A (P4). Sealed tight from above.' },
-    ] },
+    { say: 'A quartz-rimmed ceiling hatch marked PLAZA A (P4). Sealed tight from above.' },
   ],
   'selenostat.u03.mirror_a.use': [
     { if: { control: 'selenostat.mirror_a', equals: 'lunar' }, then: [

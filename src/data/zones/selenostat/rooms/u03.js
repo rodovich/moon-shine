@@ -1,7 +1,8 @@
 // U03 The Optical Prism Vault (34x26 tiles): docs/ACT-2-UNDERGROUND.md section 2.
+import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
-export default {
+const room = {
   id: 'selenostat.u03',
   name: 'Optical Prism Vault',
   tileset: 'selenostat',
@@ -54,7 +55,6 @@ export default {
       blocked: 'selenostat.u03.east_door.look',
     },
   ],
-  // P4 becomes a bidirectional door to calavero.city once the surface city overhaul adds spawn `from_p4`.
   entities: [
     {
       id: 'selenostat.u03.mirror_a', name: 'Gimbal Mirror A', verb: 'Rotate',
@@ -121,4 +121,20 @@ export default {
     },
   ],
   triggers: [],
+};
+
+export default {
+  ...room,
+  variants: {
+    changed: {
+      music: trackOr('music.selenostat_changed', 'music.selenostat'),
+      // The Change unseals P4. The hatch keeps its art and gives its place to the door.
+      doors: [...room.doors, {
+        id: 'selenostat.u03.p4_door', name: 'Mosaic Plaza',
+        rect: [352, 32, 32, 16], to: 'calavero.city', spawn: 'from_p4', reach: [[360, 56], [376, 56]],
+      }],
+      entities: room.entities.map((entity) => (entity.id === 'selenostat.u03.p4_ceiling_hatch'
+        ? { id: entity.id, x: entity.x, y: entity.y, solid: false, sprite: entity.sprite } : entity)),
+    },
+  },
 };

@@ -1,5 +1,5 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
-import { at, promptName, tile, walker } from '../shared.js';
+import { BEFORE_CHANGE, afterChange, at, promptName, tile, walker } from '../shared.js';
 
 export const entities = [
   {
@@ -37,7 +37,7 @@ export const entities = [
   { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 369, w: 64, solid: false, high: true },
 
   {
-    id: 'calavero.city.stroller_hoop', sprite: 'walker_child', ...at(35, 13), solid: false,
+    id: 'calavero.city.stroller_hoop', when: BEFORE_CHANGE, sprite: 'walker_child', ...at(35, 13), solid: false,
     routine: [
       { wait: 95 }, { to: tile(45, 14), speed: 1 },
       { wait: 120 }, { to: tile(59, 13), speed: 1 },
@@ -49,7 +49,7 @@ export const entities = [
   },
   {
     // Her round goes from the market by both stairs, across the terraces and the garden edge.
-    id: 'calavero.city.stroller_errand', sprite: 'walker_maid', ...at(55, 37), solid: false,
+    id: 'calavero.city.stroller_errand', when: BEFORE_CHANGE, sprite: 'walker_maid', ...at(55, 37), solid: false,
     routine: [
       { wait: 137 }, { to: tile(54, 21), speed: 0.75 },
       { wait: 90 }, { to: tile(48, 14), speed: 0.75 },
@@ -109,6 +109,10 @@ export const scripts = {
     { say: 'Snip. A pillowcase sails free with real dignity.' },
   ],
   'calavero.widow.talk': [
+    afterChange(
+      { by: 'calavero.widow', say: "Dreadful mist! It has taken the crispness out of Tuesday's linens, and Umberto has gone quite flat on one side." },
+      { by: 'calavero.widow', say: 'They are sharing my raincoat. They have never cared for sharing, dear, but this is an emergency.' },
+    ),
     { if: { flag: 'calavero.crumbs_given' }, then: [
       { by: 'calavero.widow', say: 'Margo always hung heavy things on that wire. Eccentric woman. Lovely cordial.' },
       { end: true },
@@ -128,6 +132,10 @@ export const scripts = {
   ],
 
   'calavero.laundry_auntie.talk': [
+    afterChange(
+      { by: 'calavero.laundry_auntie', say: "Did you hear? The baker's bread exploded into throw pillows! I've two on the sofa already." },
+      { by: 'calavero.laundry_auntie', say: "And the sea's gone out without saying when it's back. You didn't hear it from me. You'll hear it from my sister." },
+    ),
     { if: { flag: 'calavero.postman_delivered' }, then: [
       { run: 'calavero.laundry_auntie.oil_tip' },
       { by: 'calavero.laundry_auntie', say: 'Did you try the clockmaker? Finest machine oil in town, and he lends it to anyone who listens.' },
@@ -159,15 +167,31 @@ export const scripts = {
   ],
 
   'calavero.rain_culvert.look': [
+    afterChange(
+      { note: 'calavero.note.chord' },
+      { say: 'The culvert has given up humming and taken up singing. One low note, one in the middle, one high, with cold steam for breath.' },
+    ),
     { say: 'A bronze rain culvert, bone dry and humming. Little rings of dust run along the lip. It sounds like a cello thinking.' },
   ],
   'calavero.basket_pulley.look': [
+    afterChange(
+      { say: 'The basket is swinging on its own, back and forth, like something with news and nobody to tell.' },
+    ),
     { say: "A basket on a wire. Half the town's news has come down in it." },
   ],
   'calavero.laundry_post.look': [
+    afterChange(
+      { say: 'The line is dead level. Everything on it used to lean east. Now it leans down.' },
+    ),
     { say: 'The line is dead level. Everything on it leans east.' },
   ],
   'calavero.promenade_bench.look': [
+    afterChange(
+      { camera: [880, 1000], ticks: 60 },
+      { wait: 90 },
+      { say: 'The same dresser, with the bottom drawer pulled right out. Where there was a bay there is a great deal of wet floor.' },
+      { camera: null, ticks: 60 },
+    ),
     { camera: [880, 1000], ticks: 60 },
     { wait: 90 },
     { say: 'The whole town, stacked like a dresser with every drawer open. The sea at the bottom.' },

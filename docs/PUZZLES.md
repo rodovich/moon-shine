@@ -6,7 +6,7 @@
 
 ## 1. Master State Flag & Item Registries
 
-`R01` to `R08` are quarters of one continuous map, `calavero.city`. "Go to `R05`" means walk there, with no transition. Only `R00`, the belfry and the `U` chambers are separate maps. The [Act 1 build sheet](ACT-1.md) has every position. Location codes and short slugs below resolve using the [runtime ID rules](ARCHITECTURE.md#7-content-srcdata). The [Act 0](ACT-0.md) and [Act 1](ACT-1.md) build sheets supply those acts' positions, scripts and state changes. The [traversable edge table](GDD.md#43-traversable-edges) specifies door direction and access.
+`R01` to `R08` are quarters of one continuous map, `calavero.city`. "Go to `R05`" means walk there, with no transition. Only `R00`, the belfry and the `U` chambers are separate maps. The [Act 1](ACT-1.md) and [Act 2](ACT-2.md) build sheets have every position. Location codes and short slugs below resolve using the [runtime ID rules](ARCHITECTURE.md#7-content-srcdata). The [Act 0](ACT-0.md) and [Act 1](ACT-1.md) build sheets supply those acts' positions, scripts and state changes. The [traversable edge table](GDD.md#43-traversable-edges) specifies door direction and access.
 
 ### 1.1 Inventory Items (26 Total — Every Item Has a Concrete Use)
 

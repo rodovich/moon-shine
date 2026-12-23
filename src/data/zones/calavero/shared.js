@@ -7,10 +7,23 @@ export const tile = (column, row) => [column * 16 + 8, row * 16 + 8];
 /** The same position as the `x` and `y` of an entity or NPC. */
 export const at = (column, row) => ({ x: column * 16 + 8, y: row * 16 + 8 });
 
-/** Local circuits start and finish at their first landmark. */
+/**
+ * On anything the Great City Change takes off the map. rooms/city.js leaves these out of the
+ * changed room altogether, so they may stand where something new has come up.
+ */
+export const BEFORE_CHANGE = { not: { phase: 'changed' } };
+
+/** The first step of a script whose subject has something new to say after the Change. */
+export const afterChange = (...steps) => ({ if: { phase: 'changed' }, then: [...steps, { end: true }] });
+
+/**
+ * Local circuits start and finish at their first landmark. Strollers stay indoors after the
+ * Change, when half their streets are shut. Cats and pigeons carry on.
+ */
 export function walker(slug, sprite, stops, { speed = 0.75, pause = 90 } = {}) {
   return {
     id: 'calavero.city.' + slug, sprite, ...at(...stops[0]), solid: false,
+    ...(sprite.startsWith('walker_') ? { when: BEFORE_CHANGE } : {}),
     routine: [...stops.slice(1), stops[0]].flatMap((stop) => [
       { wait: pause }, { to: tile(...stop), speed },
     ]),
@@ -28,6 +41,8 @@ export const npcs = {
   'calavero.bellini_named': { name: 'Inspector Corrado Bellini', portrait: 'bellini', voice: 'bellini' },
   'calavero.vera_named': { name: 'Signora Vera', portrait: 'vera', voice: 'vera' },
   'calavero.nina_named': { name: 'Nina', portrait: 'nina', voice: 'nina' },
+  'calavero.aldo_named': { name: 'Aldo Ferretti', portrait: 'aldo', voice: 'aldo' },
+  'calavero.ferryman_awake': { name: 'Wide-Awake Ferryman', portrait: 'ferryman', voice: 'ferryman' },
 };
 
 export const items = {
@@ -76,6 +91,37 @@ export const items = {
     icon: 'meridian_envelope',
     look: 'To the Meridian Office, 1866. Inside the flap, three stamped digits: 1 - 8 - 6.',
   },
+  // Act 2.
+  'calavero.archive_key': {
+    name: 'Archive key',
+    icon: 'archive_key',
+    look: 'MUNICIPAL RECORDS ANNEX. Mint condition, like most things that lead to paperwork.',
+  },
+  'calavero.photo_map': {
+    name: 'Photo map',
+    icon: 'photo_map',
+    look: 'BEST SEA VIEW, UPPER TERRACES. Marked with three stars and a ring of floor wax.',
+  },
+  'calavero.sunlight_covenant': {
+    name: 'Sunlight Covenant',
+    icon: 'sunlight_covenant',
+    look: 'Civic Sunlight Covenant, 1866. Section 4-B is short, clear and still in force. I may have it framed.',
+  },
+  'calavero.safety_exemption': {
+    name: 'Exemption stamp',
+    icon: 'safety_exemption',
+    look: 'Safety Exemption, 1866. Clause 12-G: emergency structural maintenance by qualified persons.',
+  },
+  'calavero.cork_pads': {
+    name: 'Cork pads',
+    icon: 'cork_pads',
+    look: 'Clockmaker cork, cut in neat rounds. It stops a thing passing its worries on to the floor.',
+  },
+  'calavero.bell_clapper': {
+    name: 'Bell clapper',
+    icon: 'bell_clapper',
+    look: 'Cast bronze and heavier than it looks. For a decorative rod, it has a very clear idea of its job.',
+  },
 };
 
 export const notes = {
@@ -106,6 +152,38 @@ export const notes = {
   'calavero.note.envelope': {
     text: 'A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6.',
   },
+  // Act 2 leads.
+  'calavero.note.archive': {
+    text: "Aldo Ferretti's key opens the Records Annex, at the foot of Clockmaker's Lane. The blueprint cabinet has three number dials.",
+  },
+  'calavero.note.awning': {
+    text: 'Inspector Bellini will not move the plaza awning for anything short of an older bylaw.',
+  },
+  'calavero.note.tourist': {
+    text: "The tourist's bench is in the sweep of the awning crank. The tile-polisher knows a better view.",
+  },
+  'calavero.note.stools': {
+    text: "The tavern stools shake their way seaward. The clockmaker's cork pads might settle them.",
+  },
+  'calavero.note.bell': {
+    text: 'The pier bell needs its clapper. The ferryman is asleep against the capstan, and nothing else wakes him.',
+  },
+  'calavero.note.blueprint': {
+    text: 'SELENOSTAT, 1866: Calavero stands on a hollow sea-arch. Three light shafts, three tuned forks, three pressure pillars. Target: 40 / 40 / 40 bar.',
+  },
+  // Leads into Act 3, all from the first look at the changed town.
+  'calavero.note.plinth': {
+    text: 'Beam A: the plaza has risen on a plinth and its prism mount is cracked. Aldo mends small brass things.',
+  },
+  'calavero.note.belfry': {
+    text: 'Beams B and C: the belfry shutter has cranked itself open, and Signora Vera knows where the Moon will be.',
+  },
+  'calavero.note.chord': {
+    text: 'The culvert and the cistern are humming three notes. The bronze forks in U02 would want to hear them.',
+  },
+  'calavero.note.seabed': {
+    text: "The harbor floor is dry. Clockmaker's Stairs still reach the quay, and there is a bronze arch in the seawall east of the pier.",
+  },
 };
 
 export const scripts = {
@@ -118,6 +196,35 @@ export const scripts = {
     { camera: [944, 1000], ticks: 88 },
     { wait: 60 },
     { camera: null, ticks: 90 },
+  ],
+
+  // The first sight of the town after PZL-204, from whichever passage Cheryl comes up. The
+  // camera takes the two shut routes first, then goes over the seawall and down.
+  'calavero.changed_reveal': [
+    { set: 'calavero.changed_reveal_seen' },
+    { wait: 24 },
+    { sfx: 'wrongness_thrum' },
+    { wrongness: 0.3, ticks: 20 },
+    { wrongness: 0, ticks: 24 },
+    { camera: [712, 500], ticks: 60 },
+    { say: 'The whole town has gone the color of an old penny. There is cold steam coming up through the paving.' },
+    { camera: [944, 690], ticks: 60 },
+    { say: 'The footbridge is barricaded, with a hand-painted sign. That was quick. That was suspiciously quick.' },
+    { camera: [1256, 650], ticks: 60 },
+    { say: 'The middle of the sun-dial has gone up three feet, and it has taken the top off the harbor stairs.' },
+    { camera: [1200, 860], ticks: 50 },
+    { sfx: 'harbor_drain' },
+    { camera: [1130, 1020], ticks: 60 },
+    { wait: 40 },
+    { camera: [800, 1030], ticks: 110 },
+    { wait: 50 },
+    { say: 'Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean.' },
+    { note: 'calavero.note.chord' },
+    { note: 'calavero.note.belfry' },
+    { note: 'calavero.note.plinth' },
+    { note: 'calavero.note.seabed' },
+    { camera: null, ticks: 80 },
+    { say: "Bridge shut, plaza steps gone. That leaves Clockmaker's Stairs down to the water. To where the water was." },
   ],
 
   // Run last by whatever sets one of the four flags. It never uses `end`, which would also

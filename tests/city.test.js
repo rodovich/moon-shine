@@ -28,9 +28,10 @@ const released = {
   'selenostat.u03_door_open': true,
 };
 
-function layout(id, flags, spawn) {
-  const room = getRoom(world, id);
+function layout(id, flags, spawn, phase = 'normal') {
+  const room = getRoom(world, id, phase);
   const state = createState(world, { room: id, spawn, startMode: 'play' });
+  state.cityPhase = phase;
   Object.assign(state.flags, flags);
   return {
     room, state, grid: buildCollisionGrid(room, state, world),
@@ -264,14 +265,16 @@ const mountedOrFlat = new Set([
   'widow_branch', 'basket_pulley', 'rain_culvert', 'market_puddle', 'quartz_medallion',
   'awning_crank', 'plaza_awning', 'plaza_rail', 'humming_flagstone', 'clock_wall',
   'drain_arch', 'conservatory_vines', 'sea_walk_rail', 'seawall_steps',
-  'gear_tooth', 'telemetry_card',
+  'gear_tooth', 'telemetry_card', 'tower_shutter',
 ]);
 
-for (const roomId of placements) {
-  test(`${roomId} standing props and stationary NPCs block Cheryl`, () => {
+const audited = [...placements.map((roomId) => [roomId, 'normal']), [CITY, 'changed']];
+
+for (const [roomId, phase] of audited) {
+  test(`${roomId} (${phase}) standing props and stationary NPCs block Cheryl`, () => {
     const failures = new Set();
     for (const flags of [{}, released]) {
-      const { grid, entities } = layout(roomId, flags);
+      const { grid, entities } = layout(roomId, flags, undefined, phase);
       for (const entity of entities) {
         const slug = entity.id.split('.').at(-1);
         const stationary = isNpc(world, entity.id) && !entity.routine?.some(({ to }) => to);
@@ -324,13 +327,14 @@ function cardinalSpots([x, y, w, h]) {
   ];
 }
 
-for (const roomId of placements) {
-  test(`${roomId} keyboard interaction works from each walkable side or documented reach`, () => {
+for (const [roomId, phase] of audited) {
+  test(`${roomId} (${phase}) keyboard interaction works from each walkable side or documented reach`, () => {
     const failures = new Set();
-    for (const flags of [{}, released, { ...released, 'selenostat.telemetry_card_taken': true }]) {
+    const late = { ...released, ...set('archive_open'), 'selenostat.telemetry_card_taken': true };
+    for (const flags of phase === 'changed' ? [released, late] : [{}, released, late]) {
       const { state, grid, entities } = layout(roomId, {
-        ...set('arrival_seen', 'first_descent_seen'), 'selenostat.bottle_seen': true, ...flags,
-      });
+        ...set('arrival_seen', 'first_descent_seen', 'changed_reveal_seen'), 'selenostat.bottle_seen': true, ...flags,
+      }, undefined, phase);
       for (const entity of entities.filter(isInteractive)) {
         const footprint = getFootprint(entity, world);
         const answers = (facing, [x, y]) => {
@@ -371,17 +375,19 @@ for (const roomId of placements) {
 const reachOnly = new Set(['skylight_crank', 'maintenance_desk', 'relay_lectern', 'tavern_keeper']);
 const coveredBy = { relay_lectern: U01 + '.telemetry_card' };
 
-test('the 13 Act 1 inventory items fit the Use prompt on every target and name variant', () => {
+test('the 19 carried inventory items fit the Use prompt on every target and name variant', () => {
   // The stopper and cold-box key are consumed on the terrace.
   const items = Object.values(world.items)
     .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
-  assert.equal(items.length, 13);
+  assert.equal(items.length, 19);
   let widest = { width: 0, prompt: '' };
   for (const roomId of placements) {
     const targets = [
-      ...getRoom(world, roomId).entities,
+      ...['normal', 'changed'].flatMap((phase) => [
+        ...getRoom(world, roomId, phase).entities, ...getRoom(world, roomId, phase).doors.filter(({ name }) => name),
+      ]),
       ...Object.values(world.npcs).filter(({ room }) => room === roomId),
-    ].filter(isInteractive);
+    ].filter((target) => target.to || isInteractive(target));
     for (const target of targets) {
       // An unconditional prompt alias replaces the registry's dialog name.
       const states = target.spriteStates ?? [];

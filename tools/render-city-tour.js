@@ -79,6 +79,13 @@ function propSheet() {
   return s.canvas;
 }
 
+// The town as Act 2 leaves it.
+const CHANGED = {
+  cityPhase: 'changed',
+  flags: Object.fromEntries(['awning_retracted', 'tourist_moved', 'ferryman_awake', 'archive_open', 'felt_mat_placed',
+    'p2_tower_chute_open', 'p5_conservatory_open', 'aldo_named', 'changed_reveal_seen'].map((flag) => ['calavero.' + flag, true])),
+};
+
 const STOPS = {
   terraces: () => view(pt(42, 13)),
   'terrace-door': () => view(pt(47, 6)),
@@ -107,6 +114,16 @@ const STOPS = {
   'quay-east': () => view(pt(78, 55)),
   saved: () => view(pt(53, 30), { cityPhase: 'saved' }),
   changed: () => view(pt(53, 30), { cityPhase: 'changed' }),
+  'changed-plaza': () => view(pt(76, 42), CHANGED),
+  'changed-steps': () => view(pt(81, 47), CHANGED),
+  'changed-barricade': () => view(pt(58, 43), CHANGED),
+  'changed-belfry': () => view(pt(88, 10), CHANGED),
+  'changed-lane': () => view(pt(9, 40), CHANGED),
+  'changed-quay': () => view(pt(26, 55), CHANGED),
+  'changed-seawall-steps': () => view(pt(47, 61), CHANGED),
+  'changed-tide-pier': () => view(pt(63, 63), CHANGED),
+  'changed-sea-bed': () => view(pt(75, 62), CHANGED),
+  'changed-sea-bed-east': () => view(pt(82, 65), CHANGED),
 };
 
 const VIEWS = {
