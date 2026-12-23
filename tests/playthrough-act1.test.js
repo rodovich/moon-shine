@@ -237,29 +237,24 @@ test('a v1 end-card save resumes with a free camera and can enter Calavero', () 
   enterCity(resumed);
 });
 
-test('both frontier doors give their pre- and post-completion lines through normal interaction', () => {
+test('the former M2 frontier doors now open into U03 and U04 through normal interaction', () => {
   const d = cityStart();
-  const seen = new Set();
-  function frontier(id, complete) {
-    const line = walkThrough(d, id);
-    assert.match(line, /quarter turn and stops/);
-    if (complete) {
-      assert.match(line, /Something behind it is turning too/);
-      assert.match(line, /This is as deep as Calavero goes for now/);
-    } else {
-      assert.match(line, /more to do upstairs/);
-    }
-    seen.add(id);
-  }
   threads.P2(d);
   descend(d, 'P2');
-  leave(d, 'P2', { frontier: (id) => frontier(id, false) });
-  threads.P1(d);
-  threads.P5(d);
-  assert.equal(d.state.flags[N + 'act1_complete'], true);
-  descend(d, 'P2');
-  leave(d, 'P2', { frontier: (id) => frontier(id, true) });
-  assert.equal(seen.size, 2);
+  walkThrough(d, U02 + '.bulkhead_lever');
+  // U02 south bulkhead now opens directly into U04.
+  walkThrough(d, U02 + '.south_door');
+  assert.equal(d.state.currentRoom, 'selenostat.u04');
+  walkThrough(d, 'selenostat.u04.north_door');
+  assert.equal(d.state.currentRoom, U02);
+  walkThrough(d, U02 + '.west_door');
+  assert.equal(d.state.currentRoom, U01);
+  // U01 wheel door opens into U03 and returns cleanly.
+  assert.match(walkThrough(d, U01 + '.u03_wheel'), /Optical Prism Vault/);
+  walkThrough(d, U01 + '.south_door');
+  assert.equal(d.state.currentRoom, 'selenostat.u03');
+  walkThrough(d, 'selenostat.u03.north_door');
+  assert.equal(d.state.currentRoom, U01);
 });
 
 test('oil works before trimming the vines, and repeated successful uses preserve progress', () => {
