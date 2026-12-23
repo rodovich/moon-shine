@@ -434,7 +434,7 @@ for (const input of INPUTS) {
       return events;
     };
     const text = walkThrough(d, T + 'garden_coldbox');
-    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*rosemary.*turpentine\. Yep\. Definitely Margo\. To Margo, who hung the key where the gulls couldn't swallow it\. To quiet competence/i);
+    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*rosemary.*turpentine\. Yep\. Definitely Margo\. To Margo, who kept the key out of the gulls' reach\. To quiet competence/i);
     assert.deepEqual(overlays, [null, 'moonshine_payoff', null, 'moonlit_toast', 'credits_roll']);
     assert.ok(heard(d, 'dispatch_ding') && heard(d, 'cork_pop'));
     assert.equal(d.state.flags[CLAIMED], true);

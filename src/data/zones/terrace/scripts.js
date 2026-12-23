@@ -438,7 +438,7 @@ export const scripts = {
     { camera: [48, 120], ticks: 30 },
     { overlay: 'moonlit_toast' },
     { wait: 45 },
-    { say: "To Margo, who hung the key where the gulls couldn't swallow it." },
+    { say: "To Margo, who kept the key out of the gulls' reach." },
     { say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.' },
     { set: 'terrace.epilogue_moonshine_claimed' },
     { noteDone: 'selenostat.note.bottle' },

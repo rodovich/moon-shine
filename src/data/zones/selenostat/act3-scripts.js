@@ -432,10 +432,6 @@ export const act3Scripts = {
     { camera: [288, 208], ticks: 50 },
     { wait: 40 },
     { say: 'A forty-foot pendulum, swinging over a brass map of the Moon. It is off its line, and it knows it.' },
-    { sfx: 'wrongness_thrum' },
-    { shake: 0.3, ticks: 30 },
-    { say: 'Something enormous hammers on the outer sea-gates. The King Tide Gauge jumps, and its needle pins against the red stop.' },
-    { say: 'That will be the King Tide, at the outer gates. It can wait its turn.' },
     { camera: null, ticks: 30 },
   ],
   'selenostat.u07.lunar_ephemeris.read': [
@@ -474,6 +470,9 @@ export const act3Scripts = {
   // Everything from the lever to Market Square is one script, so no save can fall between the
   // new phase and the room it belongs to. The script's end saves the game.
   'selenostat.act3.climax': [
+    { sfx: 'wrongness_thrum' },
+    { shake: 0.3, ticks: 30 },
+    { say: 'Something enormous hammers on the outer sea-gates. The King Tide Gauge jumps, and its needle pins against the red stop.' },
     { say: 'Three beams, three baffles, forty bar, and one very tired tourist. Hold together, Calavero.' },
     { sfx: 'lever_latch' },
     { wait: 14 },

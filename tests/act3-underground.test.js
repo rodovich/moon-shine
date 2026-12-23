@@ -599,8 +599,7 @@ for (const input of ['keyboard', 'pointer']) {
   test(`PZL-304: from the Iris Door to a saved Calavero, by ${input}`, () => {
     const d = begin(U03, { input, flags: DONE.filter((flag) => flag !== S + 'u07_entered') });
     d.state.notebook.push({ id: S + 'note.dry_dock', done: false }, { id: S + 'note.core', done: false });
-    assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum.*outer sea-gates.*red stop.*King Tide, at the outer gates/);
-    assert.ok(sounds(d).includes('wrongness_thrum'));
+    assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum.*off its line/);
     assert.equal(d.state.currentRoom, U07);
     assert.match(walkThrough(d, U07 + '.vernier_console'), /Master Vernier Console/);
     for (const [slug, label, , target] of RINGS) {
@@ -633,10 +632,11 @@ for (const input of ['keyboard', 'pointer']) {
       assert.equal(d.state.cityPhase === 'saved', d.state.currentRoom === CITY);
     }
     const text = lines.join(' ');
-    assert.match(text, /one very tired tourist\. Hold together, Calavero\./);
+    assert.match(text, /hammers on the outer sea-gates.*one very tired tourist\. Hold together, Calavero\./);
     assert.match(text, /glides into silent orbit/);
     assert.match(text, /The bay has come quietly back/);
     assert.ok(overlays.has('phaselock_orbit'));
+    assert.ok(sounds(d).includes('wrongness_thrum'));
     assert.ok(sounds(d).includes('phaselock_surge'));
 
     const { state } = d;
