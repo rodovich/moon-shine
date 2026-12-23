@@ -457,7 +457,7 @@ const DISTRICTS = [
   ['Terraces', 95, 13, 90, 17, '#f3cfa6', 100, 18],
   ['Bell-Tower', 196, 16, 67, 14, '#e2d2e4', 200, 20],
   ['Clockmaker', 12, 51, 60, 28, '#f0d68e', 15, 62],
-  ['Market', 94, 46, 84, 26, '#f7dfae', 106, 57],
+  ['Market', 94, 46, 84, 26, '#f7dfae', 100, 49],
   ['Plaza', 193, 58, 70, 28, '#cfe4d8', 220, 74],
   ['Harbor Quay', 20, 94, 242, 13, '#dcd4c6', 64, 97],
 ];
@@ -625,7 +625,7 @@ function paintMap(ctx, w, h, phase) {
 
   for (const [label, , , , , , x, y] of DISTRICTS) drawText(ctx, label, x, y, UI.paperInk);
   if (changed) {
-    drawText(ctx, 'Sea-Bed', 200, 111, UI.paperInk);
+    drawText(ctx, 'Sea-Bed', 198, 117, UI.paperInk);
     b(OPEN_PATH.edge, 59, 80, 98, 11);
     b('#e4f6cc', 60, 81, 96, 9);
     drawText(ctx, 'Clockmaker Stairs', 62, 82, '#28562f');
@@ -672,12 +672,8 @@ function drawMap(ctx, state, world, at) {
       drawText(to, 'You are here', 14, 2, UI.paperInk);
     });
   } else if (state.currentRoom.startsWith('selenostat.')) {
-    const text = fitText(`Underground: ${world.rooms?.[state.currentRoom]?.name ?? 'the Selenostat'}`, at.w - 16);
-    const w = measureText(text) + 14;
-    drawCached(ctx, `map|${text}`, rect(at.x + ((at.w - w) >> 1), at.y + at.h - 21, w, 20), (to) => {
-      drawPanel(to, rect(0, 0, w, 20));
-      shadowText(to, text, 7, 7, UI.accent);
-    });
+    const text = fitText(`Below: ${world.rooms?.[state.currentRoom]?.name ?? 'Selenostat'}`, 106);
+    drawText(ctx, text, 232, 190, UI.paperInk);
   }
 }
 

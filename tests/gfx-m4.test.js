@@ -599,3 +599,26 @@ test('the notebook shows no tabs before Calavero, and leads and map as two pages
   assert.ok(differing(leads, notebook('terrace.r00', home, 'leads')) > 300, 'tabs appear');
   assert.ok(differing(leads, notebook('terrace.r00', out, 'map')) > 10000);
 });
+
+test('the underground notebook map keeps the entire Sea-Bed uncovered and names the room in the footer', () => {
+  const surface = notebook('calavero.city', { phase: 'changed', x: 744, y: 584 });
+  const below = notebook('selenostat.u04', { phase: 'changed' });
+  // Bottom Sea-Bed strip inside the map frame must match the surface map identically (no banner over it).
+  let seaDiff = 0;
+  for (let y = MAP.y + 106; y < MAP.y + MAP.h; y++) {
+    for (let x = MAP.x + 190; x < MAP.x + MAP.w - 4; x++) {
+      const i = (y * VIEW_W + x) * 4;
+      if (surface[i] !== below[i] || surface[i + 1] !== below[i + 1] || surface[i + 2] !== below[i + 2]) seaDiff++;
+    }
+  }
+  assert.equal(seaDiff, 0, 'Sea-Bed label must remain unobstructed underground');
+  // Underground room label renders in the footer beside Close (y = 188..202).
+  let footerDiff = 0;
+  for (let y = 186; y < 204; y++) {
+    for (let x = 230; x < 340; x++) {
+      const i = (y * VIEW_W + x) * 4;
+      if (surface[i] !== below[i] || surface[i + 1] !== below[i + 1] || surface[i + 2] !== below[i + 2]) footerDiff++;
+    }
+  }
+  assert.ok(footerDiff > 40, 'underground room label appears in footer');
+});

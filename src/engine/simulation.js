@@ -566,8 +566,11 @@ function clickWorld(ctx, click) {
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
   const target = targetAt(state, world, ...goal);
-  const walker = target ? null : ambientAt(state, world, ...goal);
-  if (walker) {
+  const walker = ambientAt(state, world, ...goal);
+  const targetY = target?.kind === 'entity' ? (target.entity.y ?? -Infinity) : -Infinity;
+  const behindWalker = target?.kind === 'entity' && !isNpc(world, target.id)
+    && (walker?.y >= targetY || target.entity.solid === false);
+  if (walker && (!target || behindWalker)) {
     triggerAmbientEmote(ctx, walker);
     return;
   }

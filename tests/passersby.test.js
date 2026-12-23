@@ -234,3 +234,29 @@ test('a save made beside a walker loads just as it was', () => {
   assert.ok(walkersIn(loaded).every((other) => !bodiesTouch(other, loaded.cheryl)));
   assert.ok(Math.abs(loaded.cheryl.x - walker.x) <= 16 && Math.abs(loaded.cheryl.y - walker.y) <= 16);
 });
+
+test('clicking a passer-by standing in front of a prop or under an awning triggers their emote, not the prop', () => {
+  // Case 1: Market Child passing directly in front of the Whispering Cistern.
+  const s1 = town();
+  const childId = `${CITY}.market_child`;
+  s1.npcStates[childId] = { x: 752, y: 564, routineWait: 999 };
+  place(s1, 700, 580);
+  const cam1 = cameraFor(s1, world);
+  const [cx1, cy1] = rectCenter(getHitRect(findEntity(s1, world, childId), world)).map(Math.floor);
+  step(s1, world, { click: { x: cx1 - cam1.x, y: cy1 - cam1.y } });
+  assert.equal(s1.mode, 'play');
+  assert.equal(s1.path, null);
+  assert.equal(s1.npcStates[childId]?.emote?.kind, 'busy');
+
+  // Case 2: Strolling couple passing beneath the non-solid plaza awning edge.
+  const s2 = town();
+  const coupleId = `${CITY}.stroller_couple`;
+  s2.npcStates[coupleId] = { x: 1192, y: 552, routineWait: 999 };
+  place(s2, 1152, 552);
+  const cam2 = cameraFor(s2, world);
+  const [cx2, cy2] = rectCenter(getHitRect(findEntity(s2, world, coupleId), world)).map(Math.floor);
+  step(s2, world, { click: { x: cx2 - cam2.x, y: cy2 - cam2.y } });
+  assert.equal(s2.mode, 'play');
+  assert.equal(s2.path, null);
+  assert.equal(s2.npcStates[coupleId]?.emote?.kind, 'busy');
+});
