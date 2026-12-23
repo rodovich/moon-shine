@@ -1,0 +1,267 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTENT } from '../src/data/index.js';
+import { facingToward, findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
+import { step } from '../src/engine/simulation.js';
+import { createState } from '../src/engine/state.js';
+import { UI_LAYOUT } from '../src/engine/ui-layout.js';
+import {
+  BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
+  isBodyFree, isInteractive, isNpc, isSolidEntity, rectCenter,
+} from '../src/engine/world.js';
+import { measureText } from '../src/gfx/font.js';
+import { createDriver } from './helpers/driver.js';
+
+const world = createWorld(CONTENT);
+const CITY = 'calavero.city';
+const U01 = 'selenostat.u01';
+const U02 = 'selenostat.u02';
+const N = 'calavero.';
+const placements = [CITY, U01, U02];
+const feet = ({ x, y }) => [x, y];
+const pointAt = (grid, from, to) => findPath(grid, from, to).at(-1) ?? from;
+const set = (...flags) => Object.fromEntries(flags.map((flag) => [N + flag, true]));
+const released = set('felt_mat_placed', 'p1_bakery_open', 'p2_tower_chute_open',
+  'p5_conservatory_open', 'u01_mezzanine_ladder_down', 'u02_bulkhead_open');
+
+function layout(id, flags, spawn) {
+  const room = getRoom(world, id);
+  const state = createState(world, { room: id, spawn, startMode: 'play' });
+  Object.assign(state.flags, flags);
+  return {
+    room, state, grid: buildCollisionGrid(room, state, world),
+    entities: getVisibleEntities(room, state, world),
+  };
+}
+
+function reachable(grid, from, entity) {
+  return findPathToEntity(grid, from, { ...entity, footprint: getFootprint(entity, world) }).reached;
+}
+
+test('Calavero is 96×72 and every spawn reaches all available targets', () => {
+  const room = getRoom(world, CITY);
+  assert.equal(room.ground.length, 72);
+  assert.ok(room.ground.every((row) => row.length === 96));
+  for (const flags of [{}, set('felt_mat_placed'), released]) {
+    const { grid, entities } = layout(CITY, flags);
+    const targets = entities.filter(isInteractive);
+    for (const [spawn, at] of Object.entries(room.spawns)) {
+      const failures = targets.filter((entity) => !reachable(grid, feet(at), entity)).map(({ id }) => id);
+      const expected = flags[N + 'felt_mat_placed'] ? [] :
+        [CITY + '.tower_door', CITY + '.tower_plaque', 'calavero.nina'];
+      assert.deepEqual(failures, expected, spawn);
+    }
+  }
+});
+
+for (const id of [U01, U02]) {
+  test(`${id} connects every spawn to every visible target and open doorway after releases`, () => {
+    const { room, grid, entities } = layout(id, released);
+    for (const [spawn, at] of Object.entries(room.spawns)) {
+      assert.ok(isBodyFree(grid, ...feet(at)), spawn);
+      assert.deepEqual(entities.filter(isInteractive)
+        .filter((entity) => !reachable(grid, feet(at), entity)).map(({ id }) => id), [], spawn);
+      for (const door of room.doors) {
+        const to = rectCenter(door.rect);
+        assert.deepEqual(pointAt(grid, feet(at), to), to, `${spawn} to ${door.id}`);
+      }
+    }
+  });
+}
+
+for (const [portal, room, spawn, steps] of [
+  ['P2', U02, 'from_p2', [U02 + '.bulkhead_lever', U02 + '.west_door', U01 + '.crash_bar']],
+  ['P5', U01, 'from_p5', [U01 + '.mezz_ladder', U01 + '.crash_bar']],
+]) {
+  test(`${portal} landing can escape to Market Square with zero starting items or flags`, () => {
+    const d = createDriver(world, { room, spawn, startMode: 'play' });
+    assert.deepEqual(d.state.inventory, []);
+    assert.deepEqual(d.state.flags, {});
+    if (portal === 'P2') {
+      const { grid } = layout(U02, {}, spawn);
+      assert.notDeepEqual(pointAt(grid, feet(d.state.cheryl), [40, 216]), [40, 216]);
+    } else {
+      const { grid } = layout(U01, {}, spawn);
+      assert.notDeepEqual(pointAt(grid, feet(d.state.cheryl), [88, 56]), [88, 56]);
+    }
+    d.idle();
+    d.read();
+    for (const id of [...steps, U01 + '.p1_ladder']) {
+      const bottleSeen = d.state.flags['selenostat.bottle_seen'];
+      d.interact(id);
+      d.idle();
+      d.read();
+      if (id === U01 + '.crash_bar' && !bottleSeen && d.state.flags['selenostat.bottle_seen'] &&
+        !d.state.flags[N + 'p1_bakery_open']) {
+        d.interact(id);
+        d.read();
+      }
+    }
+    assert.equal(d.state.currentRoom, CITY);
+    assert.deepEqual(feet(d.state.cheryl), feet(getRoom(world, CITY).spawns.from_p1));
+    assert.deepEqual(d.state.inventory, []);
+  });
+}
+
+test('U01 floor cannot reach the mezzanine before the ladder drops', () => {
+  const { grid, entities, state } = layout(U01, {}, 'from_u02');
+  for (const [slug, expected] of [['crash_bar', true], ['telemetry_card', false], ['mezz_ladder', false]]) {
+    assert.equal(reachable(grid, feet(state.cheryl), entities.find(({ id }) => id === U01 + '.' + slug)),
+      expected, slug);
+  }
+});
+
+test('nine ambient walkers follow clear waypoints and stay out of solid cells for 200 seconds', () => {
+  const { state, grid, entities } = layout(CITY, set('arrival_seen'));
+  const walkers = entities.filter(({ routine }) => routine?.some(({ to }) => to));
+  assert.equal(walkers.length, 9);
+  for (const actor of walkers) {
+    const waypoints = [feet(actor), ...actor.routine.flatMap(({ to }) => to ? [to] : [])];
+    for (const [i, to] of waypoints.entries()) {
+      assert.ok(isBodyFree(grid, ...to), `${actor.id} waypoint ${to}`);
+      assert.deepEqual(pointAt(grid, waypoints.at(i - 1), to), to, actor.id);
+    }
+  }
+  const moved = new Set();
+  for (let i = 0; i < 12_000; i++) {
+    step(state, world, {});
+    for (const actor of walkers) {
+      const { x, y } = { ...actor, ...state.npcStates[actor.id] };
+      if (x !== actor.x || y !== actor.y) moved.add(actor.id);
+      assert.ok(isBodyFree(grid, x, y), `${actor.id} at tick ${i + 1}, ${x},${y}`);
+    }
+  }
+  assert.equal(moved.size, walkers.length);
+});
+
+// These sprites are flush with walls, sit on furniture, or lie in the paving.
+const mountedOrFlat = new Set([
+  'widow_branch', 'basket_pulley', 'rain_culvert', 'market_puddle', 'quartz_medallion',
+  'awning_crank', 'plaza_awning', 'plaza_rail', 'humming_flagstone', 'clock_wall', 'barber_mirror',
+  'drain_arch', 'conservatory_vines', 'sea_walk_rail', 'seawall_steps',
+  'gear_tooth', 'telemetry_card',
+]);
+
+for (const roomId of placements) {
+  test(`${roomId} standing props and stationary NPCs block Cheryl`, () => {
+    const failures = new Set();
+    for (const flags of [{}, released]) {
+      const { grid, entities } = layout(roomId, flags);
+      for (const entity of entities) {
+        const slug = entity.id.split('.').at(-1);
+        const stationary = isNpc(world, entity.id) && !entity.routine?.some(({ to }) => to);
+        if (!(stationary || isSolidEntity(entity, world) ||
+          (isInteractive(entity) && !mountedOrFlat.has(slug)))) continue;
+        const [x, y, w, h] = getFootprint(entity, world);
+        for (let sx = x; sx < x + w; sx++) {
+          for (let sy = y; sy < y + h; sy++) {
+            if (isBodyFree(grid, sx, sy)) failures.add(entity.id);
+          }
+        }
+      }
+    }
+    assert.deepEqual([...failures], []);
+  });
+}
+
+function cardinalSpots([x, y, w, h]) {
+  w = Math.ceil((x + w) / CELL) * CELL - Math.floor(x / CELL) * CELL;
+  h = Math.ceil((y + h) / CELL) * CELL - Math.floor(y / CELL) * CELL;
+  x = Math.floor(x / CELL) * CELL;
+  y = Math.floor(y / CELL) * CELL;
+  return [
+    ['down', Array.from({ length: w - 1 }, (_, i) => [x + i + 1, y - BODY])],
+    ['up', Array.from({ length: w - 1 }, (_, i) => [x + i + 1, y + h + BODY])],
+    ['right', Array.from({ length: h - 1 }, (_, i) => [x - BODY, y + i + 1])],
+    ['left', Array.from({ length: h - 1 }, (_, i) => [x + w + BODY, y + i + 1])],
+  ];
+}
+
+for (const roomId of placements) {
+  test(`${roomId} keyboard interaction works from each walkable side or documented reach`, () => {
+    const failures = new Set();
+    for (const flags of [{}, released, { ...released, 'selenostat.telemetry_card_taken': true }]) {
+      const { state, grid, entities } = layout(roomId, {
+        ...set('arrival_seen', 'first_descent_seen'), 'selenostat.bottle_seen': true, ...flags,
+      });
+      for (const entity of entities.filter(isInteractive)) {
+        const footprint = getFootprint(entity, world);
+        const answers = (facing, [x, y]) => {
+          const probe = structuredClone(state);
+          Object.assign(probe.cheryl, { x, y, facing });
+          step(probe, world, {});
+          if (probe.ui.focusTarget !== entity.id) return false;
+          step(probe, world, { interact: true });
+          return probe.script?.stack[0].id === entity.interact;
+        };
+        // Furniture, wall fixtures and layered parts use their authored interaction points.
+        const reaches = reachPoints(entity);
+        const slug = entity.id.split('.').at(-1);
+        const prescribed = mountedOrFlat.has(slug) || reachOnly.has(slug);
+        let answered = false;
+        if (prescribed) {
+          const cover = coveredBy[slug];
+          answered = reaches.some((at) => isBodyFree(grid, ...at) &&
+            answers(facingToward(at, rectCenter(footprint)), at));
+          if (!answered && cover && entities.some(({ id }) => id === cover)) continue;
+        } else {
+          for (const [facing, points] of cardinalSpots(footprint)) {
+            const free = points.filter((at) => isBodyFree(grid, ...at));
+            if (free.length === 0) continue;
+            const found = free.some((at) => answers(facing, at));
+            if (!found) failures.add(`${entity.id}, facing ${facing}`);
+            answered ||= found;
+          }
+        }
+        if (!answered) failures.add(`${entity.id}, no answer`);
+      }
+    }
+    assert.deepEqual([...failures], []);
+  });
+}
+
+// Separate authored controls share a footprint with the crank or the furniture below.
+const reachOnly = new Set(['skylight_crank', 'maintenance_desk', 'relay_lectern', 'tavern_keeper']);
+const coveredBy = { relay_lectern: U01 + '.telemetry_card' };
+
+test('the 13 Act 1 inventory items fit the Use prompt on every target and name variant', () => {
+  // The stopper and cold-box key are consumed on the terrace.
+  const items = Object.values(world.items)
+    .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
+  assert.equal(items.length, 13);
+  let widest = { width: 0, prompt: '' };
+  for (const roomId of placements) {
+    const targets = [
+      ...getRoom(world, roomId).entities,
+      ...Object.values(world.npcs).filter(({ room }) => room === roomId),
+    ].filter(isInteractive);
+    for (const target of targets) {
+      // An unconditional prompt alias replaces the registry's dialog name.
+      const states = target.spriteStates ?? [];
+      const alias = states.findIndex(({ when, name }) => name && when?.all?.length === 0);
+      const names = alias < 0 ? [...states.map(({ name }) => name), target.name]
+        : states.slice(0, alias + 1).map(({ name }) => name);
+      for (const item of items) for (const name of names.filter(Boolean)) {
+        const prompt = `Use ${item.name} on ${name}`;
+        const width = measureText(prompt);
+        if (width > widest.width) widest = { width, prompt };
+      }
+    }
+  }
+  assert.ok(widest.width > 0 && widest.width <= UI_LAYOUT.prompt.w - 12,
+    `${widest.width}px: ${widest.prompt}`);
+});
+
+test('five footbridge round trips change music just once per direction', () => {
+  const { state } = layout(CITY, set('arrival_seen'));
+  Object.assign(state.cheryl, { x: 936, y: 710 });
+  const walk = (y, ticks) => Array.from({ length: ticks },
+    () => step(state, world, { move: { x: 0, y } })).flat()
+    .filter(({ type }) => type === 'music').map(({ id }) => id);
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(walk(1, 55), []);
+    assert.deepEqual(walk(1, 11), ['music.harbor']);
+    assert.deepEqual(walk(-1, 11), []);
+    assert.deepEqual(walk(-1, 55), ['music.calavero']);
+  }
+});
