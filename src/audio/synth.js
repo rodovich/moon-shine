@@ -186,6 +186,18 @@ export const INSTRUMENTS = {
     filter: { type: 'bandpass', base: 420, track: 1.9, q: 3.2 },
     env: { swell: true, attack: 0.45, decay: 0, sustain: 0, release: 0 },
   },
+  bronze_bell: {
+    gain: 0.34,
+    layers: [
+      { wave: 'sine', ratio: 1, gain: 0.72 },
+      { wave: 'triangle', ratio: 2, gain: 0.44, decay: 1.8 },
+      { wave: 'sine', ratio: 2.4, gain: 0.22, decay: 1.2 }, // minor-third bell tierce
+      { wave: 'sine', ratio: 3.01, gain: 0.16, decay: 0.85 },
+      { wave: 'sine', ratio: 4.02, gain: 0.12, decay: 0.5 },
+    ],
+    filter: { type: 'lowpass', base: 2400, track: 1.6, env: 1800, envTime: 0.14, q: 0.5 },
+    env: { attack: 0.004, decay: 2.8, sustain: 0, release: 0 },
+  },
 };
 
 /**
@@ -642,6 +654,139 @@ export const SFX = {
       hiss(0.41, 0.05, 0.24, 'bandpass', 2100, 1200, 2),
       { at: 0.41, wave: 'sine', freq: 660, to: 652, dur: 0.38, gain: 0.075 },
       { at: 0.41, wave: 'sine', freq: 1320, dur: 0.22, gain: 0.035 },
+    ],
+  },
+
+  // Act 3 & Finale effects.
+  chord_triad: {
+    echo: 0.45,
+    parts: [
+      // Three-pitch culvert/cistern resonance matching III - I - IV in D major (F#4 - D4 - G4).
+      ...[[0, 'F#4', 0.56], [0.42, 'D4', 0.56], [0.84, 'G4', 0.88]].flatMap(([at, note, dur]) => [
+        { at, wave: 'hollow', freq: note, dur, gain: 0.18, attack: 0.04 },
+        { at, wave: 'triangle', freq: note, dur: dur * 0.92, gain: 0.13, attack: 0.03 },
+        { at, wave: 'sine', freq: noteToHz(note) * 2, dur: dur * 0.65, gain: 0.06, attack: 0.02 },
+      ]),
+      hiss(0, 1.5, 0.05, 'bandpass', 620, 920, 2.4, 0.12),
+    ],
+  },
+  baffle_slide: {
+    echo: 0.35,
+    parts: [
+      hiss(0, 0.34, 0.18, 'bandpass', 900, 1950, 2.2, 0.03),
+      { wave: 'sawtooth', freq: 118, to: 172, dur: 0.34, gain: 0.12, attack: 0.04, filter: { type: 'lowpass', freq: 560, to: 980, q: 2.5 } },
+      thud(0.34, 155, 0.16, 0.38),
+      hiss(0.34, 0.045, 0.22, 'bandpass', 2300, 1400, 3),
+      // Damped bronze tuning-fork ring.
+      { at: 0.35, wave: 'triangle', freq: 'D4', dur: 0.58, gain: 0.14 },
+      { at: 0.35, wave: 'sine', freq: 'D5', dur: 0.46, gain: 0.08 },
+      { at: 0.35, wave: 'sine', freq: 824, dur: 0.24, gain: 0.045 },
+    ],
+  },
+  chord_resolve: {
+    echo: 0.55,
+    parts: [
+      // Beating dissonance collapsing cleanly into a pure D-major harmonic fifth.
+      { wave: 'triangle', freq: 286, to: noteToHz('D4'), dur: 0.58, gain: 0.14, attack: 0.04 },
+      { wave: 'triangle', freq: 301, to: noteToHz('D4'), dur: 0.58, gain: 0.14, attack: 0.04 },
+      { wave: 'sine', freq: 428, to: noteToHz('A4'), dur: 0.58, gain: 0.1, attack: 0.05 },
+      { wave: 'sine', freq: 452, to: noteToHz('A4'), dur: 0.58, gain: 0.1, attack: 0.05 },
+      { at: 0.55, wave: 'hollow', freq: 'D4', dur: 1.25, gain: 0.16, attack: 0.03 },
+      { at: 0.55, wave: 'triangle', freq: 'A4', dur: 1.25, gain: 0.14, attack: 0.03 },
+      ...chime(0.56, 'D5', 1.15, 0.15),
+      { at: 0.62, wave: 'sine', freq: 'F#5', dur: 1.05, gain: 0.11, attack: 0.04 },
+      { at: 0.68, wave: 'sine', freq: 'A5', dur: 0.95, gain: 0.07, attack: 0.04 },
+    ],
+  },
+  valve_bleed: {
+    echo: 0.35,
+    parts: [
+      thud(0, 145, 0.1, 0.28),
+      hiss(0.04, 0.52, 0.24, 'bandpass', 3400, 950, 1.3, 0.02),
+      { at: 0.04, wave: 'sawtooth', freq: 260, to: 110, dur: 0.46, gain: 0.11, attack: 0.03, filter: { type: 'bandpass', freq: 820, to: 320, q: 2 } },
+      thud(0.54, 110, 0.22, 0.48),
+      hiss(0.54, 0.06, 0.24, 'lowpass', 1500, 420),
+      { at: 0.55, wave: 'pulse', freq: 380, to: 350, dur: 0.14, gain: 0.08, filter: { type: 'lowpass', freq: 1100, q: 1.2 } },
+      { at: 0.55, wave: 'sine', freq: 540, dur: 0.28, gain: 0.05 },
+    ],
+  },
+  hydraulic_equalize: {
+    echo: 0.6,
+    parts: [
+      // Three pressure pillars settling into deep limestone bedrock stillness.
+      { wave: 'hollow', freq: 'D2', dur: 2.2, gain: 0.28, attack: 0.22 },
+      { at: 0.16, wave: 'hollow', freq: 'A2', dur: 2.05, gain: 0.22, attack: 0.22 },
+      { at: 0.32, wave: 'triangle', freq: 'D3', dur: 1.9, gain: 0.16, attack: 0.2 },
+      hiss(0, 1.3, 0.16, 'lowpass', 1400, 260, 0.9, 0.18),
+      { at: 0.48, wave: 'triangle', freq: 'A3', dur: 1.75, gain: 0.11, attack: 0.24 },
+      { at: 0.58, wave: 'sine', freq: 'D4', dur: 1.65, gain: 0.1, attack: 0.24 },
+      { at: 0.72, wave: 'sine', freq: 'F#4', dur: 1.5, gain: 0.075, attack: 0.28 },
+    ],
+  },
+  iris_open: {
+    echo: 0.55,
+    parts: [
+      thud(0, 130, 0.16, 0.36),
+      { wave: 'pulse', freq: 520, to: 380, dur: 0.09, gain: 0.11 },
+      { at: 0.08, wave: 'sawtooth', freq: 68, to: 124, dur: 1.32, gain: 0.22, attack: 0.18, filter: { type: 'lowpass', freq: 320, to: 880, q: 2.8 } },
+      { at: 0.12, wave: 'brass', freq: 136, to: 204, dur: 1.28, gain: 0.12, attack: 0.22, filter: { type: 'bandpass', freq: 480, to: 1050, q: 2 } },
+      hiss(0.08, 1.32, 0.18, 'bandpass', 750, 1850, 1.8, 0.15),
+      ...[0.35, 0.72, 1.08].flatMap((at, i) => [
+        hiss(at, 0.04, 0.18, 'bandpass', 1800 + i * 260, 1200, 3.5),
+        { at, wave: 'pulse', freq: 410 + i * 55, dur: 0.05, gain: 0.08 },
+      ]),
+      thud(1.38, 92, 0.42, 0.52),
+      { at: 1.38, wave: 'hollow', freq: 'D3', dur: 0.95, gain: 0.16 },
+      { at: 1.38, wave: 'triangle', freq: 'A3', dur: 0.9, gain: 0.11 },
+      { at: 1.4, wave: 'sine', freq: 'D4', dur: 0.88, gain: 0.09 },
+      { at: 1.44, wave: 'sine', freq: 'F#4', dur: 0.82, gain: 0.065 },
+    ],
+  },
+  phaselock_surge: {
+    echo: 0.65,
+    parts: [
+      // Ascending tri-beam convergence locking into a majestic low pendulum chime.
+      hiss(0, 1.05, 0.14, 'bandpass', 1200, 4800, 2.2, 0.25),
+      ...chime(0, 'D5', 0.45, 0.13),
+      ...chime(0.24, 'F#5', 0.5, 0.15),
+      ...chime(0.48, 'A5', 0.55, 0.17),
+      { at: 0.68, wave: 'sine', freq: 'D6', dur: 0.55, gain: 0.13, attack: 0.03 },
+      { at: 0.78, wave: 'sine', freq: 'F#6', dur: 0.55, gain: 0.1, attack: 0.03 },
+      // Majestic low Foucault-Tidal Pendulum lock chime.
+      thud(0.95, 98, 0.42, 0.48),
+      { at: 0.95, wave: 'sine', freq: 'D2', dur: 1.9, gain: 0.26, attack: 0.02 },
+      { at: 0.95, wave: 'hollow', freq: 'D3', dur: 1.85, gain: 0.22, attack: 0.015 },
+      { at: 0.95, wave: 'triangle', freq: 'A3', dur: 1.75, gain: 0.16, attack: 0.015 },
+      { at: 0.95, wave: 'sine', freq: 'D4', dur: 1.7, gain: 0.15 },
+      { at: 0.96, wave: 'sine', freq: 'F#4', dur: 1.5, gain: 0.11 },
+      { at: 0.97, wave: 'sine', freq: 'A4', dur: 1.4, gain: 0.09 },
+      { at: 0.98, wave: 'sine', freq: 'D5', dur: 1.2, gain: 0.08 },
+      { at: 1, wave: 'sine', freq: 'A5', dur: 1, gain: 0.05 },
+    ],
+  },
+  dispatch_ding: {
+    echo: 0.3,
+    parts: [
+      // Crisp pneumatic CLUNK - HISS - DING for Hatch #0.
+      thud(0, 140, 0.14, 0.45),
+      { wave: 'pulse', freq: 320, to: 210, dur: 0.08, gain: 0.12, filter: { type: 'lowpass', freq: 1200, q: 1 } },
+      hiss(0, 0.05, 0.24, 'bandpass', 1700, 900, 2),
+      hiss(0.18, 0.34, 0.2, 'bandpass', 3600, 1300, 1.2, 0.015),
+      hiss(0.56, 0.02, 0.22, 'highpass', 3400),
+      { at: 0.56, wave: 'sine', freq: 'D6', dur: 0.98, gain: 0.22 },
+      { at: 0.56, wave: 'triangle', freq: 'A6', dur: 0.72, gain: 0.1 },
+      { at: 0.56, wave: 'sine', freq: 'D7', dur: 0.48, gain: 0.055 },
+    ],
+  },
+  cork_pop: {
+    echo: 0.2,
+    parts: [
+      // Gentle cork twist followed by a warm hollow bottle pop.
+      hiss(0, 0.11, 0.09, 'bandpass', 1400, 2200, 3, 0.02),
+      { wave: 'sine', freq: 420, to: 540, dur: 0.1, gain: 0.05, attack: 0.02 },
+      { at: 0.14, wave: 'sine', freq: 190, to: 640, dur: 0.05, gain: 0.46, attack: 0.002 },
+      { at: 0.15, wave: 'triangle', freq: 340, to: 310, dur: 0.18, gain: 0.22, attack: 0.004 },
+      hiss(0.14, 0.09, 0.24, 'bandpass', 2200, 900, 1.5, 0.002),
     ],
   },
 };

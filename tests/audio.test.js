@@ -170,8 +170,9 @@ test('the track validator finds each kind of mistake', () => {
 
 test('every track is valid, keyed by its id, and plain data', () => {
   assert.deepEqual(Object.keys(MUSIC_TRACKS), [
-    'music.calavero', 'music.calavero_changed', 'music.harbor', 'music.harbor_changed',
-    'music.selenostat', 'music.selenostat_changed', 'music.terrace', 'music.title',
+    'music.calavero', 'music.calavero_changed', 'music.core', 'music.deep_arch', 'music.epilogue',
+    'music.harbor', 'music.harbor_changed', 'music.seabed', 'music.selenostat',
+    'music.selenostat_changed', 'music.terrace', 'music.title',
   ]);
   for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
     assert.equal(track.id, id);
@@ -189,8 +190,12 @@ const TRACK_SPECS = {
   'music.calavero_changed': { bpm: 86, beatsPerBar: 3, bar: 3 * 60 / 86, lead: 'detuned_accordion', uses: ['mandolin', 'upright_bass', 'brass_drone'] },
   'music.harbor': { bpm: 104, beatsPerBar: 4, bar: 4 * 60 / 104, lead: 'concertina', uses: ['muted_trumpet', 'brushed_snare', 'surf_pad'] },
   'music.harbor_changed': { bpm: 84, beatsPerBar: 4, bar: 4 * 60 / 84, lead: 'concertina', uses: ['surf_pad', 'upright_bass', 'metallic_creak'] },
+  'music.seabed': { bpm: 72, beatsPerBar: 4, bar: 4 * 60 / 72, lead: 'celesta', uses: ['woodblock', 'pneumatic_hiss', 'contrabass_pad'] },
   'music.selenostat': { bpm: 96, beatsPerBar: 3.5, bar: 7 * 30 / 96, lead: 'celesta', uses: ['clockwork_tick', 'contrabass_pad', 'pneumatic_hiss'] },
   'music.selenostat_changed': { bpm: 104, beatsPerBar: 3.5, bar: 7 * 30 / 104, lead: 'celesta', uses: ['clockwork_tick', 'contrabass_pad', 'pneumatic_hiss'] },
+  'music.deep_arch': { bpm: 76, beatsPerBar: 5, bar: 5 * 60 / 76, lead: 'celesta', uses: ['contrabass_pad', 'bronze_bell', 'metallic_creak'] },
+  'music.core': { bpm: 118, beatsPerBar: 6, bar: 6 * 60 / 118, lead: 'muted_trumpet', uses: ['concertina', 'celesta', 'brass_drone', 'contrabass_pad'] },
+  'music.epilogue': { bpm: 96, beatsPerBar: 3, bar: 3 * 60 / 96, lead: 'celesta', uses: ['nylon_guitar', 'surf_pad', 'upright_bass'] },
 };
 
 test('tempo, metre and instruments are what the GDD asks for', () => {
@@ -274,6 +279,7 @@ test('post-Change variations match their musical briefs and 45-65 s loop targets
 const RANGES = {
   accordion: ['B3', 'A5'],
   brass_drone: ['E2', 'E4'],
+  bronze_bell: ['D2', 'D5'],
   brushed_snare: ['C4', 'C5'],
   celesta: ['F4', 'C7'],
   clockwork_tick: ['C5', 'C7'],
@@ -497,9 +503,9 @@ test('asking for the current track does nothing; a new one crossfades', () => {
 
 test('every instrument builds a legal graph, reaches the bus and cleans up', () => {
   assert.deepEqual([...instrumentNames].sort(), [
-    'accordion', 'brass_drone', 'brushed_snare', 'celesta', 'clockwork_tick', 'concertina', 'contrabass_pad',
-    'detuned_accordion', 'mandolin', 'marimba', 'metallic_creak', 'muted_trumpet', 'nylon_guitar',
-    'pneumatic_hiss', 'surf_pad', 'upright_bass', 'woodblock',
+    'accordion', 'brass_drone', 'bronze_bell', 'brushed_snare', 'celesta', 'clockwork_tick', 'concertina',
+    'contrabass_pad', 'detuned_accordion', 'mandolin', 'marimba', 'metallic_creak', 'muted_trumpet',
+    'nylon_guitar', 'pneumatic_hiss', 'surf_pad', 'upright_bass', 'woodblock',
   ]);
   for (const name of instrumentNames) {
     const ctx = createFakeContext();
@@ -526,8 +532,10 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'basket_pulley', 'cistern_burp', 'stone_hum',
     'mirror_turn', 'beam_lock', 'card_slot', 'weight_clunk', 'capstan_turn', 'pier_bell', 'awning_retract',
     'alarm_klaxon', 'counterweight_drop', 'harbor_drain', 'printer_clatter', 'archive_unlock', 'deadbolt_slide',
+    'chord_triad', 'baffle_slide', 'chord_resolve', 'valve_bleed', 'hydraulic_equalize', 'iris_open',
+    'phaselock_surge', 'dispatch_ding', 'cork_pop',
   ];
-  assert.equal(required.length, 45);
+  assert.equal(required.length, 54);
   assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();
