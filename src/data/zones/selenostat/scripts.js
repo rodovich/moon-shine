@@ -8,6 +8,7 @@ export const scripts = {
   // --- Arrivals. The room banner has the first 40 ticks to itself. ---
   'selenostat.first_descent': [
     { set: 'calavero.first_descent_seen' },
+    { noteDone: 'calavero.note.pipe' },
     { wait: 40 },
     { if: { room: 'selenostat.u02' }, then: [
       { say: 'Of course. Every charming coastal village keeps a secret Victorian battleship under the bell tower. And it is ticking.' },
@@ -19,6 +20,7 @@ export const scripts = {
   // A condition cannot tell the mezzanine from the floor below it, so that trigger has its own script.
   'selenostat.first_descent.mezzanine': [
     { set: 'calavero.first_descent_seen' },
+    { noteDone: 'calavero.note.pipe' },
     { wait: 40 },
     { say: 'Of course. Every charming coastal village keeps a secret Victorian battleship under the lemons.' },
     { run: 'calavero.act1.check' },
@@ -32,6 +34,14 @@ export const scripts = {
     { say: "There it is. Aunt Margo's 1974 Moonshine, sitting upright behind half an inch of pressurized plate glass like the crown jewels." },
     { say: 'Wait right there. I am not letting a hundred-year-old plumbing system drink my cordial.' },
     { camera: null, ticks: 30 },
+  ],
+
+  // Only the notebook has anything to say. A script's end cuts a fade short, so it outlasts the door's.
+  'selenostat.u04.arrival': [
+    { set: 'selenostat.u04_entered' },
+    { noteDone: 'selenostat.note.critical' },
+    { noteDone: 'selenostat.note.deeper' },
+    { wait: 16 },
   ],
 
   // --- Releases. These are the ways out of the one-way drops, so they must never gain a condition. ---

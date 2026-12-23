@@ -8,45 +8,47 @@ export const entities = [
     // No sprite: the medallion is the middle of the plaza_mosaic tile art.
     id: 'calavero.city.quartz_medallion', when: BEFORE_CHANGE, name: 'Quartz medallion',
     x: 1256, y: 632, solid: false, reach: [[1256, 664]],
-    interact: 'calavero.quartz_medallion.look', useAny: 'calavero.quartz_medallion.look',
+    interact: 'calavero.quartz_medallion.look',
   },
   {
     // Overhead, so only its west edge can be examined. The ground beneath stays clickable.
     id: 'calavero.city.plaza_awning', name: 'Awning', when: { not: { flag: 'calavero.awning_retracted' } },
     x: 1256, y: 558, footprint: [1184, 544, 16, 16], hitRect: [1184, 536, 16, 24],
     solid: false, high: true, reach: [[1176, 552]], sprite: 'plaza_awning',
-    interact: 'calavero.plaza_awning.look', useAny: 'calavero.plaza_awning.look',
+    interact: 'calavero.plaza_awning.look',
   },
   {
     id: 'calavero.city.awning_crank', name: 'Awning crank',
     x: 1352, y: 552, solid: true, reach: [[1352, 568], [1368, 552]], sprite: 'awning_crank',
-    interact: 'calavero.awning_crank.look', useAny: 'calavero.awning_crank.look',
+    interact: 'calavero.awning_crank.look',
+    use: { 'calavero.meridian_envelope': 'calavero.awning_crank.envelope' },
+    useAny: 'calavero.awning_crank.look', // Bellini answers for it, and may be shown the covenant
   },
   {
     id: 'calavero.city.cafe_table_a', name: 'Cafe table',
     x: 1384, y: 616, solid: true, sprite: 'cafe_table_a',
-    interact: 'calavero.cafe_table.look', useAny: 'calavero.cafe_table.look',
+    interact: 'calavero.cafe_table.look',
   },
   {
     id: 'calavero.city.cafe_table_b', name: 'Cafe table',
     x: 1416, y: 664, solid: true, sprite: 'cafe_table_b',
-    interact: 'calavero.cafe_table.look', useAny: 'calavero.cafe_table.look',
+    interact: 'calavero.cafe_table.look',
   },
   {
     id: 'calavero.city.tourist_bench', name: 'Bench',
     x: 1336, y: 648, solid: true, sprite: 'tourist_bench',
-    interact: 'calavero.tourist_bench.look', useAny: 'calavero.tourist_bench.look',
+    interact: 'calavero.tourist_bench.look',
   },
   {
     id: 'calavero.city.wax_kiosk', name: 'Polish kiosk',
     x: 1112, y: 584, solid: true, reach: [[1112, 600], [1128, 584]], sprite: 'wax_kiosk',
-    interact: 'calavero.wax_kiosk.look', useAny: 'calavero.wax_kiosk.look',
+    interact: 'calavero.wax_kiosk.look',
   },
   {
     // No sprite: the rail is the east parapet tile.
     id: 'calavero.city.plaza_rail', name: 'Sea rail', verb: 'Look over',
     x: 1480, y: 632, solid: true, reach: [[1464, 632]],
-    interact: 'calavero.plaza_rail.look', useAny: 'calavero.plaza_rail.look',
+    interact: 'calavero.plaza_rail.look',
   },
   {
     id: 'calavero.city.stroller_couple', when: BY_DAY, x: 1128, y: 552, facing: 'right', sprite: 'walker_couple',
@@ -86,7 +88,7 @@ export const changedEntities = [
     id: 'calavero.city.cracked_steps', name: 'Broken steps',
     x: 1312, y: 776, footprint: [1248, 768, 128, 16], solid: true,
     reach: [tile(79, 47), tile(81, 47), tile(84, 47), tile(79, 49), tile(84, 49)],
-    interact: 'calavero.cracked_steps.look', useAny: 'calavero.cracked_steps.look',
+    interact: 'calavero.cracked_steps.look',
   },
 ];
 
@@ -120,6 +122,7 @@ export const npcs = {
     use: {
       'calavero.sunlight_covenant': 'calavero.bellini.covenant',
       'calavero.safety_exemption': 'calavero.bellini.exemption',
+      'calavero.meridian_envelope': 'calavero.bellini.envelope',
     },
     useAny: 'calavero.bellini.talk',
     routine: [{ face: 'down' }, { wait: 170 }, { face: 'left' }, { wait: 60 }, { face: 'down' }, { wait: 90 }],
@@ -184,8 +187,8 @@ export const scripts = {
       { end: true },
     ] },
     { if: { flag: 'calavero.bellini_named' }, then: [
-      { note: 'calavero.note.awning' },
-      { by: 'calavero.bellini_named', say: 'I see you looking at that crank, madam. The crank sees you too.' },
+      { run: 'calavero.awning.lead' },
+      { by: 'calavero.bellini_named', say: 'I see you looking at that crank, madam. The crank sees you too. An older bylaw, or nothing!' },
     ], else: [
       { run: 'calavero.bellini.introduce' },
     ] },
@@ -193,11 +196,11 @@ export const scripts = {
   ],
   'calavero.bellini.introduce': [
     { set: 'calavero.bellini_named' },
-    { note: 'calavero.note.awning' },
+    { run: 'calavero.awning.lead' },
     { by: 'calavero.bellini', say: 'Halt! Step back from the municipal awning crank, madam!' },
     { by: 'calavero.bellini_named', say: 'Inspector Corrado Bellini, Senior Office of Heritage and Civic Order! That canopy is protected under the Summer Comfort Ordinance.' },
     { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
-    { by: 'calavero.bellini_named', say: 'We cannot have sunstroke. We have a rating.' },
+    { by: 'calavero.bellini_named', say: 'We cannot have sunstroke. We have a rating. Nothing short of an older bylaw moves that canopy!' },
   ],
   // PZL-201. The Covenant is only shown, never handed over.
   'calavero.bellini.covenant': [
@@ -234,6 +237,16 @@ export const scripts = {
       { say: 'Sunlight hits the quartz and goes straight down it like water. There ought to be a mirror at the bottom to catch that.' },
     ] },
     { by: 'calavero.bellini_named', say: 'I am watching you, madam! Anyone who carries century-old zoning statutes on vacation is up to something!' },
+  ],
+  'calavero.bellini.envelope': [
+    { if: { any: [{ not: { phase: 'normal' } }, { flag: 'calavero.awning_retracted' }] }, then: [
+      { run: 'calavero.bellini.talk' },
+      { end: true, success: false },
+    ] },
+    { if: { not: { flag: 'calavero.bellini_named' } }, then: [{ run: 'calavero.bellini.introduce' }] },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.bellini_named', say: '1866, I grant you. But that is an envelope, madam. A bylaw is filed, stamped and indexed. It does not come with a flap.' },
+    { end: true, success: false },
   ],
   // PZL-302. The seal is only shown, never handed over. To him it is a bylaw about drains, and he
   // never wonders what she wants with the spanner.
@@ -298,6 +311,15 @@ export const scripts = {
     ] },
     { run: 'calavero.bellini.talk' },
   ],
+  'calavero.awning_crank.envelope': [
+    { if: { any: [{ not: { phase: 'normal' } }, { flag: 'calavero.awning_retracted' }] }, then: [
+      { run: 'calavero.awning_crank.look' },
+      { end: true, success: false },
+    ] },
+    { if: { not: { flag: 'calavero.bellini_named' } }, then: [{ run: 'calavero.bellini.introduce' }] },
+    { say: 'There is nowhere on a cafe crank to post an envelope, not even one from 1866. It is the inspector who needs moving, and he wants a bylaw.' },
+    { end: true, success: false },
+  ],
   'calavero.waiter.talk': [
     afterSaved(
       { by: 'calavero.waiter', say: 'Best patio weather of the decade! Starlight, espresso, and not a single municipal citation in sight.' },
@@ -310,7 +332,7 @@ export const scripts = {
       { by: 'calavero.waiter', say: 'Sun on the cups, and the inspector gone pale! I may put your picture over the coffee machine.' },
       { end: true },
     ] },
-    { note: 'calavero.note.awning' },
+    { run: 'calavero.awning.lead' },
     { by: 'calavero.waiter', say: 'Touch that crank and he fines me half my tips! Only an older bylaw could budge that man, and who reads those?' },
   ],
   'calavero.tile_polisher.talk': [
@@ -422,6 +444,7 @@ export const scripts = {
 
   'calavero.quartz_medallion.look': [
     afterSaved({ say: 'Dead level, and not a hair between the tiles. You would never know. Nobody does.' }),
+    { set: 'calavero.lens_seen' },
     { if: { flag: 'calavero.awning_retracted' }, then: [
       { say: 'The sun goes in at the top and does not come out again. Whatever is under there is getting its first daylight in years.' },
       { end: true },

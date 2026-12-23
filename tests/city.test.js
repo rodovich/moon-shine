@@ -6,7 +6,7 @@ import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_TILES } from '../sr
 import { facingToward, findPath, findPathToEntity, hasClearLine, reachPoints } from '../src/engine/pathfinding.js';
 import { ambientAt, step } from '../src/engine/simulation.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
-import { UI_LAYOUT, hitTestUI, notebookLines } from '../src/engine/ui-layout.js';
+import { UI_LAYOUT, hitTestUI, notebookLines, wrapText } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
   cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter, targetAt,
@@ -773,7 +773,7 @@ test('every lead names the district of whoever or whatever it is about, and stil
   assert.deepEqual(new Set(banners), new Set([TERRACES, MARKET, PLAZA, ALLEY, LANE, GLASS, QUAY, SEA_BED]));
   const leads = {
     bakery: [MARKET], plain_lead: [MARKET, QUAY], anise: [QUAY, TERRACES], skylight: [GLASS], oil: [LANE], terriers: [ALLEY],
-    postcard: [TERRACES], postman_favor: [MARKET], coil: [ALLEY, LANE], archive: [LANE], awning: [PLAZA], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
+    postcard: [TERRACES], postman_favor: [MARKET], coil: [LANE], archive: [LANE], awning: [PLAZA], records: [LANE], pipe: [MARKET], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
     plinth: [PLAZA, LANE], belfry: [ALLEY, GLASS], chord: [TERRACES, MARKET], seabed: [QUAY, SEA_BED], sextant: [GLASS],
     chord_sketch: [TERRACES, MARKET], epilogue: [TERRACES],
   };
@@ -789,6 +789,10 @@ test('every lead names the district of whoever or whatever it is about, and stil
     for (const name of names) assert.ok(world.notes[id].text.includes(name), `${id}: ${name}`);
     const lines = notebookLines({ notebook: [{ id }] }, world).filter((line) => line.id === id);
     assert.ok(lines.length <= 5, `${id} takes ${lines.length} lines`);
+    for (const { text } of world.notes[id].states ?? []) {
+      const { list, indent } = UI_LAYOUT.notebook;
+      assert.ok(wrapText(text, list.w - indent).length <= 5, `${id}: ${text}`);
+    }
     for (const { text } of lines) assert.ok(measureText(text) <= UI_LAYOUT.notebook.list.w - UI_LAYOUT.notebook.indent, text);
   }
 });

@@ -337,7 +337,14 @@ test('script, item and notebook references resolve', () => {
     assert.equal(typeof item.icon, 'string', id);
     for (const variant of item.states ?? []) condition(variant.when, id);
   }
-  for (const [id, note] of Object.entries(notes)) assert.equal(typeof note.text, 'string', id);
+  for (const [id, note] of Object.entries(notes)) {
+    assert.equal(typeof note.text, 'string', id);
+    for (const state of note.states ?? []) {
+      assert.deepEqual(Object.keys(state).sort(), ['text', 'when'], id);
+      assert.ok(state.when && typeof state.text === 'string' && state.text, id);
+      condition(state.when, id);
+    }
+  }
   for (const id of CONTENT.start.notebook) reference(notes, id, 'initial notebook');
   for (const { a, b, run } of CONTENT.combinations) {
     reference(items, a, 'item combination');

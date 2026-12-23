@@ -19,7 +19,7 @@ export const SEGMENTS = {
   // --- Before the Change ---
   underground: {
     about: 'U03 mirror, U04 card and weight, and out by P3', seed: 'act1-done',
-    async play({ look, use, door, choose, read, check, shot }) {
+    async play({ look, use, door, until, choose, read, check, shot }) {
       await door(C + 'p1_cellar', U01);
       await look(U01 + '.u03_wheel');
       await door(U01 + '.south_door', U03);
@@ -32,6 +32,8 @@ export const SEGMENTS = {
       await door(U03 + '.north_door', U01);
       await door(U01 + '.east_door', U02);
       await door(U02 + '.south_door', U04);
+      await until((q) => q.flags[S + 'u04_entered'], 'the arrival in U04 starts');
+      await read();
       await look(U04 + '.u03_hatch');
       s = await use(S + 'telemetry_card', U04 + '.interlock_console');
       check(s.flags[S + 'act2_telemetry_on'], 'TELEMETRY is green');

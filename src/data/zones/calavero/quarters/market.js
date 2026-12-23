@@ -1,7 +1,7 @@
 // R02 Market Square: docs/ACT-1.md sections 4.2, 7, 9.1 and 9.5.
 // Items, notes and calavero.cellar_door.look (shared with the P1 door) live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
+import { BY_DAY, afterChange, afterSaved, at, hearsChord, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -11,22 +11,21 @@ export const entities = [
     sprite: 'cellar_door', when: { not: { flag: 'calavero.p1_bakery_open' } },
     interact: 'calavero.cellar_door.look',
     use: { 'calavero.bakery_cellar_key': 'calavero.cellar_door.unlock' },
-    useAny: 'calavero.cellar_door.look',
   },
   {
     id: 'calavero.city.flour_shelf', name: 'Sourdough shelf',
     x: 600, y: 408, solid: true, reach: [[600, 424]], sprite: 'flour_shelf',
-    interact: 'calavero.flour_shelf.look', useAny: 'calavero.flour_shelf.look',
+    interact: 'calavero.flour_shelf.look',
   },
   {
     id: 'calavero.city.bakery_oven', name: 'Bakery oven',
     x: 552, y: 408, solid: true, reach: [[552, 424]], sprite: 'bakery_oven',
-    interact: 'calavero.bakery_oven.look', useAny: 'calavero.bakery_oven.look',
+    interact: 'calavero.bakery_oven.look',
   },
   {
     id: 'calavero.city.bakery_display', name: 'Bread table',
     x: 584, y: 440, solid: true, sprite: 'bakery_display',
-    interact: 'calavero.bakery_display.look', useAny: 'calavero.bakery_display.look',
+    interact: 'calavero.bakery_display.look',
   },
   {
     // y is the front of the basin, so that it sorts from its base.
@@ -34,12 +33,12 @@ export const entities = [
     x: 752, y: 560, footprint: [720, 512, 64, 48], solid: true,
     reach: [[744, 568], [760, 504], [712, 536], [792, 536]],
     sprite: 'whispering_cistern',
-    interact: 'calavero.whispering_cistern.look', useAny: 'calavero.whispering_cistern.look',
+    interact: 'calavero.whispering_cistern.look', spriteStates: hearsChord('calavero.whispering_cistern.look'),
   },
   {
     id: 'calavero.city.market_puddle', name: 'Puddle',
     x: 664, y: 504, solid: false, reach: [[664, 520], [648, 504]], sprite: 'market_puddle',
-    interact: 'calavero.market_puddle.look', useAny: 'calavero.market_puddle.look',
+    interact: 'calavero.market_puddle.look',
   },
   {
     id: 'calavero.city.olive_stall', name: 'Olive stall',
@@ -47,17 +46,17 @@ export const entities = [
     reach: [[872, 520], [904, 520]],
     sprite: 'olive_stall',
     spriteStates: [{ when: { flag: 'calavero.weight_traded' }, sprite: 'olive_stall_plain' }],
-    interact: 'calavero.olive_stall.look', useAny: 'calavero.olive_stall.look',
+    interact: 'calavero.olive_stall.look',
   },
   {
     id: 'calavero.city.bulletin_board', name: 'Notice board', verb: 'Read',
     x: 808, y: 408, solid: true, reach: [[808, 424]], sprite: 'bulletin_board',
-    interact: 'calavero.bulletin_board.look', useAny: 'calavero.bulletin_board.look',
+    interact: 'calavero.bulletin_board.look',
   },
   {
     id: 'calavero.city.postbox', name: 'Postbox',
     x: 568, y: 584, solid: true, reach: [[568, 600], [568, 568]], sprite: 'postbox',
-    interact: 'calavero.postbox.look', useAny: 'calavero.postbox.look',
+    interact: 'calavero.postbox.look',
   },
 
   // Scenery. `high` keeps these in front of the things they sit on or hang over.
@@ -118,7 +117,7 @@ export const changedEntities = [
     id: 'calavero.city.footbridge_barricade', name: 'Barricade',
     x: 944, y: 716, footprint: [912, 704, 64, 16], solid: true,
     reach: [tile(58, 43), tile(59, 43), tile(60, 43), tile(58, 45), tile(59, 45)], sprite: 'gate_chained',
-    interact: 'calavero.footbridge_barricade.look', useAny: 'calavero.footbridge_barricade.look',
+    interact: 'calavero.footbridge_barricade.look',
   },
   {
     // On the public cobbles behind Inspector Bellini, who has not noticed (PZL-302).

@@ -166,16 +166,16 @@ const inspectPillar = (name) => [
 // --- PZL-304: the vernier rings of U07 ---
 
 const RINGS = [
-  { id: 'selenostat.vernier_outer', name: 'Outer Ring', stops: ['28 DEG SW', '34 DEG SW', '40 DEG SW'], target: '34 DEG SW' },
-  { id: 'selenostat.vernier_middle', name: 'Middle Ring', stops: ['I-III-IV', 'III-I-IV', 'IV-I-III'], target: 'III-I-IV' },
-  { id: 'selenostat.vernier_inner', name: 'Inner Ring', stops: ['30 BAR', '40 BAR', '50 BAR'], target: '40 BAR' },
+  { id: 'selenostat.vernier_outer', name: 'Outer Ring (Moon)', stops: ['28 DEG SW', '34 DEG SW', '40 DEG SW'], target: '34 DEG SW' },
+  { id: 'selenostat.vernier_middle', name: 'Middle Ring (Chord)', stops: ['I-III-IV', 'III-I-IV', 'IV-I-III'], target: 'III-I-IV' },
+  { id: 'selenostat.vernier_inner', name: 'Inner Ring (Arch)', stops: ['30 BAR', '40 BAR', '50 BAR'], target: '40 BAR' },
 ];
 
 const VERNIER_ALIGNED = 'selenostat.vernier_aligned';
 const VERNIER_MENU = 'selenostat.u07.vernier_console.menu';
 const backToRings = { run: VERNIER_MENU, tail: true };
-const ringMenu = ({ id, name, stops, target }) => stops.map((current) => ({
-  text: `${name}: ${current} / target ${target}`,
+const ringMenu = ({ id, name, stops }) => stops.map((current) => ({
+  text: `${name}: ${current}`,
   when: control(id, current),
   then: [
     { choice: [
@@ -190,10 +190,10 @@ const ringMenu = ({ id, name, stops, target }) => stops.map((current) => ({
   ],
 }));
 
-const ringComplaints = RINGS.flatMap(({ id, name, stops, target }) => stops.filter((stop) => stop !== target)
-  .map((stop) => ({ if: control(id, stop), then: [
-    { say: `${name}: set to ${stop}, but the Lunar Readout says ${target}.` },
-  ] })));
+/** Which rings are wrong, but not what would be right: that is for the Lunar Readout and the notebook. */
+const ringComplaints = RINGS.map(({ id, name, target }) => ({ if: not(control(id, target)), then: [
+  { say: `${name} is still off its Lunar Readout mark.` },
+] }));
 
 export const act3Scripts = {
   // --- Shared checks ---
@@ -247,6 +247,7 @@ export const act3Scripts = {
   'selenostat.act3.check_iris': [
     { if: all(flag(OPTICAL), flag(ACOUSTIC), flag(HYDRAULIC), not(flag('selenostat.core_iris_open'))), then: [
       { set: 'selenostat.core_iris_open' },
+      { noteDone: 'selenostat.note.dry_dock' },
       { note: 'selenostat.note.core' },
       { sfx: 'iris_open' },
       { sfx: 'puzzle_solve' },

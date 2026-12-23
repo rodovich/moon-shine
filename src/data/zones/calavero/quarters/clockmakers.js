@@ -5,13 +5,14 @@ export const entities = [
   {
     id: 'calavero.city.clock_wall', name: 'Wall of clocks', sprite: 'clock_wall',
     ...at(11, 28), reach: [tile(11, 29)], solid: false, hitRect: [144, 440, 48, 24],
-    interact: 'calavero.clock_wall.look', useAny: 'calavero.clock_wall.look',
+    interact: 'calavero.clock_wall.look',
   },
   {
     id: 'calavero.city.clock_bench', name: 'Workbench', sprite: 'clock_bench',
     x: 272, y: 488, footprint: [256, 480, 32, 16], hitRect: [256, 472, 32, 24],
     reach: [tile(16, 31), tile(17, 31)], solid: true,
-    interact: 'calavero.clock_bench.look', useAny: 'calavero.clock_bench.look',
+    interact: 'calavero.clock_bench.look',
+    spriteStates: [{ when: { not: { flag: 'calavero.cork_pads_taken' } }, useAny: 'calavero.clock_bench.look' }],
   },
   {
     id: 'calavero.city.lens_lift', name: 'Lens Lift', verb: 'Ride', sprite: 'lens_lift',
@@ -23,7 +24,7 @@ export const entities = [
   {
     id: 'calavero.city.barber_mirror', name: "Barber's shelf", sprite: 'barber_mirror',
     ...at(21, 38), footprint: [328, 608, 32, 16], reach: [tile(21, 39)], solid: true, hitRect: [328, 600, 32, 24],
-    interact: 'calavero.barber_mirror.look', useAny: 'calavero.barber_mirror.look',
+    interact: 'calavero.barber_mirror.look',
   },
   {
     id: 'calavero.city.archive_door', name: 'Archive gate', sprite: 'archive_door',
@@ -31,8 +32,10 @@ export const entities = [
     reach: [tile(9, 39), tile(10, 39)], solid: true,
     when: { not: { flag: 'calavero.archive_open' } },
     interact: 'calavero.archive_door.look',
-    use: { 'calavero.archive_key': 'calavero.archive_door.unlock' },
-    useAny: 'calavero.archive_door.look',
+    use: {
+      'calavero.archive_key': 'calavero.archive_door.unlock',
+      'calavero.meridian_envelope': 'calavero.archive_door.envelope',
+    },
   },
   {
     // The annex is one deep cupboard: with the gate open, the cabinet stands in the doorway.
@@ -182,6 +185,7 @@ export const scripts = {
   'calavero.aldo.recognize': [
     { set: 'calavero.aldo_named' },
     { give: 'calavero.archive_key' },
+    { if: { flag: 'calavero.records_lead' }, then: [{ noteDone: 'calavero.note.records' }] },
     { note: 'calavero.note.archive' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
     { by: 'calavero.aldo', say: 'Meridian. Eighteen sixty-six. I know that stamp. It was on the lid of the box my great-grandfather kept his spectacles in.' },
@@ -283,7 +287,15 @@ export const scripts = {
       { say: "Every pair of shears on the shelf is pointing at the radio with religious conviction. Good thing I wasn't planning on a trim." },
     ] },
   ],
+  'calavero.archive_door.envelope': [
+    { set: 'calavero.archive_tried' },
+    { run: 'calavero.records.check' },
+    { say: 'Three stamped digits inside the flap, and no dial on this gate to try them on. The gate wants a key.' },
+    { end: true, success: false },
+  ],
   'calavero.archive_door.look': [
+    { set: 'calavero.archive_tried' },
+    { run: 'calavero.records.check' },
     { say: 'MUNICIPAL RECORDS ANNEX, 1866. Locked, naturally. Nothing guards a secret like a filing system.' },
   ],
   'calavero.archive_door.unlock': [

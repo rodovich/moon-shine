@@ -723,7 +723,7 @@ test('light reaches the relay only with Shaft A clear and Mirror A turned to it'
 
 test('in the real City Change the lever drops first, then the weights fall and stay down', () => {
   const d = createDriver(createWorld(CONTENT), { room: u04Room.id, spawn: 'from_u02', startMode: 'play' });
-  Object.assign(d.state.flags, on(AUX_ON, TEL_ON, BAL_ON));
+  Object.assign(d.state.flags, on(AUX_ON, TEL_ON, BAL_ON, 'selenostat.u04_entered'));
   const drop = () => propsFor(under(u04Room, 'counterweight_west'), d.state)[0].frame;
   const lever = () => propsFor(under(u04Room, 'emergency_lever'), d.state)[0].name;
   assert.deepEqual([drop(), lever()], [0, 'emergency_lever']);

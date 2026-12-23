@@ -168,6 +168,7 @@ export const scripts = {
           { say: 'The latch has slid clear. A stout lid for one bottle of quince cordial.' },
         ], else: [
           { say: 'A brass plate reads BALLAST RELEASE. The copper pipe runs back across the paving to the catch-basin. Margo did like a lid with terms attached.' },
+          { say: 'A second pipe goes straight down. Heavy brass, stamped 1866, sunk into the bedrock. That is a great deal of pipe for a porch cooler.' },
         ] },
       ] },
     ] },
@@ -204,6 +205,7 @@ export const scripts = {
   ],
   'terrace.copper_pipe.look': [
     { say: 'Copper from the catch-basin to the cold-box, with a neat elbow at the turn. Someone cared how this was put together.' },
+    { say: 'Under the box it meets a much older one, heavy brass, stamped 1866, that dives straight into the hillside. Far too serious for a porch cooler.' },
   ],
   'terrace.fig_planter.look': [
     { say: 'A fig tree in a pot big enough to bathe a spaniel. The roots are already negotiating for the terrace.' },
@@ -241,6 +243,7 @@ export const scripts = {
     ] },
     { if: { flag: 'terrace.got_key' }, then: [
       { by: 'terrace.r00.neighbor', say: 'A brass key, off a washing line! All I ever get off mine is socks.' },
+      { by: 'terrace.r00.neighbor', say: 'Margo read the tide tables before she locked that box, dear. Every time. I never asked what a cold-box wants with the tide.' },
       { end: true },
     ] },
     { if: { flag: 'terrace.pulley_freed' }, then: [

@@ -9,8 +9,10 @@ export const entities = [
     x: 1288, y: 200, solid: false, reach: [[1272, 200]], sprite: 'humming_flagstone',
     spriteStates: [{ when: { flag: 'calavero.felt_mat_placed' }, sprite: 'humming_flagstone_matted', name: 'Quiet flagstone' }],
     interact: 'calavero.humming_flagstone.look',
-    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
-    useAny: 'calavero.humming_flagstone.look',
+    use: {
+      'calavero.felt_mat': 'calavero.humming_flagstone.muffle',
+      'calavero.cork_pads': 'calavero.humming_flagstone.cork',
+    },
   },
   {
     // The steps to the forecourt only. The piazza and the alley south stay open.
@@ -18,8 +20,10 @@ export const entities = [
     x: 1312, y: 208, footprint: [1296, 192, 32, 32], solid: true, reach: [[1288, 216]],
     sprite: 'terriers', when: { not: { flag: 'calavero.felt_mat_placed' } },
     interact: 'calavero.terriers.look',
-    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
-    useAny: 'calavero.terriers.look',
+    use: {
+      'calavero.felt_mat': 'calavero.humming_flagstone.muffle',
+      'calavero.cork_pads': 'calavero.humming_flagstone.cork',
+    },
   },
   {
     id: 'calavero.city.terriers_resting',
@@ -33,7 +37,7 @@ export const entities = [
     id: 'calavero.city.tower_door', name: 'Tower door',
     x: 1392, y: 160, footprint: [1376, 144, 32, 16], solid: true, reach: [[1384, 168], [1400, 168]],
     sprite: 'tower_door', when: { not: { flag: 'calavero.p2_tower_chute_open' } },
-    interact: 'calavero.tower_door.look', useAny: 'calavero.tower_door.look',
+    interact: 'calavero.tower_door.look',
   },
   {
     // An entity with a choice rather than a door, so nobody falls in by brushing past. After the
@@ -50,7 +54,7 @@ export const entities = [
   {
     id: 'calavero.city.tower_plaque', name: 'Tower plaque', verb: 'Read',
     x: 1336, y: 152, solid: true, reach: [[1336, 168]], sprite: 'tower_plaque',
-    interact: 'calavero.tower_plaque.look', useAny: 'calavero.tower_plaque.look',
+    interact: 'calavero.tower_plaque.look',
   },
   { id: 'calavero.city.tower_pigeons', x: 1376, y: 96, solid: false, high: true, sprite: 'tower_pigeons' },
   { id: 'calavero.city.tower_windsock', x: 1424, y: 64, solid: false, high: true, sprite: 'tower_windsock' },
@@ -81,7 +85,7 @@ export const changedEntities = [
     id: 'calavero.city.tower_shutter', name: 'Belfry shutter',
     x: 1392, y: 76, footprint: [1408, 144, 16, 16], hitRect: [1376, 62, 32, 28], reach: [tile(88, 10)],
     solid: false, high: true, sprite: 'p5_grate_open',
-    interact: 'calavero.tower_shutter.look', useAny: 'calavero.tower_shutter.look',
+    interact: 'calavero.tower_shutter.look',
   },
 ];
 
@@ -97,7 +101,10 @@ export const npcs = {
     room: 'calavero.city', x: 1272, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
     spriteStates: [{ when: ALWAYS, name: 'Dog-Walker' }],
     interact: 'calavero.dog_walker.talk',
-    use: { 'calavero.felt_mat': 'calavero.humming_flagstone.muffle' },
+    use: {
+      'calavero.felt_mat': 'calavero.humming_flagstone.muffle',
+      'calavero.cork_pads': 'calavero.humming_flagstone.cork',
+    },
     useAny: 'calavero.dog_walker.talk',
     routine: [{ wait: 220 }, { face: 'up' }, { wait: 60 }, { face: 'right' }],
   },
@@ -129,6 +136,15 @@ export const scripts = {
       { sfx: 'stone_hum' },
       { say: 'One paving stone, humming. The gravel on it is walking in circles. Something thick would settle it.' },
     ] },
+  ],
+  'calavero.humming_flagstone.cork': [
+    { if: { flag: 'calavero.felt_mat_placed' }, then: [
+      { say: 'The mat has it in hand. The cork can go and be useful to something smaller.' },
+      { end: true, success: false },
+    ] },
+    { note: 'calavero.note.terriers' },
+    { say: 'Right idea, wrong size. A few thin cork rounds under that whole roaring flagstone would be crumbs by supper. It wants something thick and heavy.' },
+    { end: true, success: false },
   ],
   'calavero.humming_flagstone.muffle': [
     { take: 'calavero.felt_mat' },

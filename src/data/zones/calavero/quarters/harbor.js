@@ -12,7 +12,7 @@ export const entities = [
     id: 'calavero.city.bar_stools', name: 'Bar stools', sprite: 'bar_stools',
     ...at(31, 53), reach: [tile(31, 54), tile(31, 52), tile(30, 53), tile(32, 53)], solid: true,
     hitRect: [496, 840, 16, 24],
-    interact: 'calavero.bar_stools.look', useAny: 'calavero.bar_stools.look',
+    interact: 'calavero.bar_stools.look', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },
   {
     id: 'calavero.city.pier_bell', name: 'Pier bell', sprite: 'pier_bell',
@@ -30,13 +30,13 @@ export const entities = [
     id: 'calavero.city.seawall_steps', name: 'Seawall steps', sprite: 'seawall_steps',
     ...at(47, 59), reach: [tile(47, 58)], solid: false, hitRect: [736, 944, 64, 16],
     when: BEFORE_CHANGE,
-    interact: 'calavero.seawall_steps.look', useAny: 'calavero.seawall_steps.look',
+    interact: 'calavero.seawall_steps.look',
   },
   {
     id: 'calavero.city.fish_crates', name: 'Fish crates', sprite: 'fish_crates',
     x: 816, y: 856, footprint: [800, 848, 32, 16], hitRect: [800, 838, 32, 26], solid: true,
     reach: [tile(50, 54), tile(51, 54), tile(50, 52), tile(51, 52), tile(49, 53), tile(52, 53)],
-    interact: 'calavero.fish_crates.look', useAny: 'calavero.fish_crates.look',
+    interact: 'calavero.fish_crates.look',
   },
 
   { id: 'calavero.city.skiff_west', sprite: 'skiff', ...at(2, 17), solid: false },
@@ -97,22 +97,22 @@ export const changedEntities = [
   {
     id: 'calavero.city.skiff_bella_fortuna', name: 'Bella Fortuna', sprite: 'skiff',
     x: 832, y: 1032, footprint: [816, 1024, 32, 16], solid: true,
-    interact: 'calavero.bella_fortuna.look', useAny: 'calavero.bella_fortuna.look',
+    interact: 'calavero.bella_fortuna.look',
   },
   {
     id: 'calavero.city.skiff_pier_aground', name: 'Grounded skiff', sprite: 'skiff',
     x: 1136, y: 1000, footprint: [1120, 992, 32, 16], solid: true,
-    interact: 'calavero.grounded_skiff.look', useAny: 'calavero.grounded_skiff.look',
+    interact: 'calavero.grounded_skiff.look',
   },
   {
     id: 'calavero.city.skiff_east_aground', name: 'Grounded skiff', sprite: 'skiff',
     x: 1360, y: 1032, footprint: [1344, 1024, 32, 16], solid: true,
-    interact: 'calavero.grounded_skiff.look', useAny: 'calavero.grounded_skiff.look',
+    interact: 'calavero.grounded_skiff.look',
   },
   {
     id: 'calavero.city.tackle_box', name: 'Tackle-box', sprite: 'fish_crates',
     ...at(74, 65), solid: true,
-    interact: 'calavero.tackle_box.look', useAny: 'calavero.tackle_box.look',
+    interact: 'calavero.tackle_box.look',
   },
   {
     // PZL-303. Uncovered by the fisherman, on his way to something more important.

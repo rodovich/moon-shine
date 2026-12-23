@@ -77,7 +77,7 @@ export default {
       blocked: 'selenostat.west_door.look',
     },
   ],
-  // `useAny` repeats `interact` throughout, so a selected item never gets in the way of the release.
+  // `useAny` repeats `interact` on the release and the baffles, so a selected item never gets in the way of them.
   entities: [
     {
       id: 'selenostat.u02.bulkhead_lever', name: 'Bulkhead lever', verb: 'Pull',
@@ -90,12 +90,12 @@ export default {
       x: 424, y: 176, reach: [[440, 168], [408, 168]], solid: true,
       footprint: [416, 160, 16, 32], sprite: 'alcove_bulkhead',
       when: { not: { flag: 'calavero.u02_bulkhead_open' } },
-      interact: 'selenostat.alcove_bulkhead.look', useAny: 'selenostat.alcove_bulkhead.look',
+      interact: 'selenostat.alcove_bulkhead.look',
     },
     {
       id: 'selenostat.u02.chute_mouth', name: 'Chute mouth',
       x: 488, y: 104, reach: [[488, 120]], solid: true, sprite: 'chute_mouth',
-      interact: 'selenostat.chute_mouth.look', useAny: 'selenostat.chute_mouth.look',
+      interact: 'selenostat.chute_mouth.look',
     },
     // The forks stand at notches I, II and III of their tracks until PZL-302 tunes them.
     baffle('low', 'Bass baffle', 40, 'I'),
@@ -104,12 +104,12 @@ export default {
     {
       id: 'selenostat.u02.horn_cluster', name: 'Acoustic horns',
       x: 216, y: 40, reach: [[216, 56]], solid: true, sprite: 'horn_cluster',
-      interact: 'selenostat.horn_cluster.look', useAny: 'selenostat.horn_cluster.look',
+      interact: 'selenostat.horn_cluster.look',
     },
     {
       id: 'selenostat.u02.vane_log_2', name: 'Engraved plate', verb: 'Read',
       x: 120, y: 40, reach: [[120, 56]], solid: true, sprite: 'vane_log_2',
-      interact: 'selenostat.vane_log_2.read', useAny: 'selenostat.vane_log_2.read',
+      interact: 'selenostat.vane_log_2.read',
     },
   ],
   triggers: [

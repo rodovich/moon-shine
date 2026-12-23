@@ -87,10 +87,10 @@ test('U06 refuses a pull out of range, starts over by the chain, and comes to 40
 test('the U07 lever names each ring that is still wrong, and only those', () => {
   const d = from('climax');
   travel(d, U07);
-  const wrong = new Set(['Outer Ring', 'Middle Ring', 'Inner Ring']);
+  const wrong = new Set(RINGS.map(([ring]) => ring));
   for (const [ring, stop] of RINGS) {
     const text = walkThrough(d, U07 + '.phaselock_lever');
-    for (const name of ['Outer Ring', 'Middle Ring', 'Inner Ring']) assert.equal(text.includes(name + ': set to'), wrong.has(name), text);
+    for (const [name] of RINGS) assert.equal(text.includes(name + ' is still off its Lunar Readout mark.'), wrong.has(name), text);
     walkThrough(d, U07 + '.vernier_console');
     setVernierRing(d, ring, stop);
     if (d.state.mode === 'script') {
