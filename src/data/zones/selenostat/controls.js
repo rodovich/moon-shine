@@ -1,5 +1,23 @@
 // Declared puzzle controls for the Selenostat chambers.
+const NOTCHES = ['I', 'II', 'III', 'IV'];
+const BAR = { min: 0, max: 120 };
+
 export const controls = {
   // U03 Gimbal Mirror A: 'off' (unaligned), 'aux' (Act 2 auxiliary power), 'lunar' (post-Change comparator track).
   'selenostat.mirror_a': { default: 'off', domain: ['off', 'aux', 'lunar'] },
+  // PZL-301. Both belong at 'center'.
+  'selenostat.mirror_b': { default: 'left', domain: ['left', 'center', 'right'] },
+  'selenostat.mirror_c': { default: 'right', domain: ['left', 'center', 'right'] },
+  // PZL-302. The surface chord is III, I, IV.
+  'selenostat.baffle_low': { default: 'I', domain: NOTCHES },
+  'selenostat.baffle_mid': { default: 'II', domain: NOTCHES },
+  'selenostat.baffle_high': { default: 'III', domain: NOTCHES },
+  // PZL-303. Every valve keeps the total at 120, which is 40 each.
+  'selenostat.pillar_a': { default: 70, domain: BAR },
+  'selenostat.pillar_b': { default: 10, domain: BAR },
+  'selenostat.pillar_c': { default: 40, domain: BAR },
+  // PZL-304. The Lunar Readout gives 34 DEG SW, III-I-IV and 40 BAR.
+  'selenostat.vernier_outer': { default: '28 DEG SW', domain: ['28 DEG SW', '34 DEG SW', '40 DEG SW'] },
+  'selenostat.vernier_middle': { default: 'I-III-IV', domain: ['I-III-IV', 'III-I-IV', 'IV-I-III'] },
+  'selenostat.vernier_inner': { default: '30 BAR', domain: ['30 BAR', '40 BAR', '50 BAR'] },
 };

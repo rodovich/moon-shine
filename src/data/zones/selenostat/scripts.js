@@ -1,6 +1,10 @@
+import { act3Scripts } from './act3-scripts.js';
+
 const VANE = 'selenostat.vane';
 
 export const scripts = {
+  ...act3Scripts,
+
   // --- Arrivals. The room banner has the first 40 ticks to itself. ---
   'selenostat.first_descent': [
     { set: 'calavero.first_descent_seen' },
@@ -191,7 +195,11 @@ export const scripts = {
   ],
   'selenostat.u03.mirror_a.use': [
     { if: { control: 'selenostat.mirror_a', equals: 'lunar' }, then: [
-      { say: 'Gimbal Mirror A has locked onto its south lunar track, aimed dead center at the Phase Comparator. Waiting on a clean surface beam from Mosaic Plaza.' },
+      { if: { flag: 'calavero.beam_a_locked' }, then: [
+        { say: 'Gimbal Mirror A holds its south lunar track, and a crisp cyan beam from Mosaic Plaza goes straight into the Phase Comparator.' },
+      ], else: [
+        { say: 'Gimbal Mirror A has locked onto its south lunar track, aimed dead center at the Phase Comparator. Waiting on a clean surface beam from Mosaic Plaza.' },
+      ] },
       { end: true },
     ] },
     { if: { control: 'selenostat.mirror_a', equals: 'aux' }, then: [
@@ -251,37 +259,9 @@ export const scripts = {
       { say: 'SHAFT A: MOSAIC COMPASS -- OBSTRUCTED. Somebody parked a cafe canopy on top of a nineteenth-century solar collector.' },
     ] },
   ],
-  'selenostat.u03.phase_comparator.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'Selenium Phase Comparator. Three optical wells converge here: A (Plaza), B (Beacon), C (Dome). All three tracking lamps blink amber, awaiting surface mirror alignment.' },
-    ], else: [
-      { say: 'The central Selenium Phase Comparator. Three shafts bored straight through solid limestone feed this brass drum: Plaza, Beacon, and Conservatory. Clever, utterly deranged, and genuinely impressive.' },
-    ] },
-  ],
-  'selenostat.u03.mirror_b.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'Gimbal Mirror B, under the Sea-Beacon Bell-Tower. Faint cyan twilight filters through the newly opened belfry shutter overhead.' },
-    ], else: [
-      { say: 'Gimbal Mirror B, beneath Shaft B (Sea-Beacon Bell-Tower). Locked out until the upper belfry shutter opens.' },
-    ] },
-  ],
-  'selenostat.u03.mirror_c.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'Gimbal Mirror C, under the Glass Conservatory. Pale cyan light shimmers down through the misted dome glass.' },
-    ], else: [
-      { say: 'Gimbal Mirror C, beneath Shaft C (Glass Conservatory). Faint green light filters down from Signora Vera and her lemon trees.' },
-    ] },
-  ],
   'selenostat.u03.vane_log_3.read': [
     { by: VANE, say: 'Three lenses disguised as civic ornaments: Plaza, Beacon, Conservatory. By moonlight their selenium cells track the Moon and drive our counter-tide 180 degrees out of phase.' },
     { by: VANE, say: 'Should the council ever cover the compass rose for shade, Auxiliary Power will fail and calibration will drift. Pray they prefer sunlight. H. Vane.' },
-  ],
-  'selenostat.u03.iris_door.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'The grand bronze Iris Door to U07 (The Selenostat Core). Three master lock lamps glow dark red: OPTICAL, ACOUSTIC, HYDRAULIC. That vault stays sealed until all three master alignments lock.' },
-    ], else: [
-      { say: 'A monumental bronze Iris Door engraved SELENOSTAT CORE U07. Three master lock rings stand dead dark: OPTICAL, ACOUSTIC, HYDRAULIC.' },
-    ] },
   ],
 
   // --- U04, Hydraulic Counterweight Shaft & Control Gallery ---
@@ -437,10 +417,6 @@ export const scripts = {
     { camera: null, ticks: 24 },
   ],
   'selenostat.u04.u05_ladder.look': [
-    { if: { phase: 'changed' }, then: [
-      { say: 'The brine has drained completely out of the Tidal Intake Siphon below, leaving the ladder rungs clear and glistening with kelp. That tunnel is as deep as Calavero goes for now.' },
-    ], else: [
-      { say: 'A riveted service ladder descending toward the Tidal Intake Siphon (U05). Flooded solid with dark brine lapping against the bottom rungs.' },
-    ] },
+    { say: 'A riveted service ladder descending toward the Tidal Intake Siphon (U05). Flooded solid with dark brine lapping against the bottom rungs.' },
   ],
 };

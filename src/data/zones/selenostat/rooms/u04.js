@@ -47,6 +47,7 @@ export default {
     from_u02: { x: 360, y: 72, facing: 'down' },
     from_u03: { x: 40, y: 200, facing: 'right' },
     from_p3: { x: 40, y: 312, facing: 'right' },
+    from_u05: { x: 328, y: 328, facing: 'up' },
   },
   variants: {
     changed: {
@@ -71,6 +72,12 @@ export default {
       rect: [0, 304, 16, 32], to: 'calavero.city', spawn: 'from_p3',
       reach: [[24, 312], [24, 328]], when: { flag: 'selenostat.p3_pipefitter_open' },
       blocked: 'selenostat.u04.p3_deadbolt.unbolt',
+    },
+    {
+      id: 'selenostat.u04.u05_door', name: 'Tidal Intake', verb: 'Climb down to',
+      rect: [320, 336, 32, 16], to: 'selenostat.u05', spawn: 'from_u04',
+      reach: [[328, 328], [344, 328]], when: { phase: 'changed' },
+      blocked: 'selenostat.u04.u05_ladder.look',
     },
   ],
   entities: [
@@ -153,11 +160,8 @@ export default {
       interact: 'selenostat.u04.emergency_lever.pull', useAny: 'selenostat.u04.emergency_lever.pull',
     },
     {
-      id: 'selenostat.u04.u05_ladder', name: 'Service ladder',
-      x: 336, y: 344, footprint: [320, 336, 32, 16], solid: true,
-      reach: [[328, 328], [344, 328]],
-      sprite: 'u05_ladder',
-      interact: 'selenostat.u04.u05_ladder.look', useAny: 'selenostat.u04.u05_ladder.look',
+      // Art only. The door selenostat.u04.u05_door does the work.
+      id: 'selenostat.u04.u05_ladder', x: 336, y: 344, solid: false, sprite: 'u05_ladder',
     },
   ],
   triggers: [],

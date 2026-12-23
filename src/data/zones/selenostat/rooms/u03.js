@@ -2,6 +2,11 @@
 import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
+/** Mirrors B and C turn from the Change until the optical lock latches them. */
+const TURNABLE = [{
+  when: { all: [{ phase: 'changed' }, { not: { flag: 'selenostat.act3_optical_locked' } }] }, verb: 'Rotate',
+}];
+
 const room = {
   id: 'selenostat.u03',
   name: 'Optical Prism Vault',
@@ -40,6 +45,7 @@ const room = {
     from_u01: { x: 264, y: 72, facing: 'down' },
     from_u04: { x: 504, y: 200, facing: 'left' },
     from_p4: { x: 360, y: 72, facing: 'down' },
+    from_u07: { x: 280, y: 360, facing: 'up' },
   },
   doors: [
     {
@@ -53,6 +59,12 @@ const room = {
       rect: [528, 192, 16, 32], to: 'selenostat.u04', spawn: 'from_u03',
       reach: [[520, 200], [520, 216]], when: { flag: 'selenostat.u04_u03_hatch_open' },
       blocked: 'selenostat.u03.east_door.look',
+    },
+    {
+      id: 'selenostat.u03.south_door', name: 'Selenostat Core',
+      rect: [240, 384, 64, 16], to: 'selenostat.u07', spawn: 'from_u03',
+      reach: [[264, 376], [280, 376]], when: { flag: 'selenostat.core_iris_open' },
+      blocked: 'selenostat.u03.iris_door.look',
     },
   ],
   entities: [
@@ -91,15 +103,15 @@ const room = {
       id: 'selenostat.u03.mirror_b', name: 'Gimbal Mirror B',
       x: 408, y: 216, solid: true,
       reach: [[408, 232], [408, 200], [392, 216], [424, 216]],
-      sprite: 'gimbal_mirror_b',
-      interact: 'selenostat.u03.mirror_b.look', useAny: 'selenostat.u03.mirror_b.look',
+      sprite: 'gimbal_mirror_b', spriteStates: TURNABLE,
+      interact: 'selenostat.u03.mirror_b.use', useAny: 'selenostat.u03.mirror_b.use',
     },
     {
       id: 'selenostat.u03.mirror_c', name: 'Gimbal Mirror C',
       x: 136, y: 216, solid: true,
       reach: [[136, 232], [136, 200], [120, 216], [152, 216]],
-      sprite: 'gimbal_mirror_c',
-      interact: 'selenostat.u03.mirror_c.look', useAny: 'selenostat.u03.mirror_c.look',
+      sprite: 'gimbal_mirror_c', spriteStates: TURNABLE,
+      interact: 'selenostat.u03.mirror_c.use', useAny: 'selenostat.u03.mirror_c.use',
     },
     {
       id: 'selenostat.u03.vane_log_3', name: 'Engraved plate', verb: 'Read',
@@ -117,7 +129,13 @@ const room = {
       id: 'selenostat.u03.iris_door', name: 'Bronze Iris Door',
       x: 272, y: 392, footprint: [240, 384, 64, 16], solid: true,
       reach: [[264, 376], [280, 376]], sprite: 'iris_door',
+      when: { not: { flag: 'selenostat.core_iris_open' } },
       interact: 'selenostat.u03.iris_door.look', useAny: 'selenostat.u03.iris_door.look',
+    },
+    {
+      // Art only. The door selenostat.u03.south_door does the work.
+      id: 'selenostat.u03.iris_door_open', x: 272, y: 392, solid: false, sprite: 'iris_door_open',
+      when: { flag: 'selenostat.core_iris_open' },
     },
   ],
   triggers: [],

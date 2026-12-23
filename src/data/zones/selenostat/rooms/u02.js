@@ -1,6 +1,23 @@
 import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
+/** After the Change the spanner tunes a fork, in hand or simply carried. */
+const baffle = (slug, name, place) => {
+  const id = `selenostat.u02.baffle_${slug}`;
+  return {
+    id, name, ...place, y: 152, solid: true, sprite: `baffle_${slug}`,
+    spriteStates: [{
+      when: { all: [
+        { phase: 'changed' }, { item: 'calavero.tuning_spanner' }, { not: { flag: 'selenostat.act3_acoustic_locked' } },
+      ] },
+      verb: 'Tune',
+    }],
+    interact: `${id}.use`,
+    use: { 'calavero.tuning_spanner': `${id}.tune` },
+    useAny: `${id}.use`,
+  };
+};
+
 export default {
   id: 'selenostat.u02',
   name: 'Acoustic Dampener Gallery',
@@ -73,21 +90,9 @@ export default {
       interact: 'selenostat.chute_mouth.look', useAny: 'selenostat.chute_mouth.look',
     },
     // The forks stand at notches I, II and III of their tracks until PZL-302 tunes them.
-    {
-      id: 'selenostat.u02.baffle_low', name: 'Bass baffle',
-      x: 72, y: 152, reach: [[72, 168], [88, 168]], solid: true, sprite: 'baffle_low',
-      interact: 'selenostat.baffle.look', useAny: 'selenostat.baffle.look',
-    },
-    {
-      id: 'selenostat.u02.baffle_mid', name: 'Tenor baffle',
-      x: 200, y: 152, reach: [[200, 168], [216, 168]], solid: true, sprite: 'baffle_mid',
-      interact: 'selenostat.baffle.look', useAny: 'selenostat.baffle.look',
-    },
-    {
-      id: 'selenostat.u02.baffle_high', name: 'Treble baffle',
-      x: 360, y: 152, reach: [[360, 168], [344, 168]], solid: true, sprite: 'baffle_high',
-      interact: 'selenostat.baffle.look', useAny: 'selenostat.baffle.look',
-    },
+    baffle('low', 'Bass baffle', { x: 72, reach: [[72, 168], [88, 168]] }),
+    baffle('mid', 'Tenor baffle', { x: 200, reach: [[200, 168], [216, 168]] }),
+    baffle('high', 'Treble baffle', { x: 360, reach: [[360, 168], [344, 168]] }),
     {
       id: 'selenostat.u02.horn_cluster', name: 'Acoustic horns',
       x: 216, y: 40, reach: [[216, 56]], solid: true, sprite: 'horn_cluster',
