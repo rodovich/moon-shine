@@ -709,6 +709,9 @@ for (const phase of ['normal', 'changed', 'saved']) {
       for (const { id, x, y } of entities.filter(({ id }) => residents.includes(id))) {
         assert.ok(Math.abs(x - sign.x) >= 16 || y > sign.y || y < sign.y - 40, `${slug} hides ${id}`);
       }
+      for (const { id, x, y, w } of entities.filter(({ high, w }) => high && w)) {
+        assert.ok(Math.abs(x - sign.x) >= w / 2 + 8 || Math.abs(y - sign.y) >= 40, `${id} hangs over ${slug}`);
+      }
     }
   });
 }

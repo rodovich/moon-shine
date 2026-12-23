@@ -65,9 +65,9 @@ export const entities = [
   },
   walker('terrace_basket', 'walker_basket', [[39, 6], [44, 7], [51, 7], [47, 11]], { pause: 145 }),
   {
-    // At the head of the stairs down to the market, clear of the landing.
+    // At the head of the stairs down to the market, west of them: on the east side the washing would hide it.
     id: 'calavero.city.sign_terraces', name: 'District Signpost', verb: 'Read', sprite: 'signpost',
-    ...at(56, 14), reach: [tile(56, 13), tile(55, 14), tile(57, 14)], solid: true,
+    ...at(51, 14), reach: [tile(51, 13), tile(50, 14), tile(52, 14)], solid: true,
     interact: 'calavero.sign_terraces.read', useAny: 'calavero.sign_terraces.read',
   },
   { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(39, 9), solid: true },

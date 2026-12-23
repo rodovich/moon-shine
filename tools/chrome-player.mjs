@@ -154,9 +154,12 @@ export async function createPlayer({
       const x = Math.floor(wx - cam.x), y = Math.floor(wy - cam.y);
       if (vis(x, y) && e.targetAt(s, w, x + cam.x, y + cam.y)?.id === id) { hit = [x, y]; break; }
     }
+    // A tap on a passer-by goes nowhere, so the ground has to be clear of them as well.
+    const covers = e.getVisibleEntities(room, s, w).filter((entity) => entity.ambient).map((entity) => e.getHitRect(entity, w));
     for (const [px, py] of [...p.points].reverse()) {
       const x = Math.floor(px - cam.x), y = Math.floor(py - cam.y);
-      if (vis(x, y) && !e.targetAt(s, w, x + cam.x, y + cam.y)) { ground = [x, y]; break; }
+      const isCovered = covers.some((r) => e.inRect(r, x + cam.x, y + cam.y));
+      if (vis(x, y) && !isCovered && !e.targetAt(s, w, x + cam.x, y + cam.y)) { ground = [x, y]; break; }
     }
     return { points: p.points, facing: p.facing, reached: p.reached, hit, ground, open, to: door?.to };
   }, id);
