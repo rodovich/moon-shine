@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CONTENT } from '../src/data/index.js';
-import { FACINGS } from '../src/engine/state.js';
+import { MUSIC_TRACKS } from '../src/data/music/index.js';
+import { FACINGS, createState } from '../src/engine/state.js';
+import { buildCollisionGrid, createWorld, currentRoom, isBodyFree } from '../src/engine/world.js';
 
 const { rooms, npcs, items, scripts, notes, tilesets } = CONTENT;
+const world = createWorld(CONTENT);
 const idPattern = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const localIdPattern = /^[a-z][a-z0-9_]*$/;
 
 function reference(registry, id, context) {
   assert.ok(Object.hasOwn(registry, id), `${context}: unknown reference ${id}`);
@@ -93,7 +97,72 @@ function validateObjectReferences(object, id) {
     reference(items, item, id);
     reference(scripts, script, id);
   }
-  for (const variant of object.spriteStates ?? []) validateObjectReferences(variant, id);
+  if (object.spriteStates !== undefined) assert.ok(Array.isArray(object.spriteStates), id);
+  for (const variant of object.spriteStates ?? []) {
+    assert.ok(variant.when, `${id}: missing sprite state condition`);
+    validateObjectReferences(variant, id);
+  }
+}
+
+function validateRegions(room, width, height, context) {
+  if (room.music != null) reference(MUSIC_TRACKS, room.music, context);
+  for (const kind of ['musicZones', 'districts']) {
+    if (room[kind] === undefined) continue;
+    assert.ok(Array.isArray(room[kind]), `${context}: ${kind}`);
+    const ids = new Map();
+    for (const region of room[kind]) {
+      const at = `${context}: ${kind} ${region.id}`;
+      assert.match(region.id, localIdPattern, at);
+      assert.ok(Array.isArray(region.rect) && region.rect.length === 4 && region.rect.every(Number.isFinite), at);
+      const [x, y, w, h] = region.rect;
+      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, at);
+      if (kind === 'musicZones') {
+        assert.ok(!ids.has(region.id), `${at}: duplicate music zone`);
+        reference(MUSIC_TRACKS, region.music, at);
+      } else {
+        assert.ok(typeof region.name === 'string' && region.name.trim(), `${at}: missing banner name`);
+        // Connected pieces such as the quay and pier share a district id.
+        assert.equal(ids.get(region.id) ?? region.name, region.name, at);
+      }
+      ids.set(region.id, region.name);
+    }
+  }
+}
+
+function validatePlacements(room, phase, context) {
+  const placed = (room.entities ?? []).map((entity) => ({ ...npcs[entity.id], ...entity }));
+  const ids = new Set(placed.map(({ id }) => id));
+  for (const [id, npc] of Object.entries(npcs)) {
+    if (npc.room === room.id && !ids.has(id)) placed.push({ ...npc, id });
+  }
+  const withNpcs = {
+    ...room,
+    entities: placed.map((entity) => ({ ...entity, solid: entity.solid ?? Object.hasOwn(npcs, entity.id) })),
+  };
+  const state = createState(world, { room: room.id, startMode: 'play' });
+  state.cityPhase = phase;
+  for (const entity of placed) {
+    const at = `${context}: ${entity.id}`;
+    validateObjectReferences(entity, at);
+    for (const appearance of [entity, ...(entity.spriteStates ?? []).map((variant) => ({ ...entity, ...variant }))]) {
+      if (Object.hasOwn(npcs, entity.id)) {
+        const { x, y } = appearance;
+        assert.ok(Number.isFinite(x) && Number.isFinite(y) && room.ground[Math.floor(y / 16)]?.[Math.floor(x / 16)],
+          `${at}: invalid placement tile ${x},${y}`);
+      }
+      if (appearance.sprite !== undefined) assert.ok(typeof appearance.sprite === 'string' && appearance.sprite, at);
+      for (const point of appearance.reach ?? []) {
+        assert.ok(walkable(withNpcs, ...point), `${at}: blocked reach at ${point}`);
+      }
+      const destinations = (appearance.routine ?? []).flatMap(({ to }) => to === undefined ? [] : [to]);
+      if (destinations.length === 0) continue;
+      const grid = buildCollisionGrid(currentRoom(state, world), state, world, entity.id);
+      for (const point of destinations) {
+        assert.ok(Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) && isBodyFree(grid, ...point),
+          `${at}: blocked routine waypoint at ${point}`);
+      }
+    }
+  }
 }
 
 function validateRoom(room, phase) {
@@ -102,6 +171,7 @@ function validateRoom(room, phase) {
   const height = room.ground.length;
   const width = room.ground[0]?.length;
   assert.ok(width && height, `${context}: empty ground`);
+  validateRegions(room, width * 16, height * 16, context);
   for (const id of Object.values(room.legend)) {
     const { solid } = reference(tileDefinitions, id, context);
     assert.ok(typeof solid === 'boolean' || /^[01]{4}$/.test(solid), `${context}: ${id} solidity`);
@@ -129,11 +199,12 @@ function validateRoom(room, phase) {
     assert.ok(object.id.startsWith(`${room.id}.`), `Wrong room namespace: ${object.id}`);
     assert.ok(!localIds.has(object.id), `Duplicate room object: ${object.id}`);
     localIds.add(object.id);
+  }
+  validatePlacements(room, phase, context);
+  for (const object of [...(room.doors ?? []), ...(room.triggers ?? [])]) {
     validateObjectReferences(object, object.id);
-    for (const appearance of [object, ...(object.spriteStates ?? [])]) {
-      for (const point of appearance.reach ?? []) {
-        assert.ok(walkable(room, ...point), `${context}: blocked reach ${object.id} at ${point}`);
-      }
+    for (const point of object.reach ?? []) {
+      assert.ok(walkable(room, ...point), `${context}: blocked reach ${object.id} at ${point}`);
     }
   }
   for (const door of room.doors ?? []) {
@@ -230,7 +301,10 @@ test('script, item and notebook references resolve', () => {
     for (const id of Object.keys(registry)) assert.match(id, idPattern);
   }
   for (const [id, steps] of Object.entries(scripts)) validateSteps(steps, id);
-  for (const [id, npc] of Object.entries(npcs)) validateObjectReferences(npc, id);
+  for (const [id, npc] of Object.entries(npcs)) {
+    validateObjectReferences(npc, id);
+    if (npc.room !== undefined) reference(rooms, npc.room, id);
+  }
   for (const [id, item] of Object.entries(items)) {
     assert.equal(typeof item.name, 'string', id);
     assert.equal(typeof item.look, 'string', id);

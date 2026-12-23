@@ -1,8 +1,9 @@
-// Plays the real Act 0 content from the title to the end card, by keyboard alone and by
+// Plays the real Act 0 content from the title into Calavero, by keyboard alone and by
 // clicks alone. Steps follow docs/PUZZLES.md 01-07 and the acceptance list in docs/ACT-0.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
+import { musicForState } from '../src/audio/index.js';
 import {
   buildCollisionGrid, createWorld, getFootprint, getItem, getRoom, getVisibleEntities, isBodyFree, isInteractive, targetAt,
 } from '../src/engine/world.js';
@@ -68,22 +69,39 @@ for (const input of ['keyboard', 'pointer']) {
     d.read();
     assert.equal(d.state.tick - from, 390);
     assert.notEqual(d.save, checkpoint);
-    assert.deepEqual([d.state.mode, d.state.currentRoom, d.state.screen.overlay], ['play', 'terrace.r00', END_CARD]);
+    assert.deepEqual([d.state.mode, d.state.currentRoom, d.state.screen.overlay], ['play', 'terrace.r00', null]);
+    assert.equal(d.state.camera, null);
     assert.deepEqual([has('act0_complete'), has('terrace_gate_open')], [true, true]);
     assert.deepEqual(d.state.inventory.toSorted(), ['terrace.pruning_shears', 'terrace.watering_can']);
     assert.ok(!d.events.some((e) => e.type === 'room' && e.to !== 'terrace.r00'));
 
-    // The end card survives a reload and leads back to the title.
-    d.idle(40);
-    if (input === 'keyboard') d.press('interact');
-    else d.clickRect(UI_LAYOUT.hud.mute); // the speaker is hidden, and the whole card responds to taps
-    d.resume();
-    d.idle(40);
-    assert.equal(d.state.screen.overlay, END_CARD);
-    if (input === 'keyboard') d.press('interact');
-    else d.clickRect(UI_LAYOUT.endCard.button);
-    d.start();
-    assert.deepEqual([d.state.flags, d.state.inventory, d.state.mode], [{}, [], 'play']);
+    const legacy = JSON.parse(d.save);
+    legacy.version = 1;
+    legacy.camera = { x: 328, y: 312 };
+    legacy.screen.overlay = END_CARD;
+    legacy.screen.overlayTick = 30;
+    delete legacy.musicZone;
+    const resumed = createDriver(world, { input, hasSave: true });
+    resumed.save = JSON.stringify(legacy);
+    resumed.resume();
+    assert.equal(resumed.state.version, 2);
+    assert.equal(resumed.state.mode, 'play');
+    assert.equal(resumed.state.camera, null);
+    assert.equal(resumed.state.screen.overlay, null);
+    assert.equal(resumed.state.screen.overlayTick, 0);
+    assert.equal(resumed.state.musicZone, null);
+    assert.equal(resumed.state.flags['terrace.terrace_gate_open'], true);
+    assert.deepEqual(resumed.state.inventory, legacy.inventory);
+
+    for (const game of [d, resumed]) {
+      game.interact(T + 'city_door');
+      game.idle();
+      game.read();
+      assert.equal(game.state.currentRoom, 'calavero.city');
+      assert.equal(game.state.musicZone, 'upper');
+      game.interact('calavero.city.terrace_door');
+      assert.equal(game.state.currentRoom, 'terrace.r00');
+    }
 
     for (const prompt of prompts) {
       assert.ok(measureText(prompt) <= UI_LAYOUT.prompt.w - 12, `${measureText(prompt)}px: ${prompt}`);
@@ -104,7 +122,8 @@ for (const input of ['keyboard', 'pointer']) {
     use('coldbox_key', 'coldbox_padlock');
     assert.ok(has('coldbox_unlatched'));
     look('garden_coldbox');
-    assert.equal(d.state.screen.overlay, END_CARD);
+    assert.equal(d.state.screen.overlay, null);
+    assert.equal(d.state.mode, 'play');
   });
 }
 
@@ -115,6 +134,23 @@ test('a save made after a pickup resumes with it, and the pickup stays gone', ()
   assert.deepEqual(state.inventory, ['terrace.watering_can']);
   const ids = getVisibleEntities(getRoom(world, state.currentRoom), state, world).map((e) => e.id);
   assert.ok(!ids.includes(`${T}watering_can`));
+});
+
+test('the footbridge keeps the last music zone across the stairs and on reload', () => {
+  const state = createState(world, { room: 'calavero.city', startMode: 'play' });
+  Object.assign(state.cheryl, { x: 936, y: 710 });
+  const musicIds = (events) => events.filter(({ type }) => type === 'music').map(({ id }) => id);
+  const walk = (y, ticks) => musicIds(Array.from({ length: ticks }, () => step(state, world, { move: { x: 0, y } })).flat());
+
+  assert.equal(state.musicZone, 'upper');
+  assert.deepEqual(walk(1, 55), []);
+  assert.equal(state.musicZone, 'upper');
+  assert.deepEqual(walk(1, 10), ['music.harbor']);
+  assert.deepEqual(walk(-1, 10), []);
+  assert.equal(state.musicZone, 'waterfront');
+  assert.equal(musicForState(deserialize(serialize(state), world), world), 'music.harbor');
+  assert.deepEqual(walk(-1, 56), ['music.calavero']);
+  assert.equal(state.musicZone, 'upper');
 });
 
 test('every terrace entity can be reached and clicked from the start', () => {
@@ -261,7 +297,8 @@ test('lifting the lid from the far side walks Cheryl round, never through the bo
   }
   assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [344, 200, 'down']);
   d.read();
-  assert.equal(d.state.screen.overlay, END_CARD);
+  assert.equal(d.state.screen.overlay, null);
+  assert.equal(d.state.mode, 'play');
 });
 
 const SIDES = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] }; // and the way she faces from there
@@ -298,6 +335,11 @@ test('every terrace entity answers the keyboard from every side she can stand on
           step(state, world, { move: { x, y } });
           step(state, world, {});
           const where = `${entity.id} from the ${side} at ${sx},${sy}`;
+          if (entity.id === T + 'terrace_gate' && state.mode === 'script') {
+            assert.equal(state.script.stack[0].id, entity.interact, where);
+            answered = true;
+            continue;
+          }
           const focus = state.ui.focusTarget;
           assert.ok(parts.includes(focus), `${where} offers ${focus}`);
           assert.ok(state.ui.prompt, where);

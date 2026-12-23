@@ -23,7 +23,7 @@ export const UI_LAYOUT = Object.freeze({
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
     portrait: rect(16, 153, 48, 48),
-    name: rect(72, 131, 140, 14),
+    name: rect(72, 131, 160, 14),
     text: rect(74, 154, 288, 42),
     lineHeight: 13,
     lines: 3,

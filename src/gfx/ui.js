@@ -22,7 +22,7 @@ export const FALLBACK_LAYOUT = {
   },
   prompt: rect(32, 192, 320, 18),
   dialog: {
-    box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 140, 14),
+    box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),
     text: rect(74, 154, 288, 42), lineHeight: 13, lines: 3, more: rect(360, 198, 8, 6),
   },
   choice: { x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 },

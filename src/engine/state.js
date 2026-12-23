@@ -1,6 +1,8 @@
 // GameState: one plain JSON object. See docs/ARCHITECTURE.md section 3.
 
-export const STATE_VERSION = 1;
+import { updateMusicZone } from './world.js';
+
+export const STATE_VERSION = 2;
 
 const MODES = ['title', 'play', 'script', 'inventory', 'notebook', 'help'];
 const PHASES = ['normal', 'changed', 'saved'];
@@ -39,6 +41,7 @@ const defaultState = () => ({
   rng: 1,
   mode: 'title',
   currentRoom: '',
+  musicZone: null,
   cheryl: defaultCheryl(),
   path: null,
   inventory: [],
@@ -80,6 +83,7 @@ export function createState(world, opts = {}) {
   state.cheryl.x = spawn.x;
   state.cheryl.y = spawn.y;
   state.cheryl.facing = spawn.facing ?? 'down';
+  updateMusicZone(state, world);
   state.inventory = [...(start.inventory ?? [])];
   state.notebook = (start.notebook ?? []).map((id) => ({ id, done: false }));
   state.ui.hasSave = Boolean(opts.hasSave);
@@ -95,7 +99,18 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 
 // Each entry upgrades a state from that version to the next.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  1: (state) => {
+    if (state.screen !== undefined && !isObject(state.screen)) return null;
+    return {
+      ...state,
+      version: 2,
+      camera: null,
+      screen: { ...state.screen, overlay: null, overlayTick: 0 },
+      musicZone: null,
+    };
+  },
+};
 
 /**
  * Parse a save. Returns null for anything unusable. Pass `world` to also reject
@@ -114,6 +129,7 @@ export function deserialize(text, world = null) {
     const migrate = MIGRATIONS[raw.version];
     if (!migrate) return null;
     raw = migrate(raw);
+    if (!raw) return null;
   }
   if (raw.version !== STATE_VERSION) return null;
 
@@ -132,6 +148,7 @@ function isUsable(s) {
   return MODES.includes(s.mode) && PHASES.includes(s.cityPhase) &&
     Number.isInteger(s.tick) && s.tick >= 0 && Number.isInteger(s.rng) &&
     typeof s.currentRoom === 'string' && s.currentRoom !== '' &&
+    (s.musicZone === null || (typeof s.musicZone === 'string' && s.musicZone !== '')) &&
     Number.isFinite(s.cheryl.x) && Number.isFinite(s.cheryl.y) && FACINGS.includes(s.cheryl.facing) &&
     isStrings(s.inventory) && isStrings(s.insideTriggers) &&
     (s.equippedItem === null || s.inventory.includes(s.equippedItem)) &&

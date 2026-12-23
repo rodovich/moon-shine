@@ -1,0 +1,52 @@
+import { SELENOSTAT_LEGEND } from '../tileset.js';
+
+export default {
+  id: 'selenostat.u01',
+  name: 'Pneumatic Relay Hall',
+  tileset: 'selenostat',
+  legend: SELENOSTAT_LEGEND,
+  music: 'music.selenostat',
+  ground: [
+    '################################',
+    '################################',
+    '###DD############=##############',
+    '#........#####...=zzzzzzzzzzzz##',
+    '#................=zzzzzzzzzzzz##',
+    '#................=zzzzzzzzzzzz##',
+    '#................=zzzzzzzzzzzz##',
+    '#................======ll======#',
+    '#................=#####ll#######',
+    '#.......##.....................#',
+    '#.......##.ggggggggg...........#',
+    '#..........ggggggggg...........#',
+    '#..........ggggggggg.##........#',
+    '#..........ggggggggg.##........D',
+    '#..........ggggggggg...........D',
+    '#..........ggggggggg...........#',
+    '#..........ggggggggg...........#',
+    '#.......##...........##........#',
+    '#.......##...........##........#',
+    '#..............................#',
+    '#..............................#',
+    '###############DD###############',
+  ],
+  spawns: {
+    from_p1: { x: 56, y: 72, facing: 'down' },
+    from_p5: { x: 440, y: 72, facing: 'left' },
+    from_u02: { x: 472, y: 216, facing: 'left' },
+  },
+  doors: [
+    {
+      id: 'selenostat.u01.p1_ladder', rect: [48, 32, 32, 16], to: 'calavero.city', spawn: 'from_p1',
+      reach: [[56, 56], [72, 56]], when: { flag: 'calavero.p1_bakery_open' },
+      blocked: 'selenostat.crash_bar.push',
+    },
+    {
+      id: 'selenostat.u01.east_door', rect: [496, 208, 16, 32], to: 'selenostat.u02', spawn: 'from_u01',
+      reach: [[488, 216], [488, 232]], when: { flag: 'calavero.u02_bulkhead_open' },
+      blocked: 'selenostat.east_door.look',
+    },
+  ],
+  entities: [],
+  triggers: [],
+};

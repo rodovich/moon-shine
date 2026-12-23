@@ -4,10 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { FACINGS, createState, deserialize, random, serialize } from '../src/engine/state.js';
 import {
   buildCollisionGrid, cameraFor, createWorld, evaluateCondition, getItem, getRoom, getVisibleEntities, isBodyFree,
-  isSolidCell, targetAt,
+  isSolidCell, musicFor, targetAt,
 } from '../src/engine/world.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
+import { changeRoom, startScript } from '../src/engine/script.js';
 import {
   createInput, keyDown, keyUp, pointerDown, pointerMove, releaseKeys, takeIntents,
 } from '../src/engine/input.js';
@@ -35,6 +36,33 @@ const move = (x, y) => ({ move: { x, y } });
 const center = (r) => ({ click: { x: r.x + r.w / 2, y: r.y + r.h / 2 } });
 /** Place Cheryl directly. Unit tests of one mechanism only; playthroughs use the driver. */
 const place = (state, x, y, facing = 'down') => Object.assign(state.cheryl, { x, y, facing });
+
+test('music zones use first match, resolve phase changes, and reset across rooms', () => {
+  const world = makeWorld((content) => {
+    const yard = content.rooms['lab.yard'];
+    yard.musicZones = [
+      { id: 'start', rect: [0, 140, 100, 50], music: 'music.zone' },
+      { id: 'overlap', rect: [0, 140, 100, 50], music: 'music.overlap' },
+    ];
+    yard.variants.changed.musicZones = [];
+    content.rooms['lab.hall'].musicZones = [{ id: 'start', rect: [0, 0, 32, 32], music: 'music.other' }];
+    content.scripts['lab.change'] = [{ phase: 'changed' }];
+  });
+  const state = playState(world);
+  const events = [];
+  const ctx = { state, world, events };
+  const tracks = () => events.filter(({ type }) => type === 'music').map(({ id }) => id);
+
+  assert.equal(state.musicZone, 'start');
+  assert.equal(musicFor(state, world), 'music.zone');
+  changeRoom(ctx, 'lab.hall', 'south');
+  assert.equal(state.musicZone, null);
+  changeRoom(ctx, 'lab.yard', 'start');
+  startScript(ctx, 'lab.change');
+  events.push(...step(state, world, {}));
+  assert.equal(state.musicZone, null);
+  assert.deepEqual(tracks(), ['music.hall', 'music.zone', 'music.uneasy']);
+});
 
 // --- State ---------------------------------------------------------------------
 

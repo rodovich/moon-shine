@@ -1,7 +1,9 @@
 import { combinations, items } from './items.js';
+import { calavero } from './zones/calavero/index.js';
+import { selenostat } from './zones/selenostat/index.js';
 import { terrace } from './zones/terrace/index.js';
 
-const zones = [terrace];
+const zones = [terrace, calavero, selenostat];
 const registries = {
   rooms: {},
   npcs: {},
@@ -30,5 +32,5 @@ export const CONTENT = {
     spawn: 'start',
     notebook: ['terrace.note.quiet_drink'],
   },
-  verticalSliceEnd: { flag: 'terrace.act0_complete', camera: [328, 312] },
+  verticalSliceEnd: null,
 };

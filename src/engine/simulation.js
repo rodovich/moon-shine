@@ -2,11 +2,11 @@
 import { DIRECTIONS, createState, random } from './state.js';
 import {
   BODY, CELL, REFUSALS, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint, getItem,
-  getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidCell, rectCenter, targetAt,
+  getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidCell, musicFor, rectCenter, targetAt,
 } from './world.js';
 import { findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
 import {
-  WALK_SPEED, changeRoom, markStanding, markWalking, setLevel, sfx, startScript, startWalk, updateMovers,
+  WALK_SPEED, changeRoom, markStanding, markWalking, setLevel, sfx, startScript, startWalk, syncMusic, updateMovers,
   updateScript, updateTweens,
 } from './script.js';
 import { END_CARD, UI_LAYOUT, hitTestUI, maxNoteScroll, titleButtons } from './ui-layout.js';
@@ -107,7 +107,7 @@ function startNewGame(ctx) {
   Object.assign(state, fresh);
   const { start } = world;
   changeRoom(ctx, state.currentRoom, start.spawn ?? Object.keys(currentRoom(state, world).spawns)[0]);
-  events.push({ type: 'music', id: currentRoom(state, world).music ?? null });
+  events.push({ type: 'music', id: musicFor(state, world) });
   if (start.script) startScript(ctx, start.script);
   else events.push({ type: 'save' });
 }
@@ -359,6 +359,7 @@ function stepPlay(ctx, intents) {
   }
 
   const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  const { x, y } = state.cheryl;
   let arrived = null;
   if (intents.move.x || intents.move.y) {
     state.path = null;
@@ -370,6 +371,7 @@ function stepPlay(ctx, intents) {
     markStanding(state.cheryl);
   }
 
+  if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
   if (checkDoors(ctx, intents.move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {

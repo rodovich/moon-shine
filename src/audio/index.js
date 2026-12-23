@@ -1,15 +1,11 @@
 // Audio controller: the one audio object main.js talks to. Every method is safe to call at any
 // time, including before the first gesture and where Web Audio does not exist.
 import { MUSIC_TRACKS } from '../data/music/index.js';
+import { musicFor } from '../engine/world.js';
 import { createSequencer } from './music.js';
 import { createSynth } from './synth.js';
 
 export const TITLE_TRACK = 'music.title';
-
-function lookupRoom(world, id) {
-  const rooms = world?.rooms;
-  return (rooms instanceof Map ? rooms.get(id) : rooms?.[id]) ?? null;
-}
 
 /** The Act 0 tremor plays over silence: it belongs to the thrum. */
 export function isAct0Tremor(state) {
@@ -23,9 +19,7 @@ export function isAct0Tremor(state) {
 export function musicForState(state, world) {
   if (!state || state.mode === 'title' || (state.mode === 'help' && state.ui?.returnMode === 'title')) return TITLE_TRACK;
   if (isAct0Tremor(state)) return null;
-  const room = lookupRoom(world, state.currentRoom);
-  const variant = room?.variants?.[state.cityPhase];
-  return (variant && 'music' in variant ? variant.music : room?.music) ?? null;
+  return musicFor(state, world);
 }
 
 function defaultContext() {

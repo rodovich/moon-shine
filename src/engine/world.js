@@ -111,13 +111,14 @@ export function getItem(world, id, state) {
 // --- Rooms and entities --------------------------------------------------------
 
 const roomCache = new WeakMap(); // world -> Map of resolved rooms
+const roomDefinition = (world, id) => world?.rooms instanceof Map ? world.rooms.get(id) : world?.rooms?.[id];
 
 export function getRoom(world, roomId, cityPhase = 'normal') {
   if (!roomCache.has(world)) roomCache.set(world, new Map());
   const cache = roomCache.get(world);
   const key = `${cityPhase} ${roomId}`;
   if (!cache.has(key)) {
-    const base = world.rooms[roomId];
+    const base = roomDefinition(world, roomId);
     if (!base) throw new Error(`Unknown room: ${roomId}`);
     cache.set(key, { ...base, ...base.variants?.[cityPhase] });
   }
@@ -125,6 +126,21 @@ export function getRoom(world, roomId, cityPhase = 'normal') {
 }
 
 export const currentRoom = (state, world) => getRoom(world, state.currentRoom, state.cityPhase);
+
+export function musicFor(state, world) {
+  if (!roomDefinition(world, state.currentRoom)) return null;
+  const room = currentRoom(state, world);
+  const zone = room.musicZones?.find(({ id }) => id === state.musicZone);
+  return (zone ? zone.music : room.music) ?? null;
+}
+
+/** Keep the previous zone across the gaps between zones in the same room. */
+export function updateMusicZone(state, world) {
+  const zones = currentRoom(state, world).musicZones ?? [];
+  const { x, y } = state.cheryl;
+  const zone = zones.find(({ rect }) => inRect(rect, x, y));
+  state.musicZone = zone?.id ?? (zones.some(({ id }) => id === state.musicZone) ? state.musicZone : null);
+}
 
 export function roomSize(room) {
   return { w: room.ground[0].length * TILE, h: room.ground.length * TILE };

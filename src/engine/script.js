@@ -8,7 +8,7 @@
 //   script.choice   the open choice
 import {
   buildCollisionGrid, clampFocus, controlValue, currentRoom, evaluateCondition, findEntity, getItem,
-  getRoom, inRect, isNpc, isSolidEntity, BODY,
+  getRoom, inRect, isNpc, isSolidEntity, musicFor, updateMusicZone, BODY,
 } from './world.js';
 import { findPath, walkToward } from './pathfinding.js';
 import { CARDINALS, FACINGS } from './state.js';
@@ -21,6 +21,12 @@ const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
 
 export const sfx = (ctx, id) => ctx.events.push({ type: 'sfx', id });
+
+export function syncMusic({ state, world, events }, before = musicFor(state, world)) {
+  updateMusicZone(state, world);
+  const after = musicFor(state, world);
+  if (after !== before) events.push({ type: 'music', id: after });
+}
 
 // --- Actors --------------------------------------------------------------------
 
@@ -50,11 +56,12 @@ export function markStanding(cheryl) {
 export function changeRoom(ctx, to, spawnName) {
   const { state, world, events } = ctx;
   const from = state.currentRoom;
-  const oldMusic = currentRoom(state, world).music;
+  const oldMusic = musicFor(state, world);
   const room = getRoom(world, to, state.cityPhase);
   const spawn = room.spawns?.[spawnName];
   if (!spawn) throw new Error(`Unknown spawn: ${to} ${spawnName}`);
   state.currentRoom = to;
+  if (from !== to) state.musicZone = null;
   Object.assign(state.cheryl, { x: spawn.x, y: spawn.y, facing: spawn.facing ?? state.cheryl.facing });
   markStanding(state.cheryl);
   state.path = null;
@@ -68,7 +75,7 @@ export function changeRoom(ctx, to, spawnName) {
   state.insideTriggers = [];
   state.doorLatch = (room.doors ?? []).find((d) => inRect(d.rect, spawn.x, spawn.y))?.id ?? null;
   events.push({ type: 'room', from, to });
-  if (room.music !== oldMusic) events.push({ type: 'music', id: room.music ?? null });
+  syncMusic(ctx, oldMusic);
 }
 
 /** Send an actor walking. The time limit guarantees that it arrives. */
@@ -96,12 +103,14 @@ export function startWalk(ctx, id, to, { speed, ticks, dir } = {}) {
   };
 }
 
-function finishWalk(state, id) {
+function finishWalk(ctx, id) {
+  const { state } = ctx;
   const { to, dir } = state.movers[id];
   delete state.movers[id];
   const patch = { x: to[0], y: to[1], moving: false, moveTicks: 0 };
   if (dir) patch.facing = dir;
   patchActor(state, id, patch);
+  if (id === 'cheryl') syncMusic(ctx);
 }
 
 const bodiesTouch = (a, b) => Math.abs(a.x - b.x) < BODY * 2 && Math.abs(a.y - b.y) < BODY * 2;
@@ -112,7 +121,7 @@ export function updateMovers(ctx) {
   for (const [id, mover] of Object.entries(state.movers)) {
     const actor = id === 'cheryl' ? state.cheryl : findEntity(state, world, id);
     if (!actor || mover.points.length === 0) {
-      finishWalk(state, id);
+      finishWalk(ctx, id);
       continue;
     }
     const next = walkToward({ facing: 'down', ...actor }, mover.points[0], mover.speed, id === 'cheryl' ? FACINGS : CARDINALS);
@@ -120,7 +129,7 @@ export function updateMovers(ctx) {
     const obstructed = (at) => id !== 'cheryl' && isSolidEntity(actor, world) && bodiesTouch(at, state.cheryl);
     const timedOut = --mover.left <= 0;
     if (timedOut && (state.mode === 'script' || !obstructed({ x: mover.to[0], y: mover.to[1] }))) {
-      finishWalk(state, id);
+      finishWalk(ctx, id);
       continue;
     }
     if (obstructed(next) && !bodiesTouch(actor, state.cheryl)) {
@@ -131,7 +140,8 @@ export function updateMovers(ctx) {
     patchActor(state, id, { x: next.x, y: next.y, facing: next.facing });
     if (id === 'cheryl') markWalking(ctx);
     else patchActor(state, id, { moving: true, moveTicks: (actor.moveTicks ?? 0) + 1 });
-    if (mover.points.length === 0) finishWalk(state, id);
+    if (mover.points.length === 0) finishWalk(ctx, id);
+    else if (id === 'cheryl') syncMusic(ctx);
   }
 }
 
@@ -363,12 +373,12 @@ const STEPS = {
   music({ events }, step) {
     events.push({ type: 'music', id: step.music });
   },
-  phase({ state, world, events }, step) {
-    const before = currentRoom(state, world).music;
+  phase(ctx, step) {
+    const { state, world, events } = ctx;
+    const before = musicFor(state, world);
     state.cityPhase = step.phase;
     events.push({ type: 'phase', id: step.phase });
-    const after = currentRoom(state, world).music;
-    if (after !== before) events.push({ type: 'music', id: after ?? null });
+    syncMusic(ctx, before);
   },
   goto(ctx, step) {
     changeRoom(ctx, step.goto, step.spawn);
@@ -456,7 +466,7 @@ function run(ctx) {
 function finishScript(ctx) {
   const { state, events } = ctx;
   for (const id of state.script.anims) patchActor(state, id, { anim: null });
-  if (state.movers.cheryl) finishWalk(state, 'cheryl');
+  if (state.movers.cheryl) finishWalk(ctx, 'cheryl');
   state.script = null;
   state.mode = 'play';
   // A cutscene that forgot to clean up must not leave the screen black.

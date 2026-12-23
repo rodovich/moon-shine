@@ -60,11 +60,12 @@ One plain JSON object. No class instances, functions, `Map`, `Set`, `undefined` 
 
 ```js
 {
-  version: 1,              // bump when the shape changes, and add a migration
+  version: 2,              // bump when the shape changes, and add a migration
   tick: 0,
   rng: 12345,              // seeded generator state; use random(state)
   mode: 'play',            // 'play' | 'script' | 'inventory' | 'notebook' | 'help'
   currentRoom: 'harbor.quay',
+  musicZone: null,        // last music zone entered in this room, or null
   cheryl: { x: 120, y: 88, facing: 'down', moving: false },
   path: null,              // click-to-walk: { points: [[x, y]], target: entityId | null }
   inventory: ['harbor.rope'],
@@ -218,7 +219,7 @@ export default {
 - Tile definitions set solidity as `solid: true | false`, or as four quadrants `'1100'` (top-left, top-right, bottom-left, bottom-right).
 - Tall objects are entities, not fringe tiles, so that they sort by `y` against actors. Use `overhead` for arches, awnings and bridges she walks under.
 - `variants[cityPhase]` replaces top-level fields when the phase changes. If only one entity differs, use `when` on that entity instead.
-- Milestone 2 adds two optional room fields, specified in [ACT-1](ACT-1.md#34-music-zones-and-district-banners): `musicZones`, which lets a large map change track by position, and `districts`, which shows a banner on entering a named area. Neither is built yet.
+- Milestone 2 defines two optional room fields in [ACT-1](ACT-1.md#34-music-zones-and-district-banners). `musicZones` picks the first zone containing Cheryl and retains that zone across gaps in the same room. `musicFor(state, world)` falls back to the resolved room's default track if that zone is absent. `districts` supplies the named areas for the renderer's district banners.
 - A large map may have its entities, NPCs and scripts split over several files in the zone folder, joined by the zone's `index.js`. The city has one file per quarter.
 - `when` hides an entity or trigger. A door with a false `when` still exists, and runs its `blocked` script when tried.
 - `oneWay: true` states that the missing way back is intended. The validator requires every other door to have a return.

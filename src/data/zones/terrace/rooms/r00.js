@@ -67,7 +67,10 @@ export default {
     start: { x: 104, y: 104, facing: 'up' },
     from_r01: { x: 328, y: 280, facing: 'up' },
   },
-  doors: [],
+  doors: [{
+    id: 'terrace.r00.city_door', rect: [320, 304, 32, 16], to: 'calavero.city', spawn: 'from_r00',
+    reach: [[328, 296]], when: { flag: 'terrace.terrace_gate_open' }, blocked: 'terrace.terrace_gate.look',
+  }],
   entities: [
     {
       id: 'terrace.r00.porch_table_note', name: "Margo's note", verb: 'Read',
@@ -175,10 +178,12 @@ export default {
       x: 336, y: 312, reach: [[328, 296]], solid: true,
       footprint: [320, 304, 32, 16], hitRect: [320, 300, 32, 20],
       sprite: 'terrace_gate',
-      spriteStates: [{
-        when: { flag: 'terrace.terrace_gate_open' }, sprite: 'terrace_gate_open', solid: false,
-      }],
+      when: { not: { flag: 'terrace.terrace_gate_open' } },
       interact: 'terrace.terrace_gate.look', useAny: 'terrace.terrace_gate.look',
+    },
+    {
+      id: 'terrace.r00.open_gate', x: 336, y: 312, sprite: 'gate_open', solid: false,
+      when: { flag: 'terrace.terrace_gate_open' },
     },
     {
       id: 'terrace.r00.fig_planter', name: 'Fig tree',

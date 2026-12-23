@@ -14,6 +14,7 @@ import { createViewState, propsFor, render } from '../src/gfx/renderer.js';
 import { drawTitle } from '../src/gfx/title.js';
 import { measureText } from '../src/gfx/font.js';
 import { FACINGS } from '../src/engine/state.js';
+import terrace from '../src/data/zones/terrace/rooms/r00.js';
 
 setCanvasFactory(createPixelCanvas);
 
@@ -149,7 +150,8 @@ test('props show each state of the puzzle', () => {
   assert.deepEqual(names('garden_coldbox', playing('garden_coldbox', 'lid_lift')), ['coldbox_open']);
   assert.deepEqual(names('garden_coldbox', { flags: flags('coldbox_shutter_closed') }), ['coldbox_shutter']);
   assert.deepEqual(names('terrace_gate'), ['gate_chained']);
-  assert.deepEqual(names('terrace_gate', { flags: flags('terrace_gate_open') }), ['gate_open']);
+  const openGate = terrace.entities.find((e) => e.id === id('open_gate'));
+  assert.deepEqual(propsFor(openGate, makeState()).map((p) => p.name), ['gate_open']);
 });
 
 test('the key slides along the wire from the towels to the post', () => {

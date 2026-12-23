@@ -169,7 +169,9 @@ test('the track validator finds each kind of mistake', () => {
 // --- Compositions ----------------------------------------------------------------------------
 
 test('every track is valid, keyed by its id, and plain data', () => {
-  assert.deepEqual(Object.keys(MUSIC_TRACKS), ['music.terrace', 'music.title']);
+  assert.deepEqual(Object.keys(MUSIC_TRACKS), [
+    'music.calavero', 'music.harbor', 'music.selenostat', 'music.terrace', 'music.title',
+  ]);
   for (const [id, track] of Object.entries(MUSIC_TRACKS)) {
     assert.equal(track.id, id);
     assert.deepEqual(validateTrack(track, instrumentNames), [], id);
