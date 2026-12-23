@@ -170,7 +170,13 @@ test('every terrace entity can be reached and clicked from the start', () => {
     const [x, y] = path.points.at(-1) ?? [state.cheryl.x, state.cheryl.y];
     // The cat has no authored spot because it will not stay in one: she walks up beside it.
     if (entity.id !== T + 'patio_cat') assert.deepEqual([x, y], entity.reach[0], entity.id);
-    assert.notEqual(targetAt(state, world, x, y)?.id, entity.id, `${entity.id} leaves its reach point clickable`);
+    // The cold-box's raised lid (and padlock) overhang their north reach tiles at y=200 in 2.5D
+    // perspective, so tapping there should hit the lid; ground just above it stays clickable.
+    if (entity.id === T + 'garden_coldbox' || entity.id === T + 'coldbox_padlock') {
+      assert.notEqual(targetAt(state, world, x, 192)?.id, entity.id, `${entity.id} leaves paving north of lid clickable`);
+    } else {
+      assert.notEqual(targetAt(state, world, x, y)?.id, entity.id, `${entity.id} leaves its reach point clickable`);
+    }
   }
   for (const { name: item } of Object.values(world.items)) {
     for (const { name } of room.entities.filter(isInteractive)) {

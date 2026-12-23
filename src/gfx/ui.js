@@ -744,28 +744,28 @@ const SCHEMATIC_HATCHES = [
   ['P6', 'selenostat.u05', 135, 115, 143, 113, 2, 2],
 ];
 
-// Fallback inference for older saves that predate state.visitedRooms.
+// Fallback inference for older saves that predate state.visitedRooms. Every flag listed here is
+// set only inside its room, so unioning with visitedRooms never marks an unvisited room.
 const SCHEMATIC_FLAGS = {
-  'selenostat.u01': ['calavero.p1_bakery_open', 'calavero.u01_mezzanine_ladder_down', 'selenostat.gear_tooth_taken', 'selenostat.telemetry_card_taken', 'selenostat.u03_door_open'],
-  'selenostat.u02': ['calavero.first_descent_seen', 'calavero.u02_bulkhead_open', 'selenostat.act3_acoustic_locked'],
+  'selenostat.u01': ['calavero.u01_mezzanine_ladder_down', 'selenostat.gear_tooth_taken', 'selenostat.telemetry_card_taken', 'selenostat.act2_telemetry_on', 'selenostat.u03_door_open'],
+  'selenostat.u02': ['calavero.u02_bulkhead_open', 'selenostat.act3_acoustic_locked'],
   'selenostat.u03': ['selenostat.u03_door_open', 'selenostat.u04_u03_hatch_open', 'selenostat.act2_aux_power_on', 'selenostat.act3_optical_locked', 'selenostat.core_iris_open'],
-  'selenostat.u04': ['selenostat.u04_u03_hatch_open', 'selenostat.p3_pipefitter_open', 'selenostat.trim_weight_placed', 'selenostat.act2_telemetry_on', 'selenostat.act2_ballast_ready', 'selenostat.act2_complete'],
+  'selenostat.u04': ['selenostat.u04_entered', 'selenostat.u04_u03_hatch_open', 'selenostat.p3_pipefitter_open', 'selenostat.trim_weight_placed', 'selenostat.act2_telemetry_on', 'selenostat.act2_ballast_ready', 'selenostat.act2_complete'],
   'selenostat.u05': ['selenostat.sluice_gear_oiled', 'selenostat.sluice_pin_fitted', 'selenostat.sluice_gear_freed'],
   'selenostat.u06': ['selenostat.u06_entered', 'selenostat.vane_log_4_read', 'selenostat.pillars_equalized', 'selenostat.act3_hydraulic_locked'],
   'selenostat.u07': ['selenostat.u07_entered', 'selenostat.vernier_aligned', 'selenostat.act3_complete'],
 };
 
-/** Underground rooms Cheryl has visited, with flag-based fallback for saves without visitedRooms. */
+/** Underground rooms Cheryl has visited, always unioning flag-based inference for pre-visitedRooms saves. */
 export function visitedUndergroundRooms(state) {
   const visited = new Set();
-  const recorded = (state.visitedRooms ?? []).filter((id) => Object.hasOwn(SCHEMATIC_BY_ID, id));
-  for (const id of recorded) visited.add(id);
+  for (const id of state.visitedRooms ?? []) {
+    if (Object.hasOwn(SCHEMATIC_BY_ID, id)) visited.add(id);
+  }
   if (Object.hasOwn(SCHEMATIC_BY_ID, state.currentRoom)) visited.add(state.currentRoom);
-  if (recorded.length === 0) {
-    const flags = state.flags ?? {};
-    for (const [id, keys] of Object.entries(SCHEMATIC_FLAGS)) {
-      if (keys.some((k) => Boolean(flags[k]))) visited.add(id);
-    }
+  const flags = state.flags ?? {};
+  for (const [id, keys] of Object.entries(SCHEMATIC_FLAGS)) {
+    if (keys.some((k) => Boolean(flags[k]))) visited.add(id);
   }
   return visited;
 }

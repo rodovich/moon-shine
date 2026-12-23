@@ -10,7 +10,7 @@ import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
 import { CREDITS, configureRenderer, createViewState, drawOverlay, propsFor, render } from '../src/gfx/renderer.js';
 import { bannerTitle, visitedUndergroundRooms } from '../src/gfx/ui.js';
 import { measureText } from '../src/gfx/font.js';
-import { createState } from '../src/engine/state.js';
+import { createState, deserialize } from '../src/engine/state.js';
 import * as worldModule from '../src/engine/world.js';
 import * as layout from '../src/engine/ui-layout.js';
 import { CONTENT } from '../src/data/index.js';
@@ -888,9 +888,35 @@ test('Issue #32: underground arrival banners prefix U01-U07 and Map tab draws th
   const inferred = visitedUndergroundRooms({
     currentRoom: 'selenostat.u04',
     visitedRooms: [],
-    flags: { 'calavero.first_descent_seen': true, 'selenostat.u03_door_open': true },
+    flags: { 'calavero.u02_bulkhead_open': true, 'selenostat.u03_door_open': true },
   });
   assert.deepEqual([...inferred].sort(), ['selenostat.u01', 'selenostat.u02', 'selenostat.u03', 'selenostat.u04']);
+
+  // Old save lacking visitedRooms keeps all inferred rooms even after walking into a new room.
+  const oldSave = createState(REAL, { room: 'selenostat.u03', spawn: 'from_u01', startMode: 'play' });
+  oldSave.cityPhase = 'changed';
+  oldSave.flags = {
+    'selenostat.act2_telemetry_on': true,
+    'calavero.u02_bulkhead_open': true,
+    'selenostat.act3_optical_locked': true,
+    'selenostat.act3_acoustic_locked': true,
+    'selenostat.act2_complete': true,
+    'selenostat.sluice_gear_freed': true,
+    'selenostat.act3_hydraulic_locked': true,
+    'selenostat.core_iris_open': true,
+  };
+  const legacyJson = JSON.parse(JSON.stringify(oldSave));
+  delete legacyJson.visitedRooms;
+  const loaded = deserialize(JSON.stringify(legacyJson), REAL);
+  assert.deepEqual([...visitedUndergroundRooms(loaded)].sort(), [
+    'selenostat.u01', 'selenostat.u02', 'selenostat.u03', 'selenostat.u04', 'selenostat.u05', 'selenostat.u06',
+  ]);
+  // Stepping into U07 records U07 without forgetting U01-U06.
+  loaded.currentRoom = 'selenostat.u07';
+  loaded.visitedRooms.push('selenostat.u07');
+  assert.deepEqual([...visitedUndergroundRooms(loaded)].sort(), [
+    'selenostat.u01', 'selenostat.u02', 'selenostat.u03', 'selenostat.u04', 'selenostat.u05', 'selenostat.u06', 'selenostat.u07',
+  ]);
 
   // Underground Map tab replaces the surface city map with the Selenostat schematic and grows as rooms are visited.
   const surface = notebook('calavero.city', { phase: 'changed', x: 744, y: 584 });
@@ -947,4 +973,19 @@ test('every interactive entity accepts a tap on its visible primary sprite cente
     }
   }
   assert.deepEqual(misses, []);
+
+  // Ready-to-lift cold-box answers taps from its top lid rim (15%) down through its front (80%),
+  // and intake_gear + awning_crank answer targetAt at their painted centers.
+  const ready = stateIn('terrace.r00', {
+    phase: 'normal',
+    flags: { 'terrace.coldbox_padlock_open': true, 'terrace.coldbox_unlatched': true },
+  });
+  for (const frac of [0.15, 0.3, 0.5, 0.8]) {
+    const ty = Math.round(197 + 27 * frac);
+    assert.equal(worldModule.targetAt(ready, REAL, 352, ty)?.id, 'terrace.r00.garden_coldbox', `cold-box at ${frac * 100}% (y=${ty})`);
+  }
+  const u05 = stateIn('selenostat.u05', { phase: 'changed' });
+  assert.equal(worldModule.targetAt(u05, REAL, 271, 215)?.id, 'selenostat.u05.intake_gear');
+  const plaza = stateIn('calavero.city', { phase: 'normal' });
+  assert.equal(worldModule.targetAt(plaza, REAL, 1352, 543)?.id, 'calavero.city.awning_crank');
 });

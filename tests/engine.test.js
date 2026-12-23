@@ -1698,10 +1698,10 @@ test('Issue #32: visitedRooms tracks room changes and stays save-compatible with
   const reloaded = deserialize(serialize(state), world);
   assert.deepEqual(reloaded.visitedRooms, ['selenostat.u01', 'selenostat.u02']);
 
-  // Legacy saves without visitedRooms still load cleanly.
+  // Legacy saves without visitedRooms still load cleanly and seed visitedRooms with currentRoom.
   const raw = JSON.parse(serialize(state));
   delete raw.visitedRooms;
   const legacy = deserialize(JSON.stringify(raw), world);
   assert.ok(legacy);
-  assert.deepEqual(legacy.visitedRooms, []);
+  assert.deepEqual(legacy.visitedRooms, ['selenostat.u01']);
 });

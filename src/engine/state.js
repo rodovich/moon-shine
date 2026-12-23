@@ -145,6 +145,9 @@ export function deserialize(text, world = null) {
 
   const base = defaultState();
   const state = { ...base, ...raw, doorHold: null };
+  if (raw.visitedRooms === undefined && typeof state.currentRoom === 'string' && state.currentRoom !== '') {
+    state.visitedRooms = [state.currentRoom];
+  }
   for (const key of ['cheryl', 'screen', 'ui', 'stats']) {
     if (raw[key] !== undefined && !isObject(raw[key])) return null;
     state[key] = { ...base[key], ...raw[key] };

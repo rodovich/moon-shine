@@ -168,7 +168,7 @@ export default {
     {
       id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box',
       x: 352, y: 216, reach: [[344, 200]], solid: true,
-      footprint: [336, 208, 32, 16], hitRect: [332, 201, 40, 25],
+      footprint: [336, 208, 32, 16], hitRect: [332, 196, 40, 30],
       sprite: 'garden_coldbox',
       spriteStates: [
         { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
@@ -182,7 +182,7 @@ export default {
     {
       id: 'terrace.r00.coldbox_padlock', name: 'Brass padlock',
       x: 360, y: 216, reach: [[360, 200]], solid: false,
-      sprite: 'coldbox_padlock', hitRect: [353, 201, 15, 21],
+      sprite: 'coldbox_padlock', hitRect: [353, 198, 15, 24],
       when: { not: { flag: 'terrace.coldbox_padlock_open' } },
       interact: 'terrace.coldbox_padlock.look',
       use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },

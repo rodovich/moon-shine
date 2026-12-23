@@ -19,7 +19,7 @@ export const entities = [
   },
   {
     id: 'calavero.city.awning_crank', name: 'Awning crank',
-    x: 1352, y: 552, solid: true, reach: [[1352, 568], [1368, 552]], sprite: 'awning_crank',
+    x: 1352, y: 552, hitRect: [1342, 528, 22, 32], solid: true, reach: [[1352, 568], [1368, 552]], sprite: 'awning_crank',
     interact: 'calavero.awning_crank.look',
     use: { 'calavero.meridian_envelope': 'calavero.awning_crank.envelope' },
     useAny: 'calavero.awning_crank.look', // Bellini answers for it, and may be shown the covenant
