@@ -17,15 +17,13 @@ const BUTTON_KEYS = {
   KeyM: 'mute',
 };
 
-const RUN_KEYS = ['ShiftLeft', 'ShiftRight'];
-
 const DOUBLE_CLICK_MS = 350;
 const DOUBLE_CLICK_RANGE = 24; // virtual pixels; fingers are not precise, and the view scrolls between taps
 
 /** A complete set of intents with nothing happening. */
 export const emptyIntents = () => ({
   move: { x: 0, y: 0 },
-  run: false, // jog: Shift is held, or this tick's click is the second of a double
+  run: false, // this tick's click is the second of a double, so jog there
   interact: false,
   cancel: false,
   inventory: false,
@@ -57,10 +55,6 @@ export function keyDown(input, { code, repeat = false, ctrlKey = false, metaKey 
     input.held[code] = true;
     if (!repeat) input.tapped[code] = true;
     return { handled: true, mute: false };
-  }
-  if (RUN_KEYS.includes(code)) {
-    input.held[code] = true;
-    return { handled: false, mute: false }; // Shift alone has no browser default to prevent
   }
   if (!Object.hasOwn(BUTTON_KEYS, code)) return { handled: false, mute: false };
   const button = BUTTON_KEYS[code];
@@ -108,7 +102,7 @@ export function takeIntents(input) {
       x: Number(down.has('right')) - Number(down.has('left')),
       y: Number(down.has('down')) - Number(down.has('up')),
     },
-    run: input.isDouble || RUN_KEYS.some((code) => input.held[code]),
+    run: input.isDouble,
     click: input.click,
     hover: input.hover,
   };

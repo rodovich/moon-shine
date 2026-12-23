@@ -738,8 +738,7 @@ function drawNotebook(ctx, state, world) {
 
 const HELP_ROWS = [
   ['Walk', ['Arrows', 'WASD'], 'Tap the ground'],
-  ['Jog', ['Shift'], 'Double-tap'],
-  ['Look, use, talk',['Z', 'Space'], 'Tap the thing'],
+  ['Look, use, talk', ['Z', 'Space'], 'Tap the thing'],
   ['Satchel', ['X'], 'hud_bag'],
   ['Notebook', ['N'], 'hud_notebook'],
   ['Sound on or off', ['M'], 'hud_sound'],
@@ -757,8 +756,8 @@ function drawHelp(ctx) {
   shadowText(ctx, 'Keyboard', x + 118, y + 15, UI.textDim);
   shadowText(ctx, 'Mouse or touch', x + 206, y + 15, UI.textDim);
   HELP_ROWS.forEach(([action, keys, tap], i) => {
-    const ry = y + 27 + i * 14;
-    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 1, at.panel.w - 24, 14);
+    const ry = y + 28 + i * 16;
+    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 2, at.panel.w - 24, 16);
     shadowText(ctx, action, x + 18, ry + 2, UI.text);
     let kx = x + 118;
     for (const key of keys) kx += drawKey(ctx, key, kx, ry + 1) + 4;

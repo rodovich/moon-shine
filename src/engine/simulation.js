@@ -15,10 +15,14 @@ import {
 } from './ui-layout.js';
 import { normalizeIntents } from './input.js';
 
-// Pixels a tick, `diagonal` being on each axis. Climbing is about four fifths of the pace on the flat, and
-// a jog is half as fast again. All are in sixteenths of a pixel so that positions stay exact.
+// Pixels a tick, `diagonal` being on each axis when walking by keys. Climbing is about four fifths of the
+// pace on the flat. All are in sixteenths of a pixel so that positions stay exact.
 const WALK = { flat: { straight: WALK_SPEED, diagonal: 1 }, stairs: { straight: 1.1875, diagonal: 0.8125 } };
-const JOG = { flat: { straight: 2.25, diagonal: 1.5 }, stairs: { straight: 1.75, diagonal: 1.1875 } };
+// The city is 96 tiles across, so she steps out there.
+const CITY = 'calavero.city';
+const CITY_WALK = { flat: { straight: 1.875, diagonal: 1.3125 }, stairs: { straight: 1.4375, diagonal: 1 } };
+// Only paths are jogged, and those go straight at any angle.
+const JOG = { flat: { straight: 2.25 }, stairs: { straight: 1.75 } };
 const DETOUR_RATIO = 2.5; // a click on the ground will not take her farther round than this, times the
 const DETOUR_SLACK = 160; // straight distance, or this many pixels more than it, whichever allows more
 const BARRIER_STEP = 2; // pixels between places tried when backing off to the near side of a barrier
@@ -390,9 +394,9 @@ function stepPlay(ctx, intents) {
   let arrived = null;
   if (intents.move.x || intents.move.y) {
     state.path = null;
-    walkByKeys(ctx, grid, intents.move, intents.run);
+    walkByKeys(ctx, grid, intents.move);
   } else if (state.path) {
-    arrived = walkPath(ctx, grid, intents.run);
+    arrived = walkPath(ctx, grid);
   } else {
     state.cheryl.turnDelay = 0;
     markStanding(state.cheryl);
@@ -445,12 +449,13 @@ function updatePush(ctx, grid, heading) {
 }
 
 /** Cheryl's speeds where she stands, `{ straight, diagonal }`. */
-const paceOf = (state, world, run) =>
-  (run ? JOG : WALK)[isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
+const paceOf = (state, world, isJogging = false) =>
+  (isJogging ? JOG : state.currentRoom === CITY ? CITY_WALK : WALK)[
+    isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
 
-function walkByKeys(ctx, grid, move, run) {
+function walkByKeys(ctx, grid, move) {
   const { cheryl } = ctx.state;
-  const { straight, diagonal } = paceOf(ctx.state, ctx.world, run);
+  const { straight, diagonal } = paceOf(ctx.state, ctx.world);
   const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
   turnByKeys(cheryl, move);
@@ -461,7 +466,7 @@ function walkByKeys(ctx, grid, move, run) {
     if (move.y === 0) cheryl.y = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at]);
     else if (move.x === 0) cheryl.x = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]);
   }
-  if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx, run);
+  if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx);
   else markStanding(cheryl);
 }
 
@@ -628,12 +633,12 @@ function clickWorld(ctx, click, run) {
 }
 
 /** Follow the path for one tick. Returns the path on the tick it reaches its target. */
-function walkPath(ctx, grid, isShiftHeld) {
+function walkPath(ctx, grid) {
   const { state, world } = ctx;
   const { cheryl } = state;
   if (state.path.points.length > 0) {
     const from = [cheryl.x, cheryl.y];
-    const isJogging = isShiftHeld || Boolean(state.path.run);
+    const isJogging = Boolean(state.path.run);
     const next = walkToward(cheryl, state.path.points[0], paceOf(state, world, isJogging).straight);
     if (isBlocked(grid, from, [next.x, next.y])) {
       const { target, goal, fails, waits = 0, run = false } = state.path;

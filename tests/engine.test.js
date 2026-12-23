@@ -757,18 +757,12 @@ test('a path replans around a new obstacle and gives up rather than walking on t
 
 // --- Jogging and detours ---------------------------------------------------------------
 
-test('Shift and a quick second click both ask for a jog', () => {
+test('a quick second click asks for a jog, and no key does', () => {
   const input = createInput();
   for (const code of ['ShiftLeft', 'ShiftRight']) {
-    keyDown(input, { code });
-    assert.deepEqual([takeIntents(input).run, takeIntents(input).run], [true, true], `${code} is held`);
-    keyUp(input, code);
-    assert.equal(takeIntents(input).run, false);
+    assert.deepEqual(keyDown(input, { code }), { handled: false, mute: false });
+    assert.deepEqual(takeIntents(input), takeIntents(createInput()), `${code} does nothing`);
   }
-  keyDown(input, { code: 'ShiftLeft' });
-  releaseKeys(input);
-  assert.equal(takeIntents(input).run, false, 'let go when the window loses focus');
-
   const click = (x, y, time) => {
     pointerDown(input, x, y, time);
     return takeIntents(input).run;
@@ -789,39 +783,58 @@ const stairsWorld = () => makeWorld((c) => {
   yard.ground = yard.ground.map((row, r) => (r >= 5 && r <= 7 ? `${row.slice(0, 18)}ssssssss${row.slice(26)}` : row));
 });
 
-test('she jogs half as fast again by keys, with quicker steps, on the flat and on stairs', () => {
+test('she jogs along a path at 2.25 on the flat and 1.75 on stairs, with quicker steps', () => {
   const world = stairsWorld();
-  const state = playState(world);
-  for (const [y, straight, diagonal] of [[40, 2.25, 1.5], [88, 1.75, 1.1875]]) {
+  for (const [y, speed, sound] of [[40, 2.25, 'step_stone'], [88, 1.75, 'step_stair']]) {
+    const state = playState(world);
     place(state, 300, y);
-    run(state, world, { ...move(1, 0), run: true }, 10);
-    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + straight * 10, y]);
-    run(state, world, { ...move(-1, 1), run: true }, 10);
-    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + (straight - diagonal) * 10, y + diagonal * 10]);
-    step(state, world, {});
+    const events = step(state, world, { click: { x: 400 - cameraFor(state, world).x, y }, run: true });
+    events.push(...run(state, world, {}, 31));
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.moveTicks], [300 + speed * 32, y, 48]);
+    assert.equal(events.filter((e) => e.id === sound).length, 3);
   }
-  place(state, 300, 40);
-  const footsteps = run(state, world, { ...move(1, 0), run: true }, 32).filter((e) => e.id === 'step_stone').length;
-  assert.deepEqual([footsteps, state.cheryl.moveTicks], [3, 48]);
 });
 
-test('a double click jogs the whole way there, and Shift hurries a walk already begun', () => {
+test('she walks more briskly in the city than in any other room, by keys and by clicks', () => {
+  const world = makeWorld((c) => {
+    c.tilesets.lab.steps = { solid: false, stairs: true };
+    const yard = stairsWorld().rooms['lab.yard'];
+    c.rooms['lab.yard'] = yard;
+    c.rooms['calavero.city'] = { ...yard, doors: [], triggers: [], entities: [] };
+  });
+  for (const [room, y, straight, diagonal] of [
+    ['lab.yard', 40, 1.5, 1], ['lab.yard', 88, 1.1875, 0.8125], ['calavero.city', 40, 1.875, 1.3125], ['calavero.city', 88, 1.4375, 1],
+  ]) {
+    const state = playState(world, { room, spawn: 'start' });
+    place(state, 300, y);
+    run(state, world, move(1, 0), 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + straight * 10, y], `${room} ${y}`);
+    run(state, world, move(-1, 1), 10);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [300 + (straight - diagonal) * 10, y + diagonal * 10]);
+    place(state, 300, y);
+    step(state, world, { click: { x: 360 - cameraFor(state, world).x, y } });
+    assert.equal(state.cheryl.x, 300 + straight);
+    assert.ok(straight < (y === 40 ? 2.25 : 1.75), 'a jog is faster still');
+    assert.ok(Math.abs((y === 40 ? 1 : 0.8) - straight / (room === 'lab.yard' ? 1.5 : 1.875)) < 0.04);
+  }
+});
+
+test('a double click jogs the whole way there', () => {
   const world = makeWorld();
-  const ticksTo = (first, during = {}) => {
+  const ticksTo = (first) => {
     const state = playState(world);
     place(state, 200, 200);
     step(state, world, { click: { x: 300, y: 130 }, ...first });
     assert.equal(state.path.run, Boolean(first.run));
     const { goal } = state.path;
     let ticks = 1;
-    for (; state.path; ticks++) step(state, world, during);
+    for (; state.path; ticks++) step(state, world, {});
     assert.deepEqual([state.cheryl.x, state.cheryl.y], goal);
     return ticks;
   };
   const walk = ticksTo({});
   const jog = ticksTo({ run: true });
   assert.ok(Math.abs(walk / jog - 1.5) < 0.1, `${walk} against ${jog}`);
-  assert.ok(ticksTo({}, { run: true }) <= jog + 1);
 });
 
 test('a jog keeps its pace when it has to plan again', () => {
@@ -850,7 +863,7 @@ test('jogging never takes her into a wall or a walker', () => {
   for (let i = 0; i < 400; i++) {
     const intents = pick(3) === 0
       ? { click: { x: pick(384), y: 30 + pick(186) }, run: true }
-      : { ...move(pick(3) - 1, pick(3) - 1), run: true };
+      : move(pick(3) - 1, pick(3) - 1);
     for (let t = 0; t < 30; t++) {
       const { x, y } = state.cheryl;
       step(state, world, t > 0 && intents.click ? {} : intents);

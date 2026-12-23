@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTENT } from '../src/data/index.js';
 import { CITY_GROUND, CITY_GROUND_CHANGED, CITY_LEGEND, CITY_TILES } from '../src/data/zones/calavero/map.js';
-import { facingToward, findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
-import { step } from '../src/engine/simulation.js';
+import { facingToward, findPath, findPathToEntity, hasClearLine, reachPoints } from '../src/engine/pathfinding.js';
+import { ambientAt, step } from '../src/engine/simulation.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
-import { UI_LAYOUT, notebookLines } from '../src/engine/ui-layout.js';
+import { UI_LAYOUT, hitTestUI, notebookLines } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
-  cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter,
+  cameraFor, isBodyFree, isDoorOpen, isOnStairs, isInteractive, isNpc, isSolidEntity, isWalker, rectCenter, targetAt,
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
 import { paletteFor } from '../src/gfx/palette.js';
@@ -275,19 +275,19 @@ test('stairs are climbed at four fifths of the pace, by keys, by clicks and by t
   };
   const [sx, sy] = center(83, 51);
   const up = go(sx, sy, 'up', { move: { x: 0, y: -1 } }, 32);
-  assert.deepEqual([up.state.cheryl.x, up.state.cheryl.y], [sx, sy - 38]);
+  assert.deepEqual([up.state.cheryl.x, up.state.cheryl.y], [sx, sy - 46]);
   assert.deepEqual(up.events.filter(({ type }) => type === 'sfx').map(({ id }) => id), ['step_stair', 'step_stair']);
   const across = go(sx, sy, 'up', { move: { x: -1, y: -1 } }, 16);
-  assert.deepEqual([across.state.cheryl.x, across.state.cheryl.y], [sx - 13, sy - 13]);
+  assert.deepEqual([across.state.cheryl.x, across.state.cheryl.y], [sx - 16, sy - 16]);
   const flat = go(...center(84, 46), 'left', { move: { x: -1, y: 0 } }, 32);
-  assert.equal(flat.state.cheryl.x, center(84, 46)[0] - 48);
+  assert.equal(flat.state.cheryl.x, center(84, 46)[0] - 60);
   assert.ok(flat.events.some(({ id }) => id === 'step_stone') && !flat.events.some(({ id }) => id === 'step_stair'));
 
   const { state } = layout(CITY, set('arrival_seen'));
   Object.assign(state.cheryl, { x: sx, y: sy });
   const camera = cameraFor(state, world);
   step(state, world, { click: { x: sx - camera.x, y: sy - 40 - camera.y } });
-  assert.equal(state.cheryl.y, sy - 1.1875);
+  assert.equal(state.cheryl.y, sy - 1.4375);
 
   const errand = CITY + '.stroller_errand';
   const paces = { true: new Set(), false: new Set() };
@@ -301,6 +301,56 @@ test('stairs are climbed at four fifths of the pace, by keys, by clicks and by t
   }
   assert.ok(Math.max(...paces.true) <= 0.625 && Math.max(...paces.false) === 0.75, JSON.stringify([[...paces.true], [...paces.false]]));
 });
+
+for (const phase of ['normal', 'changed', 'saved']) {
+  test(`every street, plaza and stair she can walk to can be tapped to, for all that long detours are cut short (${phase})`, () => {
+    const { room, state } = layout(CITY, { ...everyFlag, ...set('arrival_seen') }, 'from_r00', phase);
+    Object.assign(state, { insideTriggers: (room.triggers ?? []).map(({ id }) => id) });
+    const grid = buildCollisionGrid(room, state, world);
+    /** Tap from one spot; the spot she sets off for, or null when something else is there to be tapped. */
+    const tap = (from, to) => {
+      const probe = structuredClone(state);
+      Object.assign(probe.cheryl, { x: from[0], y: from[1] });
+      const camera = cameraFor(probe, world);
+      const click = { x: to[0] - camera.x, y: to[1] - camera.y };
+      if (hitTestUI(click.x, click.y, probe, world) || targetAt(probe, world, ...to) || ambientAt(probe, world, ...to)) return null;
+      step(probe, world, { click });
+      return probe.path?.goal ?? feet(probe.cheryl);
+    };
+    // Out from the way in, a tile at a tap, until there is nowhere new.
+    const start = room.spawns.from_r00;
+    const first = [Math.floor(start.x / 16), Math.floor(start.y / 16)];
+    const queue = [first];
+    const seen = new Set([first.join()]);
+    const missed = new Set();
+    let taps = 0;
+    for (const [c, r] of queue) {
+      for (const [nc, nr] of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]) {
+        const [from, to] = [center(c, r), center(nc, nr)];
+        if (seen.has(`${nc},${nr}`) || !isBodyFree(grid, ...to) || !isBodyFree(grid, ...from)) continue;
+        if (!hasClearLine(grid, from, to)) continue;
+        seen.add(`${nc},${nr}`);
+        queue.push([nc, nr]);
+        const goal = tap(from, to);
+        if (goal === null) continue;
+        taps++;
+        if (goal.join() !== to.join()) missed.add(`${from} to ${to}: ${goal}`);
+      }
+    }
+    assert.deepEqual([...missed], []);
+    // That walk took in every tile whose middle the pathfinder can reach at all.
+    const lost = [];
+    for (let r = 0; r < 72; r++) {
+      for (let c = 0; c < 96; c++) {
+        const to = center(c, r);
+        if (seen.has(`${c},${r}`) || !isBodyFree(grid, ...to)) continue;
+        if (pointAt(grid, feet(start), to).join() === to.join()) lost.push(`${c},${r}`);
+      }
+    }
+    assert.deepEqual(lost, []);
+    assert.ok(taps > 1000, `${taps} taps`);
+  });
+}
 
 test('climbing bobs her by one pixel, and walking on the flat does not', () => {
   setCanvasFactory(createPixelCanvas);
@@ -750,9 +800,9 @@ test('five footbridge round trips change music just once per direction', () => {
     () => step(state, world, { move: { x: 0, y } })).flat()
     .filter(({ type }) => type === 'music').map(({ id }) => id);
   for (let i = 0; i < 5; i++) {
-    assert.deepEqual(walk(1, 60), []);
-    assert.deepEqual(walk(1, 10), ['music.harbor']);
-    assert.deepEqual(walk(-1, 10), []);
-    assert.deepEqual(walk(-1, 60), ['music.calavero']);
+    assert.deepEqual(walk(1, 48), []);
+    assert.deepEqual(walk(1, 8), ['music.harbor']);
+    assert.deepEqual(walk(-1, 8), []);
+    assert.deepEqual(walk(-1, 48), ['music.calavero']);
   }
 });
