@@ -19,7 +19,7 @@ export const UI_LAYOUT = Object.freeze({
     help: rect(334, 4, 22, 22),
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
-  prompt: rect(92, 192, 200, 18),
+  prompt: rect(32, 192, 320, 18), // the most it may use; draw it centred and sized to its text
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
     portrait: rect(16, 153, 48, 48),
