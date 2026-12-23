@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CONTENT } from '../src/data/index.js';
 import { facingToward, findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
-import { createState } from '../src/engine/state.js';
+import { createState, deserialize, serialize } from '../src/engine/state.js';
 import { UI_LAYOUT } from '../src/engine/ui-layout.js';
 import {
   BODY, CELL, buildCollisionGrid, createWorld, getFootprint, getRoom, getVisibleEntities,
-  isBodyFree, isInteractive, isNpc, isSolidEntity, rectCenter,
+  isBodyFree, isDoorOpen, isInteractive, isNpc, isSolidEntity, rectCenter,
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
 import { createDriver } from './helpers/driver.js';
@@ -55,6 +56,89 @@ test('Calavero is 96×72 and every spawn reaches all available targets', () => {
 });
 
 const center = (column, row) => [column * 16 + 8, row * 16 + 8];
+const oldSaves = JSON.parse(readFileSync(new URL('./fixtures/calavero-19d16c9.json', import.meta.url), 'utf8'));
+
+function assertCitySaveProgress(state, original) {
+  for (const key of ['flags', 'inventory', 'equippedItem', 'notebook', 'controls', 'stats']) {
+    assert.deepEqual(state[key], original[key], key);
+  }
+  assert.equal(state.currentRoom, CITY);
+  assert.deepEqual(state.npcStates['terrace.r00.patio_cat'], original.npcStates['terrace.r00.patio_cat']);
+}
+
+for (const [name, original] of Object.entries(oldSaves)) {
+  test(`19d16c9 ${name} save loads with all currently open city objectives reachable`, () => {
+    const state = deserialize(JSON.stringify(original), world);
+    assertCitySaveProgress(state, original);
+    const room = getRoom(world, CITY);
+    const grid = buildCollisionGrid(room, state, world);
+    const from = feet(state.cheryl);
+    assert.deepEqual(from, feet(original.cheryl));
+    assert.ok(isBodyFree(grid, ...from));
+    assert.deepEqual(pointAt(grid, from, center(42, 30)), center(42, 30));
+    const unavailable = [CITY + '.tower_door', CITY + '.tower_plaque', N + 'nina'];
+    const entities = getVisibleEntities(room, state, world);
+    assert.deepEqual(entities.filter(isInteractive)
+      .filter((entity) => !reachable(grid, from, entity)).map(({ id }) => id), unavailable);
+    for (const door of room.doors.filter((door) => isDoorOpen(door, state, world))) {
+      const to = rectCenter(door.rect);
+      assert.deepEqual(pointAt(grid, from, to), to, door.id);
+    }
+    for (const id of Object.keys(original.npcStates).filter((id) => entities.some((e) => e.id === id))) {
+      assert.ok(!Object.hasOwn(state.npcStates[id], 'x') && !Object.hasOwn(state.npcStates[id], 'y'), id);
+    }
+    assert.deepEqual(deserialize(serialize(state), world), state);
+  });
+}
+
+test('19d16c9 positions inside a house, garden wall or prop move to the nearest connected cell', () => {
+  const room = getRoom(world, CITY);
+  for (const [column, row] of [[47, 17], [45, 37], [39, 36]]) {
+    const original = structuredClone(oldSaves.towers);
+    const [x, y] = center(column, row);
+    Object.assign(original.cheryl, { x, y, moving: true });
+    original.path = { points: [center(42, 30)] };
+    original.camera = { x, y };
+    original.tweens.push({ kind: 'camera' });
+    original.movers['calavero.city.stroller_hoop'] = { to: [x, y] };
+    const state = deserialize(JSON.stringify(original), world);
+    assertCitySaveProgress(state, original);
+    const grid = buildCollisionGrid(room, state, world);
+    const from = feet(room.spawns.from_r00);
+    const to = feet(state.cheryl);
+    const distance = Math.hypot(to[0] - x, to[1] - y);
+    assert.ok(!isBodyFree(grid, x, y));
+    assert.ok(distance > 0 && distance < 40, String(to));
+    assert.ok(isBodyFree(grid, ...to));
+    assert.deepEqual(pointAt(grid, from, to), to);
+    for (let py = y - 36; py <= y + 36; py += CELL) {
+      for (let px = x - 36; px <= x + 36; px += CELL) {
+        if (Math.hypot(px - x, py - y) >= distance || !isBodyFree(grid, px, py)) continue;
+        assert.notDeepEqual(pointAt(grid, from, [px, py]), [px, py], 'closer reachable cell');
+      }
+    }
+    assert.equal(state.path, null);
+    assert.equal(state.camera, null);
+    assert.equal(state.cheryl.moving, false);
+    assert.ok(!state.tweens.some(({ kind }) => kind === 'camera'));
+    assert.ok(!state.movers['calavero.city.stroller_hoop']);
+  }
+});
+
+test('a free position behind the closed terrier gate relocates to the connected street', () => {
+  const original = structuredClone(oldSaves.bakery);
+  const [x, y] = center(88, 13);
+  Object.assign(original.cheryl, { x, y });
+  const state = deserialize(JSON.stringify(original), world);
+  const room = getRoom(world, CITY);
+  const grid = buildCollisionGrid(room, state, world);
+  const from = feet(room.spawns.from_r00);
+  const to = feet(state.cheryl);
+  assert.ok(isBodyFree(grid, x, y));
+  assert.notDeepEqual(pointAt(grid, from, [x, y]), [x, y]);
+  assert.deepEqual(pointAt(grid, from, to), to);
+  assertCitySaveProgress(state, original);
+});
 
 test('each overhead span covers walkable ground', () => {
   const { room, grid } = layout(CITY, {});

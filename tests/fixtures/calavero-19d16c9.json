@@ -1,0 +1,455 @@
+{
+  "bakery": {
+    "version": 2,
+    "tick": 2064,
+    "rng": 1831565887,
+    "mode": "play",
+    "currentRoom": "calavero.city",
+    "musicZone": "upper",
+    "cheryl": {
+      "x": 760,
+      "y": 104,
+      "facing": "down",
+      "moving": false,
+      "moveTicks": 0,
+      "anim": null,
+      "animTick": 1282,
+      "turnDelay": 0
+    },
+    "path": null,
+    "inventory": [
+      "terrace.watering_can",
+      "terrace.pruning_shears"
+    ],
+    "equippedItem": null,
+    "flags": {
+      "terrace.margo_note_read": true,
+      "terrace.got_stopper": true,
+      "terrace.got_can": true,
+      "terrace.got_shears": true,
+      "terrace.pulley_freed": true,
+      "terrace.got_key": true,
+      "terrace.coldbox_padlock_open": true,
+      "terrace.basin_plugged": true,
+      "terrace.basin_filled": true,
+      "terrace.coldbox_unlatched": true,
+      "terrace.coldbox_shutter_closed": true,
+      "terrace.terrace_gate_open": true,
+      "terrace.act0_complete": true,
+      "calavero.arrival_seen": true
+    },
+    "controls": {},
+    "notebook": [
+      {
+        "id": "terrace.note.quiet_drink",
+        "done": true
+      },
+      {
+        "id": "terrace.note.coldbox_key",
+        "done": true
+      },
+      {
+        "id": "terrace.note.under_calavero",
+        "done": false
+      }
+    ],
+    "npcStates": {
+      "terrace.r00.patio_cat": {
+        "routineAt": 13,
+        "facing": "left",
+        "routineWait": 31,
+        "x": 96,
+        "y": 184,
+        "moving": false,
+        "moveTicks": 0
+      },
+      "terrace.r00.laundry_pulley": {
+        "anim": null,
+        "animTick": 535
+      },
+      "terrace.r00.catch_basin": {
+        "anim": null,
+        "animTick": 1282
+      },
+      "terrace.r00.garden_coldbox": {
+        "anim": null,
+        "animTick": 1522
+      },
+      "terrace.r00.terrace_gate": {
+        "anim": null,
+        "animTick": 1522
+      }
+    },
+    "cityPhase": "normal",
+    "script": null,
+    "camera": null,
+    "screen": {
+      "fade": 0,
+      "shake": 0,
+      "wrongness": 0,
+      "overlay": null,
+      "overlayTick": 0
+    },
+    "tweens": [],
+    "movers": {},
+    "doorLatch": null,
+    "insideTriggers": [
+      "calavero.city.arrival"
+    ],
+    "ui": {
+      "titleCursor": 0,
+      "invCursor": 0,
+      "invFocus": "items",
+      "combineWith": null,
+      "noteScroll": 0,
+      "hoverTarget": null,
+      "focusTarget": null,
+      "prompt": null,
+      "hasSave": false,
+      "returnMode": "play",
+      "nav": {
+        "x": 0,
+        "y": 0,
+        "ticks": 0
+      }
+    },
+    "stats": {
+      "steps": 65,
+      "talks": 0,
+      "puzzles": 2
+    }
+  },
+  "towers": {
+    "version": 2,
+    "tick": 5783,
+    "rng": 1831565887,
+    "mode": "play",
+    "currentRoom": "calavero.city",
+    "musicZone": "upper",
+    "cheryl": {
+      "x": 680,
+      "y": 440,
+      "facing": "down",
+      "moving": false,
+      "moveTicks": 0,
+      "anim": null,
+      "animTick": 5138,
+      "turnDelay": 0
+    },
+    "path": null,
+    "inventory": [
+      "terrace.watering_can",
+      "terrace.pruning_shears",
+      "calavero.felt_mat",
+      "calavero.meridian_envelope",
+      "calavero.meridian_brass_weight",
+      "calavero.bakery_cellar_key",
+      "selenostat.gear_tooth"
+    ],
+    "equippedItem": null,
+    "flags": {
+      "terrace.margo_note_read": true,
+      "terrace.got_stopper": true,
+      "terrace.got_can": true,
+      "terrace.got_shears": true,
+      "terrace.pulley_freed": true,
+      "terrace.got_key": true,
+      "terrace.coldbox_padlock_open": true,
+      "terrace.basin_plugged": true,
+      "terrace.basin_filled": true,
+      "terrace.coldbox_unlatched": true,
+      "terrace.coldbox_shutter_closed": true,
+      "terrace.terrace_gate_open": true,
+      "terrace.act0_complete": true,
+      "calavero.arrival_seen": true,
+      "calavero.widow_branch_cut": true,
+      "calavero.crumbs_given": true,
+      "calavero.met_tommaso": true,
+      "calavero.postcard_taken": true,
+      "calavero.postman_delivered": true,
+      "calavero.envelope_given": true,
+      "calavero.sinker_traded": true,
+      "calavero.weight_traded": true,
+      "calavero.scale_settled": true,
+      "calavero.p1_bakery_open": true,
+      "calavero.first_descent_seen": true,
+      "selenostat.bottle_seen": true,
+      "selenostat.gear_tooth_taken": true
+    },
+    "controls": {},
+    "notebook": [
+      {
+        "id": "terrace.note.quiet_drink",
+        "done": true
+      },
+      {
+        "id": "terrace.note.coldbox_key",
+        "done": true
+      },
+      {
+        "id": "terrace.note.under_calavero",
+        "done": true
+      },
+      {
+        "id": "calavero.note.bakery",
+        "done": true
+      },
+      {
+        "id": "calavero.note.plain_lead",
+        "done": true
+      },
+      {
+        "id": "calavero.note.postcard",
+        "done": true
+      },
+      {
+        "id": "calavero.note.oil",
+        "done": false
+      },
+      {
+        "id": "calavero.note.envelope",
+        "done": false
+      },
+      {
+        "id": "calavero.note.anise",
+        "done": true
+      },
+      {
+        "id": "selenostat.note.bottle",
+        "done": false
+      }
+    ],
+    "npcStates": {
+      "terrace.r00.patio_cat": {
+        "routineAt": 13,
+        "facing": "left",
+        "routineWait": 31,
+        "x": 96,
+        "y": 184,
+        "moving": false,
+        "moveTicks": 0
+      },
+      "terrace.r00.laundry_pulley": {
+        "anim": null,
+        "animTick": 535
+      },
+      "terrace.r00.catch_basin": {
+        "anim": null,
+        "animTick": 1282
+      },
+      "terrace.r00.garden_coldbox": {
+        "anim": null,
+        "animTick": 1522
+      },
+      "terrace.r00.terrace_gate": {
+        "anim": null,
+        "animTick": 1522
+      },
+      "calavero.city.stroller_hoop": {
+        "routineAt": 1,
+        "routineWait": 90,
+        "x": 568,
+        "y": 216,
+        "facing": "left",
+        "moving": false,
+        "moveTicks": 112
+      },
+      "calavero.city.stroller_errand": {
+        "routineAt": 1,
+        "routineWait": 132,
+        "x": 888,
+        "y": 616,
+        "facing": "right",
+        "moving": false,
+        "moveTicks": 256
+      },
+      "calavero.city.stroller_basket": {
+        "routineAt": 3,
+        "routineWait": 34,
+        "x": 696,
+        "y": 488,
+        "facing": "right",
+        "moving": false,
+        "moveTicks": 0
+      },
+      "calavero.city.cat_ginger": {
+        "routineAt": 0,
+        "routineWait": 246,
+        "x": 728,
+        "y": 440,
+        "facing": "down",
+        "moving": false,
+        "moveTicks": 0
+      },
+      "calavero.city.stroller_couple": {
+        "routineAt": 1,
+        "routineWait": 4,
+        "x": 1128,
+        "y": 552,
+        "facing": "up",
+        "moving": false,
+        "moveTicks": 0
+      },
+      "calavero.city.stroller_priest": {
+        "routineAt": 0,
+        "routineWait": 266,
+        "x": 1112,
+        "y": 184,
+        "facing": "right",
+        "moving": false,
+        "moveTicks": 138
+      },
+      "calavero.city.cat_white": {
+        "routineAt": 3,
+        "routineWait": 40,
+        "x": 104,
+        "y": 328,
+        "facing": "down",
+        "moving": false,
+        "moveTicks": 0
+      },
+      "calavero.city.stroller_porter": {
+        "routineAt": 11,
+        "routineWait": 95,
+        "x": 552,
+        "y": 904,
+        "facing": "left",
+        "moving": false,
+        "moveTicks": 264
+      },
+      "calavero.city.cat_grey": {
+        "routineAt": 5,
+        "routineWait": 235,
+        "x": 984,
+        "y": 904,
+        "facing": "right",
+        "moving": false,
+        "moveTicks": 209
+      },
+      "calavero.widow": {
+        "routineAt": 1,
+        "routineWait": 206,
+        "facing": "down"
+      },
+      "calavero.laundry_auntie": {
+        "routineAt": 3,
+        "routineWait": 30,
+        "facing": "left"
+      },
+      "calavero.tommaso": {
+        "routineAt": 1,
+        "routineWait": 110,
+        "facing": "down"
+      },
+      "calavero.olive_seller": {
+        "routineAt": 2,
+        "facing": "left",
+        "routineWait": 5
+      },
+      "calavero.bellini": {
+        "routineAt": 4,
+        "facing": "left",
+        "routineWait": 11
+      },
+      "calavero.waiter": {
+        "routineAt": 1,
+        "routineWait": 44,
+        "facing": "left"
+      },
+      "calavero.tile_polisher": {
+        "routineAt": 1,
+        "routineWait": 40,
+        "facing": "up"
+      },
+      "calavero.tourist": {
+        "routineAt": 1,
+        "routineWait": 70,
+        "facing": "left"
+      },
+      "calavero.dog_walker": {
+        "routineAt": 3,
+        "routineWait": 8,
+        "facing": "up"
+      },
+      "calavero.nina": {
+        "routineAt": 2,
+        "facing": "down",
+        "routineWait": 119
+      },
+      "calavero.aldo": {
+        "routineAt": 1,
+        "routineWait": 182,
+        "facing": "right"
+      },
+      "calavero.barber": {
+        "routineAt": 1,
+        "routineWait": 26,
+        "facing": "right"
+      },
+      "calavero.vera": {
+        "routineAt": 3,
+        "routineWait": 84,
+        "facing": "down"
+      },
+      "calavero.fisherman": {
+        "routineAt": 1,
+        "routineWait": 112,
+        "facing": "down"
+      },
+      "calavero.tavern_keeper": {
+        "routineAt": 1,
+        "routineWait": 52,
+        "facing": "down"
+      },
+      "calavero.city.basket_pulley": {
+        "anim": null,
+        "animTick": 3675
+      }
+    },
+    "cityPhase": "normal",
+    "script": null,
+    "camera": null,
+    "screen": {
+      "fade": 0.625,
+      "shake": 0,
+      "wrongness": 0,
+      "overlay": null,
+      "overlayTick": 0
+    },
+    "tweens": [
+      {
+        "kind": "fade",
+        "from": 1,
+        "to": 0,
+        "end": 0,
+        "ticks": 16,
+        "elapsed": 6
+      }
+    ],
+    "movers": {},
+    "doorLatch": null,
+    "insideTriggers": [],
+    "ui": {
+      "titleCursor": 0,
+      "invCursor": 5,
+      "invFocus": "items",
+      "combineWith": null,
+      "noteScroll": 0,
+      "hoverTarget": null,
+      "focusTarget": null,
+      "prompt": null,
+      "hasSave": false,
+      "returnMode": "play",
+      "nav": {
+        "x": 0,
+        "y": 0,
+        "ticks": 0
+      }
+    },
+    "stats": {
+      "steps": 253,
+      "talks": 5,
+      "puzzles": 7
+    }
+  }
+}

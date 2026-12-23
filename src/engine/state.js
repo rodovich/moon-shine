@@ -1,6 +1,6 @@
 // GameState: one plain JSON object. See docs/ARCHITECTURE.md section 3.
 
-import { updateMusicZone } from './world.js';
+import { reconcileRoomLayouts, updateMusicZone } from './world.js';
 
 export const STATE_VERSION = 2;
 
@@ -41,6 +41,7 @@ const defaultState = () => ({
   rng: 1,
   mode: 'title',
   currentRoom: '',
+  roomLayouts: {},
   musicZone: null,
   cheryl: defaultCheryl(),
   path: null,
@@ -80,6 +81,7 @@ export function createState(world, opts = {}) {
   state.mode = opts.startMode ?? 'title';
   if (!MODES.includes(state.mode)) throw new Error(`Unknown mode: ${state.mode}`);
   state.currentRoom = currentRoom;
+  state.roomLayouts = { ...world.roomLayouts };
   state.cheryl.x = spawn.x;
   state.cheryl.y = spawn.y;
   state.cheryl.facing = spawn.facing ?? 'down';
@@ -114,7 +116,8 @@ const MIGRATIONS = {
 
 /**
  * Parse a save. Returns null for anything unusable. Pass `world` to also reject
- * saves that name rooms, items, notes or scripts this build does not have.
+ * saves that name rooms, items, notes or scripts this build does not have and
+ * reconcile room layouts that changed since the save.
  */
 export function deserialize(text, world = null) {
   if (typeof text !== 'string') return null;
@@ -140,7 +143,10 @@ export function deserialize(text, world = null) {
     state[key] = { ...base[key], ...raw[key] };
   }
   if (!isUsable(state)) return null;
-  if (world && !isKnownTo(state, world)) return null;
+  if (world) {
+    if (!isKnownTo(state, world)) return null;
+    reconcileRoomLayouts(state, world);
+  }
   return state;
 }
 
@@ -148,6 +154,7 @@ function isUsable(s) {
   return MODES.includes(s.mode) && PHASES.includes(s.cityPhase) &&
     Number.isInteger(s.tick) && s.tick >= 0 && Number.isInteger(s.rng) &&
     typeof s.currentRoom === 'string' && s.currentRoom !== '' &&
+    isObject(s.roomLayouts) && Object.values(s.roomLayouts).every((revision) => typeof revision === 'string') &&
     (s.musicZone === null || (typeof s.musicZone === 'string' && s.musicZone !== '')) &&
     Number.isFinite(s.cheryl.x) && Number.isFinite(s.cheryl.y) && FACINGS.includes(s.cheryl.facing) &&
     isStrings(s.inventory) && isStrings(s.insideTriggers) &&

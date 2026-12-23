@@ -1,4 +1,4 @@
-import { CITY_GROUND, CITY_LEGACY_LANDINGS, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
+import { CITY_GROUND, CITY_LEGEND, CITY_OVERHEAD } from '../map.js';
 import * as terraces from '../quarters/terraces.js';
 import * as market from '../quarters/market.js';
 import * as plaza from '../quarters/plaza.js';
@@ -12,6 +12,7 @@ export const quarters = [terraces, market, plaza, belltower, clockmakers, conser
 export default {
   id: 'calavero.city',
   name: 'Calavero',
+  saveLayout: 'winding-streets',
   tileset: 'city',
   legend: CITY_LEGEND,
   ground: CITY_GROUND,
@@ -51,11 +52,5 @@ export default {
       when: { not: { flag: 'calavero.arrival_seen' } },
     },
     ...quarters.flatMap(({ triggers }) => triggers),
-    // Only an older save can start with Cheryl's feet inside these fixed obstacles.
-    ...Object.entries(CITY_LEGACY_LANDINGS).flatMap(([district, { blocked }]) =>
-      blocked.map(([x, y, w, h]) => ({
-        id: `calavero.city.legacy_${x}_${y}`, rect: [x * 8, y * 8, w * 8, h * 8],
-        run: 'calavero.recover.' + district,
-      }))),
   ],
 };

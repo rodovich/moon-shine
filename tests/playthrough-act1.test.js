@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
 import { deserialize, serialize } from '../src/engine/state.js';
 import { END_CARD } from '../src/engine/ui-layout.js';
-import { step } from '../src/engine/simulation.js';
-import { buildCollisionGrid, createWorld, getRoom, isBodyFree } from '../src/engine/world.js';
+import { createWorld } from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
 
 const world = createWorld(CONTENT);
@@ -236,29 +235,6 @@ test('a v1 end-card save resumes with a free camera and can enter Calavero', () 
     [null, null, 0]);
   assert.deepEqual(resumed.state.inventory, old.inventory);
   enterCity(resumed);
-});
-
-test('pre-overhaul Calavero saves inside new obstacles recover with puzzle progress intact', () => {
-  const room = getRoom(world, CITY);
-  const d = createDriver(world, { room: CITY, spawn: 'from_p1', startMode: 'play' });
-  d.state.flags[N + 'arrival_seen'] = true;
-  d.state.flags[N + 'widow_branch_cut'] = true;
-  d.state.inventory.push(N + 'auntie_postcard');
-  const triggers = room.triggers.filter(({ id }) => id.startsWith(C + 'legacy_'));
-  assert.ok(triggers.length > 0);
-  for (const { id, rect: [x, y, w, h] } of triggers) {
-    const old = deserialize(serialize(d.state), world);
-    const grid = buildCollisionGrid(room, old, world);
-    for (let sx = x + 4; sx < x + w; sx += 8) for (let sy = y + 4; sy < y + h; sy += 8) {
-      assert.ok(!isBodyFree(grid, sx, sy), id);
-    }
-    Object.assign(old.cheryl, { x: x + 4, y: y + 4 });
-    for (let tick = 0; tick < 3; tick++) step(old, world, {});
-    assert.equal(old.mode, 'play', id);
-    assert.ok(isBodyFree(grid, old.cheryl.x, old.cheryl.y), id);
-    assert.deepEqual(old.flags, d.state.flags);
-    assert.deepEqual(old.inventory, d.state.inventory);
-  }
 });
 
 test('both frontier doors give their pre- and post-completion lines through normal interaction', () => {

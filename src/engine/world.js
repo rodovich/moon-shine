@@ -57,6 +57,9 @@ export function createWorld(content) {
     refusals,
     start,
     verticalSliceEnd: content.verticalSliceEnd ?? null,
+    roomLayouts: Object.fromEntries(Object.values(rooms)
+      .filter(({ saveLayout }) => saveLayout)
+      .map(({ id, saveLayout }) => [id, saveLayout])),
   };
 }
 
@@ -300,6 +303,83 @@ export function isBodyFree(grid, x, y) {
   for (let cy = Math.floor((y - BODY) / CELL); cy < y1; cy++) {
     for (let cx = Math.floor((x - BODY) / CELL); cx < x1; cx++) if (isSolidCell(grid, cx, cy)) return false;
   }
+  return true;
+}
+
+/** Restore saves against the current collision layout of rooms that opt in. */
+export function reconcileRoomLayouts(state, world) {
+  for (const [id, layout] of Object.entries(world.roomLayouts ?? {})) {
+    const room = getRoom(world, id, state.cityPhase);
+    const revised = state.roomLayouts[id] !== layout;
+    if (revised) {
+      const localIds = new Set((room.entities ?? []).map((entity) => entity.id));
+      const actors = new Set([...Object.keys(state.npcStates), ...Object.keys(state.movers)]);
+      for (const actorId of actors) {
+        const actor = state.npcStates[actorId];
+        const home = world.npcs[actorId]?.room ?? (localIds.has(actorId) ? id : null);
+        if ((actor?.room ?? home) !== id) continue;
+        // Keep scripted visibility and appearance. Only movement belonged to the old map.
+        if (actor) {
+          for (const key of ['x', 'y', 'moving', 'moveTicks', 'routineAt', 'routineWait']) delete actor[key];
+        }
+        delete state.movers[actorId];
+      }
+      state.roomLayouts[id] = layout;
+    }
+    if (id !== state.currentRoom) continue;
+    const relocated = relocateIfBlocked(state, room, world);
+    if (revised || relocated) {
+      state.path = null;
+      state.camera = null;
+      state.tweens = state.tweens.filter(({ kind }) => kind !== 'camera');
+      state.doorLatch = null;
+      state.insideTriggers = [];
+      state.cheryl.moving = false;
+      delete state.movers.cheryl;
+      updateMusicZone(state, world);
+    }
+  }
+}
+
+function relocateIfBlocked(state, room, world) {
+  const grid = buildCollisionGrid(room, state, world);
+  const { x, y } = state.cheryl;
+  const spawn = Object.values(room.spawns).find((at) => isBodyFree(grid, at.x, at.y));
+  if (!spawn) return false;
+  const queue = [];
+  const seen = new Uint8Array(grid.solid.length);
+  const enqueue = (cx, cy) => {
+    if (isSolidCell(grid, cx, cy)) return;
+    const index = cy * grid.cols + cx;
+    if (seen[index]) return;
+    seen[index] = 1;
+    queue.push(index);
+  };
+  const savedCell = Math.floor(y / CELL) * grid.cols + Math.floor(x / CELL);
+  const savedFits = isBodyFree(grid, x, y);
+  enqueue(Math.floor(spawn.x / CELL), Math.floor(spawn.y / CELL));
+  let nearestDistance = Infinity;
+  let nearest;
+  // Diagonal paths also require both cardinal neighbors to be clear, so a flood
+  // through cardinal neighbors covers the same component as the pathfinder.
+  for (let head = 0; head < queue.length; head++) {
+    const index = queue[head];
+    if (savedFits && index === savedCell) return false;
+    const cx = index % grid.cols;
+    const cy = Math.floor(index / grid.cols);
+    const px = cx * CELL + BODY;
+    const py = cy * CELL + BODY;
+    const distance = (px - x) ** 2 + (py - y) ** 2;
+    if (!nearest || distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = { x: px, y: py };
+    }
+    enqueue(cx - 1, cy);
+    enqueue(cx + 1, cy);
+    enqueue(cx, cy - 1);
+    enqueue(cx, cy + 1);
+  }
+  Object.assign(state.cheryl, nearest);
   return true;
 }
 

@@ -1,6 +1,5 @@
 // Everything in Calavero that more than one quarter refers to: all calavero.* items and
 // notebook entries, the arrival, the end of Act 1, and speakers who have given their names.
-import { CITY_LEGACY_LANDINGS } from './map.js';
 
 /** The foot position in the middle of a tile on the city map. */
 export const tile = (column, row) => [column * 16 + 8, row * 16 + 8];
@@ -110,11 +109,6 @@ export const notes = {
 };
 
 export const scripts = {
-  ...Object.fromEntries(Object.entries(CITY_LEGACY_LANDINGS).map(([district, { tile }]) => [
-    'calavero.recover.' + district,
-    [{ npc: 'cheryl', patch: { ...at(...tile), moving: false } }],
-  ])),
-
   // Follow the terraces into the cistern court, then continue over the bridge to the pier.
   'calavero.arrival': [
     { set: 'calavero.arrival_seen' },
