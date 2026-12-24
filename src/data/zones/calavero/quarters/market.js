@@ -372,8 +372,8 @@ export const scripts = {
   'calavero.whispering_cistern.look': [
     afterSaved({ say: 'Plain cold water, falling in a plain stone basin. The Moon is in there with the coins. I add one.' }),
     afterChange(
-      { say: 'The dolphin has stopped spitting and is holding a chord: low, middle, high. The coins at the bottom are buzzing along.' },
-      { run: 'calavero.chord.observe' },
+      { say: 'The dolphin has stopped spitting and is holding one round note with its mouth open. The coins at the bottom are buzzing along.' },
+      { run: 'calavero.chord.cistern' },
     ),
     { sfx: 'cistern_burp' },
     { say: "A bronze dolphin spitting lukewarm water and faint ozone. The locals toss coins in for luck; by the pressure, it's returning pennies to orbit." },

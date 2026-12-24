@@ -149,9 +149,9 @@ test('a wrong item on scenery is refused in words, and stays in hand', () => {
 
 test('nothing in hand gets between Cheryl and the chord, or the cork', () => {
   const item = 'terrace.pruning_shears';
-  for (const slug of ['rain_culvert', 'whispering_cistern']) {
+  for (const [slug, part] of [['rain_culvert', /LOW note \(III\).*HIGH \(IV\)/], ['whispering_cistern', /MID \(I\)/]]) {
     const d = start({ items: [item], phase: 'changed' });
-    assert.match(use(d, item, C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)/);
+    assert.match(use(d, item, C + slug), part);
     assert.equal(entry(d, N + 'note.chord').done, true);
     assert.equal(entry(d, N + 'note.chord_sketch').done, false);
   }
@@ -202,7 +202,7 @@ test('the coil lead waits to meet the girl before it mentions her, then turns in
   const d = start({ spawn: 'from_p3', flags: [N + 'felt_mat_placed'] });
   walkThrough(d, C + 'barber_mirror');
   assert.equal(entry(d, id).done, false);
-  assert.doesNotMatch(reads(d, id), /girl|Nina/i);
+  assert.equal(reads(d, id), "The barber's scissors in Clockmaker's Lane all point at his radio.");
   walkThrough(d, N + 'barber');
   assert.match(reads(d, id), /I have the copper coil/);
   assert.doesNotMatch(reads(d, id), /girl|Nina/i);
@@ -219,7 +219,7 @@ test('the coil lead waits to meet the girl before it mentions her, then turns in
 
 test('a lead that asks for an item becomes its delivery once Cheryl has it, and not after', () => {
   for (const [slug, item, words, done] of [
-    ['stools', 'cork_pads', /I have the cork pads\. The tavern stools on Harbor Quay/],
+    ['stools', 'cork_pads', /I have the cork pads.*ready.*tavern stools on Harbor Quay/],
     ['anise', 'anise_breadcrumbs', /I have a jar.*fisherman on Harbor Quay/],
     ['plain_lead', 'lead_sinker', /I have a kilo of plain lead.*olive-seller in Market Square/],
     ['bakery', 'meridian_brass_weight', /I have a 1 kg brass weight\. Tommaso/, 'scale_settled'],

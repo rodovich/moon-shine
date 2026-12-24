@@ -268,7 +268,8 @@ export const masterLocks = {
     travel(d, CITY);
     use(d, N + 'safety_exemption', N + 'bellini');
     walkThrough(d, C + 'dropped_spanner');
-    walkThrough(d, C + 'rain_culvert');
+    for (const slug of ['whispering_cistern', 'rain_culvert']) walkThrough(d, C + slug);
+    assert.equal(d.state.flags[N + 'chord_observed'], true);
     travel(d, U02);
     for (const [slug, notch] of [['low', 'III'], ['mid', 'I'], ['high', 'IV']]) pick(d, `${U02}.baffle_${slug}`, `Notch ${notch}`);
     assert.equal(d.state.flags['selenostat.act3_acoustic_locked'], true);

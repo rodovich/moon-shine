@@ -111,9 +111,9 @@ test('every Act 3 answer that can be heard can also be read', () => {
   assert.match(walkThrough(belfry, 'calavero.belfry.belfry_oculus'), /SEA-MARK III/);
   assert.match(walkThrough(belfry, 'calavero.belfry.speaking_tube'), /Two clicks seaward/);
 
-  for (const slug of ['rain_culvert', 'whispering_cistern']) {
-    assert.match(walkThrough(from('acoustic'), C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)/, slug);
-  }
+  const town = from('acoustic');
+  assert.match(walkThrough(town, C + 'rain_culvert'), /LOW note \(III\).*HIGH \(IV\)/);
+  assert.match(walkThrough(town, C + 'whispering_cistern'), /MID \(I\).*LOW III, MID I, HIGH IV/);
 
   const d = from('climax');
   travel(d, U06);

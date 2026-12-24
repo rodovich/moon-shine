@@ -501,6 +501,37 @@ test('PZL-303: gauges read true, and the Reset Chain works, at every pressure th
   }
 });
 
+test('PZL-303: the camera is on the ceiling when the cracks calm, and comes back to Cheryl', () => {
+  // One pull short of level.
+  const d = inVault({ controls: { [S + 'pillar_a']: 60, [S + 'pillar_b']: 30, [S + 'pillar_c']: 30 } });
+  d.interact(U06 + '.valve_l');
+  const seen = { amber: 0, calm: 0 };
+  for (let i = 0; d.state.mode === 'script'; i++) {
+    assert.ok(i < 3000, 'the scene ends');
+    const { state } = d;
+    // The view is 216 pixels tall and stops at the top of the room.
+    if (state.camera?.y === 108 && state.tweens.length === 0) seen[state.flags[HYDRAULIC] ? 'calm' : 'amber']++;
+    else if (state.flags[HYDRAULIC] && !seen.calm) assert.fail('the cracks calm out of sight');
+    if (state.script.wait.type === 'say') d.confirm();
+    else d.tick();
+  }
+  assert.ok(seen.amber >= 20 && seen.calm >= 40, JSON.stringify(seen));
+  assert.deepEqual([d.state.camera, d.state.flags[HYDRAULIC]], [null, true]);
+});
+
+test('PZL-302: the notches are chosen along the bottom, clear of the forks', () => {
+  for (const slug of ['low', 'mid', 'high']) {
+    const step = world.scripts[`${S}u02.baffle_${slug}.tune`].find(({ choice }) => choice);
+    assert.equal(step.layout, 'bottom', slug);
+  }
+});
+
+test('the King Tide Gauge is still a threat, and never a clock', () => {
+  const text = walkThrough(inCore(), U07 + '.east_pier_plaque');
+  assert.match(text, /straining at the outer gates.*holding.*rather not find out for how long/);
+  assert.doesNotMatch(text, /as long as I need|\d|minute|hour/);
+});
+
 test("Dr. Vane's last log is there to be read", () => {
   const text = walkThrough(inVault(), U06 + '.vane_log_4');
   assert.match(text, /19 October 1898/);
@@ -637,7 +668,7 @@ for (const input of ['keyboard', 'pointer']) {
     const text = lines.join(' ');
     assert.match(text, /hammers on the outer sea-gates.*one very tired tourist\. Hold together, Calavero\./);
     assert.match(text, /glides into silent orbit/);
-    assert.match(text, /The bay has come quietly back/);
+    assert.match(text, /The bay has come quietly back.*walk home to No\. 4 Terrace/);
     assert.ok(overlays.has('phaselock_orbit'));
     assert.ok(sounds(d).includes('wrongness_thrum'));
     assert.ok(sounds(d).includes('phaselock_surge'));

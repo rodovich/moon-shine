@@ -36,7 +36,16 @@ const lockdownStates = Array.from({ length: 2 ** LOCKS.length - 1 }, (_, i) => L
   });
 
 export const notes = {
-  'selenostat.note.bottle': { text: "Margo's bottle is behind Hatch #0. The way to it is the machine itself." },
+  // Ticked off by the climax, when the walk home takes over.
+  'selenostat.note.bottle': {
+    text: "Margo's bottle is behind Hatch #0. The way to it is the machine itself.",
+    states: [
+      {
+        when: flag('selenostat.act3_complete'),
+        text: "Margo's bottle was behind Hatch #0, and the way to it was the machine itself.",
+      },
+    ],
+  },
   'selenostat.note.critical': {
     text: 'The status board says STRUCTURAL RESONANCE CRITICAL and points to a gallery in U04 Counterweight Shaft.',
   },

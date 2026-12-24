@@ -291,7 +291,7 @@ export const scripts = {
       { end: true },
     ] },
     { if: { flag: 'calavero.met_tavern_keeper' }, then: [
-      { by: 'calavero.tavern_keeper', say: "The stools are still walking. What rod? It's a... decorative rod." },
+      { by: 'calavero.tavern_keeper', say: "The stools are still walking. The clockmaker's clocks never do. He stands them on cork, the lucky things. What rod? It's a... decorative rod." },
       offerItem('calavero.cork_pads', '(Offer cork pads)', 'calavero.tavern_keeper.pads', { others: [
         { item: 'calavero.oil_can', text: '(Offer oil can)', by: KEEPER, say: 'Oil them? So they can leave FASTER? Whose side are you on?' },
         { item: 'calavero.felt_mat', text: '(Offer felt mat)', by: KEEPER, say: "One mat, between four stools? They'd fight over it. I've seen how they look at each other." },
@@ -307,6 +307,7 @@ export const scripts = {
       { set: 'calavero.met_tavern_keeper' },
       { note: 'calavero.note.stools' },
       { by: 'calavero.tavern_keeper', say: "Did you see that? The stools moved. Three inches seaward, every afternoon. It's those mainland disco ferries." },
+      { by: 'calavero.tavern_keeper', say: "The old clockmaker's clocks never creep an inch. Cork pads, he says! And does anybody bring ME any cork?" },
       { by: 'calavero.tavern_keeper', say: "Peace and quiet, that's all I want. I'd do anything. I HAVE done things. Forget I said that." },
     ] },
   ],
@@ -350,7 +351,7 @@ export const scripts = {
     ] },
     { set: 'calavero.stools_noticed' },
     { note: 'calavero.note.stools' },
-    { say: 'There are scrape marks across the flagstones, all heading out to sea.' },
+    { say: 'There are scrape marks across the flagstones, all heading out to sea. A clock would have cork under it to stop that sort of thing.' },
   ],
   'calavero.pier_bell.look': [
     afterSaved({ say: 'It has its clapper and it has its bay. I will not ring it. There is a man asleep two feet away, and the whole town behind him.' }),

@@ -51,7 +51,7 @@ function baffle(slug, name) {
         { end: true, success: false },
       ] },
       ...reading,
-      { choice: [
+      { layout: 'bottom', choice: [ // along the bottom, to keep the fork in view
         ...NOTCHES.map((notch) => ({ text: `Notch ${notch}`, then: [
           { writeControls: [{ id, value: notch }] },
           { sfx: 'baffle_slide' },
@@ -226,13 +226,18 @@ export const act3Scripts = {
   ],
   'selenostat.act3.check_hydraulic': [
     { if: all(...PILLARS.map((id) => control(id, 40)), not(flag(HYDRAULIC))), then: [
+      // Up to the ceiling first: the cracks are drawn from the flag, and calm while she looks.
+      { camera: [264, 40], ticks: 40 },
+      { wait: 24 },
       { set: 'selenostat.pillars_equalized' },
       { set: HYDRAULIC },
       { noteDone: 'calavero.note.seabed' },
       { noteDone: 'selenostat.note.sluice' },
       { sfx: 'hydraulic_equalize' },
       { sfx: 'puzzle_solve' },
+      { wait: 40 },
       { say: 'Forty, forty, forty. The valves latch, and overhead the cracks fade from amber to a quiet blue-gray. The arch has stopped holding its breath.' },
+      { camera: null, ticks: 40 },
       // Everyone hears the heart of her last log. The rest of it stays on the lectern.
       { if: flag(VANE_LOG_READ), then: [
         { say: 'Forty bar, Doctor, just as you asked. And not a word to anybody.' },
@@ -467,7 +472,7 @@ export const act3Scripts = {
     { say: 'OPTICAL BUS. Plaza, Beacon and Dome, carried through from U03. Three cyan shafts, all of them steady.' },
   ],
   'selenostat.u07.east_pier_plaque.look': [
-    { say: 'KING TIDE GAUGE. Perigee surge, straining at the outer gates. The needle leans on its stop, but the gates will hold for as long as I need.' },
+    { say: 'KING TIDE GAUGE. Perigee surge, straining at the outer gates. The gates are holding -- I would rather not find out for how long.' },
   ],
 
   // Everything from the lever to Market Square is one script, so no save can fall between the
@@ -492,6 +497,7 @@ export const act3Scripts = {
     { noteDone: 'calavero.note.blueprint' },
     { noteDone: 'selenostat.note.dry_dock' },
     { noteDone: 'selenostat.note.core' },
+    { noteDone: 'selenostat.note.bottle' },
     { note: 'calavero.note.epilogue' },
     { phase: 'saved' },
     { goto: 'calavero.city', spawn: 'from_epilogue' },
@@ -501,5 +507,6 @@ export const act3Scripts = {
     { wait: 45 },
     { say: 'The bay has come quietly back to its wall. The copper fog is gone. Up and down the terraces, warm lamps are lighting in the windows.' },
     { camera: null, ticks: 55 },
+    { say: "That is the town seen to. Now to walk home to No. 4 Terrace, and see whether Margo's cold-box has finally given up my bottle." },
   ],
 };
