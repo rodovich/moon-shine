@@ -11,7 +11,7 @@ export const entities = [
   {
     id: 'calavero.city.bar_stools', name: 'Bar stools', sprite: 'bar_stools',
     ...at(31, 53), reach: [tile(31, 54), tile(31, 52), tile(30, 53), tile(32, 53)], solid: true,
-    hitRect: [496, 840, 16, 24],
+    hitRect: [486, 836, 36, 30],
     interact: 'calavero.bar_stools.look', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },
   {

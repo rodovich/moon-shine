@@ -24,7 +24,8 @@ export const entities = [
   },
   {
     id: 'calavero.city.bakery_display', name: 'Bread table',
-    x: 584, y: 440, solid: true, sprite: 'bakery_display',
+    x: 584, y: 440, solid: true, hitRect: [572, 422, 24, 24], sprite: 'bakery_display',
+    spriteStates: [{ when: { phase: 'changed' }, hitRect: [564, 416, 40, 30] }],
     interact: 'calavero.bakery_display.look',
   },
   {
