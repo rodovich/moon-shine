@@ -109,6 +109,7 @@ export default {
       footprint: [368, 112, 32, 16], hitRect: [368, 112, 32, 10], sprite: 'mezz_ladder',
       when: { not: { flag: 'calavero.u01_mezzanine_ladder_down' } },
       interact: 'selenostat.mezz_ladder.kick', useAny: 'selenostat.mezz_ladder.kick',
+      outOfReach: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.ladder_down', x: 384, y: 136, solid: false, sprite: 'ladder_down',
@@ -121,16 +122,19 @@ export default {
       hitRect: [305, 56, 14, 12], sprite: 'telemetry_card',
       when: { not: { flag: 'selenostat.telemetry_card_taken' } },
       interact: 'selenostat.telemetry_card.take', useAny: 'selenostat.telemetry_card.take',
+      outOfReach: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.relay_lectern', name: 'Relay lectern',
       x: 312, y: 72, reach: [[328, 72]], solid: true, sprite: 'relay_lectern',
       interact: 'selenostat.relay_lectern.look',
+      outOfReach: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.vane_log_1', name: 'Engraved plate', verb: 'Read',
       x: 360, y: 40, reach: [[360, 56]], solid: true, sprite: 'vane_log_1',
       interact: 'selenostat.vane_log_1.read',
+      outOfReach: 'selenostat.ladder_foot.look',
     },
     {
       id: 'selenostat.u01.u03_wheel', name: 'Wheel door', verb: 'Turn',

@@ -13,7 +13,7 @@ import {
 } from './world.js';
 import { findPath, hasClearLine, walkToward } from './pathfinding.js';
 import { CARDINALS, DIRECTIONS, FACINGS } from './state.js';
-import { UI_LAYOUT, choiceColumns, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
+import { UI_LAYOUT, choiceGrid, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
 const NPC_SPEED = 1;
@@ -374,14 +374,23 @@ const STEPS = {
   choice(ctx, step) {
     const { state, world } = ctx;
     const options = step.choice
-      .map(({ text, when, cancel }, index) => ({ index, text, when, cancel: Boolean(cancel) }))
-      .filter(({ when }) => evaluateCondition(when, state, world))
-      .map(({ index, text, cancel }) => ({ index, text, cancel }));
+      .map(({ text, when, cancel, default: def }, index) => ({
+        index, text, when, cancel: Boolean(cancel),
+        isDefault: def === true || (Boolean(def) && evaluateCondition(def, state, world)),
+      }))
+      .filter(({ when }) => evaluateCondition(when, state, world));
     if (options.length === 0) {
       enter(ctx, step, 'nothing');
       return null;
     }
-    state.script.choice = { options, cursor: 0 };
+    const defaultIndex = options.findIndex((o) => o.isDefault);
+    const layout = step.layout ?? null;
+    if (layout === 'bottom') state.script.dialog = null;
+    state.script.choice = {
+      options: options.map(({ index, text, cancel }) => ({ index, text, cancel })),
+      cursor: defaultIndex >= 0 ? defaultIndex : 0,
+      ...(layout ? { layout } : {}),
+    };
     return { type: 'choice' };
   },
   writeControls(ctx, step) {
@@ -457,6 +466,7 @@ const STEPS = {
     events.push({ type: 'noteDone', id: step.noteDone });
   },
   camera(ctx, step) {
+    ctx.state.script.touchedScreen = true;
     panCamera(ctx, step.camera, step.ticks);
     return waitTicks(step);
   },
@@ -466,18 +476,22 @@ const STEPS = {
     return waitTicks(step, step.wait);
   },
   fade({ state }, step) {
+    state.script.touchedScreen = true;
     setLevel(state, 'fade', step.fade, step.ticks);
     return waitTicks(step);
   },
   shake({ state }, step) {
+    state.script.touchedScreen = true;
     setLevel(state, 'shake', step.shake, step.ticks);
     return waitTicks(step);
   },
   wrongness({ state }, step) {
+    state.script.touchedScreen = true;
     setLevel(state, 'wrongness', step.wrongness, step.ticks);
     return waitTicks(step);
   },
   overlay({ state }, step) {
+    state.script.touchedScreen = true;
     state.screen.overlay = step.overlay;
     state.screen.overlayTick = 0;
     return waitTicks(step);
@@ -550,14 +564,17 @@ function pushFrame(state, world, id) {
  */
 export function startScript(ctx, id, { item = null, partner = null } = {}) {
   const { state, world } = ctx;
+  const savedPath = state.path;
   state.mode = 'script';
   state.path = null;
   state.ui.combineWith = null;
-  markStanding(state.cheryl);
   if (item !== null) state.equippedItem = null;
-  state.script = { stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner };
+  state.script = {
+    stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner, waited: false, touchedScreen: false, savedPath,
+  };
   pushFrame(state, world, id);
   run(ctx);
+  if (state.script) markStanding(state.cheryl);
 }
 
 /** Leave a finished nested list and step past the `if` or `choice` that held it. */
@@ -594,6 +611,8 @@ function run(ctx) {
     const wait = STEPS[name](ctx, step);
     if (wait) {
       script.wait = wait;
+      script.waited = true;
+      delete script.savedPath;
       // A line stays up behind the choice that answers it, but not through anything else.
       if (wait.type !== 'say' && wait.type !== 'choice') script.dialog = null;
       return;
@@ -604,15 +623,21 @@ function run(ctx) {
 
 function finishScript(ctx) {
   const { state, events } = ctx;
-  for (const id of state.script.anims) patchActor(state, id, { anim: null });
+  const { anims, waited, touchedScreen, savedPath } = state.script;
+  for (const id of anims) patchActor(state, id, { anim: null });
   if (state.movers.cheryl) finishWalk(ctx, 'cheryl');
   state.script = null;
   const isLeaving = state.mode === 'title';
   if (!isLeaving) state.mode = 'play';
-  // A cutscene that forgot to clean up must not leave the screen black.
-  state.camera = null;
-  state.tweens = [];
-  Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+  // A cutscene that forgot to clean up must not leave the screen black, while an instant
+  // non-blocking cue (like an arrival sound) leaves an active door fade-in and walk undisturbed.
+  if (waited !== false || touchedScreen) {
+    state.camera = null;
+    state.tweens = [];
+    Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
+  } else if (!isLeaving && savedPath) {
+    state.path = savedPath;
+  }
   if (!isLeaving) events.push({ type: 'save' });
 }
 
@@ -666,11 +691,24 @@ function updateChoice(ctx, intents, nav, hit) {
   else if (intents.interact) picked = choice.cursor;
   else if (intents.cancel) picked = choice.options.findIndex((o) => o.cancel);
   if (picked < 0) {
-    const onCredits = isCreditsChoice(ctx.state);
-    const columns = onCredits ? 1 : choiceColumns(count);
-    // Along the bottom of the credits every direction steps through the one row.
-    const move = onCredits ? nav.x || nav.y : nav.y * columns + (columns > 1 ? nav.x : 0);
-    const next = columns > 1 ? choice.cursor + move : (choice.cursor + move + count) % count;
+    const { columns, rows } = choiceGrid(ctx.state);
+    let next = choice.cursor;
+    if (rows <= 1 || isCreditsChoice(ctx.state)) {
+      // Along a single horizontal row every direction steps across it.
+      const move = nav.x || nav.y;
+      if (move) next = (choice.cursor + move + count) % count;
+    } else if (columns === 1) {
+      if (nav.y) next = (choice.cursor + nav.y + count) % count;
+    } else {
+      const move = nav.y * columns + nav.x;
+      const candidate = choice.cursor + move;
+      if (candidate >= 0 && candidate < count) {
+        next = candidate;
+      } else if (nav.y > 0 && nav.x === 0 && Math.floor(choice.cursor / columns) < rows - 1) {
+        // Stepping down from the last full row onto a shorter final row lands on its last option.
+        next = count - 1;
+      }
+    }
     if (next !== choice.cursor && next >= 0 && next < count) {
       choice.cursor = next;
       sfx(ctx, 'ui_move');

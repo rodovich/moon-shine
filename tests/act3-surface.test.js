@@ -416,9 +416,15 @@ const atHome = (options = {}) => start({ phase: 'saved', room: 'terrace.r00', sp
 
 test('next door and round the terrace, the saved night has been noticed and not understood', () => {
   const d = atHome();
-  d.walkTo([248, 280]); // round the cold-box, which would have her attention first
+  // Walking straight past the cold-box leaves Cheryl free to greet the terrace first.
   assert.match(walkThrough(d, T + 'neighbor'), /funny little ding/);
-  for (const [slug, words] of [['patio_cat', /Two ears tonight/], ['parapet_gull', /one leg/], ['sea_parapet', /back in its place/]]) {
+  assert.match(walkThrough(d, T + 'parapet_gull'), /one leg/);
+  const cat = atHome({ input: 'pointer' });
+  assert.match(walkThrough(cat, T + 'patio_cat'), /Two ears tonight/);
+  for (const [slug, words] of [
+    ['patio_cat', /Two ears tonight/], ['parapet_gull', /one leg/], ['sea_parapet', /back in its place/],
+    ['porch_table_note', /poured, chilled, and thoroughly earned.*Good night, Margo/],
+  ]) {
     const other = atHome({ flags: { [CLAIMED]: true } });
     assert.match(walkThrough(other, T + slug), words);
   }
@@ -430,6 +436,8 @@ for (const input of INPUTS) {
     const d = start({ phase: 'saved', spawn: 'from_epilogue', input });
     walkThrough(d, C + 'terrace_door');
     assert.equal(d.state.currentRoom, 'terrace.r00');
+    assert.equal(d.state.mode, 'play', 'entering the terrace does not auto-trigger the finale');
+    assert.ok(heard(d, 'weight_clunk'), 'gentle non-blocking arrival cue plays on first saved-night entry');
     const overlays = [];
     const tick = d.tick;
     d.tick = (intents) => {
@@ -468,16 +476,22 @@ for (const input of INPUTS) {
   });
 }
 
-test('walking up to the cold-box is enough the first time, and never again unasked', () => {
+test('Issue #47: walking past the cold-box on the saved night stays free; opening it starts the finale', () => {
   const d = atHome();
-  d.walkTo([328, 200]);
-  assert.equal(d.state.mode, 'script');
-  d.read();
-  d.choose('(Stay on the Terrace)');
-  d.read();
+  d.idle(2);
+  assert.equal(d.state.mode, 'play');
+  assert.ok(heard(d, 'weight_clunk'));
   d.walkTo([328, 200]);
   d.idle(5);
-  assert.equal(d.state.mode, 'play');
+  assert.equal(d.state.mode, 'play', 'walking past the cold-box never auto-triggers the finale');
+  assert.equal(d.state.flags[CLAIMED], undefined);
+  // Cheryl can freely inspect Margo's note before opening the cold-box, then open it when ready.
+  assert.match(walkThrough(d, T + 'porch_table_note'), /Check the high wire/);
+  assert.match(walkThrough(d, T + 'garden_coldbox'), /1974 Bottle of Moonshine/);
+  d.choose('(Stay on the Terrace)');
+  d.read();
+  assert.equal(d.state.flags[CLAIMED], true);
+  assert.match(walkThrough(d, T + 'porch_table_note'), /poured, chilled, and thoroughly earned/);
 });
 
 test('a new game from the title after the credits starts clean', () => {

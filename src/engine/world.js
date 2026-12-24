@@ -20,6 +20,8 @@ export const REFUSALS = {
   ],
 };
 
+export const OUT_OF_REACH_LINE = 'Too far to reach from here.';
+
 /** Accept content lists as arrays of `{ id }` or as objects keyed by id. */
 function index(list, kind) {
   const out = {};
@@ -43,10 +45,34 @@ export function createWorld(content) {
       return id;
     });
   }
+  scripts['engine.out_of_reach'] = [{ say: OUT_OF_REACH_LINE }];
+  const outOfReachScripts = new Map();
+  const registerOutOfReach = (spec) => {
+    if (spec === undefined || spec === null) return;
+    if (typeof spec === 'string' && Object.hasOwn(scripts, spec)) return;
+    const key = JSON.stringify(spec);
+    if (outOfReachScripts.has(key)) return;
+    const id = `engine.out_of_reach.${outOfReachScripts.size}`;
+    scripts[id] = Array.isArray(spec) ? spec : [{ say: String(spec) }];
+    outOfReachScripts.set(key, id);
+  };
+  const scanOutOfReach = (entity) => {
+    if (!entity) return;
+    registerOutOfReach(entity.outOfReach);
+    for (const variant of entity.spriteStates ?? []) registerOutOfReach(variant.outOfReach);
+  };
+  const npcs = index(content.npcs, 'npc');
+  for (const room of Object.values(rooms)) {
+    for (const entity of room.entities ?? []) scanOutOfReach(entity);
+    for (const variant of Object.values(room.variants ?? {})) {
+      for (const entity of variant?.entities ?? []) scanOutOfReach(entity);
+    }
+  }
+  for (const npc of Object.values(npcs)) scanOutOfReach(npc);
   const start = { room: Object.keys(rooms)[0], ...content.start };
   return {
     rooms,
-    npcs: index(content.npcs, 'npc'),
+    npcs,
     items: index(content.items, 'item'),
     combinations: content.combinations ?? [],
     scripts,
@@ -55,6 +81,7 @@ export function createWorld(content) {
     tilesets: content.tilesets ?? {},
     tileSolidity: content.tileSolidity ?? {},
     refusals,
+    outOfReachScripts,
     start,
     verticalSliceEnd: content.verticalSliceEnd ?? null,
     roomLayouts: Object.fromEntries(Object.values(rooms)
@@ -202,6 +229,14 @@ export const bodiesTouch = (a, b) => Math.abs(a.x - b.x) < BODY * 2 && Math.abs(
 export const isSolidEntity = (entity, world) => entity.solid ?? isNpc(world, entity.id);
 
 export const isInteractive = (e) => Boolean(e.interact || e.use || e.useAny);
+
+/** Resolve the script id to run when an interactive entity is tapped out of reach. */
+export function outOfReachScript(world, entity) {
+  const spec = entity?.outOfReach;
+  if (spec === undefined || spec === null) return 'engine.out_of_reach';
+  if (typeof spec === 'string' && Object.hasOwn(world.scripts, spec)) return spec;
+  return world.outOfReachScripts?.get(JSON.stringify(spec)) ?? 'engine.out_of_reach';
+}
 
 export const inRect = ([rx, ry, rw, rh], x, y) => x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 

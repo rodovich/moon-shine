@@ -1553,9 +1553,14 @@ const ROOM_LIGHT = {
   'terrace.r00': (ctx, room, state, cam) => {
     if (state.cityPhase === 'saved') drawTerraceNight(ctx, cam, state.tick);
     const { anim, age } = animOf(state, 'terrace.r00.garden_coldbox');
-    const box = anim === 'hatch_rise' && age >= 0 && entityAt(room, 'garden_coldbox');
+    const coldbox = entityAt(room, 'garden_coldbox');
     // Cold light from the shaft, coming up with the tray.
-    if (box) drawGlow(ctx, cam, MOON, box.x + 4, box.y - 16, 40, 34, clamp(age / HATCH_TICKS, 0, 1) * 0.5 + Math.sin(state.tick / 11) * 0.04);
+    if (anim === 'hatch_rise' && age >= 0 && coldbox) {
+      drawGlow(ctx, cam, MOON, coldbox.x + 4, coldbox.y - 16, 40, 34, clamp(age / HATCH_TICKS, 0, 1) * 0.5 + Math.sin(state.tick / 11) * 0.04);
+    } else if (state.cityPhase === 'saved' && !state.flags['terrace.epilogue_moonshine_claimed'] && coldbox) {
+      // Subtle seam glow inviting Cheryl to open the cold-box when she is ready.
+      drawGlow(ctx, cam, MOON, coldbox.x + 2, coldbox.y - 10, 18, 12, 0.22 + Math.sin(state.tick / 28) * 0.08);
+    }
   },
 };
 
@@ -1576,6 +1581,27 @@ function drawTerraceNight(ctx, cam, tick) {
   for (const [x, y, rx, ry, a] of TERRACE_LAMPS) drawGlow(ctx, cam, LAMPLIGHT, x, y, rx, ry, a + flicker);
 }
 const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5]];
+
+/** Brief, gentle cold steam wisps rising from Hatch #0 on the saved night until opened. */
+function drawColdboxSteam(ctx, room, tick, cam) {
+  const coldbox = entityAt(room, 'garden_coldbox');
+  if (!coldbox) return;
+  const cycle = tick % 120;
+  if (cycle > 76) return;
+  ctx.save();
+  for (const [dx, offset] of [[-6, 0], [3, 14], [10, 26]]) {
+    const age = cycle - offset;
+    if (age < 0 || age > 48) continue;
+    const k = age / 48;
+    const px = Math.round(coldbox.x + dx + Math.sin(k * 5 + offset) * 2) - cam.x;
+    const py = Math.round(coldbox.y - 12 - k * 14) - cam.y;
+    if (!onScreen(px - 2, py - 2, 5, 5)) continue;
+    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.65;
+    ctx.fillStyle = k < 0.4 ? RAMPS.lunar[3] : RAMPS.lunar[2];
+    ctx.fillRect(px, py, k < 0.5 ? 2 : 3, 2);
+  }
+  ctx.restore();
+}
 
 function drawRoomLight(ctx, room, state, cam) {
   if (!Object.hasOwn(ROOM_LIGHT, room.id)) return;
@@ -2968,7 +2994,7 @@ export const CREDITS = [
   ['name', 'Aldo Ferretti'], ['role', 'Forty-Two Clocks, All Correct'],
   ['name', 'Nina'], ['role', 'First Mate'],
   ['name', 'Dr. Helena Vane'], ['role', 'Who Left the Door Unlocked'],
-  ['name', 'Great-Aunt Margo'], ['role', 'Cellar, Correspondence, Foresight'],
+  ['name', 'Aunt Margo'], ['role', 'Cellar, Correspondence, Foresight'],
   ['rule', ''],
   ['head', 'The 12 Oblivious Citizens'],
   ['line', 'The Sunburnt Tourist'], ['line', 'The Argumentative Olive-Seller'], ['line', 'The Stiff-Necked Postman'],
@@ -3132,6 +3158,9 @@ function drawWorld(ctx, state, world, cam, view) {
   if (onTerrace) {
     if (calm) drawButterflies(ctx, sprites, cam, state.tick);
     drawSmoke(ctx, sprites, cam, state.tick);
+    if (state.cityPhase === 'saved' && !state.flags['terrace.epilogue_moonshine_claimed'] && animOf(state, 'terrace.r00.garden_coldbox').anim !== 'hatch_rise') {
+      drawColdboxSteam(ctx, room, state.tick, cam);
+    }
   }
   // P6 gives no light and no vapor until its sill is out of the water.
   const glowing = drain && drain.line < SEAWALL + TILE ? { ...room, entities: room.entities.filter(({ id }) => id !== P6_ARCH) } : room;

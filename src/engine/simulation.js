@@ -3,7 +3,7 @@ import { CARDINALS, DIRECTIONS, createState, random } from './state.js';
 import {
   BODY, CELL, REFUSALS, bodiesTouch, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint,
   getHitRect, getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
-  musicFor, rectCenter, solidWalkers, targetAt,
+  musicFor, outOfReachScript, rectCenter, solidWalkers, targetAt,
 } from './world.js';
 import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
 import {
@@ -198,7 +198,16 @@ function openMenu(ctx, mode) {
   const equipped = state.inventory.indexOf(state.equippedItem);
   // With empty hands, start on the newest item: it is the likeliest to be wanted.
   ui.invCursor = equipped >= 0 ? equipped : Math.max(0, state.inventory.length - 1);
+  if (mode === 'inventory') markExaminedItem(state, ctx.world);
   sfx(ctx, 'ui_open');
+}
+
+/** Record that the item currently displayed in the satchel has been examined. */
+function markExaminedItem(state, world) {
+  const id = state.inventory[state.ui.invCursor];
+  if (id === undefined) return;
+  const item = getItem(world, id, state);
+  if (item.examineFlag) state.flags[item.examineFlag] = true;
 }
 
 function closeMenu(ctx) {
@@ -278,6 +287,7 @@ function stepInventory(ctx, intents, nav) {
 
   if (nav.x || nav.y) {
     moveInventoryCursor(state, nav, Object.keys(inventoryButtons(world)));
+    markExaminedItem(state, world);
     sfx(ctx, 'ui_move');
   }
   if (hit?.area === 'slot') {
@@ -285,6 +295,7 @@ function stepInventory(ctx, intents, nav) {
     const again = ui.invCursor === hit.index;
     ui.invCursor = hit.index;
     ui.invFocus = 'items';
+    markExaminedItem(state, world);
     if (again || ui.combineWith !== null) confirmItem(ctx);
     else sfx(ctx, 'ui_move');
   } else if (hit?.area === 'button') {
@@ -432,11 +443,20 @@ function stepPlay(ctx, intents) {
   if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
-    const target = resolveTarget(state, world, arrived.target);
-    if (target) {
-      state.cheryl.facing = arrived.facing;
-      interactWith(ctx, target);
-      if (state.mode !== 'play') return;
+    if (arrived.outOfReach) {
+      const target = resolveTarget(state, world, arrived.outOfReach);
+      if (target?.kind === 'entity') {
+        if (arrived.facing) state.cheryl.facing = arrived.facing;
+        startScript(ctx, outOfReachScript(world, target.entity));
+        if (state.mode !== 'play') return;
+      }
+    } else {
+      const target = resolveTarget(state, world, arrived.target);
+      if (target) {
+        state.cheryl.facing = arrived.facing;
+        interactWith(ctx, target);
+        if (state.mode !== 'play') return;
+      }
     }
   }
   updateRoutines(ctx);
@@ -635,8 +655,8 @@ function planGroundWalk(state, world, goal) {
 
 function planOn(grid, state, world, target, goal) {
   const from = [state.cheryl.x, state.cheryl.y];
-  const plan = (points, reached, id = null, facing = null) =>
-    ({ path: { points, target: id, facing, goal, fails: 0, waits: 0 }, reached, end: points.at(-1) ?? from });
+  const plan = (points, reached, id = null, facing = null, outOfReach = null) =>
+    ({ path: { points, target: id, outOfReach, facing, goal, fails: 0, waits: 0 }, reached, end: points.at(-1) ?? from });
   if (!target) {
     const points = findPath(grid, from, goal) ?? [];
     const [x, y] = points.at(-1) ?? from;
@@ -648,8 +668,9 @@ function planOn(grid, state, world, target, goal) {
   else if (isDoorOpen(target.door, state, world)) place = { reach: rectCenter(target.door.rect), footprint: target.door.rect };
   else place = { reach: target.door.reach, footprint: target.door.rect };
   const { points, facing, reached } = findPathToEntity(grid, from, place) ?? { points: [], reached: false };
-  // Something in the way: walk up as close as possible, but do not act from a distance.
-  return plan(points, reached, reached ? target.id : null, reached ? facing : null);
+  // Something in the way: walk up as close as possible, then respond instead of standing silently.
+  const outOfReach = !reached && target.kind === 'entity' ? target.id : null;
+  return plan(points, reached, reached ? target.id : null, reached || outOfReach ? facing : null, outOfReach);
 }
 
 function clickWorld(ctx, click, run) {
@@ -666,7 +687,7 @@ function clickWorld(ctx, click, run) {
     return;
   }
   const path = target ? planPath(state, world, target, goal) : planGroundWalk(state, world, goal);
-  state.path = path.points.length > 0 || path.target !== null ? { ...path, run } : null;
+  state.path = path.points.length > 0 || path.target !== null || path.outOfReach !== null ? { ...path, run } : null;
 }
 
 /** Follow the path for one tick. Returns the path on the tick it reaches its target. */
@@ -678,9 +699,10 @@ function walkPath(ctx, grid) {
     const isJogging = Boolean(state.path.run);
     const next = walkToward(cheryl, state.path.points[0], paceOf(state, world, isJogging).straight);
     if (isBlocked(grid, from, [next.x, next.y])) {
-      const { target, goal, fails, waits = 0, run = false } = state.path;
+      const { target, outOfReach = null, goal, fails, waits = 0, run = false } = state.path;
       markStanding(cheryl);
-      const found = target === null ? null : resolveTarget(state, world, target);
+      const targetId = target ?? outOfReach;
+      const found = targetId === null ? null : resolveTarget(state, world, targetId);
       const walker = walkerBetween(grid, from, [next.x, next.y]);
       if (walker && walker.id === target) {
         const done = { ...state.path, facing: facingToward(from, [walker.x, walker.y]) };
@@ -690,12 +712,12 @@ function walkPath(ctx, grid) {
       if (walker) {
         // Look for a way round now and then. Otherwise stand there until they step aside.
         const round = waits % 10 === 0 ? planPath(state, world, found, goal) : state.path;
-        const isTooFar = target === null && isDetour(lengthAlong(from, round.points), lengthAlong(from, state.path.points));
+        const isTooFar = targetId === null && isDetour(lengthAlong(from, round.points), lengthAlong(from, state.path.points));
         state.path = waits >= MAX_WAIT ? null : { ...(isTooFar ? state.path : round), fails, waits: waits + 1, run };
         return null;
       }
       const path = planPath(state, world, found, goal);
-      const givesUp = fails + 1 >= MAX_REPATHS || (path.points.length === 0 && path.target === null);
+      const givesUp = fails + 1 >= MAX_REPATHS || (path.points.length === 0 && path.target === null && path.outOfReach === null);
       state.path = givesUp ? null : { ...path, fails: fails + 1, run };
       return null;
     }
@@ -706,7 +728,7 @@ function walkPath(ctx, grid) {
   if (state.path.points.length > 0) return null;
   const done = state.path;
   state.path = null;
-  return done.target === null ? null : done;
+  return done.target !== null || done.outOfReach ? done : null;
 }
 
 // Doors and triggers ------------------------------------------------------------------------
@@ -918,14 +940,24 @@ function updateHighlights(state, world, { hover }) {
   }
   // A walk in progress shows where it is going, which is the only cue on a touch screen.
   if (state.path?.target) shown = resolveTarget(state, world, state.path.target) ?? shown;
+  else if (state.path?.outOfReach) shown = resolveTarget(state, world, state.path.outOfReach) ?? shown;
   ui.hoverTarget = shown?.id ?? null;
-  if (shown) ui.prompt = promptFor(state, world, shown);
+  if (shown) {
+    let unreachable = Boolean(state.path?.outOfReach && shown.id === state.path.outOfReach);
+    if (!unreachable && shown.kind === 'entity' && shown.id !== near?.id && shown.id !== state.path?.target) {
+      const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+      const place = { ...shown.entity, footprint: getFootprint(shown.entity, world) };
+      unreachable = !findPathToEntity(grid, [state.cheryl.x, state.cheryl.y], place)?.reached;
+    }
+    ui.prompt = promptFor(state, world, shown, unreachable);
+  }
 }
 
-function promptFor(state, world, target) {
+function promptFor(state, world, target, unreachable = false) {
   const thing = target.entity ?? target.door;
   const name = thing.name ?? '';
   if (target.kind === 'door') return `${thing.verb ?? (name ? 'Go to' : 'Go through')} ${name}`.trim();
+  if (unreachable) return `Look at ${name}`.trim();
   if (state.equippedItem !== null) {
     const item = getItem(world, state.equippedItem, state).name;
     return name ? `Use ${item} on ${name}` : `Use ${item}`;

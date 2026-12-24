@@ -78,8 +78,9 @@ export default {
     reach: [[328, 296]], when: { flag: 'terrace.terrace_gate_open' }, blocked: 'terrace.terrace_gate.look',
   }],
   triggers: [{
-    // Coming near the cold-box on the saved night is enough, once. After that she can lift the lid.
-    id: 'terrace.r00.epilogue_trigger', rect: [288, 176, 112, 80], run: 'terrace.epilogue.finale',
+    // Gentle non-blocking arrival cue on the saved night; interacting with the cold-box starts the finale.
+    id: 'terrace.r00.epilogue_arrival_cue', rect: [288, 240, 80, 64], run: 'terrace.epilogue.arrival_cue',
+    once: true,
     when: { all: [{ phase: 'saved' }, { not: { flag: 'terrace.epilogue_moonshine_claimed' } }] },
   }],
   entities: [
@@ -180,6 +181,7 @@ export default {
       footprint: [336, 208, 32, 16], hitRect: [332, 196, 40, 30],
       sprite: 'garden_coldbox',
       spriteStates: [
+        { when: { phase: 'saved' }, sprite: 'garden_coldbox_shutter', verb: 'Open' },
         { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
         { when: { flag: 'terrace.coldbox_unlatched' }, sprite: 'garden_coldbox_unlatched', verb: 'Lift' },
         { when: { flag: 'terrace.coldbox_padlock_open' }, sprite: 'garden_coldbox_ballast' },

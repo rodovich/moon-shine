@@ -330,7 +330,7 @@ test('the credits thank everyone in printable ASCII, scroll a whole pixel at a t
   const roll = CREDITS.map(([, s]) => s).join(' ');
   assert.match(roll, /^[\x20-\x7e]*$/);
   for (const who of ['MOONSHINE', 'A Coastal Mystery of Tides, Brass, and Quiet Competence', 'CHERYL Quiet Competence', 'Tommaso', 'Inspector Corrado Bellini', 'Signora Vera',
-    'Aldo Ferretti', 'Nina', 'Dr. Helena Vane', 'Great-Aunt Margo', 'The 12 Oblivious Citizens', 'The 1866 Meridian Tidal Commission', 'Umberto the Pigeon', 'Thank you for playing.']) {
+    'Aldo Ferretti', 'Nina', 'Dr. Helena Vane', 'Aunt Margo', 'The 12 Oblivious Citizens', 'The 1866 Meridian Tidal Commission', 'Umberto the Pigeon', 'Thank you for playing.']) {
     assert.ok(roll.includes(who), who);
   }
   const citizens = CREDITS.filter(([style]) => style === 'line').map(([, s]) => s);

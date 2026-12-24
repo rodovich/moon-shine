@@ -95,7 +95,7 @@ export const scripts = {
     { run: 'calavero.azimuth_mirror.choose' },
   ],
   'calavero.azimuth_mirror.choose': [
-    { choice: [
+    { layout: 'bottom', choice: [
       tryAgain('1', 'Detent 1 (Far Landward)', 'Too far inland, First Mate! Two clicks seaward!'),
       tryAgain('2', 'Detent 2 (Mid Landward)', 'Warmer! One more click seaward!'),
       detent('3', 'Detent 3 (Harbor Horizon)',

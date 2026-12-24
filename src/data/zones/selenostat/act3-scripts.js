@@ -91,7 +91,7 @@ function gimbal(letter, { beam, before, dark, lit }) {
       { run: choose },
     ],
     [choose]: [
-      { choice: [
+      { layout: 'bottom', choice: [
         ...MIRROR_STOPS.map(([value, text, line]) => ({ text, then: [
           { writeControls: [{ id, value }] },
           { sfx: 'mirror_turn' },
@@ -178,7 +178,7 @@ const ringMenu = ({ id, name, stops }) => stops.map((current) => ({
   text: `${name}: ${current}`,
   when: control(id, current),
   then: [
-    { choice: [
+    { layout: 'bottom', choice: [
       ...stops.map((stop) => ({ text: stop, then: [
         { writeControls: [{ id, value: stop }] },
         { sfx: 'mirror_turn' },
@@ -446,7 +446,7 @@ export const act3Scripts = {
     { run: VERNIER_MENU },
   ],
   [VERNIER_MENU]: [
-    { choice: [
+    { layout: 'bottom', choice: [
       ...RINGS.flatMap(ringMenu),
       { text: '(Step back)', cancel: true, then: [] },
     ] },

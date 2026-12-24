@@ -282,11 +282,14 @@ export const SEGMENTS = {
       await door(C + 'terrace_door', HOME);
       await until((q) => q.fade === 0, 'the terrace fades in');
       await shot('home');
+      // Walking through the gate leaves Cheryl free to greet the terrace before opening the cold-box.
+      await visit(player, [[HOME + '.neighbor', 'neighbor-before']]);
       const s = await payoff(player, 'first');
       check(s.flags[CLAIMED], 'the bottle is home');
       await stay(player);
       await visit(player, [
         [HOME + '.neighbor', 'neighbor'], [HOME + '.parapet_gull', 'gull'], [HOME + '.sea_parapet', 'parapet'],
+        [HOME + '.porch_table_note', 'margo-note'],
       ]);
     },
   },

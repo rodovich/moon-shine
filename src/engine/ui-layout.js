@@ -31,6 +31,7 @@ export const UI_LAYOUT = Object.freeze({
     more: rect(360, 198, 8, 6),
   }),
   choice: Object.freeze({ x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 }),
+  bottomChoice: Object.freeze({ x: 8, bottom: 212, w: 368, rowH: 20, gap: 4, rowGap: 2 }),
   creditsChoice: Object.freeze({ x: 48, y: 188, w: 288, h: 20, gap: 8 }), // one row, below the scrolling names
   inventory: Object.freeze({
     panel: PANEL,
@@ -129,13 +130,59 @@ export const choiceColumns = (count) => Math.max(1, Math.ceil(count / UI_LAYOUT.
 /** Whether the open choice goes along the bottom of the screen, to keep the credits in view. */
 export const isCreditsChoice = (state) => state.screen?.overlay === 'credits_roll';
 
+/** Whether the open choice uses the compact bottom bar, leaving the upper world unobstructed. */
+export const isBottomChoice = (state) => state.script?.choice?.layout === 'bottom';
+
+/**
+ * Columns for a bottom choice bar: as few rows as possible without truncating any label,
+ * and within that row count the fewest columns so rows stay balanced with generous width.
+ */
+export function bottomChoiceColumns(options) {
+  const count = options?.length ?? 0;
+  if (count <= 1) return 1;
+  const { w, gap } = UI_LAYOUT.bottomChoice;
+  const maxText = Math.max(0, ...options.map((o) => measureText(o.text ?? '')));
+  let maxCols = 1;
+  for (let cols = 2; cols <= Math.min(count, 4); cols++) {
+    const colW = Math.floor((w - gap * (cols - 1)) / cols);
+    if (maxText <= colW - 24) maxCols = cols;
+  }
+  const rows = Math.ceil(count / maxCols);
+  let best = maxCols;
+  for (let cols = maxCols - 1; cols >= 1; cols--) {
+    if (Math.ceil(count / cols) === rows) best = cols;
+  }
+  return best;
+}
+
+/** Grid shape `{ columns, rows }` for the active choice menu. */
+export function choiceGrid(state) {
+  const options = state.script?.choice?.options ?? [];
+  const count = options.length;
+  if (count === 0) return { columns: 1, rows: 0 };
+  if (isCreditsChoice(state)) return { columns: count, rows: 1 };
+  const columns = isBottomChoice(state) ? bottomChoiceColumns(options) : choiceColumns(count);
+  return { columns, rows: Math.ceil(count / columns) };
+}
+
 /** One rectangle per option of the active choice, filled across then down. */
 export function choiceRects(state) {
-  const count = state.script?.choice?.options.length ?? 0;
+  const options = state.script?.choice?.options ?? [];
+  const count = options.length;
+  if (count === 0) return [];
   if (isCreditsChoice(state)) {
     const { x, y, w, h, gap } = UI_LAYOUT.creditsChoice;
     const each = Math.floor((w - gap * (count - 1)) / count);
     return Array.from({ length: count }, (_, i) => rect(x + i * (each + gap), y, each, h));
+  }
+  if (isBottomChoice(state)) {
+    const { x, bottom, w, rowH, gap, rowGap } = UI_LAYOUT.bottomChoice;
+    const columns = bottomChoiceColumns(options);
+    const rows = Math.ceil(count / columns);
+    const colW = Math.floor((w - gap * (columns - 1)) / columns);
+    const top = bottom - (rows * rowH + (rows - 1) * rowGap);
+    return Array.from({ length: count }, (_, i) =>
+      rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * (rowH + rowGap), colW, rowH));
   }
   const { x, bottom, w, rowH, gap } = UI_LAYOUT.choice;
   const columns = choiceColumns(count);

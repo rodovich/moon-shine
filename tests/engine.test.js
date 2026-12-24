@@ -1705,3 +1705,203 @@ test('Issue #32: visitedRooms tracks room changes and stays save-compatible with
   assert.ok(legacy);
   assert.deepEqual(legacy.visitedRooms, ['selenostat.u01']);
 });
+
+test('Issue #53: tapping an unreachable entity runs outOfReach (array, line string, script id, or default) and shows truthful prompts', () => {
+  // Default line, literal line string, and script array in a synthetic room with a sealed alcove.
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    yard.ground = yard.ground.map((row, r) => (r === 4 ? '#'.repeat(30) : row));
+    yard.entities.push(
+      { id: 'lab.yard.plain_far', name: 'High shelf', verb: 'Take', x: 80, y: 32, solid: true, interact: 'lab.sign.look' },
+      { id: 'lab.yard.str_far', name: 'High crank', verb: 'Turn', x: 160, y: 32, solid: true, interact: 'lab.sign.look', outOfReach: 'Way up on the ledge.' },
+      {
+        id: 'lab.yard.arr_far', name: 'High plate', verb: 'Read', x: 240, y: 32, solid: true, interact: 'lab.sign.look',
+        outOfReach: [{ set: 'lab.tried_far' }, { say: 'Cannot reach it from down here.' }],
+      },
+    );
+  });
+  for (const [id, x, expectedLine, expectedPrompt] of [
+    ['lab.yard.plain_far', 80, 'Too far to reach from here.', 'Look at High shelf'],
+    ['lab.yard.str_far', 160, 'Way up on the ledge.', 'Look at High crank'],
+    ['lab.yard.arr_far', 240, 'Cannot reach it from down here.', 'Look at High plate'],
+  ]) {
+    const state = playState(world);
+    place(state, x, 120, 'up');
+    const cam = cameraFor(state, world);
+    const screen = { x: x - cam.x, y: 32 - cam.y };
+    step(state, world, { hover: screen });
+    assert.equal(state.ui.prompt, expectedPrompt, `${id} hover prompt is truthful`);
+    step(state, world, { click: screen });
+    assert.equal(state.path?.outOfReach, id);
+    for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
+    assert.equal(state.mode, 'script', `${id} never ends in silent standstill`);
+    assert.equal(state.script.dialog.pages.flat().join(' '), expectedLine);
+    // Survives save/reload mid-dialog.
+    assert.ok(deserialize(serialize(state), world));
+    // Tapping a second time while already standing at the nearest reachable tile still responds.
+    while (state.mode === 'script') step(state, world, { interact: true });
+    const cam2 = cameraFor(state, world);
+    step(state, world, { click: { x: x - cam2.x, y: 32 - cam2.y } });
+    assert.equal(state.mode, 'script', `${id} responds even when already on nearest tile`);
+    assert.equal(state.script.dialog.pages.flat().join(' '), expectedLine);
+    if (id === 'lab.yard.arr_far') assert.equal(state.flags['lab.tried_far'], true);
+  }
+});
+
+test('Issue #53: tapping U01 raised-deck entities from the lower floor gives the folded-ladder clue and truthful prompts', () => {
+  const world = createWorld(CONTENT);
+  const deckTargets = [
+    ['selenostat.u01.telemetry_card', [312, 62], 'Look at Telemetry card', 'Pick up Telemetry card'],
+    ['selenostat.u01.vane_log_1', [360, 40], 'Look at Engraved plate', 'Read Engraved plate'],
+    ['selenostat.u01.mezz_ladder', [384, 116], 'Look at Folded ladder', 'Kick Folded ladder'],
+  ];
+
+  // From the lower floor while the ladder is still folded up.
+  for (const [id, [wx, wy], lowerPrompt] of deckTargets) {
+    const state = playState(world, { room: 'selenostat.u01', spawn: 'from_p1' });
+    Object.assign(state.flags, { 'calavero.first_descent_seen': true, 'selenostat.bottle_seen': true });
+    place(state, 360, 168, 'up');
+    const cam = cameraFor(state, world);
+    const click = { x: wx - cam.x, y: wy - cam.y };
+    assert.equal(targetAt(state, world, wx, wy)?.id, id);
+    step(state, world, { hover: click });
+    assert.equal(state.ui.prompt, lowerPrompt, `${id} does not show misleading verb from lower floor`);
+    step(state, world, { click });
+    for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
+    assert.equal(state.mode, 'script', `${id} tap never stops silently`);
+    assert.match(state.script.dialog.pages.flat().join(' '), /folding ladder, folded\. The catch is up on the deck/);
+  }
+
+  // From the mezzanine deck (dropped from P5), the same objects are reachable and keep their real prompts.
+  for (const [id, [wx, wy], , deckPrompt] of deckTargets) {
+    const state = playState(world, { room: 'selenostat.u01', spawn: 'from_p5' });
+    Object.assign(state.flags, { 'calavero.first_descent_seen': true, 'selenostat.bottle_seen': true });
+    const cam = cameraFor(state, world);
+    step(state, world, { hover: { x: wx - cam.x, y: wy - cam.y } });
+    assert.equal(state.ui.prompt, deckPrompt, `${id} keeps real action prompt from mezzanine`);
+  }
+});
+
+test('Issue #48: bottom choice bar fits 2 to 6 choices cleanly below y=140 with keyboard and pointer controls', () => {
+  const cases = [
+    ['(Aim at Auxiliary Power Relay)', '(Step back)'],
+    ['Left', 'Center', 'Right'],
+    ['Left', 'Center', 'Right', '(Step back)'],
+    ['Outer Ring (Moon): 28 DEG SW', 'Middle Ring (Chord): III-I-IV', 'Inner Ring (Arch): 30 BAR', '(Step back)'],
+    ['Detent 1 (Far Landward)', 'Detent 2 (Mid Landward)', 'Detent 3 (Harbor Horizon)', 'Detent 4 (Far Seaward)', '(Step back)'],
+    ['Notch I', 'Notch II', 'Notch III', 'Notch IV', 'Notch V', '(Step back)'],
+  ];
+  for (const labels of cases) {
+    const world = makeWorld((c) => {
+      c.scripts['lab.bottom'] = [
+        { say: 'Prompt line.' },
+        {
+          layout: 'bottom',
+          choice: labels.map((text, i) => ({
+            text, cancel: i === labels.length - 1, then: [{ set: 'lab.picked', value: i }],
+          })),
+        },
+      ];
+    });
+    const open = () => {
+      const state = playState(world);
+      startScript({ state, world, events: [] }, 'lab.bottom');
+      step(state, world, { interact: true });
+      step(state, world, { interact: true });
+      return state;
+    };
+    const state = open();
+    assert.equal(state.script.dialog, null, 'dialog clears so upper screen stays unobstructed');
+    const rects = choiceRects(state);
+    assert.equal(rects.length, labels.length);
+    rects.forEach((a, i) => {
+      assert.ok(a.y >= 140, `${labels.length} options: y=${a.y} leaves upper 140px clear`);
+      assert.ok(a.x >= 0 && a.x + a.w <= 384 && a.y + a.h <= 216, `${labels[i]} inside screen`);
+      assert.ok(a.w >= 20 && a.h >= 20, `${labels[i]} touch target`);
+      assert.ok(measureText(labels[i]) <= a.w - 24, `${labels[i]} zero truncation`);
+      for (const b of rects.slice(i + 1)) {
+        assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'zero overlap');
+      }
+    });
+    // Pointer tap selects each option.
+    for (let i = 0; i < labels.length; i++) {
+      const s = open();
+      step(s, world, center(rects[i]));
+      assert.equal(s.flags['lab.picked'], i);
+    }
+    // Esc selects the cancel option.
+    const esc = open();
+    step(esc, world, { cancel: true });
+    assert.equal(esc.flags['lab.picked'], labels.length - 1);
+  }
+
+  // Keyboard navigation on 5-option 2x3 Belfry layout: Down from Detent 4 (index 3) reaches (Step back) (index 4).
+  const belfryWorld = makeWorld((c) => {
+    c.scripts['lab.five'] = [{
+      layout: 'bottom',
+      choice: ['Detent 1 (Far Landward)', 'Detent 2 (Mid Landward)', 'Detent 3 (Harbor Horizon)', 'Detent 4 (Far Seaward)', '(Step back)']
+        .map((text, i) => ({ text, cancel: i === 4, then: [{ set: 'lab.picked', value: i }] })),
+    }];
+  });
+  const s = playState(belfryWorld);
+  startScript({ state: s, world: belfryWorld, events: [] }, 'lab.five');
+  step(s, belfryWorld, move(1, 0)); step(s, belfryWorld, {}); // 0 -> 1
+  step(s, belfryWorld, move(0, 1)); step(s, belfryWorld, {}); // 1 -> 3
+  assert.equal(s.script.choice.cursor, 3);
+  step(s, belfryWorld, move(0, 1)); step(s, belfryWorld, {}); // 3 -> 4 ((Step back))
+  assert.equal(s.script.choice.cursor, 4);
+  step(s, belfryWorld, { interact: true });
+  assert.equal(s.flags['lab.picked'], 4);
+});
+
+test('Issue #48: Esc on Next-Door Neighbor never picks a substantive dialogue choice', () => {
+  const world = createWorld(CONTENT);
+  for (const afterAct0 of [false, true]) {
+    const state = playState(world, { room: 'terrace.r00' });
+    if (afterAct0) state.flags['terrace.act0_complete'] = true;
+    place(state, 232, 40, 'up');
+    step(state, world, { interact: true });
+    while (state.mode === 'script' && !state.script.choice) step(state, world, { interact: true });
+    assert.ok(state.script.choice);
+    const before = JSON.stringify(state.script.choice);
+    step(state, world, { cancel: true });
+    assert.equal(state.mode, 'script', 'does not silently pick an answer');
+    assert.equal(JSON.stringify(state.script.choice), before);
+  }
+});
+
+test('Issue #45 hook: examining an item with examineFlag in the satchel sets state.flags[examineFlag]', () => {
+  const world = makeWorld((c) => {
+    c.items['lab.envelope'] = {
+      name: 'Brass Envelope', icon: 'key', look: 'Stamped MERIDIAN.', examineFlag: 'lab.envelope_read',
+    };
+    c.start.inventory = ['lab.envelope', 'lab.can'];
+  });
+
+  // Keyboard navigation to the item sets examineFlag.
+  const k = playState(world);
+  step(k, world, { inventory: true });
+  assert.equal(k.ui.invCursor, 1, 'opens on newest item (lab.can)');
+  assert.equal(k.flags['lab.envelope_read'], undefined);
+  step(k, world, move(-1, 0));
+  assert.equal(k.ui.invCursor, 0);
+  assert.equal(k.flags['lab.envelope_read'], true);
+
+  // Pointer tap on the slot sets examineFlag.
+  const p = playState(world);
+  step(p, world, { inventory: true });
+  assert.equal(p.flags['lab.envelope_read'], undefined);
+  step(p, world, center(inventorySlotRect(0)));
+  assert.equal(p.flags['lab.envelope_read'], true);
+
+  // Opening the satchel when the item is the newest/default item sets examineFlag immediately.
+  const newest = makeWorld((c) => {
+    c.items['lab.envelope'] = {
+      name: 'Brass Envelope', icon: 'key', look: 'Stamped MERIDIAN.', examineFlag: 'lab.envelope_read',
+    };
+    c.start.inventory = ['lab.can', 'lab.envelope'];
+  });
+  const o = playState(newest);
+  step(o, newest, { inventory: true });
+  assert.equal(o.flags['lab.envelope_read'], true);
+});

@@ -225,7 +225,7 @@ export const scripts = {
     { run: 'selenostat.u03.mirror_a.choose' },
   ],
   'selenostat.u03.mirror_a.choose': [
-    { choice: [
+    { layout: 'bottom', choice: [
       {
         text: '(Aim at Auxiliary Power Relay)',
         when: { not: { control: 'selenostat.mirror_a', equals: 'aux' } },
@@ -238,7 +238,6 @@ export const scripts = {
           ], else: [
             { note: 'selenostat.note.aux_power' },
             { say: 'The gimbal clicks into the AUXILIARY RELAY stop, aimed at the selenium cell. But Shaft A is dark. Something on Mosaic Plaza is blocking the sky.' },
-            { run: 'selenostat.u03.mirror_a.choose', tail: true },
           ] },
         ],
       },
@@ -252,7 +251,7 @@ export const scripts = {
           { run: 'selenostat.u03.mirror_a.choose', tail: true },
         ],
       },
-      { text: '(Step back)', cancel: true, then: [] },
+      { text: '(Step back)', cancel: true, default: { control: 'selenostat.mirror_a', equals: 'aux' }, then: [] },
     ] },
   ],
   'selenostat.u03.aux_power_relay.look': [

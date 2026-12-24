@@ -233,12 +233,19 @@ test('PZL-201 underground: Mirror A control and awning retraction resolve in eit
   assert.equal(controlValue(d1.state, world, 'selenostat.mirror_a'), 'off');
   d1.interact(U03 + '.mirror_a');
   d1.read();
+  assert.equal(d1.state.script.choice.layout, 'bottom');
+  assert.equal(d1.state.script.choice.options[d1.state.script.choice.cursor].text, '(Aim at Auxiliary Power Relay)');
   d1.choose('(Aim at Auxiliary Power Relay)');
   const darkLine = d1.read().join(' ');
   assert.match(darkLine, /Shaft A is dark/);
+  assert.equal(d1.state.mode, 'play', 'menu closes once aimed so an extra Z cannot undo it');
   assert.equal(controlValue(d1.state, world, 'selenostat.mirror_a'), 'aux');
   assert.ok(!d1.state.flags['selenostat.act2_aux_power_on']);
-  // Returning to unaligned works cleanly.
+  // Reopening while already aligned defaults cursor to (Step back), never (Return to Unaligned).
+  d1.interact(U03 + '.mirror_a');
+  d1.read();
+  assert.equal(d1.state.script.choice.options[d1.state.script.choice.cursor].text, '(Step back)');
+  // Returning to unaligned still works when deliberately selected.
   d1.choose('(Return to Unaligned)');
   const neutral = d1.read().join(' ');
   assert.match(neutral, /neutral stop/);

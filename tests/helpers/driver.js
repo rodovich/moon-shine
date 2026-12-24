@@ -8,7 +8,7 @@ import {
 } from '../../src/engine/world.js';
 import { findPath, findPathToEntity } from '../../src/engine/pathfinding.js';
 import {
-  UI_LAYOUT, VIEW_H, VIEW_W, choiceRects, hitTestUI, inventorySlotRect, titleButtons,
+  UI_LAYOUT, VIEW_H, VIEW_W, choiceGrid, choiceRects, hitTestUI, inventorySlotRect, titleButtons,
 } from '../../src/engine/ui-layout.js';
 
 const LIMIT = 3000; // ticks any single action may take
@@ -185,7 +185,7 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
         driver.clickRect(choiceRects(driver.state)[index]);
         return;
       }
-      const columns = Math.max(1, Math.ceil(choice.options.length / UI_LAYOUT.choice.maxRows));
+      const { columns } = choiceGrid(driver.state);
       while (driver.state.script.choice.cursor !== index) {
         const gap = index - choice.cursor;
         if (columns === 1 || Math.abs(gap) >= columns) driver.tap(0, Math.sign(gap));

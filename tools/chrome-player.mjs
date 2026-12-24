@@ -279,7 +279,7 @@ export async function createPlayer({
     const index = s.choice?.indexOf(text) ?? -1;
     if (index < 0) throw new Error(`no option ${text} in ${JSON.stringify(s.choice)}`);
     if (touch) return tapRect(`e.choiceRects(s)[${index}]`);
-    const columns = Math.max(1, Math.ceil(s.choice.length / await rect('e.UI_LAYOUT.choice.maxRows')));
+    const columns = await rect('e.choiceGrid(s).columns');
     for (let n = 0; n < 12 && (s = await S()).choiceCursor !== index; n++) {
       const gap = index - s.choiceCursor;
       await press(columns === 1 || Math.abs(gap) >= columns

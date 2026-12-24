@@ -26,6 +26,7 @@ export const FALLBACK_LAYOUT = {
     text: rect(74, 154, 288, 42), lineHeight: 13, lines: 3, more: rect(360, 198, 8, 6),
   },
   choice: { x: 72, bottom: 128, w: 304, rowH: 20, maxRows: 6, gap: 4 },
+  bottomChoice: { x: 8, bottom: 212, w: 368, rowH: 20, gap: 4, rowGap: 2 },
   creditsChoice: { x: 48, y: 188, w: 288, h: 20, gap: 8 },
   inventory: {
     panel: PANEL, title: rect(56, 36, 272, 10), columns: 8, rows: 3,
@@ -56,14 +57,29 @@ function fallbackTitleButtons(state) {
 }
 
 function fallbackChoiceRects(state) {
-  const n = state.script.choice.options.length;
+  const options = state.script.choice.options;
+  const n = options.length;
   if (state.screen?.overlay === 'credits_roll') {
     const bar = FALLBACK_LAYOUT.creditsChoice;
     const each = Math.floor((bar.w - bar.gap * (n - 1)) / n);
-    return state.script.choice.options.map((_, i) => rect(bar.x + i * (each + bar.gap), bar.y, each, bar.h));
+    return options.map((_, i) => rect(bar.x + i * (each + bar.gap), bar.y, each, bar.h));
+  }
+  if (state.script.choice.layout === 'bottom') {
+    const { x, bottom, w, rowH, gap, rowGap } = FALLBACK_LAYOUT.bottomChoice;
+    const maxText = Math.max(0, ...options.map((o) => measureText(o.text ?? '')));
+    let maxCols = 1;
+    for (let cols = 2; cols <= Math.min(n, 4); cols++) {
+      if (maxText <= Math.floor((w - gap * (cols - 1)) / cols) - 24) maxCols = cols;
+    }
+    const rows = Math.ceil(n / maxCols);
+    let columns = maxCols;
+    for (let cols = maxCols - 1; cols >= 1; cols--) if (Math.ceil(n / cols) === rows) columns = cols;
+    const colW = Math.floor((w - gap * (columns - 1)) / columns);
+    const top = bottom - (rows * rowH + (rows - 1) * rowGap);
+    return options.map((_, i) => rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * (rowH + rowGap), colW, rowH));
   }
   const { x, bottom, w, rowH } = FALLBACK_LAYOUT.choice;
-  return state.script.choice.options.map((_, i) => rect(x, bottom - (n - i) * rowH, w, rowH));
+  return options.map((_, i) => rect(x, bottom - (n - i) * rowH, w, rowH));
 }
 
 function fallbackPromptRect(text) {
@@ -992,7 +1008,7 @@ export function drawUI(ctx, state, world, view = {}) {
   if (!staged) drawMute(ctx, view.muted);
   if (state.mode === 'play' && !staged) drawPrompt(ctx, state);
   if (state.mode === 'script') {
-    if (state.screen?.overlay !== 'credits_roll') drawDialog(ctx, state);
+    if (state.screen?.overlay !== 'credits_roll' && state.script?.choice?.layout !== 'bottom') drawDialog(ctx, state);
     drawChoices(ctx, state);
   }
   if (state.mode === 'inventory') drawInventory(ctx, state, world);

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
-import { UI_LAYOUT, wrapText } from '../src/engine/ui-layout.js';
+import { UI_LAYOUT, choiceRects, wrapText } from '../src/engine/ui-layout.js';
+import { measureText } from '../src/gfx/font.js';
 import { FACINGS, createState } from '../src/engine/state.js';
 import { buildCollisionGrid, createWorld, currentRoom, evaluateCondition, isBodyFree } from '../src/engine/world.js';
 
@@ -93,6 +94,13 @@ function validateObjectReferences(object, id) {
   condition(object.when, id);
   for (const key of ['interact', 'useAny', 'blocked', 'run']) {
     if (object[key] !== undefined) reference(scripts, object[key], id);
+  }
+  if (object.outOfReach !== undefined) {
+    if (Array.isArray(object.outOfReach)) validateSteps(object.outOfReach, `${id}.outOfReach`);
+    else {
+      assert.equal(typeof object.outOfReach, 'string', `${id}.outOfReach`);
+      assert.ok(object.outOfReach.length > 0, `${id}.outOfReach`);
+    }
   }
   for (const [item, script] of Object.entries(object.use ?? {})) {
     reference(items, item, id);
@@ -261,10 +269,19 @@ function validateSteps(steps, context) {
       }
       case 'choice':
         assert.ok(Array.isArray(value) && value.length > 0, at);
+        if (step.layout !== undefined) assert.equal(step.layout, 'bottom', at);
         for (const option of value) {
           assert.equal(typeof option.text, 'string', at);
           condition(option.when, at);
+          if (option.default !== undefined && typeof option.default !== 'boolean') condition(option.default, at);
           validateSteps(option.then, at);
+        }
+        if (step.layout === 'bottom') {
+          const sample = { script: { choice: { options: value.map(({ text }, i) => ({ index: i, text })), layout: 'bottom' } }, screen: { overlay: null } };
+          const rects = choiceRects(sample);
+          rects.forEach((r, i) => {
+            assert.ok(measureText(value[i].text) <= r.w - 24, `${at}: bottom choice truncated: ${value[i].text}`);
+          });
         }
         break;
       case 'if':
@@ -335,6 +352,7 @@ test('script, item and notebook references resolve', () => {
     assert.equal(typeof item.name, 'string', id);
     assert.equal(typeof item.look, 'string', id);
     assert.equal(typeof item.icon, 'string', id);
+    if (item.examineFlag !== undefined) assert.match(item.examineFlag, idPattern, id);
     for (const variant of item.states ?? []) condition(variant.when, id);
   }
   for (const [id, note] of Object.entries(notes)) {

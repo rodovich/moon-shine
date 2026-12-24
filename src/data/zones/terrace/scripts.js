@@ -3,6 +3,10 @@ const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [...steps, { e
 
 export const scripts = {
   'terrace.porch_table_note.read': [
+    { if: { flag: 'terrace.epilogue_moonshine_claimed' }, then: [
+      { say: "The '74 is poured, chilled, and thoroughly earned. Rosemary, turpentine, and a whole peninsula left out of the note. Good night, Margo." },
+      { end: true },
+    ] },
     { set: 'terrace.margo_note_read' },
     { note: 'terrace.note.coldbox_key' },
     { if: { flag: 'terrace.got_key' }, then: [{ noteDone: 'terrace.note.coldbox_key' }] },
@@ -264,7 +268,7 @@ export const scripts = {
   ],
   'terrace.neighbor.gesture': [
     { choice: [
-      { text: '(Wave politely)', cancel: true, then: [
+      { text: '(Wave politely)', then: [
         { by: 'terrace.r00.neighbor', say: 'A waver! Lovely. Margo only ever waved a wrench.' },
       ] },
       { text: '(Point at the fig vine)', when: { not: { flag: 'terrace.pulley_freed' } }, then: [
@@ -297,7 +301,7 @@ export const scripts = {
       { text: '(Point at the open gate)', then: [
         { by: 'terrace.r00.neighbor', say: "Well, look at that, the chain's come off! That'll be the flour. Forty pounds, dear. It carries." },
       ] },
-      { text: '(Nod slowly)', cancel: true, then: [
+      { text: '(Nod slowly)', then: [
         { anim: 'cheryl', play: 'nod', ticks: 30 },
         { by: 'terrace.r00.neighbor', say: "You're very calm about it. Margo was calm. It worried everybody." },
       ] },
@@ -419,6 +423,11 @@ export const scripts = {
     { noteDone: 'terrace.note.quiet_drink' },
     { note: 'terrace.note.under_calavero' },
     { end: true },
+  ],
+
+  // Gentle non-blocking arrival cue on the saved night so Cheryl is free to wander before opening the cold-box.
+  'terrace.epilogue.arrival_cue': [
+    { sfx: 'weight_clunk' },
   ],
 
   // docs/ACT-3.md section 4.3. Hatch 0 gives back what it took in Act 0.
