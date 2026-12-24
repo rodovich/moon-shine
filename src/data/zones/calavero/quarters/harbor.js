@@ -227,7 +227,7 @@ export const scripts = {
 
   'calavero.tavern_keeper.talk': [
     afterSaved(
-      { by: 'calavero.tavern_keeper', say: "Quiet stools, full harbor, happy regulars. Pour yourself something nice tonight, miss. You look like you've met all our stairs." },
+      { by: 'calavero.tavern_keeper', mood: 'relaxed', say: "Quiet stools, full harbor, happy regulars. Pour yourself something nice tonight, miss. You look like you've met all our stairs." },
     ),
     afterChange(
       { by: 'calavero.tavern_keeper', say: "The whole floor's tilted, see? Spill a house red and it runs straight out to the gutter. I haven't mopped since the bang. Genius!" },

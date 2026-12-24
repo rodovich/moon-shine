@@ -189,7 +189,7 @@ export const scripts = {
       { anim: 'cheryl', play: 'nod', ticks: 30 },
       { by: 'calavero.nina_named', say: "And the big shutter up top opened all by itself! I'm writing it down. 'Whale. Very thirsty. Not cross with us.'" },
       { if: { flag: 'calavero.beam_b_locked' }, then: [
-        { by: 'calavero.nina_named', say: "You got the light right down his blowhole, First Mate! He LOVED it!" },
+        { by: 'calavero.nina_named', mood: 'grin', say: "You got the light right down his blowhole, First Mate! He LOVED it!" },
       ], else: [
         { by: 'calavero.nina_named', say: "The stairs go all the way up now. There's a speaking tube at the top. You turn the mirror, First Mate, and I'll shout where it's pointing!" },
       ] },
@@ -223,10 +223,10 @@ export const scripts = {
     // The renderer draws three rings for this animation, so the thump reads without sound.
     { sfx: 'whale_thump' },
     { anim: 'calavero.nina', play: 'pulse_rings', ticks: 60 },
-    { by: 'calavero.nina', say: "Thump, thump, HISS! See? I KNEW it! They all say it's pure moonshine, but there's a giant clockwork whale under the cobbles and its stomach's upset!" },
+    { by: 'calavero.nina', mood: 'grin', say: "Thump, thump, HISS! See? I KNEW it! They all say it's pure moonshine, but there's a giant clockwork whale under the cobbles and its stomach's upset!" },
     { anim: 'cheryl', play: 'nod', ticks: 30 },
     { sfx: 'puzzle_solve' },
-    { by: 'calavero.nina_named', say: "Name's Nina. You've got good quiet-spy energy. Tower's open. There's a slick brass slide inside, if you're brave." },
+    { by: 'calavero.nina_named', mood: 'grin', say: "Name's Nina. You've got good quiet-spy energy. Tower's open. There's a slick brass slide inside, if you're brave." },
     { run: 'calavero.act1.check' },
   ],
 

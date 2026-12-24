@@ -274,14 +274,14 @@ export const scripts = {
     { sfx: 'weight_clunk' },
     { set: 'calavero.bellini_outsmarted' },
     { wait: 20 },
-    { by: 'calavero.bellini_named', say: 'And while I am standing aside... my goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it!' },
-    { by: 'calavero.bellini_named', say: 'Do carry on with your drain, madam. Lampposts are a matter for the Senior Office.' },
+    { by: 'calavero.bellini_named', mood: 'lamppost', say: 'And while I am standing aside... my goodness! What a remarkably interesting lamppost! I shall examine it closely until I have thoroughly assessed it!' },
+    { by: 'calavero.bellini_named', mood: 'lamppost', say: 'Do carry on with your drain, madam. Lampposts are a matter for the Senior Office.' },
   ],
   'calavero.bellini.lamppost': [
     { if: { flag: 'calavero.spanner_taken' }, then: [
-      { by: 'calavero.bellini_named', say: 'Ahem! Still assessing, madam. Cast iron. Upright. One lamp. I have three pages already. Drains, I leave to the drain people.' },
+      { by: 'calavero.bellini_named', mood: 'lamppost', say: 'Ahem! Still assessing, madam. Cast iron. Upright. One lamp. I have three pages already. Drains, I leave to the drain people.' },
     ], else: [
-      { by: 'calavero.bellini_named', say: 'Ahem! I am VERY busy with this lamppost, madam. Drain tools are on the cobbles, by your left foot, exactly where Clause Twelve-G puts them.' },
+      { by: 'calavero.bellini_named', mood: 'lamppost', say: 'Ahem! I am VERY busy with this lamppost, madam. Drain tools are on the cobbles, by your left foot, exactly where Clause Twelve-G puts them.' },
     ] },
   ],
   'calavero.bellini.after_change': [

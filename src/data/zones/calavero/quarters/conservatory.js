@@ -208,7 +208,7 @@ export const scripts = {
       { by: 'calavero.vera_named', say: 'I am naming my new hardy rosemary cultivar Rosmarinus Cherylia. It thrives on neglect and never complains.' },
     ),
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_c_locked' }] }, then: [
-      { by: 'calavero.vera_named', say: 'Oh, look at it, dear! Every blossom has opened at once! Do keep the sextant for tonight. I should only lose it under the begonias again.' },
+      { by: 'calavero.vera_named', mood: 'fog', say: 'Oh, look at it, dear! Every blossom has opened at once! Do keep the sextant for tonight. I should only lose it under the begonias again.' },
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.sextant_lent' }] }, then: [
@@ -218,8 +218,8 @@ export const scripts = {
     afterChange(
       { note: 'calavero.note.belfry' },
       { set: 'calavero.sextant_lent' },
-      { by: 'calavero.vera_named', say: "Fabulous humidity! My ferns haven't looked this theatrical since 1981!" },
-      { by: 'calavero.vera_named', say: "And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is exactly 34 DEG SW." },
+      { by: 'calavero.vera_named', mood: 'fog', say: "Fabulous humidity! My ferns haven't looked this theatrical since 1981!" },
+      { by: 'calavero.vera_named', mood: 'fog', say: "And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is exactly 34 DEG SW." },
       { give: 'calavero.botanical_sextant' },
       { note: 'calavero.note.sextant' },
       { sfx: 'pickup' },

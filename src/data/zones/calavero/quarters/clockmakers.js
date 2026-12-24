@@ -188,11 +188,11 @@ export const scripts = {
     { if: { flag: 'calavero.records_lead' }, then: [{ noteDone: 'calavero.note.records' }] },
     { note: 'calavero.note.archive' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
-    { by: 'calavero.aldo', say: 'Meridian. Eighteen sixty-six. I know that stamp. It was on the lid of the box my great-grandfather kept his spectacles in.' },
-    { by: 'calavero.aldo', say: 'He built a harbor bridge that nobody has ever found, and he would not have a magnet at the dinner table. We were told he was eccentric.' },
-    { by: 'calavero.aldo_named', say: 'Ferretti. Aldo Ferretti. Forgive me, signora. It has been a long time since anyone brought me something of his.' },
+    { by: 'calavero.aldo', mood: 'stamp', say: 'Meridian. Eighteen sixty-six. I know that stamp. It was on the lid of the box my great-grandfather kept his spectacles in.' },
+    { by: 'calavero.aldo', mood: 'stamp', say: 'He built a harbor bridge that nobody has ever found, and he would not have a magnet at the dinner table. We were told he was eccentric.' },
+    { by: 'calavero.aldo_named', mood: 'stamp', say: 'Ferretti. Aldo Ferretti. Forgive me, signora. It has been a long time since anyone brought me something of his.' },
     { sfx: 'pickup' },
-    { by: 'calavero.aldo_named', say: 'He left me the key to the Records Annex, at the foot of the lane. I never had a reason to use it. I think you have one.' },
+    { by: 'calavero.aldo_named', mood: 'stamp', say: 'He left me the key to the Records Annex, at the foot of the lane. I never had a reason to use it. I think you have one.' },
   ],
   'calavero.aldo.offer_pads': [
     { if: { flag: 'calavero.aldo_named' }, then: [
@@ -222,7 +222,7 @@ export const scripts = {
   'calavero.aldo.meridian': [
     afterSaved({ run: 'calavero.aldo.talk' }),
     afterChange(
-      { by: 'calavero.aldo_named', say: 'His stamp again. It turns up everywhere, once you know it. I used to think that was sad.' },
+      { by: 'calavero.aldo_named', mood: 'stamp', say: 'His stamp again. It turns up everywhere, once you know it. I used to think that was sad.' },
     ),
     { if: { flag: 'calavero.aldo_named' }, then: [
       { by: 'calavero.aldo_named', say: 'Keep it with you, signora. I like to think of it being used.' },
@@ -235,7 +235,7 @@ export const scripts = {
       { end: true },
     ] },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
-    { by: 'calavero.aldo', say: 'Meridian. Eighteen sixty-six. Now where have I seen that stamp? Give me a moment, signora. I am four minutes behind.' },
+    { by: 'calavero.aldo', mood: 'stamp', say: 'Meridian. Eighteen sixty-six. Now where have I seen that stamp? Give me a moment, signora. I am four minutes behind.' },
     { run: 'calavero.aldo.talk' },
   ],
 

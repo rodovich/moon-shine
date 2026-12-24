@@ -54,7 +54,7 @@ export const npcs = {
   'calavero.vera_named': { name: 'Signora Vera', portrait: 'vera', voice: 'vera' },
   'calavero.nina_named': { name: 'Nina', portrait: 'nina', voice: 'nina' },
   'calavero.aldo_named': { name: 'Aldo Ferretti', portrait: 'aldo', voice: 'aldo' },
-  'calavero.ferryman_awake': { name: 'Wide-Awake Ferryman', portrait: 'ferryman', voice: 'ferryman' },
+  'calavero.ferryman_awake': { name: 'Wide-Awake Ferryman', portrait: 'ferryman_awake', voice: 'ferryman' },
 };
 
 export const items = {
