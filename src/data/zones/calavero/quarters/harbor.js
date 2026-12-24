@@ -140,7 +140,10 @@ export const npcs = {
     ...at(54, 57), facing: 'down', reach: [tile(54, 56), tile(53, 57), tile(55, 57)],
     routine: [{ wait: 270 }, { face: 'left' }, { wait: 60 }, { face: 'down' }],
     interact: 'calavero.fisherman.talk',
-    use: { 'calavero.anise_breadcrumbs': 'calavero.fisherman.trade' },
+    use: {
+      'calavero.anise_breadcrumbs': 'calavero.fisherman.trade',
+      'calavero.left_boot': 'calavero.fisherman.boot',
+    },
   },
   'calavero.tavern_keeper': {
     room: 'calavero.city', name: 'Nervous Tavern-Keeper', spriteStates: [promptName('Tavern-Keeper')],
@@ -173,7 +176,35 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
+const FISHERMAN = 'calavero.fisherman';
+const KEEPER = 'calavero.tavern_keeper';
+const offerBoot = offerItem('calavero.left_boot', '(Hold up left boot)', 'calavero.fisherman.boot', { others: [
+  { item: 'calavero.sluice_pin', text: '(Hold up sluice pin)', by: FISHERMAN, say: 'That is the fellow! Keep it, keep it. I tried it on a bream once. Not interested.' },
+  { item: 'calavero.oil_can', text: '(Hold up oil can)', by: FISHERMAN, say: 'Oil? On me? The damp is the only thing holding this coat together.' },
+] });
+
 export const scripts = {
+  // The kelp of U05. The art goes on showing a boot, so there is another one further in.
+  'calavero.kelp_drift.look': [
+    { if: { flag: 'calavero.left_boot_taken' }, then: [
+      { say: 'There is another boot further in. It is a right, two sizes smaller, and none of my business.' },
+      { end: true },
+    ] },
+    { say: "A drift of damp kelp, with a fisherman's left boot in the middle of it. I believe I know a man with only the right one." },
+    { set: 'calavero.left_boot_taken' },
+    { give: 'calavero.left_boot' },
+    { sfx: 'pickup' },
+    { say: 'I tip out about a pint of harbor and one offended crab, and take it along.' },
+  ],
+  'calavero.fisherman.boot': [
+    { set: 'calavero.boot_returned' },
+    { take: 'calavero.left_boot' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { sfx: 'pickup' },
+    { by: FISHERMAN, say: "That's my LEFT! Three years I've been hopping about in the one! I thought it was the harbor that went round in circles!" },
+    { anim: 'cheryl', play: 'nod', ticks: 30 },
+    { by: FISHERMAN, say: "Don't tell me where it was. I'll only go back for the sock." },
+  ],
   'calavero.sluice_pin.take': [
     { set: 'calavero.sluice_pin_taken' },
     { give: 'calavero.sluice_pin' },
@@ -182,17 +213,28 @@ export const scripts = {
     { say: 'A bronze crank pin, stamped TIDAL INTAKE U05. Somebody down there has been missing this for a very long time.' },
   ],
   'calavero.fisherman.talk': [
+    { if: { all: [{ phase: 'saved' }, { flag: 'calavero.boot_returned' }] }, then: [
+      { by: 'calavero.fisherman', say: "Tackle-box under one arm, and look at these! A matched pair, and DRY! I've had them by the tavern stove. I may never go near water again." },
+      { by: 'calavero.fisherman', say: 'Well. Not before Thursday.' },
+      { end: true },
+    ] },
     afterSaved(
       { by: 'calavero.fisherman', say: "Got my tackle-box, didn't I? Though the sea could have waited five more minutes so I could grab my left boot." },
+      offerBoot,
     ),
+    { if: { all: [{ phase: 'changed' }, { flag: 'calavero.boot_returned' }] }, then: [
+      { note: 'calavero.note.seabed' },
+      { by: 'calavero.fisherman', say: 'Two boots and a tackle-box! Best Tuesday of my LIFE, and I am walking in a straight line for it!' },
+      { run: 'calavero.fisherman.pin' },
+      { end: true },
+    ] },
     afterChange(
       { note: 'calavero.note.seabed' },
       { by: 'calavero.fisherman', say: 'Best Tuesday of my LIFE! Three years with a hook on a string, and I just walked down here and picked it up! Dry-shod! Well. Damp-shod.' },
       { anim: 'cheryl', play: 'nod', ticks: 30 },
       { by: 'calavero.fisherman', say: "There's a great bronze arch in the wall there too. Never seen it before, and I've been staring straight at it since I was nine." },
-      { if: { not: { flag: 'calavero.sluice_pin_taken' } }, then: [
-        { by: 'calavero.fisherman', say: 'Had to shove a rotten old timber off my box, and there was a dirty great bronze pin underneath! Take it, if you like. It is no good for bream.' },
-      ] },
+      { run: 'calavero.fisherman.pin' },
+      offerBoot,
     ),
     { if: { flag: 'calavero.sinker_traded' }, then: [
       { by: 'calavero.fisherman', say: 'One nibble so far. It might be my own boot. I had two when I started.' },
@@ -200,10 +242,21 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_fisherman' }, then: [
       { by: 'calavero.fisherman', say: 'The bream are still holding out for anise crumbs.' },
+      offerItem('calavero.anise_breadcrumbs', '(Hold up anise crumbs)', 'calavero.fisherman.trade', { cancel: '(Keep walking)', others: [
+        { item: 'calavero.oil_can', text: '(Hold up oil can)', by: FISHERMAN, say: "Oil's for after you've caught them. With lemon. You're three steps ahead of the bream there." },
+        { item: 'terrace.pruning_shears', text: '(Hold up shears)', by: FISHERMAN, say: 'For cutting bait? I like your confidence. First I need a fish that wants some.' },
+        { item: 'calavero.felt_mat', text: '(Hold up felt mat)', by: FISHERMAN, say: "Lovely and dry, that. Take it away before I sit on it. I'd ruin it in a minute." },
+        { item: 'calavero.auntie_postcard', text: '(Hold up postcard)', by: FISHERMAN, say: "Post? For me? No, no. Nobody's written since I dripped on the last one." },
+      ] }),
     ], else: [
       { run: 'calavero.fisherman.introduce' },
     ] },
-    offerItem('calavero.anise_breadcrumbs', '(Hold up anise crumbs)', 'calavero.fisherman.trade', '(Keep walking)'),
+  ],
+  'calavero.fisherman.pin': [
+    { if: { not: { flag: 'calavero.sluice_pin_taken' } }, then: [
+      { set: 'calavero.pin_mentioned' },
+      { by: 'calavero.fisherman', say: 'Had to shove a rotten old timber off my box, and there was a dirty great bronze pin underneath! Take it, if you like. It is no good for bream.' },
+    ] },
   ],
   'calavero.fisherman.introduce': [
     { if: { not: { flag: 'calavero.met_fisherman' } }, then: [
@@ -239,10 +292,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_tavern_keeper' }, then: [
       { by: 'calavero.tavern_keeper', say: "The stools are still walking. What rod? It's a... decorative rod." },
+      offerItem('calavero.cork_pads', '(Offer cork pads)', 'calavero.tavern_keeper.pads', { others: [
+        { item: 'calavero.oil_can', text: '(Offer oil can)', by: KEEPER, say: 'Oil them? So they can leave FASTER? Whose side are you on?' },
+        { item: 'calavero.felt_mat', text: '(Offer felt mat)', by: KEEPER, say: "One mat, between four stools? They'd fight over it. I've seen how they look at each other." },
+        { item: 'calavero.copper_coil', text: '(Offer copper coil)', by: KEEPER, say: "Is that off a disco ferry? Put it away! They'll hear it and come back for it!" },
+        { item: 'calavero.meridian_brass_weight', text: '(Offer brass weight)', by: KEEPER, say: "To hold one down? It's already leaning for the door. That makes five things walking out on me!" },
+      ] }),
     ], else: [
       { run: 'calavero.tavern_keeper.introduce' },
     ] },
-    offerItem('calavero.cork_pads', '(Offer cork pads)', 'calavero.tavern_keeper.pads'),
   ],
   'calavero.tavern_keeper.introduce': [
     { if: { not: { flag: 'calavero.met_tavern_keeper' } }, then: [
@@ -290,6 +348,8 @@ export const scripts = {
       { say: 'Four stools on four sets of cork, not going anywhere. A nice clean fix.' },
       { end: true },
     ] },
+    { set: 'calavero.stools_noticed' },
+    { note: 'calavero.note.stools' },
     { say: 'There are scrape marks across the flagstones, all heading out to sea.' },
   ],
   'calavero.pier_bell.look': [

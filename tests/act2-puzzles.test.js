@@ -31,6 +31,8 @@ for (const [proof, option] of [
         assert.match(use(d, proof, N + 'aldo'), /Forty-two clocks.*Aldo Ferretti/);
       } else {
         assert.match(walkThrough(d, N + 'aldo'), /Forty-two clocks/);
+        assert.equal(d.state.mode, 'play', 'the first visit is for listening');
+        assert.match(walkThrough(d, N + 'aldo'), /Four minutes and twelve seconds/);
         d.choose('(Not now)');
         d.read();
         assert.ok(!has(d, N + 'archive_key'));
@@ -43,6 +45,8 @@ for (const [proof, option] of [
       // Asking again gives nothing twice.
       const inventory = [...d.state.inventory];
       assert.doesNotMatch(walkThrough(d, N + 'aldo'), /Aldo Ferretti/);
+      // Now that he knows the stamp, the tooth has somewhere to go.
+      if (proof === 'selenostat.gear_tooth') d.choose('(Not now)');
       assert.deepEqual(d.state.inventory, inventory);
     }
   });
@@ -103,7 +107,7 @@ test('Bellini will not move until the bench is clear, then Section 4-B moves him
   assert.deepEqual(whereIs(d, N + 'tourist'), [728, 136]);
 
   assert.ok(findEntity(d.state, world, C + 'plaza_awning'));
-  // Reaching for the crank is as good as asking him.
+  // Reaching for the crank is as good as asking him, once he has introduced himself.
   walkThrough(d, C + 'awning_crank');
   d.choose('(Show sunlight covenant)');
   assert.match(d.read().join(' '), /Section 4-B/);
@@ -169,8 +173,7 @@ for (const [npc, item, intro, offer, done, flags = []] of [
     assert.match(walkThrough(talk, target), intro);
     assert.ok(has(talk, N + item));
     assert.ok(!talk.state.flags[N + done]);
-    talk.press('cancel');
-    assert.equal(talk.state.mode, 'play');
+    assert.equal(talk.state.mode, 'play', 'and leaves her to think about it');
     assert.ok(has(talk, N + item));
     assert.ok(!talk.state.flags[N + done]);
     walkThrough(talk, target);
@@ -209,7 +212,7 @@ test('wrong items given to the new trade NPCs use up nothing', () => {
 
 test('the tourist and the ferryman are where they belong after a reload at any point of their exits', () => {
   for (const [flags, item, go, id, at] of [
-    [[], N + 'photo_map', N + 'tourist', N + 'tourist', [728, 136]],
+    [['met_tourist'], N + 'photo_map', N + 'tourist', N + 'tourist', [728, 136]],
     [['bell_clapper_fitted'], null, C + 'pier_bell', N + 'ferryman', [408, 888]],
   ]) {
     const d = start({ flags, items: item ? [item] : [], spawn: 'from_p3' });

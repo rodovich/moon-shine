@@ -2,7 +2,7 @@ export const items = {
   'selenostat.gear_tooth': {
     name: 'Gear-tooth',
     icon: 'gear_tooth',
-    look: 'One brass tooth, stamped MERIDIAN. Something large is missing it.',
+    look: 'One brass tooth, stamped MERIDIAN. Somebody in town would know that stamp.',
   },
   'selenostat.telemetry_card': {
     name: 'Telemetry card',

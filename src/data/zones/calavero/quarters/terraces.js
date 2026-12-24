@@ -137,6 +137,11 @@ export const scripts = {
       { by: 'calavero.widow', say: 'Take a jar of my anise crumbs. The pigeons are watching their figures.' },
       { end: true },
     ] },
+    { if: { flag: 'calavero.met_widow' }, then: [
+      { by: 'calavero.widow', say: "That fig still has Tuesday's linens by the collar, dear. Umberto and I are being very brave about it." },
+      { end: true },
+    ] },
+    { set: 'calavero.met_widow' },
     { by: 'calavero.widow', say: 'Number Four has a tenant! I had you down for Thursday.' },
     { by: 'calavero.widow', say: "Mind the branch, dear. That fig has had my line since Tuesday, and I can't lift my arms without upsetting Umberto." },
     { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
@@ -158,10 +163,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_laundry_auntie' }, then: [
       { by: 'calavero.laundry_auntie', say: 'Any news from my sister? The postman has not been up since Friday.' },
+      offerItem('calavero.auntie_postcard', '(Hold up postcard)', 'calavero.laundry_auntie.deliver', { others: [
+        { item: 'terrace.pruning_shears', text: '(Hold up shears)', by: 'calavero.laundry_auntie', say: 'Not near my sheets, dear! My sister once said "just a trim." We had a tablecloth. Now we have napkins.' },
+        { item: 'calavero.anise_breadcrumbs', text: '(Hold up anise crumbs)', by: 'calavero.laundry_auntie', say: "Crumbs, by a clean line? I'd have every pigeon in Calavero up here, and her under them." },
+        { item: 'calavero.lead_sinker', text: '(Hold up lead sinker)', by: 'calavero.laundry_auntie', say: 'To weigh the washing down? Dear, the washing is the only one here with any ambition.' },
+        { item: 'calavero.oil_can', text: '(Hold up oil can)', by: 'calavero.laundry_auntie', say: "Is that the clockmaker's? You've been listening to him, then. How long did it take?" },
+      ] }),
     ], else: [
       { run: 'calavero.laundry_auntie.introduce' },
     ] },
-    offerItem('calavero.auntie_postcard', '(Hold up postcard)', 'calavero.laundry_auntie.deliver'),
   ],
   'calavero.laundry_auntie.introduce': [
     { if: { not: { flag: 'calavero.met_laundry_auntie' } }, then: [

@@ -24,6 +24,12 @@ export const items = {
       icon: 'watering_can_full',
     }],
   },
+  // Out of the kelp in U05, for the Damp Fisherman. Nothing depends on it.
+  'calavero.left_boot': {
+    name: 'Left boot',
+    icon: 'left_boot',
+    look: 'One fisherman\'s boot, left, extremely damp. Somebody has been walking in circles without it.',
+  },
 };
 
 export const combinations = [];

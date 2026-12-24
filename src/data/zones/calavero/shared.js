@@ -102,6 +102,7 @@ export const items = {
     name: 'Brass envelope',
     icon: 'meridian_envelope',
     look: 'To the Meridian Office, 1866. Inside the flap, three stamped digits: 1 - 8 - 6.',
+    examineFlag: 'calavero.envelope_read', // set when she looks it over in the satchel
   },
   // Act 2.
   'calavero.archive_key': {
@@ -162,7 +163,15 @@ export const items = {
   },
 };
 
+const flag = (id) => ({ flag: id });
+const all = (...conditions) => ({ all: conditions });
+
+const BEAM_B = flag('calavero.beam_b_locked');
+const BEAM_C = flag('calavero.beam_c_locked');
+const ALL_BEAMS = [flag('calavero.beam_a_locked'), BEAM_B, BEAM_C];
+
 // A note's `states` are read like an entity's: the first whose `when` holds replaces the text.
+// No lead may name a room, an object or an answer that Cheryl has not come across yet.
 export const notes = {
   'calavero.note.pipe': {
     text: "Number Four's brass pipe is stamped 1866 and runs downhill, toward Market Square and the harbor. Nobody lays that for one porch. Look for where it comes up.",
@@ -201,7 +210,7 @@ export const notes = {
     ],
   },
   'calavero.note.skylight': {
-    text: 'The skylight crank up in the northwest, in the Glass Conservatory, is half jungle, half rust. Shears for one, good oil for the other.',
+    text: 'The skylight crank up in the northwest, in the Glass Conservatory, is half jungle, half rust. It will not turn until both are dealt with.',
     states: [
       {
         when: { flag: 'calavero.p5_conservatory_open' },
@@ -256,11 +265,48 @@ export const notes = {
     text: 'Postcard delivered. Check back with the Postman in Market Square about the favor he owes me.',
   },
   'calavero.note.envelope': {
-    text: 'A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6.',
+    text: 'A brass envelope for an office shut since 1898. I have not had a proper look at it yet.',
+    states: [
+      {
+        when: flag('calavero.envelope_read'),
+        text: 'A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6.',
+      },
+    ],
+  },
+  // From Tommaso's key until the door is open. calavero.leads.sweep closes it if she opens it from below.
+  'calavero.note.cellar': {
+    text: "I have Tommaso's cellar key. It fits the humming door beside the bakery in Market Square.",
+    states: [
+      {
+        when: flag('calavero.p1_bakery_open'),
+        text: 'The bakery cellar in Market Square is open, and there is a ladder under it that nobody has mentioned.',
+      },
+    ],
+  },
+  'calavero.note.grate': {
+    text: 'Signora Vera has unlocked the floor grate in the Glass Conservatory. She says the root cellar goes down rather further than it should.',
   },
   // Act 2 leads.
   'calavero.note.archive': {
-    text: "Aldo Ferretti's key opens the Records Annex, at the foot of Clockmaker's Lane. The blueprint cabinet has three number dials.",
+    text: "Aldo Ferretti's key opens the Records Annex, at the foot of Clockmaker's Lane.",
+    states: [
+      {
+        when: flag('calavero.archive_cabinet_open'),
+        text: "The blueprint cabinet in the Records Annex, at the foot of Clockmaker's Lane, is open.",
+      },
+      {
+        when: all(flag('calavero.cabinet_seen'), flag('calavero.envelope_read')),
+        text: "The blueprint cabinet in the Records Annex, in Clockmaker's Lane, has three number dials. The brass envelope has three digits.",
+      },
+      {
+        when: flag('calavero.cabinet_seen'),
+        text: "The blueprint cabinet in the Records Annex, in Clockmaker's Lane, has three number dials. Somebody must have had the numbers in writing.",
+      },
+      {
+        when: flag('calavero.archive_open'),
+        text: "The Records Annex, at the foot of Clockmaker's Lane, is open. There is a steel cabinet in it that wants a look.",
+      },
+    ],
   },
   'calavero.note.awning': {
     text: 'Inspector Bellini, in Mosaic Sun-Dial Plaza, will not move the awning for anything short of an older bylaw.',
@@ -275,29 +321,127 @@ export const notes = {
     text: "The Records Annex holds the old bylaws. Someone in Clockmaker's Lane might know who kept the key.",
   },
   'calavero.note.tourist': {
-    text: "The tourist's bench in Mosaic Sun-Dial Plaza is in the sweep of the awning crank. The tile-polisher there knows a better view.",
+    text: "The tourist's bench in Mosaic Sun-Dial Plaza is in the sweep of the awning crank. Somebody there must know of a better view.",
+    states: [
+      {
+        when: flag('calavero.tourist_moved'),
+        text: "The tourist has gone up to the Upper Terraces for the view. The bench in Mosaic Sun-Dial Plaza is clear of the awning crank.",
+      },
+      {
+        when: { item: 'calavero.photo_map' },
+        text: "I have the tile-polisher's map to the best sea view in town. It is meant for the tourist on the bench in Mosaic Sun-Dial Plaza.",
+      },
+    ],
   },
   'calavero.note.stools': {
-    text: "The tavern stools on Harbor Quay shake their way seaward. Cork pads from the clockmaker in Clockmaker's Lane might settle them.",
+    text: 'The tavern stools on Harbor Quay shake their way seaward. Something soft under the legs might settle them.',
     states: [
+      {
+        when: flag('calavero.clapper_given'),
+        text: 'The tavern stools on Harbor Quay are on cork, and staying where they are put.',
+      },
       {
         when: { item: 'calavero.cork_pads' },
         text: 'I have the cork pads. The tavern stools on Harbor Quay need them.',
+      },
+      {
+        when: flag('calavero.cork_pads_seen'),
+        text: "The tavern stools on Harbor Quay shake their way seaward. There is a tray of cork vibration pads on the bench in Clockmaker's Lane.",
       },
     ],
   },
   'calavero.note.bell': {
     text: 'The bell on the Harbor Quay tide-pier needs its clapper. The ferryman is asleep against the capstan beside it, and nothing else wakes him.',
+    states: [
+      {
+        when: flag('calavero.ferryman_awake'),
+        text: 'The bell on the Harbor Quay tide-pier has its clapper, and the ferryman has gone off to the tavern with his eyes half shut.',
+      },
+      {
+        when: flag('calavero.bell_clapper_fitted'),
+        text: 'The clapper is back in the bell on the Harbor Quay tide-pier. Ring it, and the ferryman might wake and leave the capstan alone.',
+      },
+      {
+        when: { item: 'calavero.bell_clapper' },
+        text: "I have the clapper of the bell on the Harbor Quay tide-pier. It wants putting back where the tavern-keeper found it.",
+      },
+    ],
   },
+  // Always open by the time all three lamps of U04 can be green, so it is what points at the lever.
   'calavero.note.blueprint': {
     text: 'SELENOSTAT, 1866: Calavero stands on a hollow sea-arch. Three light shafts, three tuned forks, three pressure pillars. Target: 40 / 40 / 40 bar.',
+    states: [
+      {
+        when: all(
+          { phase: 'normal' }, flag('selenostat.act2_aux_power_on'), flag('selenostat.act2_telemetry_on'), flag('selenostat.act2_ballast_ready'),
+        ),
+        text: 'All three lamps are green in U04 Counterweight Shaft. The big red lever should move now.',
+      },
+    ],
   },
   // Leads into Act 3, all from the first look at the changed town.
+  // Closed when the mended prism goes in. The belfry lead then carries all three beams to the end.
   'calavero.note.plinth': {
-    text: "Beam A: Mosaic Sun-Dial Plaza has risen on a plinth and its prism mount is cracked. Aldo in Clockmaker's Lane mends small brass things.",
+    text: 'Beam A: the middle of Mosaic Sun-Dial Plaza has risen on a plinth, quartz lens and all. It wants looking over.',
+    states: [
+      {
+        when: flag('calavero.beam_a_locked'),
+        text: 'Beam A: the mended prism is in its cradle in Mosaic Sun-Dial Plaza, and the light goes straight down.',
+      },
+      {
+        when: flag('calavero.prism_repaired'),
+        text: 'Beam A: Aldo has mended the prism. It goes back in its brass cradle on the plinth in Mosaic Sun-Dial Plaza.',
+      },
+      {
+        when: flag('calavero.cracked_prism_taken'),
+        text: "Beam A: I have the prism from Mosaic Sun-Dial Plaza, in two halves. Aldo in Clockmaker's Lane mends small brass things.",
+      },
+    ],
   },
   'calavero.note.belfry': {
-    text: 'Beams B and C: the belfry shutter in Bell-Tower Alley has cranked itself open, and Signora Vera in the Glass Conservatory knows where the Moon will be.',
+    text: 'Beams B and C: the belfry shutter in Bell-Tower Alley has cranked itself open, and the dome of the Glass Conservatory is full of moonlight.',
+    states: [
+      {
+        when: flag('selenostat.act3_optical_locked'),
+        text: 'All three beams meet in the Phase Comparator in U03 Optical Prism Vault.',
+      },
+      {
+        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_b', equals: 'center' }),
+        text: 'All three beams reach U03 Optical Prism Vault. Gimbal Mirror C still needs aiming.',
+      },
+      {
+        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_c', equals: 'center' }),
+        text: 'All three beams reach U03 Optical Prism Vault. Gimbal Mirror B still needs aiming.',
+      },
+      {
+        when: all(...ALL_BEAMS),
+        text: 'All three beams reach U03 Optical Prism Vault. Gimbal Mirrors B and C still need aiming.',
+      },
+      {
+        when: all(BEAM_B, BEAM_C),
+        text: 'Beams B and C reach U03 Optical Prism Vault. Beam A, from Mosaic Sun-Dial Plaza, is the one still missing.',
+      },
+      {
+        when: all(BEAM_B, flag('calavero.sextant_lent')),
+        text: "Beam B is locked. Beam C: the zenith mirror in the Glass Conservatory wants setting, and I have Signora Vera's sextant for it.",
+      },
+      {
+        when: BEAM_B,
+        text: 'Beam B is locked. Beam C: the dome of the Glass Conservatory is full of moonlight, and wants something to aim it.',
+      },
+      {
+        when: BEAM_C,
+        text: 'Beam C is locked. Beam B: the belfry shutter in Bell-Tower Alley has cranked itself open, and the stairs go all the way up.',
+      },
+      {
+        when: flag('calavero.sextant_lent'),
+        text: "Beams B and C: the belfry shutter in Bell-Tower Alley is open, and the zenith mirror in the Glass Conservatory wants Signora Vera's sextant.",
+      },
+      {
+        when: flag('calavero.p5_conservatory_open'),
+        text: 'Beams B and C: the belfry shutter in Bell-Tower Alley has cranked itself open, and Signora Vera in the Glass Conservatory knows where the Moon will be.',
+      },
+    ],
   },
   'calavero.note.chord': {
     text: 'The culvert on the Upper Terraces and the cistern in Market Square are humming three notes. The bronze forks down in U02 Acoustic Dampener Gallery would want to hear them.',
@@ -311,15 +455,60 @@ export const notes = {
   },
   'calavero.note.chord_sketch': {
     text: 'Storm culvert hum: low III, high IV. Market cistern resonance: middle I. One pipe carries it all from the Upper Terraces to Market Square, and it ends at three bronze forks in U02 Acoustic Dampener Gallery.',
+    states: [
+      {
+        when: flag('selenostat.act3_acoustic_locked'),
+        text: 'The three bronze forks in U02 Acoustic Dampener Gallery stand at III, I and IV, and the town hums in tune.',
+      },
+      {
+        when: { item: 'calavero.tuning_spanner' },
+        text: 'I have the spanner for the three bronze forks in U02 Acoustic Dampener Gallery. The town hums low III, middle I, high IV.',
+      },
+    ],
+  },
+  'calavero.note.spanner': {
+    text: 'The bronze forks in U02 Acoustic Dampener Gallery have come loose on their rails, but the nuts take a municipal tuning spanner.',
+    states: [
+      {
+        when: flag('calavero.spanner_taken'),
+        text: 'I have the municipal tuning spanner that the bronze forks in U02 Acoustic Dampener Gallery take.',
+      },
+      {
+        when: flag('calavero.bellini_outsmarted'),
+        text: 'The forks in U02 Acoustic Dampener Gallery take a municipal spanner. Inspector Bellini has set one down behind him, east of Market Square.',
+      },
+      {
+        when: flag('calavero.bellini_blamed_her'),
+        text: 'The forks in U02 Acoustic Dampener Gallery take a municipal spanner. Inspector Bellini, east of Market Square, has confiscated a bronze one.',
+      },
+    ],
   },
   'calavero.note.epilogue': {
     text: 'Calavero is holding steady under the moon. Walk home to No. 4 Terrace, at the top of the Upper Terraces, and check the garden cold-box.',
   },
 };
 
-export function offerItem(item, text, script, cancel = '(Not now)') {
+const twoOf = (items) => ({
+  any: items.flatMap((a, i) => items.slice(i + 1).map((b) => ({ all: [{ item: a }, { item: b }] }))),
+});
+
+/**
+ * What Cheryl might hold up to somebody who has already said what the matter is. `others` are wrong
+ * guesses out of her satchel, `{ item, text, by, say }` or `{ item, text, run }`: the first two that
+ * she carries are offered beside the right one, which stands after `place` of them in the list.
+ * Never offer in the conversation that explains the problem. Using the item always works at once.
+ */
+export function offerItem(item, text, script, { others = [], place = 1, cancel = '(Not now)' } = {}) {
+  const guesses = others.map((other, i) => ({
+    text: other.text,
+    when: i < 2 ? { item: other.item }
+      : { all: [{ item: other.item }, { not: twoOf(others.slice(0, i).map((earlier) => earlier.item)) }] },
+    then: other.run ? [{ run: other.run }] : [{ by: other.by, say: other.say }, { end: true }],
+  }));
   return { if: { item }, then: [{ choice: [
+    ...guesses.slice(0, place),
     { text, then: [{ run: script }] },
+    ...guesses.slice(place),
     { text: cancel, cancel: true, then: [{ end: true }] },
   ] }] };
 }
@@ -362,6 +551,7 @@ export const scripts = {
     { wait: 50 },
     { say: 'Well. That was supposed to make the floor stop shaking, not unplug the Mediterranean.' },
     { say: 'When the next King Tide brings it all back, it lands on a hollow arch -- unless I reset three locks first.' },
+    { run: 'calavero.leads.sweep' },
     { note: 'calavero.note.chord' },
     { note: 'calavero.note.belfry' },
     { note: 'calavero.note.plinth' },
@@ -373,6 +563,7 @@ export const scripts = {
   // Run last by whatever sets one of the four flags. It never uses `end`, which would also
   // stop the script that called it.
   'calavero.act1.check': [
+    { run: 'calavero.leads.sweep' },
     { if: { all: [
       { flag: 'calavero.scale_settled' },
       { flag: 'calavero.p5_conservatory_open' },
@@ -387,6 +578,12 @@ export const scripts = {
       { say: 'Three ways under one small town, and nobody up here has noticed any of them.' },
       { say: 'That stopped being a plumbing problem some time ago.' },
     ] },
+  ],
+
+  // Leads to a way down that was settled from the other side, or by the Change. Never uses `end`.
+  'calavero.leads.sweep': [
+    { if: all(flag('calavero.cellar_key_given'), flag('calavero.p1_bakery_open')), then: [{ noteDone: 'calavero.note.cellar' }] },
+    { if: all(flag('calavero.p5_conservatory_open'), { phase: 'changed' }), then: [{ noteDone: 'calavero.note.grate' }] },
   ],
 
   // Whoever first says that only an older bylaw will move the awning.
@@ -413,6 +610,27 @@ export const scripts = {
   // Run when Cheryl picks up the sluice pin.
   'calavero.act3.note_sluice': [{ note: 'selenostat.note.sluice' }],
 
+  // Around the forks of U02 and the gear of U05: what Cheryl learns there, then the script of the room.
+  ...Object.fromEntries(['low', 'mid', 'high'].map((slug) => [`calavero.baffle_${slug}.use`, [
+    { if: { all: [
+      { phase: 'changed' }, { not: { flag: 'calavero.spanner_taken' } }, { not: { flag: 'selenostat.act3_acoustic_locked' } },
+    ] }, then: [{ set: 'calavero.spanner_wanted' }, { note: 'calavero.note.spanner' }] },
+    { run: `selenostat.u02.baffle_${slug}.use` },
+  ]])),
+  'calavero.intake_gear.turn': [
+    { set: 'calavero.intake_gear_seen' },
+    { run: 'selenostat.u05.intake_gear.turn' },
+  ],
+  'calavero.intake_gear.gear_tooth': [
+    { set: 'calavero.intake_gear_seen' },
+    { say: "Wrong wheel. Somewhere there is a gap exactly this shape, and I'll be thinking about it all week." },
+    { end: true, success: false },
+  ],
+  'calavero.siphon_log.read': [
+    { set: 'calavero.pin_mentioned' },
+    { run: 'selenostat.u05.siphon_log.read' },
+  ],
+
   // The post-Change chord, heard at the culvert or the cistern (PZL-302). Neither ever ends the
   // script that called it.
   'calavero.chord.observe': [
@@ -426,6 +644,14 @@ export const scripts = {
   // Shared by the door in rooms/city.js and the entity in quarters/market.js.
   'calavero.cellar_door.look': [
     afterSaved({ say: 'Bolted quiet for the night. Whatever hums down there has earned its sleep.' }),
-    { say: 'Locked, floury, and humming in a key no oven uses. There is a draft under it that smells of ozone.' },
+    { if: { item: 'calavero.bakery_cellar_key' }, then: [
+      { say: "Locked, floury, and humming. I also happen to be holding Tommaso's key." },
+      { choice: [
+        { text: '(Unlock the cellar)', then: [{ run: 'calavero.cellar_door.unlock' }] },
+        { text: '(Not yet)', cancel: true, then: [] },
+      ] },
+    ], else: [
+      { say: 'Locked, floury, and humming in a key no oven uses. There is a draft under it that smells of ozone.' },
+    ] },
   ],
 };

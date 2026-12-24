@@ -70,7 +70,7 @@ export const npcs = {
     use: {
       'calavero.meridian_brass_weight': 'calavero.aldo.meridian',
       'calavero.meridian_envelope': 'calavero.aldo.meridian',
-      'selenostat.gear_tooth': 'calavero.aldo.meridian',
+      'selenostat.gear_tooth': 'calavero.aldo.gear_tooth',
       'calavero.cracked_prism': 'calavero.aldo.repair_prism',
       'calavero.repaired_prism': 'calavero.aldo.talk',
     },
@@ -98,6 +98,8 @@ const MAY_RECOGNIZE = { all: [
   { any: PROOFS.map(([item]) => ({ item })) },
   { flag: 'calavero.first_descent_seen' }, { not: { flag: 'calavero.aldo_named' } },
 ] };
+// Cheryl leaves the cork alone until she has seen what it could be for.
+const KNOWS_STOOLS = { any: [{ flag: 'calavero.met_tavern_keeper' }, { flag: 'calavero.stools_noticed' }] };
 const WANTS_PADS = { all: [{ flag: 'calavero.met_tavern_keeper' }, { not: { flag: 'calavero.cork_pads_taken' } }] };
 
 const MISDIALED = 'calavero.cabinet_misdialed';
@@ -137,7 +139,10 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: 'If something small and brass has broken up there, bring it here. I still have his lathe.' },
     ),
     { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [
+      // He has said enough for one visit: whatever she has to show him keeps until the next.
       { run: 'calavero.aldo.lend_oil' },
+      { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
+      { end: true },
     ], else: [
       { if: { flag: 'calavero.aldo_named' }, then: [
         { by: 'calavero.aldo_named', say: 'Four minutes and twelve seconds. My great-grandfather would have known why. He would not have told us, but he would have known.' },
@@ -147,18 +152,52 @@ export const scripts = {
     ] },
     { if: MAY_RECOGNIZE, then: [
       { choice: [
-        ...PROOFS.map(([item, text]) => ({ text, when: { item }, then: [{ run: 'calavero.aldo.recognize' }] })),
+        { text: '(Show felt mat)', when: { item: 'calavero.felt_mat' }, then: [
+          { by: 'calavero.aldo', say: 'For under the clocks? No, no. If I could not hear them, signora, I would only worry.' },
+          { end: true },
+        ] },
+        ...PROOFS.map(([item, text]) => ({ text, when: { item }, then: [
+          { run: 'calavero.aldo.recognize' },
+          { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
+          { end: true },
+        ] })),
+        { text: '(Show copper coil)', when: { item: 'calavero.copper_coil' }, then: [
+          { by: 'calavero.aldo', say: "Ah, the barber's radio. Three layers, very fine work. It tells no time at all, so I have nothing to say to it." },
+          { end: true },
+        ] },
         { text: '(Not now)', cancel: true, then: [{ end: true }] },
       ] },
     ] },
-    { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
+    { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }, { end: true }] },
+    { if: { flag: 'calavero.aldo_named' }, then: [
+      offerItem('selenostat.gear_tooth', '(Show gear tooth)', 'calavero.aldo.gear_tooth'),
+    ] },
+  ],
+  // The end of the tooth, once he knows the stamp. Until then it is as good a proof as the others.
+  'calavero.aldo.gear_tooth': [
+    { if: { not: { flag: 'calavero.aldo_named' } }, then: [
+      { run: 'calavero.aldo.meridian' },
+      { end: true },
+    ] },
+    { set: 'calavero.gear_tooth_returned' },
+    { take: 'selenostat.gear_tooth' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.aldo_named', mood: 'stamp', say: "One tooth! My great-grandfather's pocket watch has had a gap exactly this shape since before I was born. We thought he had bitten it." },
+    { sfx: 'lever_latch' },
+    { wait: 20 },
+    { sfx: 'puzzle_solve' },
+    { if: { phase: 'normal' }, then: [
+      { by: 'calavero.aldo_named', say: 'There. Listen to it go! Four minutes and twelve seconds slow, like everybody else. Thank you, signora.' },
+    ], else: [
+      { by: 'calavero.aldo_named', say: 'There. Listen to it go! In step with all the others, and nobody had to ask it. Thank you, signora.' },
+    ] },
   ],
   // PZL-301, beam A.
   'calavero.aldo.repair_prism': [
     { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [{ run: 'calavero.aldo.lend_oil' }] },
     { take: 'calavero.cracked_prism' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
-    { by: 'calavero.aldo_named', say: "Ground quartz in a Meridian collar! Let me true the collar on grandfather's lathe..." },
+    { by: 'calavero.aldo_named', say: "Ground quartz in a Meridian collar! Let me true the collar on my great-grandfather's lathe..." },
     { sfx: 'capstan_turn' },
     { wait: 50 },
     { sfx: 'lever_latch' },
@@ -166,7 +205,7 @@ export const scripts = {
     { set: 'calavero.prism_repaired' },
     { sfx: 'pickup' },
     { by: 'calavero.aldo_named', say: 'There. Never thought these old calipers would earn their keep again. Put it back in the square, signora.' },
-    { by: 'calavero.aldo_named', say: 'Grandfather built that brass Meridian Lens Lift into the wall in 1866. It sent freshly ground prisms straight up to Sun-Dial Plaza, safe from the stairs.' },
+    { by: 'calavero.aldo_named', say: 'My great-grandfather built that brass Meridian Lens Lift into the wall in 1866. It sent new prisms up to Sun-Dial Plaza, safe from the stairs.' },
     { by: 'calavero.aldo_named', say: 'The ground shifted and now the counterweight is humming again. Try the lift beside my workshop, signora.' },
   ],
   'calavero.lens_lift.ride': [
@@ -268,6 +307,11 @@ export const scripts = {
     { say: 'Forty-two meticulously maintained timepieces, all agreeing it is 3:14 when my wristwatch reads 3:18:12. Either every mainspring went on strike together, or gravity is having a mood.' },
   ],
   'calavero.clock_bench.look': [
+    { if: { not: { any: [{ flag: 'calavero.cork_pads_taken' }, KNOWS_STOOLS] } }, then: [
+      { set: 'calavero.cork_pads_seen' },
+      { say: "Every tool square to the edge of the bench. I could retire here. And a tray in the corner: somebody's cork vibration pads. No use to me yet." },
+      { end: true },
+    ] },
     { if: { not: { flag: 'calavero.cork_pads_taken' } }, then: [
       { run: 'calavero.cork_pads.take' },
       { say: 'Every tool square to the edge of the bench. I could retire here. There is a tray marked FREE VIBRATION PADS, so I take one stack, squarely.' },
@@ -289,6 +333,7 @@ export const scripts = {
   ],
   'calavero.archive_door.envelope': [
     { set: 'calavero.archive_tried' },
+    { set: 'calavero.envelope_read' },
     { run: 'calavero.records.check' },
     { say: 'Three stamped digits inside the flap, and no dial on this gate to try them on. The gate wants a key.' },
     { end: true, success: false },
@@ -312,12 +357,14 @@ export const scripts = {
       { say: 'Open, and in better order than I found it. The rest is drain permits. I read a few anyway.' },
       { end: true },
     ] },
+    { set: 'calavero.cabinet_seen' },
     { if: { not: { item: 'calavero.meridian_envelope' } }, then: [
       { note: 'calavero.note.archive' },
       { say: 'A steel cabinet with three number dials and a Meridian stamp. A thousand combinations, and I am on vacation. Somebody must have had it in writing.' },
       { end: true },
     ] },
     { unset: MISDIALED },
+    { set: 'calavero.envelope_read' },
     { say: 'Three number dials. The envelope has three stamped digits. First dial:' },
     dial(1),
     { say: 'Second dial:' },
