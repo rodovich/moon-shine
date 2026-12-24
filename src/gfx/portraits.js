@@ -404,6 +404,26 @@ function paintCastPortrait(ctx, cfg) {
     b(h0, cx - 4, browY - 1, 2, 1);
     b(h0, cx + 2, browY - 1, 2, 1);
     b(h0, cx + 3, browY, 4, 1);
+  } else if (cfg.brow === 'raised') {
+    b(h0, cx - 6, browY - 3, 4, 1);
+    b(h0, cx - 7, browY - 2, 2, 1);
+    b(h0, cx + 2, browY - 3, 4, 1);
+    b(h0, cx + 5, browY - 2, 2, 1);
+  } else if (cfg.brow === 'innocent') {
+    b(h0, cx - 6, browY - 3, 4, 1);
+    b(h0, cx - 7, browY - 2, 1, 1);
+    b(h0, cx + 2, browY - 4, 4, 1);
+    b(h0, cx + 6, browY - 3, 1, 1);
+  } else if (cfg.brow === 'soft') {
+    b(h0, cx - 6, browY - 2, 4, 1);
+    b(h1, cx - 7, browY - 1, 2, 1);
+    b(h0, cx + 2, browY - 2, 4, 1);
+    b(h1, cx + 5, browY - 1, 2, 1);
+  } else if (cfg.brow === 'relaxed') {
+    b(h0, cx - 6, browY - 2, 4, 1);
+    b(h0, cx - 7, browY - 1, 1, 1);
+    b(h0, cx + 2, browY - 2, 4, 1);
+    b(h0, cx + 6, browY - 1, 1, 1);
   } else {
     b(h0, cx - 7, browY, 5, 1);
     b(h0, cx + 2, browY, 5, 1);
@@ -425,6 +445,54 @@ function paintCastPortrait(ctx, cfg) {
       b(ink, ex, eyeY - 1, 5, 1);
       b('#fffaf0', ex, eyeY, 5, 3);
       b(ink, ex + 3, eyeY, 2, 2);
+    } else if (cfg.eyes === 'sideways') {
+      // Eyes slid all the way sideways and slightly up, pointedly studying a lamppost.
+      b(ink, ex, eyeY - 1, 5, 1);
+      b('#fffaf0', ex, eyeY, 5, 3);
+      b(eyeCol, ex + 3, eyeY, 2, 2);
+      b(ink, ex + 4, eyeY, 1, 2);
+      b('#fffaf0', ex + 3, eyeY);
+      b(sk[1], ex, eyeY + 3, 5, 1);
+    } else if (cfg.eyes === 'marvel') {
+      // Wide-open, glittering wonder (for basketball-sized sourdough).
+      b(ink, ex, eyeY - 2, 5, 1);
+      b('#fffaf0', ex, eyeY - 1, 5, 5);
+      b(eyeCol, ex + 1, eyeY, 3, 3);
+      b(ink, ex + 2, eyeY + 1, 1, 2);
+      b('#ffffff', ex + 1, eyeY, 1, 1);
+      b('#ffffff', ex + 3, eyeY + 2, 1, 1);
+    } else if (cfg.eyes === 'soft') {
+      // Warm, nostalgic eyes with a gentle lower-lid smile crinkle.
+      b(ink, ex + 1, eyeY - 1, 3, 1);
+      b('#fffaf0', ex, eyeY, 5, 2);
+      b(eyeCol, ex + 1, eyeY, 3, 2);
+      b(ink, ex + 2, eyeY, 1, 2);
+      b('#fffaf0', ex + 1, eyeY);
+      b(sk[1], ex, eyeY + 2, 5, 1);
+      b(sk[3], ex + 1, eyeY + 3, 3, 1);
+    } else if (cfg.eyes === 'happy_squint') {
+      // Joyful upturned ^ ^ beaming eyes!
+      b(ink, ex + 1, eyeY - 1, 3, 1);
+      b(ink, ex, eyeY, 2, 1);
+      b(ink, ex + 3, eyeY, 2, 1);
+      b(sk[3], ex + 1, eyeY + 1, 3, 1);
+      b('#e88a78', ex, eyeY + 2, 5, 1);
+    } else if (cfg.eyes === 'sparkle') {
+      // Wide delighted eyes gleaming behind spectacles.
+      b(ink, ex, eyeY - 1, 5, 1);
+      b('#fffaf0', ex, eyeY, 5, 3);
+      b('#3f7468', ex + 1, eyeY, 3, 3);
+      b(ink, ex + 2, eyeY + 1, 1, 2);
+      b('#ffffff', ex + 1, eyeY, 2, 1);
+      b('#fffbe8', ex + 3, eyeY + 2, 1, 1);
+    } else if (cfg.eyes === 'warm') {
+      // Calm, centered, happy bright eyes.
+      b(ink, ex, eyeY - 1, 5, 1);
+      b('#fffaf0', ex, eyeY, 5, 3);
+      b(eyeCol, ex + 1, eyeY, 3, 3);
+      b(ink, ex + 2, eyeY, 1, 2);
+      b('#ffffff', ex + 1, eyeY);
+      b(sk[3], ex + 1, eyeY + 3, 3, 1);
     } else {
       const h = cfg.eyes === 'wide' ? 4 : 3;
       b(ink, ex, eyeY - 1, 5, 1);
@@ -463,6 +531,47 @@ function paintCastPortrait(ctx, cfg) {
   if (cfg.mouth === 'grin') {
     b(ink, cx - 4, mouthY, 8, 3);
     b('#fffdf2', cx - 3, mouthY + 1, 6, 1);
+  } else if (cfg.mouth === 'big_grin') {
+    // Huge triumphant open grin!
+    b(ink, cx - 5, mouthY - 1, 10, 5);
+    b('#fffdf2', cx - 4, mouthY, 8, 1);
+    b('#c8443e', cx - 4, mouthY + 1, 8, 2);
+    b('#f08278', cx - 2, mouthY + 2, 4, 1);
+    b(ink, cx - 6, mouthY - 1, 1, 2);
+    b(ink, cx + 5, mouthY - 1, 1, 2);
+  } else if (cfg.mouth === 'big_smile') {
+    // Warm radiant open smile (Vera delighted by the fog).
+    b(ink, cx - 4, mouthY - 1, 8, 4);
+    b('#fffdf2', cx - 3, mouthY, 6, 1);
+    b('#b8443c', cx - 3, mouthY + 1, 6, 1);
+    b(ink, cx - 5, mouthY - 1, 1, 1);
+    b(ink, cx + 4, mouthY - 1, 1, 1);
+  } else if (cfg.mouth === 'warm_smile') {
+    // Gentle fond smile peeking through a beard.
+    b(ink, cx - 3, mouthY + 1, 6, 1);
+    b('#fffdf2', cx - 2, mouthY, 4, 1);
+    b(ink, cx - 4, mouthY, 1, 1);
+    b(ink, cx + 3, mouthY, 1, 1);
+  } else if (cfg.mouth === 'happy_smile') {
+    // Warm, open relieved grin with upturned corners.
+    b(ink, cx - 4, mouthY, 8, 3);
+    b('#fffdf2', cx - 3, mouthY + 1, 6, 1);
+    b(ink, cx - 5, mouthY - 1, 1, 2);
+    b(ink, cx + 4, mouthY - 1, 1, 2);
+  } else if (cfg.mouth === 'awe') {
+    // Open marveling O-mouth.
+    b(ink, cx - 3, mouthY, 6, 5);
+    b('#7a1f1b', cx - 2, mouthY + 1, 4, 3);
+    b('#c8443e', cx - 1, mouthY + 3, 2, 1);
+  } else if (cfg.mouth === 'oh') {
+    // Alert startled small open mouth.
+    b(ink, cx - 2, mouthY, 5, 4);
+    b('#7a1f1b', cx - 1, mouthY + 1, 3, 2);
+    b('#fffdf2', cx - 1, mouthY + 1, 3, 1);
+  } else if (cfg.mouth === 'whistle') {
+    // Tiny pursed innocent 'ahem' whistling mouth.
+    b(ink, cx - 1, mouthY, 3, 3);
+    b('#8e3f3a', cx, mouthY + 1, 1, 1);
   } else if (cfg.mouth === 'shout') {
     b(ink, cx - 4, mouthY - 1, 8, 5);
     b('#7a1f1b', cx - 3, mouthY, 6, 3);
@@ -520,6 +629,14 @@ function paintCastPortrait(ctx, cfg) {
     b('#e8c568', cx - 3, 9, 6, 2);
     b(ink, cx - 14, 14, 28, 4);
     b('#0e1a2e', cx - 13, 15, 26, 2);
+  } else if (cfg.hat === 'captain_cap_back') {
+    // Same captain's cap pushed back high on his head, revealing his full forehead and raised brows!
+    b(ink, cx - 13, 2, 26, 8);
+    b('#182c48', cx - 12, 3, 24, 5);
+    b('#2c4d7a', cx - 11, 3, 15, 3);
+    b('#e8c568', cx - 3, 5, 6, 2);
+    b(ink, cx - 14, 9, 28, 3);
+    b('#0e1a2e', cx - 13, 10, 26, 1);
   } else if (cfg.hat === 'sunhat_pigeons') {
     b(ink, 2, 11, 44, 5);
     b('#e6a84c', 3, 12, 42, 3);
@@ -549,6 +666,17 @@ function paintCastPortrait(ctx, cfg) {
     disc(ctx, cx - 4, 12, 3, 3, '#e8c568');
     disc(ctx, cx - 4, 12, 2, 2, '#9bd9d2');
     b('#ffffff', cx - 5, 11, 1, 1);
+  } else if (cfg.hat === 'loupe_flipped_up') {
+    // Same leather band, with the brass loupe/visor flipped UP onto his crown so his brows and eyes open!
+    b(ink, cx - 11, 11, 22, 4);
+    b('#7a5828', cx - 10, 12, 20, 2);
+    // Brass hinge & flipped-up visor lens perched above the strap
+    b(ink, cx - 8, 5, 10, 7);
+    b('#b88a3e', cx - 7, 6, 8, 5);
+    b('#e8c568', cx - 7, 6, 8, 2);
+    b('#9bd9d2', cx - 6, 8, 5, 2);
+    b('#ffffff', cx - 6, 8, 2, 1);
+    b('#4d3518', cx - 5, 11, 4, 2);
   } else if (cfg.hat === 'knit_cap') {
     disc(ctx, cx, 11, 13, 8, ink);
     disc(ctx, cx, 11, 12, 7, '#c94e38');
@@ -603,6 +731,17 @@ function paintCastPortrait(ctx, cfg) {
     b('#d98a55', 38, 7, 1, 30);
     disc(ctx, 38, 6, 3, 3, '#4ed8e6');
     b('#ffffff', 37, 5, 2, 2);
+  } else if (cfg.prop === 'antenna_glow') {
+    b(ink, 37, 6, 3, 32);
+    b('#d98a55', 38, 7, 1, 30);
+    // Active signal spark around the coil tip!
+    b('#ffe082', 33, 6, 2, 1);
+    b('#ffe082', 42, 6, 2, 1);
+    b('#ffe082', 38, 1, 1, 2);
+    b('#ffe082', 38, 10, 1, 2);
+    disc(ctx, 38, 6, 4, 4, '#4ed8e6');
+    disc(ctx, 38, 6, 2, 2, '#c4fbff');
+    b('#ffffff', 37, 5, 2, 2);
   } else if (cfg.prop === 'menu_fan') {
     b(ink, 35, 28, 12, 18);
     b('#fffdf2', 36, 29, 10, 16);
@@ -634,6 +773,15 @@ function paintCastPortrait(ctx, cfg) {
     b('#9bd9d2', 37, 35, 7, 7);
     b('#ffffff', 38, 36, 2, 4);
     b('#d0e8e4', 40, 42, 2, 5);
+  } else if (cfg.prop === 'wine_glass_gleam') {
+    b(ink, 36, 34, 9, 14);
+    b('#9bd9d2', 37, 35, 7, 7);
+    b('#ffffff', 38, 36, 2, 4);
+    b('#d0e8e4', 40, 42, 2, 5);
+    // Gleaming star sparkle on the steady polished glass!
+    b('#fffbe8', 41, 31, 1, 5);
+    b('#fffbe8', 39, 33, 5, 1);
+    b('#ffe082', 41, 33, 1, 1);
   } else if (cfg.prop === 'snore_bubble') {
     disc(ctx, 33, 30, 5, 5, ink);
     disc(ctx, 33, 30, 4, 4, '#c4fbff');
@@ -794,12 +942,53 @@ const CAST_CONFIGS = {
   },
 };
 
+// Second-expression variants: same hat/coat/background, changing only eyes/brows/mouth (& at most one prop).
+const CAST_MOODS = {
+  ferryman_awake: {
+    ...CAST_CONFIGS.ferryman,
+    eyes: 'wide', brow: 'raised', mouth: 'oh',
+    hat: 'captain_cap_back', prop: null,
+  },
+  bellini_lamppost: {
+    ...CAST_CONFIGS.bellini,
+    eyes: 'sideways', brow: 'innocent', mouth: 'whistle',
+  },
+  tommaso_loaves: {
+    ...CAST_CONFIGS.tommaso,
+    eyes: 'marvel', brow: 'raised', mouth: 'awe',
+  },
+  aldo_stamp: {
+    ...CAST_CONFIGS.aldo,
+    eyes: 'soft', brow: 'soft', mouth: 'warm_smile',
+    hat: 'loupe_flipped_up',
+  },
+  nina_grin: {
+    ...CAST_CONFIGS.nina,
+    eyes: 'happy_squint', brow: 'raised', mouth: 'big_grin',
+    prop: 'antenna_glow',
+  },
+  vera_fog: {
+    ...CAST_CONFIGS.vera,
+    eyes: 'sparkle', brow: 'raised', mouth: 'big_smile', rosy: true,
+  },
+  postman_relaxed: {
+    ...CAST_CONFIGS.postman,
+    tilt: 0, eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile', rosy: true,
+  },
+  tavern_keeper_relaxed: {
+    ...CAST_CONFIGS.tavern_keeper,
+    eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile',
+    prop: 'wine_glass_gleam',
+  },
+};
+
 const PAINTERS = {
   cheryl: (ctx, blink) => paintCheryl(ctx, 'amused', blink),
   cheryl_neutral: (ctx, blink) => paintCheryl(ctx, 'neutral', blink),
   cheryl_startled: (ctx, blink) => paintCheryl(ctx, 'startled', blink),
   margo: (ctx) => paintMargo(ctx),
   ...Object.fromEntries(Object.entries(CAST_CONFIGS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
+  ...Object.fromEntries(Object.entries(CAST_MOODS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
   vane: (ctx) => paintVane(ctx),
 };
 
@@ -816,6 +1005,7 @@ export function portraitFor(speaker, mood) {
   if (!speaker || /cheryl/.test(speaker)) return PAINTERS[`cheryl_${mood}`] ? `cheryl_${mood}` : 'cheryl';
   if (/margo|note|letter/.test(speaker)) return 'margo';
   const slug = String(speaker).split('.').pop().replace(/_named$/, '');
+  if (mood && PAINTERS[`${slug}_${mood}`]) return `${slug}_${mood}`;
   return PAINTERS[slug] ? slug : null;
 }
 

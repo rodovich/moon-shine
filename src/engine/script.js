@@ -306,6 +306,7 @@ function openDialog(ctx, step) {
     by,
     name: by === null ? null : speaker?.name ?? (by === 'cheryl' ? 'Cheryl' : by),
     portrait: step.portrait ?? speaker?.portrait ?? by ?? 'cheryl',
+    ...(step.mood ? { mood: step.mood } : {}),
     voice: speaker?.voice ?? 'cheryl',
     pages, page: 0, lines: [], shown: 0, total: 0, done: false, more: false,
   };

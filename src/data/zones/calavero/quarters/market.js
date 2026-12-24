@@ -181,9 +181,9 @@ export const scripts = {
       { run: 'calavero.tommaso.found_his_own' },
     ] },
     afterChange(
-      { by: 'calavero.tommaso', say: 'Look at them! I left forty rolls to prove and came back to forty throw pillows! One of them has a windowsill in it!' },
+      { by: 'calavero.tommaso', mood: 'loaves', say: 'Look at them! I left forty rolls to prove and came back to forty throw pillows! One of them has a windowsill in it!' },
       { anim: 'cheryl', play: 'eyebrow', ticks: 30 },
-      { by: 'calavero.tommaso', say: 'It is the barometric romance of the sea, signora. The sea has left, you see, and the dough is pining.' },
+      { by: 'calavero.tommaso', mood: 'loaves', say: 'It is the barometric romance of the sea, signora. The sea has left, you see, and the dough is pining.' },
     ),
     { if: { flag: 'calavero.scale_settled' }, then: [
       { by: 'calavero.tommaso', say: 'Rising like a cathedral! And the badgers downstairs are very punctual today.' },
@@ -292,7 +292,7 @@ export const scripts = {
 
   'calavero.postman.talk': [
     afterSaved(
-      { by: 'calavero.postman', say: "Standing straight at last! Strange -- my satchel feels ten pounds lighter tonight, and the postbox hasn't whistled once. I might cancel Umbria." },
+      { by: 'calavero.postman', mood: 'relaxed', say: "Standing straight at last! Strange -- my satchel feels ten pounds lighter tonight, and the postbox hasn't whistled once. I might cancel Umbria." },
     ),
     afterChange(
       { by: 'calavero.postman', say: "If that mail slot whistles C-sharp at me once more, signora, I'm retiring to Umbria." },
