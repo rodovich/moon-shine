@@ -185,7 +185,10 @@ export function retractAwning(d) {
 }
 
 export function pullCapstan(d) {
-  if (!d.state.inventory.includes(N + 'cork_pads')) walkThrough(d, C + 'clock_bench');
+  if (!d.state.inventory.includes(N + 'cork_pads')) {
+    walkThrough(d, C + 'bar_stools'); // or she sees no use for the cork
+    walkThrough(d, C + 'clock_bench');
+  }
   use(d, N + 'cork_pads', N + 'tavern_keeper');
   use(d, N + 'bell_clapper', C + 'pier_bell');
   walkThrough(d, C + 'pier_bell');

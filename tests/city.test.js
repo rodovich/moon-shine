@@ -595,11 +595,11 @@ for (const [roomId, phase] of audited) {
 const reachOnly = new Set(['skylight_crank', 'maintenance_desk', 'relay_lectern', 'tavern_keeper']);
 const coveredBy = { relay_lectern: U01 + '.telemetry_card' };
 
-test('the 24 carried inventory items fit the Use prompt on every target and name variant', () => {
+test('the 25 carried inventory items fit the Use prompt on every target and name variant', () => {
   // The stopper and cold-box key are consumed on the terrace.
   const items = Object.values(world.items)
     .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
-  assert.equal(items.length, 24);
+  assert.equal(items.length, 25);
   let widest = { width: 0, prompt: '' };
   for (const roomId of placements) {
     const targets = [
@@ -773,17 +773,18 @@ test('every lead names the district of whoever or whatever it is about, and stil
   assert.deepEqual(new Set(banners), new Set([TERRACES, MARKET, PLAZA, ALLEY, LANE, GLASS, QUAY, SEA_BED]));
   const leads = {
     bakery: [MARKET], plain_lead: [MARKET, QUAY], anise: [QUAY, TERRACES], skylight: [GLASS], oil: [LANE], terriers: [ALLEY],
-    postcard: [TERRACES], postman_favor: [MARKET], coil: [LANE], archive: [LANE], awning: [PLAZA], records: [LANE], pipe: [MARKET], tourist: [PLAZA], stools: [QUAY, LANE], bell: [QUAY],
-    plinth: [PLAZA, LANE], belfry: [ALLEY, GLASS], chord: [TERRACES, MARKET], seabed: [QUAY, SEA_BED], sextant: [GLASS],
+    postcard: [TERRACES], postman_favor: [MARKET], coil: [LANE], archive: [LANE], awning: [PLAZA], records: [LANE], pipe: [MARKET], tourist: [PLAZA], stools: [QUAY], bell: [QUAY],
+    cellar: [MARKET], grate: [GLASS], plinth: [PLAZA], belfry: [ALLEY, GLASS], chord: [TERRACES, MARKET], seabed: [QUAY, SEA_BED], sextant: [GLASS],
     chord_sketch: [TERRACES, MARKET], epilogue: [TERRACES],
   };
-  // These two are about an object in the bag and a drawing, and say what to do with neither.
-  const placeless = ['envelope', 'blueprint'];
+  // The first two are about an object in the bag and a drawing, and say what to do with neither. The
+  // spanner is wanted underground, and only its later states know where in town one is.
+  const placeless = ['envelope', 'blueprint', 'spanner'];
   const own = Object.keys(world.notes).filter((id) => id.startsWith(N + 'note.')).map((id) => id.replace(N + 'note.', ''));
   assert.deepEqual(own.sort(), [...Object.keys(leads), ...placeless].sort());
   const all = {
     ...Object.fromEntries(Object.entries(leads).map(([slug, names]) => [N + 'note.' + slug, names])),
-    'selenostat.note.aux_power': [PLAZA], 'selenostat.note.ballast': [QUAY], 'selenostat.note.sluice': [SEA_BED, QUAY],
+    'selenostat.note.aux_power': [PLAZA], 'selenostat.note.ballast': [QUAY],
   };
   for (const [id, names] of Object.entries(all)) {
     for (const name of names) assert.ok(world.notes[id].text.includes(name), `${id}: ${name}`);

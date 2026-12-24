@@ -189,10 +189,14 @@ export const scripts = {
     { if: { flag: 'calavero.bellini_named' }, then: [
       { run: 'calavero.awning.lead' },
       { by: 'calavero.bellini_named', say: 'I see you looking at that crank, madam. The crank sees you too. An older bylaw, or nothing!' },
+      offerItem('calavero.sunlight_covenant', '(Show sunlight covenant)', 'calavero.bellini.covenant', { others: [
+        { item: 'calavero.safety_exemption', text: '(Show exemption stamp)', run: 'calavero.bellini.exemption' },
+        { item: 'calavero.photo_map', text: '(Show photo map)', by: 'calavero.bellini_named', say: 'That is a map, madam. With floor wax on it. A bylaw does not award itself three stars!' },
+        { item: 'calavero.cork_pads', text: '(Show cork pads)', by: 'calavero.bellini_named', say: 'Cork is not a statute, madam! Though I will say it is very evenly cut. Put it away!' },
+      ] }),
     ], else: [
       { run: 'calavero.bellini.introduce' },
     ] },
-    offerItem('calavero.sunlight_covenant', '(Show sunlight covenant)', 'calavero.bellini.covenant'),
   ],
   'calavero.bellini.introduce': [
     { set: 'calavero.bellini_named' },
@@ -379,10 +383,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_tourist' }, then: [
       { by: 'calavero.tourist', say: 'Still waiting for the Sidewalk Hum. Is there a better view from somewhere?' },
+      offerItem('calavero.photo_map', '(Show photo map)', 'calavero.tourist.give_map', { others: [
+        { item: 'calavero.cork_pads', text: '(Show cork pads)', by: 'calavero.tourist', say: "Souvenir coasters! Are they handmade? Oh, they're yours. You people have such lovely things." },
+        { item: 'calavero.sunlight_covenant', text: '(Show sunlight covenant)', by: 'calavero.tourist', say: "Is that the menu? 1866! I don't see any prices. That's how you know it's good!" },
+        { item: 'calavero.oil_can', text: '(Show oil can)', by: 'calavero.tourist', say: 'Is that local? I already have some on. It says factor two, but the ferryman swears by it!' },
+        { item: 'calavero.felt_mat', text: '(Show felt mat)', by: 'calavero.tourist', say: 'A picnic! No? I thought it was going to be a picnic.' },
+      ] }),
     ], else: [
       { run: 'calavero.tourist.introduce' },
     ] },
-    offerItem('calavero.photo_map', '(Show photo map)', 'calavero.tourist.give_map'),
   ],
   'calavero.tourist.introduce': [
     { if: { not: { flag: 'calavero.met_tourist' } }, then: [
@@ -432,6 +441,7 @@ export const scripts = {
   'calavero.mosaic_plinth.install': [
     { take: 'calavero.repaired_prism' },
     { set: 'calavero.beam_a_locked' },
+    { noteDone: 'calavero.note.plinth' },
     { sfx: 'beam_lock' },
     { sfx: 'puzzle_solve' },
     { say: 'It drops into the cradle with a click I would like to hear again. Moonlight goes in at the top and comes out as one hard cyan line, straight down.' },
@@ -490,7 +500,11 @@ export const scripts = {
       { camera: null, ticks: 60 },
     ),
     { camera: [1024, 1040], ticks: 60 },
-    { say: 'One red pier, four boats, and a man asleep against the machinery.', ticks: 90 },
+    { if: { flag: 'calavero.ferryman_awake' }, then: [
+      { say: 'One red pier, four boats, and some machinery with nobody left to hold it up.', ticks: 90 },
+    ], else: [
+      { say: 'One red pier, four boats, and a man asleep against the machinery.', ticks: 90 },
+    ] },
     { camera: null, ticks: 60 },
   ],
 };

@@ -6329,6 +6329,25 @@ function iconSluicePin(ctx) {
   for (const y of [7, 9]) b('#8a5528', 6, y, 4, 1);
 }
 
+/** The yellow boot out of the kelp in U05, with some of the kelp and a drip. */
+function iconLeftBoot(ctx) {
+  const b = brush(ctx);
+  b(K, 5, 0, 9, 12);
+  b(K, 1, 7, 13, 7);
+  b(K, 2, 14, 12, 1);
+  b('#d9a93a', 6, 1, 7, 10);
+  b('#d9a93a', 2, 8, 11, 4);
+  b('#f7d886', 6, 3, 2, 6);
+  b('#f7d886', 3, 8, 4, 1);
+  b('#8a6430', 11, 3, 2, 8);
+  b('#5a3a24', 6, 1, 7, 2);
+  b('#4a2f22', 2, 12, 11, 2);
+  b(KELP[2], 9, 0, 2, 4);
+  b(KELP[1], 10, 4, 1, 3);
+  b('#5fc4ae', 3, 10, 2, 1);
+  b('#ffffff', 3, 10);
+}
+
 // --- Street furniture and passers-by ------------------------------------------------
 /** A fork signpost: two painted arrow boards pinned to a post in a limestone foot. */
 function paintSignpost(ctx, P) {
@@ -7044,6 +7063,7 @@ export const SPRITES = {
   icon_botanical_sextant: prop(16, 16, 0, 0, iconSextant),
   icon_tuning_spanner: prop(16, 16, 0, 0, iconSpanner),
   icon_sluice_pin: prop(16, 16, 0, 0, iconSluicePin),
+  icon_left_boot: prop(16, 16, 0, 0, iconLeftBoot),
   icon_unknown: prop(16, 16, 0, 0, (ctx) => {
     const b = brush(ctx);
     b('#261e24', 2, 3, 12, 11);

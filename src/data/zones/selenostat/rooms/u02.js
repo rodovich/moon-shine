@@ -20,9 +20,9 @@ const baffle = (slug, name, west, rest) => {
       { when: { all: [{ control, equals: notch }, canTune] }, ...place(i), verb: 'Tune' },
       { when: { control, equals: notch }, ...place(i) },
     ]),
-    interact: `${id}.use`,
+    interact: `calavero.baffle_${slug}.use`,
     use: { 'calavero.tuning_spanner': `${id}.tune` },
-    useAny: `${id}.use`,
+    useAny: `calavero.baffle_${slug}.use`,
   };
 };
 

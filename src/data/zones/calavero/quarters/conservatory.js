@@ -108,14 +108,19 @@ export const scripts = {
     ] },
     { if: { not: { flag: 'calavero.sextant_lent' } }, then: [
       { note: 'calavero.note.belfry' },
-      { say: 'A brass mirror under the top of the dome, with a degree ring too fine to set by eye. I need the exact lunar declination, and something to sight it with. Signora Vera mentioned a sextant.' },
+      { say: 'A brass mirror under the top of the dome, with a degree ring too fine to set by eye. I need the exact lunar declination, and something to sight it with.' },
+      { if: { flag: 'calavero.p5_conservatory_open' }, then: [
+        { say: 'Signora Vera plants by the Moon. If anybody here owns a sextant, it is the lady with the seedlings.' },
+      ], else: [
+        { say: 'The botanist plants by the Moon. If anybody here owns a sextant, it is the lady with the seedlings.' },
+      ] },
       { end: true },
     ] },
     { say: 'I hold the sextant up to the ring. The fine marks swim together and stop. Declination:' },
     { run: 'calavero.zenith_mirror.choose' },
   ],
   'calavero.zenith_mirror.choose': [
-    { choice: [
+    { layout: 'bottom', choice: [ // along the bottom, to keep the mirror in view
       misses('28 DEG SW', 'A faint cyan shaft slides down the glass and lands on the near rim of the floor well. Too shallow. A begonia is enjoying it.'),
       { text: '34 DEG SW', then: [
         { writeControls: [{ id: 'calavero.conservatory_mirror', value: '34 DEG SW' }] },
@@ -143,9 +148,6 @@ export const scripts = {
       { end: true },
     ] },
     { note: 'calavero.note.skylight' },
-    { if: { not: { any: [{ flag: 'calavero.crank_oiled' }, { item: 'calavero.oil_can' }] } }, then: [
-      { note: 'calavero.note.oil' },
-    ] },
     { if: { flag: 'calavero.conservatory_vines_cut' }, then: [
       { say: 'The leaves are off. Now it is only rust, all the way through. This wants proper oil.' },
       { end: true },
@@ -154,11 +156,7 @@ export const scripts = {
       { say: 'Beautifully oiled. Also still tied up in rosemary.' },
       { end: true },
     ] },
-    { if: { item: 'calavero.oil_can' }, then: [
-      { say: 'Half jungle, half rust. I have shears for one and good oil for the other.' },
-    ], else: [
-      { say: 'Half jungle, half rust. I have shears for one and nothing slippery for the other.' },
-    ] },
+    { say: 'Half jungle, half rust.' },
   ],
   'calavero.conservatory_vines.cut': [
     { if: { flag: 'calavero.conservatory_vines_cut' }, then: [
@@ -177,7 +175,11 @@ export const scripts = {
       { item: 'terrace.pruning_shears' },
     ] }, then: [
       { take: 'terrace.pruning_shears' },
-      { say: "That was the last of the pruning. I'll leave the shears in Vera's garden basket." },
+      { if: { flag: 'calavero.p5_conservatory_open' }, then: [
+        { say: "That was the last of the pruning. I'll leave the shears in Signora Vera's garden basket." },
+      ], else: [
+        { say: "That was the last of the pruning. I'll leave the shears in the botanist's garden basket." },
+      ] },
     ] },
   ],
   'calavero.skylight_crank.oil': [
@@ -199,6 +201,7 @@ export const scripts = {
     { by: 'calavero.vera', say: "Oh! Oh, that's the sky! I'd quite forgotten it was up there." },
     { by: 'calavero.vera_named', say: "Vera. Signora Vera, if there's post. You've saved forty lemons and one old woman's temper." },
     { by: 'calavero.vera_named', say: 'That grate behind you is unlocked now. Do bring a sweater, dear. The root cellar goes down rather further than the blueprint claims.' },
+    { note: 'calavero.note.grate' },
     { run: 'calavero.act1.check' },
   ],
 
@@ -249,6 +252,7 @@ export const scripts = {
     { say: 'An iron ladder that stops halfway, then a short drop to a brass deck. I would not be coming back this way.' },
     { choice: [
       { text: '(Climb down)', then: [
+        { noteDone: 'calavero.note.grate' },
         { fade: 1, ticks: 16 },
         { goto: 'selenostat.u01', spawn: 'from_p5' },
         { fade: 0, ticks: 16 },

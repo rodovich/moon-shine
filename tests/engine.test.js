@@ -1878,13 +1878,15 @@ test('Issue #45 hook: examining an item with examineFlag in the satchel sets sta
     c.start.inventory = ['lab.envelope', 'lab.can'];
   });
 
-  // Keyboard navigation to the item sets examineFlag.
+  // Keyboard navigation to the item and pausing/closing on it sets examineFlag,
+  // while merely passing across it to another slot does not.
   const k = playState(world);
   step(k, world, { inventory: true });
   assert.equal(k.ui.invCursor, 1, 'opens on newest item (lab.can)');
   assert.equal(k.flags['lab.envelope_read'], undefined);
   step(k, world, move(-1, 0));
   assert.equal(k.ui.invCursor, 0);
+  step(k, world, { cancel: true });
   assert.equal(k.flags['lab.envelope_read'], true);
 
   // Pointer tap on the slot sets examineFlag.
@@ -1894,14 +1896,24 @@ test('Issue #45 hook: examining an item with examineFlag in the satchel sets sta
   step(p, world, center(inventorySlotRect(0)));
   assert.equal(p.flags['lab.envelope_read'], true);
 
-  // Opening the satchel when the item is the newest/default item sets examineFlag immediately.
+  // Opening the satchel when the item is the newest/default item does not set examineFlag
+  // if the player immediately arrows away to grab something else, but DOES set it if they
+  // close, confirm, or switch to the notebook while still looking at it.
   const newest = makeWorld((c) => {
     c.items['lab.envelope'] = {
       name: 'Brass Envelope', icon: 'key', look: 'Stamped MERIDIAN.', examineFlag: 'lab.envelope_read',
     };
     c.start.inventory = ['lab.can', 'lab.envelope'];
   });
+  const skip = playState(newest);
+  step(skip, newest, { inventory: true });
+  assert.equal(skip.flags['lab.envelope_read'], undefined, 'not set on initial open');
+  step(skip, newest, move(-1, 0));
+  step(skip, newest, { interact: true });
+  assert.equal(skip.flags['lab.envelope_read'], undefined, 'moving away to another item does not mark it read');
+
   const o = playState(newest);
   step(o, newest, { inventory: true });
-  assert.equal(o.flags['lab.envelope_read'], true);
+  step(o, newest, { notebook: true });
+  assert.equal(o.flags['lab.envelope_read'], true, 'reading newest item then opening notebook marks it read');
 });

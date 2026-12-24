@@ -185,9 +185,12 @@ export const scripts = {
     ),
     afterChange(
       { note: 'calavero.note.belfry' },
-      { by: 'calavero.nina_named', say: "He's AWAKE! Lady, did you feel him roll over? He drank the WHOLE HARBOR!" },
-      { anim: 'cheryl', play: 'nod', ticks: 30 },
-      { by: 'calavero.nina_named', say: "And the big shutter up top opened all by itself! I'm writing it down. 'Whale. Very thirsty. Not cross with us.'" },
+      { if: { not: { flag: 'calavero.nina_whale_news' } }, then: [
+        { set: 'calavero.nina_whale_news' },
+        { by: 'calavero.nina_named', say: "He's AWAKE! Lady, did you feel him roll over? He drank the WHOLE HARBOR!" },
+        { anim: 'cheryl', play: 'nod', ticks: 30 },
+        { by: 'calavero.nina_named', say: "And the big shutter up top opened all by itself! I'm writing it down. 'Whale. Very thirsty. Not cross with us.'" },
+      ] },
       { if: { flag: 'calavero.beam_b_locked' }, then: [
         { by: 'calavero.nina_named', mood: 'grin', say: "You got the light right down his blowhole, First Mate! He LOVED it!" },
       ], else: [
@@ -200,10 +203,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_nina' }, then: [
       { by: 'calavero.nina', say: "I'm still listening. Have you found a copper coil?" },
+      offerItem('calavero.copper_coil', '(Hold up copper coil)', 'calavero.nina.coil', { others: [
+        { item: 'selenostat.gear_tooth', text: '(Hold up gear tooth)', by: 'calavero.nina', say: "That's a TOOTH! He's lost a TOOTH! Don't show anyone. He'll be embarrassed." },
+        { item: 'calavero.oil_can', text: '(Hold up oil can)', by: 'calavero.nina', say: "Lady. You can't bring OIL to a WHALE. That's really rude." },
+        { item: 'calavero.anise_breadcrumbs', text: '(Hold up anise crumbs)', by: 'calavero.nina', say: "That's pigeon food. This is a WHALE post. Pigeons are two streets that way." },
+        { item: 'calavero.meridian_brass_weight', text: '(Hold up brass weight)', by: 'calavero.nina', say: "That's just heavy. A coil has to go ROUND and ROUND, or the listening falls out." },
+      ] }),
     ], else: [
       { run: 'calavero.nina.introduce' },
     ] },
-    offerItem('calavero.copper_coil', '(Hold up copper coil)', 'calavero.nina.coil'),
   ],
   'calavero.nina.introduce': [
     { if: { not: { flag: 'calavero.met_nina' } }, then: [

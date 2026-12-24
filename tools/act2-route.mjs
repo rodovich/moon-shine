@@ -43,10 +43,11 @@ export const SEGMENTS = {
     },
   },
   archive: {
-    about: 'Aldo, the cork, the archive gate and its three dials', seed: 'underground-done',
+    about: 'Aldo, the stools and the cork, the archive gate and its three dials', seed: 'underground-done',
     async play({ state, look, use, choose, read, check, shot }) {
       if (!(await state()).flags[N + 'aldo_named']) await use(N + 'meridian_envelope', N + 'aldo');
-      await look(C + 'clock_bench');
+      await look(C + 'bar_stools');
+      check((await look(C + 'clock_bench')).inv.includes(N + 'cork_pads'), 'the cork is worth taking once the stools are seen');
       await use(N + 'archive_key', C + 'archive_door');
       await look(C + 'archive_cabinet');
       await shot('dials');

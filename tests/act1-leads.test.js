@@ -155,7 +155,7 @@ test('nothing in hand gets between Cheryl and the chord, or the cork', () => {
     assert.equal(entry(d, N + 'note.chord').done, true);
     assert.equal(entry(d, N + 'note.chord_sketch').done, false);
   }
-  const d = start({ items: [item] });
+  const d = start({ items: [item], flags: [N + 'met_tavern_keeper'] });
   assert.match(use(d, item, C + 'clock_bench'), /FREE VIBRATION PADS/);
   assert.ok(REFUSALS.use.includes(use(d, item, C + 'clock_bench')));
 });
@@ -185,7 +185,7 @@ test('the skylight lead asks only for what is left, in either order', () => {
     const d = start({ spawn: 'from_p3', items: ['terrace.pruning_shears', N + 'oil_can'] });
     const id = N + 'note.skylight';
     walkThrough(d, C + 'skylight_crank');
-    assert.match(reads(d, id), /Shears for one, good oil for the other/);
+    assert.match(reads(d, id), /half jungle, half rust\. It will not turn until both are dealt with/);
     const does = { shears: 'terrace.pruning_shears', oil: N + 'oil_can' };
     use(d, does[first], C + 'skylight_crank');
     assert.match(reads(d, id), half);

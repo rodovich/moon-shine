@@ -186,6 +186,7 @@ function returnToTitle(ctx) {
 function openMenu(ctx, mode) {
   const { state } = ctx;
   const { ui } = state;
+  if (state.mode === 'inventory' && mode !== 'inventory') markExaminedItem(state, ctx.world);
   // Switching between menus keeps the place to return to.
   if (state.mode === 'play' || state.mode === 'title') ui.returnMode = state.mode;
   state.mode = mode;
@@ -198,7 +199,6 @@ function openMenu(ctx, mode) {
   const equipped = state.inventory.indexOf(state.equippedItem);
   // With empty hands, start on the newest item: it is the likeliest to be wanted.
   ui.invCursor = equipped >= 0 ? equipped : Math.max(0, state.inventory.length - 1);
-  if (mode === 'inventory') markExaminedItem(state, ctx.world);
   sfx(ctx, 'ui_open');
 }
 
@@ -212,6 +212,7 @@ function markExaminedItem(state, world) {
 
 function closeMenu(ctx) {
   const { state } = ctx;
+  if (state.mode === 'inventory') markExaminedItem(state, ctx.world);
   state.mode = state.ui.returnMode;
   state.ui.combineWith = null;
   sfx(ctx, 'ui_close');
@@ -287,7 +288,6 @@ function stepInventory(ctx, intents, nav) {
 
   if (nav.x || nav.y) {
     moveInventoryCursor(state, nav, Object.keys(inventoryButtons(world)));
-    markExaminedItem(state, world);
     sfx(ctx, 'ui_move');
   }
   if (hit?.area === 'slot') {
@@ -327,6 +327,7 @@ function confirmItem(ctx) {
   const { state } = ctx;
   const item = state.inventory[state.ui.invCursor];
   if (item === undefined) return;
+  markExaminedItem(state, ctx.world);
   const first = state.ui.combineWith;
   if (first === null) {
     toggleEquipped(ctx, item);

@@ -137,6 +137,15 @@ export const triggers = [];
 // a sprite state can give it, so this one always applies.
 const ALWAYS = { all: [] };
 
+/** Tommaso's key, with the lead that says where it goes. */
+const giveCellarKey = [
+  { give: 'calavero.bakery_cellar_key' },
+  { set: 'calavero.cellar_key_given' },
+  { note: 'calavero.note.cellar' },
+];
+const BAKER = 'calavero.tommaso';
+const SELLER = 'calavero.olive_seller';
+
 export const npcs = {
   'calavero.tommaso': {
     name: 'Tommaso', portrait: 'tommaso', voice: { wave: 'triangle', pitch: 220, speed: 1.05 },
@@ -169,6 +178,7 @@ export const scripts = {
     { set: 'calavero.spanner_taken' },
     { give: 'calavero.tuning_spanner' },
     { sfx: 'pickup' },
+    { if: { flag: 'calavero.spanner_wanted' }, then: [{ noteDone: 'calavero.note.spanner' }] },
     { say: 'One stray municipal spanner, off the public cobbles. Behind me, somebody is admiring a lamppost as loudly as he can.' },
   ],
   'calavero.tommaso.talk': [
@@ -192,10 +202,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_tommaso' }, then: [
       { by: 'calavero.tommaso', say: 'Still one kilo short. That loudmouth across the square has a brass one. Bring earplugs.' },
+      offerItem('calavero.meridian_brass_weight', '(Hold up brass weight)', 'calavero.tommaso.weigh', { place: 2, others: [
+        { item: 'calavero.felt_mat', text: '(Hold up felt mat)', by: BAKER, say: 'That is not a weight, signora, that is a flatbread! And, forgive me, not a young one.' },
+        { item: 'calavero.oil_can', text: '(Hold up oil can)', by: BAKER, say: 'For the focaccia? It smells of clocks! My customers would rise at four, and then where would I be?' },
+        { item: 'calavero.auntie_postcard', text: '(Hold up postcard)', by: BAKER, say: 'A postcard! Very pretty. But by the kilo, signora, I would need about three hundred.' },
+        { item: 'calavero.copper_coil', text: '(Hold up copper coil)', by: BAKER, say: 'Pasta! No? Then I cannot help it, and it cannot help me.' },
+      ] }),
     ], else: [
       { run: 'calavero.tommaso.introduce' },
     ] },
-    offerItem('calavero.meridian_brass_weight', '(Hold up brass weight)', 'calavero.tommaso.weigh'),
   ],
   'calavero.tommaso.introduce': [
     { if: { not: { flag: 'calavero.met_tommaso' } }, then: [
@@ -212,7 +227,7 @@ export const scripts = {
     { set: 'calavero.scale_settled' },
     { noteDone: 'calavero.note.bakery' },
     { if: { not: { flag: 'calavero.p1_bakery_open' } }, then: [
-      { give: 'calavero.bakery_cellar_key' },
+      ...giveCellarKey,
       { sfx: 'pickup' },
     ] },
     { by: 'calavero.tommaso', say: 'You need not have troubled about the brass one! I found my own weight. Under the flour bin the whole time!' },
@@ -227,7 +242,7 @@ export const scripts = {
     ] },
     { set: 'calavero.scale_settled' },
     { noteDone: 'calavero.note.bakery' },
-    { if: { not: { flag: 'calavero.p1_bakery_open' } }, then: [{ give: 'calavero.bakery_cellar_key' }] },
+    { if: { not: { flag: 'calavero.p1_bakery_open' } }, then: giveCellarKey },
     { sfx: 'pickup' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
     { by: 'calavero.tommaso', say: 'One kilo of brass! Let me clear the counter, and... ha! My own weight. Under the flour bin the whole time!' },
@@ -242,6 +257,7 @@ export const scripts = {
   'calavero.cellar_door.unlock': [
     { set: 'calavero.p1_bakery_open' },
     { take: 'calavero.bakery_cellar_key' },
+    { noteDone: 'calavero.note.cellar' },
     { sfx: 'padlock_open' },
     { sfx: 'puzzle_solve' },
     { say: 'The key turns. Behind the flour sacks there is an iron service grate, and below that a ladder nobody has mentioned.' },
@@ -262,10 +278,15 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_olive_seller' }, then: [
       { by: 'calavero.olive_seller', say: 'Still haunted! Give me plain dead lead any day!' },
+      offerItem('calavero.lead_sinker', '(Offer lead sinker)', 'calavero.olive_seller.trade', { others: [
+        { item: 'calavero.oil_can', text: '(Offer oil can)', by: SELLER, say: 'OIL? To an OLIVE-seller? I have never been so insulted, and I have had a very full morning!' },
+        { item: 'calavero.felt_mat', text: '(Offer felt mat)', by: SELLER, say: "Put it on a mat? Then I'd have a haunted weight AND a haunted mat! Think it through!" },
+        { item: 'terrace.pruning_shears', text: '(Offer shears)', by: SELLER, say: "Don't you point those at my stall! My olives are pitted, not PRUNED!" },
+        { item: 'calavero.copper_coil', text: '(Offer copper coil)', by: SELLER, say: "Too light! Too shiny! And don't tell me it's well made, I can SEE it's well made!" },
+      ] }),
     ], else: [
       { run: 'calavero.olive_seller.introduce' },
     ] },
-    offerItem('calavero.lead_sinker', '(Offer lead sinker)', 'calavero.olive_seller.trade'),
   ],
   'calavero.olive_seller.introduce': [
     { if: { not: { flag: 'calavero.met_olive_seller' } }, then: [
@@ -386,6 +407,7 @@ export const scripts = {
       { say: 'FOUND: ONE HARBOR FLOOR. OWNER PLEASE COLLECT.' },
     ),
     { say: 'LOST: 1 KG WEIGHT, SENTIMENTAL. T., BAKERY.' },
+    { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [{ note: 'calavero.note.oil' }] },
     { say: "MACHINE OIL LENT, CONVERSATION EXPECTED. CLOCKMAKER'S LANE." },
     { say: 'THE HUM IS NOT A HUM. BY ORDER, C. BELLINI.' },
   ],

@@ -160,7 +160,7 @@ for (const input of INPUTS) {
         d.choose('(Offer cracked prism)');
       }
       const mended = holding ? use(d, N + 'cracked_prism', N + 'aldo') : d.read().join(' ');
-      assert.match(mended, /true the collar on grandfather's lathe.*Put it back in the square/);
+      assert.match(mended, /true the collar on my great-grandfather's lathe.*Put it back in the square/);
       assert.match(mended, /Meridian Lens Lift.*1866.*counterweight is humming/);
       assert.ok(!has(d, 'cracked_prism') && has(d, 'repaired_prism') && flag(d, 'prism_repaired'));
       assert.match(walkThrough(d, N + 'aldo'), /brass cradle/);
@@ -181,7 +181,7 @@ for (const input of INPUTS) {
 
   test(`beam C by ${input}: Vera's sextant, then the zenith mirror`, () => {
     const d = start({ input });
-    assert.match(walkThrough(d, C + 'zenith_mirror'), /Signora Vera mentioned a sextant/);
+    assert.match(walkThrough(d, C + 'zenith_mirror'), /If anybody here owns a sextant/);
     assert.equal(d.state.mode, 'play', 'no guessing without it');
     assert.match(walkThrough(d, N + 'vera'), /exactly 34 DEG SW/);
     assert.ok(has(d, 'botanical_sextant') && note(d, 'sextant') && !note(d, 'sextant').done);
