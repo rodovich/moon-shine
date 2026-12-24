@@ -1,6 +1,6 @@
 // R01 Upper Terraces. Layout and text: docs/ACT-1.md sections 3.2, 4.1, 7 and 9.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, hearsChord, promptName, tile, walker, offerItem } from '../shared.js';
+import { BY_DAY, SEEKS_VIEW, afterChange, afterSaved, at, hearsChord, promptName, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -125,6 +125,9 @@ export const scripts = {
       { by: 'calavero.widow', say: "Dreadful mist! It has taken the crispness out of Tuesday's linens, and Umberto has gone quite flat on one side." },
       { by: 'calavero.widow', say: 'They are sharing my raincoat. They have never cared for sharing, dear, but this is an emergency.' },
     ),
+    { if: { all: [SEEKS_VIEW, { flag: 'calavero.met_widow' }] }, then: [
+      { by: 'calavero.widow', say: 'A better view, dear? Umberto swears by chimneys. For a person, I should ask the tile-polisher, down on the sun-dial in the plaza. He has opinions about where everybody ought to stand.' },
+    ] },
     { if: { flag: 'calavero.crumbs_given' }, then: [
       { by: 'calavero.widow', say: 'Margo always hung heavy things on that wire. Eccentric woman. Lovely cordial.' },
       { end: true },
@@ -203,8 +206,8 @@ export const scripts = {
   'calavero.rain_culvert.look': [
     afterSaved({ say: 'Bone dry, and silent. I put my ear to it to make sure. One cricket, off-key, and entirely natural.' }),
     afterChange(
-      { say: 'The culvert has given up humming and taken up singing. One low note, one in the middle, one high, with cold steam for breath.' },
-      { run: 'calavero.chord.observe' },
+      { say: 'The culvert has given up humming and taken up singing. One low note and one high, turn about, with cold steam for breath.' },
+      { run: 'calavero.chord.culvert' },
     ),
     { say: 'A bronze rain culvert, bone dry and humming. Little rings of dust run along the lip. It sounds like a cello thinking.' },
   ],

@@ -7,6 +7,7 @@ import { MUSIC_TRACKS } from '../src/data/music/index.js';
 import { findPath, findPathToEntity, reachPoints } from '../src/engine/pathfinding.js';
 import { step } from '../src/engine/simulation.js';
 import { deserialize, serialize } from '../src/engine/state.js';
+import { noteText } from '../src/engine/ui-layout.js';
 import {
   buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getRoom, getVisibleEntities, isBodyFree,
   isDoorOpen, isInteractive, isSolidEntity, isWalker, musicFor,
@@ -227,18 +228,52 @@ test('the surface controls declare the domains of the build sheet', () => {
 
 // --- PZL-302 and PZL-303 ---------------------------------------------------------------
 
-for (const slug of ['rain_culvert', 'whispering_cistern']) {
-  test(`the ${slug} gives the whole chord, in words as well as sound, after the Change only`, () => {
+const CULVERT = { slug: 'rain_culvert', half: /LOW note \(III\).*HIGH \(IV\)/, lead: /Upper Terraces hums LOW III and HIGH IV.*somewhere else in town/, other: /\bMID\b|cistern/i };
+const CISTERN = { slug: 'whispering_cistern', half: /MID \(I\)/, lead: /Market Square hums MID I\b.*somewhere else in town/, other: /\bLOW\b|\bHIGH\b|III|IV|culvert/ };
+
+for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
+  test(`the ${first.slug} gives its own part of the chord, and the ${second.slug} the rest, after the Change only`, () => {
+    const sketch = (d) => noteText(world.notes[N + 'note.chord_sketch'], d.state, world);
     const before = start({ phase: 'normal' });
-    walkThrough(before, C + slug);
+    for (const { slug } of [first, second]) walkThrough(before, C + slug);
     assert.ok(!flag(before, 'chord_observed') && !note(before, 'chord_sketch'));
+
     const d = start();
-    assert.match(walkThrough(d, C + slug), /LOW \(III\), MID \(I\), HIGH \(IV\)/);
-    assert.ok(flag(d, 'chord_observed') && note(d, 'chord_sketch') && heard(d, 'chord_triad'));
+    d.state.notebook.push({ id: N + 'note.chord', done: false });
+    assert.doesNotMatch(noteText(world.notes[N + 'note.chord'], d.state, world), /three|notes|culvert|cistern|fork|\bI+V?\b/i, 'she has not heard it yet');
+    const half = walkThrough(d, C + first.slug);
+    assert.match(half, first.half);
+    assert.doesNotMatch(half, first.other);
+    assert.ok(!flag(d, 'chord_observed') && heard(d, 'chord_triad'));
     assert.ok(note(d, 'chord').done && !note(d, 'chord_sketch').done, 'heard, and not yet tuned');
-    assert.match(world.notes[N + 'note.chord_sketch'].text, /Storm culvert hum: low III, high IV\. Market cistern resonance: middle I\./);
+    assert.match(sketch(d), first.lead);
+    assert.doesNotMatch(sketch(d), first.other);
+    d.state.inventory.push(N + 'tuning_spanner');
+    assert.match(sketch(d), first.lead, 'the spanner does not fill in the rest');
+    d.state.inventory.pop();
+    // Hearing the same half again is not hearing the other.
+    assert.equal(walkThrough(d, C + first.slug), half);
+    assert.ok(!flag(d, 'chord_observed'));
+
+    const rest = walkThrough(d, C + second.slug);
+    assert.match(rest, second.half);
+    assert.match(rest, /LOW III, MID I, HIGH IV/);
+    assert.ok(flag(d, 'chord_observed') && !note(d, 'chord_sketch').done);
+    assert.match(sketch(d), /LOW III and HIGH IV from the culvert.*MID I from the cistern/);
+    d.state.inventory.push(N + 'tuning_spanner');
+    assert.match(sketch(d), /spanner.*LOW III, MID I, HIGH IV/);
   });
 }
+
+test('the culvert and the cistern share no sentence, and an older save keeps its whole chord', () => {
+  const sentences = (text) => text.split(/(?<=[.:]) /);
+  const [culvert, cistern] = [CULVERT, CISTERN].map(({ slug }) => sentences(walkThrough(start(), C + slug)));
+  assert.deepEqual(culvert.filter((sentence) => cistern.includes(sentence)), []);
+  // Either landmark used to give all of it, and set only this flag.
+  const old = start({ flags: { [N + 'chord_observed']: true } });
+  assert.match(noteText(world.notes[N + 'note.chord_sketch'], old.state, world), /LOW III and HIGH IV.*MID I/);
+  assert.match(walkThrough(old, C + 'rain_culvert'), /LOW III, MID I, HIGH IV/);
+});
 
 for (const input of INPUTS) {
   test(`Bellini drops the spanner for the drains and suspects nothing, by ${input}`, () => {

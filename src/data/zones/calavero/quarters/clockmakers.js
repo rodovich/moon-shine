@@ -100,7 +100,7 @@ const MAY_RECOGNIZE = { all: [
 ] };
 // Cheryl leaves the cork alone until she has seen what it could be for.
 const KNOWS_STOOLS = { any: [{ flag: 'calavero.met_tavern_keeper' }, { flag: 'calavero.stools_noticed' }] };
-const WANTS_PADS = { all: [{ flag: 'calavero.met_tavern_keeper' }, { not: { flag: 'calavero.cork_pads_taken' } }] };
+const WANTS_PADS = { all: [KNOWS_STOOLS, { not: { flag: 'calavero.cork_pads_taken' } }] };
 
 const MISDIALED = 'calavero.cabinet_misdialed';
 /** One number dial of the cabinet. Every digit goes on to the next, so a wrong code is only told at the end. */
@@ -314,10 +314,10 @@ export const scripts = {
     ] },
     { if: { not: { flag: 'calavero.cork_pads_taken' } }, then: [
       { run: 'calavero.cork_pads.take' },
-      { say: 'Every tool square to the edge of the bench. I could retire here. There is a tray marked FREE VIBRATION PADS, so I take one stack, squarely.' },
+      { say: 'A tray of clockmaker\'s cork, marked FREE VIBRATION PADS. Just the thing for a stool with travel plans. I take one stack, squarely.' },
       { end: true },
     ] },
-    { say: 'Every tool square to the edge of the bench. I could retire here.' },
+    { say: 'Every tool square to the edge of the bench. I could retire here. The cork tray is one stack down, and that was me.' },
   ],
   'calavero.barber_mirror.look': [
     afterSaved({ say: 'Every pair of scissors is lying down. In the mirror, somebody who could use a bath and a drink.' }),
@@ -351,7 +351,7 @@ export const scripts = {
     { say: 'The key turns as if it had been waiting for the question. Inside, one deep shelf of dust and one steel blueprint cabinet.' },
   ],
   // Three dials, one digit each. The envelope is what gives Cheryl the numbers, so without it
-  // she does not guess.
+  // she does not guess, and with it she says nothing of the kind until a wrong code.
   'calavero.archive_cabinet.look': [
     { if: { flag: 'calavero.archive_cabinet_open' }, then: [
       { say: 'Open, and in better order than I found it. The rest is drain permits. I read a few anyway.' },
@@ -364,8 +364,7 @@ export const scripts = {
       { end: true },
     ] },
     { unset: MISDIALED },
-    { set: 'calavero.envelope_read' },
-    { say: 'Three number dials. The envelope has three stamped digits. First dial:' },
+    { say: 'Three number dials, stiff with a century of nobody asking. First dial:' },
     dial(1),
     { say: 'Second dial:' },
     dial(8),
@@ -374,7 +373,12 @@ export const scripts = {
     { if: { flag: MISDIALED }, then: [
       { unset: MISDIALED },
       { sfx: 'ui_cancel' },
-      { say: 'Nothing. The dials drop back to zero, one after another, with a patience I recognize. The envelope says 1 - 8 - 6.' },
+      { say: 'Nothing. The dials drop back to zero, one after another, with a patience I recognize.' },
+      { if: { flag: 'calavero.envelope_read' }, then: [
+        { say: 'Three dials. And there were three digits stamped inside that brass envelope.' },
+      ], else: [
+        { say: 'I am still carrying a brass envelope from 1866, and I have yet to look inside the flap.' },
+      ] },
       { end: true, success: false },
     ] },
     { set: 'calavero.archive_cabinet_open' },

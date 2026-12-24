@@ -1,7 +1,7 @@
 // R03 Mosaic Sun-Dial Plaza: docs/ACT-1.md sections 4.3, 7, 9.4 and 9.5.
 // The named speaker calavero.bellini_named lives in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BEFORE_CHANGE, BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
+import { BEFORE_CHANGE, BY_DAY, SEEKS_VIEW, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -217,6 +217,10 @@ export const scripts = {
     { if: { not: { flag: 'calavero.tourist_moved' } }, then: [
       { note: 'calavero.note.tourist' },
       { by: 'calavero.bellini_named', say: 'Wave whatever you please, madam. That crank swings straight through a seated visitor, and I will not have one bruised before the season ends.' },
+      { set: 'calavero.view_wanted' },
+      { if: SEEKS_VIEW, then: [
+        { by: 'calavero.bellini_named', say: 'My own tile-polisher, right there on the edge of the mosaic, tells people daily to go and admire some other view. Does anybody listen? No!' },
+      ] },
       { end: true, success: false },
     ] },
     { anim: 'cheryl', play: 'hold_up', ticks: 40 },
@@ -383,6 +387,10 @@ export const scripts = {
     ] },
     { if: { flag: 'calavero.met_tourist' }, then: [
       { by: 'calavero.tourist', say: 'Still waiting for the Sidewalk Hum. Is there a better view from somewhere?' },
+      { set: 'calavero.view_wanted' },
+      { if: SEEKS_VIEW, then: [
+        { by: 'calavero.tourist', say: "That man polishing the edge of the mosaic keeps pointing uphill and sighing at my sandals. I think it's a folk dance!" },
+      ] },
       offerItem('calavero.photo_map', '(Show photo map)', 'calavero.tourist.give_map', { others: [
         { item: 'calavero.cork_pads', text: '(Show cork pads)', by: 'calavero.tourist', say: "Souvenir coasters! Are they handmade? Oh, they're yours. You people have such lovely things." },
         { item: 'calavero.sunlight_covenant', text: '(Show sunlight covenant)', by: 'calavero.tourist', say: "Is that the menu? 1866! I don't see any prices. That's how you know it's good!" },

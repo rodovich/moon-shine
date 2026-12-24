@@ -68,9 +68,9 @@ for (const [input, order] of [
       comeBack(d, `after the ${lock} lock`);
     }
     assert.ok(d.state.flags['selenostat.core_iris_open']);
-    assert.match(phaseLock(d), /Hold together, Calavero\..*silent orbit.*The bay has come quietly back/);
+    assert.match(phaseLock(d), /Hold together, Calavero\..*silent orbit.*The bay has come quietly back.*walk home to No\. 4 Terrace.*cold-box/);
     comeBack(d, 'on the saved night');
-    assert.deepEqual(openLeads(d).sort(), [N + 'note.epilogue', 'selenostat.note.bottle']);
+    assert.deepEqual(openLeads(d), [N + 'note.epilogue'], 'only the walk home is left');
 
     // The curtain call, then home.
     assert.match(walkThrough(d, N + 'bellini'), /Good evening, madam/);

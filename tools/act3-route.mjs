@@ -122,16 +122,20 @@ export const SEGMENTS = {
 
   // --- PZL-302, the acoustic lock ---
   acoustic: {
-    about: "The chord, Bellini's spanner and the three baffles of U02", seed: 'acoustic',
+    about: "Both halves of the chord, Bellini's spanner and the three baffles of U02", seed: 'acoustic',
     async play(player) {
       const { look, use, check, shot } = player;
-      let s = await use(N + 'safety_exemption', N + 'bellini', LONG);
+      let s = await look(C + 'rain_culvert');
+      check(s.flags[N + 'culvert_heard'] && !s.flags[N + 'chord_observed'] && s.notes.includes(N + 'note.chord_sketch'),
+        'the culvert has the low and the high, and half a chord is written down');
+      await shot('culvert-chord');
+      s = await use(N + 'safety_exemption', N + 'bellini', LONG);
       check(s.flags[N + 'bellini_outsmarted'] && s.inv.includes(N + 'safety_exemption'), 'Bellini takes up lampposts');
       await shot('bellini');
       s = await look(C + 'dropped_spanner');
       check(s.inv.includes(N + 'tuning_spanner'), 'the spanner is picked up');
       s = await look(C + 'whispering_cistern');
-      check(s.flags[N + 'chord_observed'] && s.notes.includes(N + 'note.chord_sketch'), 'the chord is III - I - IV');
+      check(s.flags[N + 'cistern_heard'] && s.flags[N + 'chord_observed'], 'the cistern has the middle: the chord is III - I - IV');
       await shot('cistern-chord');
       await pass(player, C + 'p1_cellar', U01);
       await pass(player, U01 + '.east_door', U02);

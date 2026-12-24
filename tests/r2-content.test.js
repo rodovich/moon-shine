@@ -117,7 +117,7 @@ test('through a whole game, no open lead names a room that Cheryl has neither vi
   phaseLock(d);
   assert.ok(audited > 50, `${audited} codes`);
   assert.deepEqual(d.state.notebook.filter(({ done }) => !done).map(({ id }) => id).sort(),
-    ['calavero.note.epilogue', 'selenostat.note.bottle', ...CONTENT.start.notebook].sort());
+    ['calavero.note.epilogue', ...CONTENT.start.notebook].sort());
 });
 
 test('the capstan lead learns about U04 with Cheryl, and not before', () => {
@@ -142,7 +142,7 @@ test('the lead for the ways deeper knows only the rooms she has seen, and whethe
   assert.doesNotMatch(reads(blind, id), /U0\d|wheel|fork/);
 });
 
-test('the dials and their digits reach the notebook when she has seen the one and read the other', () => {
+test('the dials and the digits reach the notebook apart, and nobody but the player puts them together', () => {
   const d = start({ spawn: 'from_p3', flags: [N + 'postcard_taken', N + 'postman_delivered'], items: [TOOTH] });
   use(d, TOOTH, N + 'aldo');
   assert.match(reads(d, N + 'note.archive'), /key opens the Records Annex/);
@@ -155,12 +155,30 @@ test('the dials and their digits reach the notebook when she has seen the one an
   walkThrough(d, N + 'postman');
   assert.ok(has(d, ENVELOPE) && entry(d, N + 'note.envelope'));
   assert.doesNotMatch(page(d), /1 - 8 - 6/);
-  walkThrough(d, C + 'archive_cabinet');
-  assert.equal(d.state.flags[N + 'envelope_read'], true);
-  d.press('cancel');
-  d.read();
-  assert.match(reads(d, N + 'note.envelope'), /Stamped inside: 1 - 8 - 6\./);
+  const dial = (...digits) => {
+    const prompt = walkThrough(d, C + 'archive_cabinet');
+    assert.match(prompt, /Three number dials/);
+    assert.doesNotMatch(prompt, /envelope|digits/, 'the first prompt gives nothing away');
+    for (const digit of digits) d.choose(digit);
+    return d.read().join(' ');
+  };
+  // A wrong try earns a reminder of the envelope, but never of the numbers.
+  const unread = dial('1', '2', '3');
+  assert.match(unread, /Nothing\..*brass envelope.*yet to look inside the flap/);
+  assert.doesNotMatch(unread + page(d), /1 - 8 - 6/);
+  assert.ok(!d.state.flags[N + 'envelope_read']);
+
+  // What looking it over in the satchel sets.
   assert.equal(world.items[ENVELOPE].examineFlag, N + 'envelope_read');
+  d.state.flags[N + 'envelope_read'] = true;
+  assert.match(reads(d, N + 'note.envelope'), /Stamped inside: 1 - 8 - 6\./);
+  assert.match(reads(d, N + 'note.archive'), /three number dials/);
+  assert.doesNotMatch(reads(d, N + 'note.archive'), /envelope|digits/);
+  const reminded = dial('6', '8', '1');
+  assert.match(reminded, /three digits stamped inside that brass envelope/);
+  assert.doesNotMatch(reminded, /1 - 8 - 6/);
+  dial('1', '8', '6');
+  assert.ok(d.state.flags[N + 'archive_cabinet_open']);
 });
 
 // --- Issue 46 ---
@@ -355,10 +373,46 @@ test('the cork stays on its tray until the stools have been seen or heard about'
     assert.match(reads(d, N + 'note.stools'), /tray of cork vibration pads/);
     assert.match(walkThrough(d, C + 'clock_bench'), /FREE VIBRATION PADS/);
     assert.ok(has(d, N + 'cork_pads'));
+    assert.match(reads(d, N + 'note.stools'), /I have the cork pads.*ready/);
   }
-  const fresh = start();
-  walkThrough(fresh, N + 'tavern_keeper');
-  assert.doesNotMatch(reads(fresh, N + 'note.stools'), /cork/i, 'nobody has told her about cork');
+});
+
+// --- Issues 57 and 65 ---
+
+test('the stools point at cork and a clockmaker, and Aldo offers his tray however she heard of them', () => {
+  for (const [reason, words] of [[C + 'bar_stools', /clock would have cork/], [N + 'tavern_keeper', /clockmaker's clocks never creep.*Cork pads/]]) {
+    const d = start({ flags: [N + 'oil_can_lent'] });
+    assert.match(walkThrough(d, reason), words);
+    assert.match(reads(d, N + 'note.stools'), /Harbor Quay.*cork.*clockmaker/);
+    assert.doesNotMatch(reads(d, N + 'note.stools'), /soft/);
+    assert.match(walkThrough(d, N + 'aldo'), /Stools that walk\?.*cork.*tray/);
+    assert.ok(has(d, N + 'cork_pads'));
+  }
+});
+
+// --- Issue 60 ---
+
+test('whoever is asked about a better view points at the tile-polisher, until he has handed over his map', () => {
+  const asks = {
+    bellini: [{ items: [N + 'sunlight_covenant'] }, (d) => use(d, N + 'sunlight_covenant', N + 'bellini')],
+    tourist: [{ flags: [N + 'met_tourist'] }, (d) => walkThrough(d, N + 'tourist')],
+  };
+  for (const [slug, [options, ask]] of Object.entries(asks)) {
+    const d = start({ ...options, flags: [N + 'felt_mat_placed', N + 'met_widow', N + 'met_nina', ...(options.flags ?? [])] });
+    const helpers = ['widow', 'nina'];
+    for (const helper of helpers) assert.doesNotMatch(walkThrough(d, N + helper), /polish/, `${helper} is not asked yet`);
+    assert.match(ask(d), /polish.*mosaic|mosaic.*polish/, slug);
+    d.press('cancel');
+    assert.equal(d.state.mode, 'play');
+    // They still say what they always do afterwards.
+    assert.match(walkThrough(d, N + 'widow'), /tile-polisher.*sun-dial in the plaza.*fig/);
+    assert.match(walkThrough(d, N + 'nina'), /polishes the sun-dial in the plaza.*copper coil/);
+    walkThrough(d, N + 'tile_polisher');
+    assert.ok(has(d, N + 'photo_map'));
+    for (const helper of helpers) assert.doesNotMatch(walkThrough(d, N + helper), /polish/, `${helper} has nothing to add`);
+  }
+  const named = start({ flags: [N + 'felt_mat_placed', N + 'met_nina', N + 'p2_tower_chute_open', N + 'view_wanted'] });
+  assert.match(walkThrough(named, N + 'nina'), /LISTENING post.*Don't wake the whale/);
 });
 
 test('the crank states the problem and leaves the answer to the satchel', () => {

@@ -170,6 +170,15 @@ const BEAM_B = flag('calavero.beam_b_locked');
 const BEAM_C = flag('calavero.beam_c_locked');
 const ALL_BEAMS = [flag('calavero.beam_a_locked'), BEAM_B, BEAM_C];
 
+/** Both halves of the surface chord. In older saves either landmark gave the whole of it, and set only this. */
+const CHORD_WHOLE = flag('calavero.chord_observed');
+
+/** She has heard that the tourist wants a better view, and has not met the tile-polisher's map yet. */
+export const SEEKS_VIEW = all(
+  { phase: 'normal' }, flag('calavero.view_wanted'),
+  { not: flag('calavero.photo_map_given') }, { not: flag('calavero.tourist_moved') },
+);
+
 // A note's `states` are read like an entity's: the first whose `when` holds replaces the text.
 // No lead may name a room, an object or an answer that Cheryl has not come across yet.
 export const notes = {
@@ -240,8 +249,8 @@ export const notes = {
     text: 'Deliver the postcard to the Laundry-Auntie with the pulley on the Upper Terraces.',
   },
   'calavero.note.coil': {
-    // The barber's shelf can add this before Cheryl has met the girl.
-    text: "The barber's scissors in Clockmaker's Lane all point at his radio. There is a copper coil in it that somebody could put to better use.",
+    // The barber's shelf can add this before Cheryl has met the girl, so it is only what she saw there.
+    text: "The barber's scissors in Clockmaker's Lane all point at his radio.",
     states: [
       {
         when: { flag: 'calavero.p2_tower_chute_open' },
@@ -295,10 +304,7 @@ export const notes = {
         text: "The blueprint cabinet in the Records Annex, at the foot of Clockmaker's Lane, is open.",
       },
       {
-        when: all(flag('calavero.cabinet_seen'), flag('calavero.envelope_read')),
-        text: "The blueprint cabinet in the Records Annex, in Clockmaker's Lane, has three number dials. The brass envelope has three digits.",
-      },
-      {
+        // Never mentions the envelope: that the two belong together is for the player to see.
         when: flag('calavero.cabinet_seen'),
         text: "The blueprint cabinet in the Records Annex, in Clockmaker's Lane, has three number dials. Somebody must have had the numbers in writing.",
       },
@@ -334,7 +340,7 @@ export const notes = {
     ],
   },
   'calavero.note.stools': {
-    text: 'The tavern stools on Harbor Quay shake their way seaward. Something soft under the legs might settle them.',
+    text: 'The tavern stools on Harbor Quay shake their way seaward. They want cork under the legs, the way a clockmaker keeps his clocks from creeping.',
     states: [
       {
         when: flag('calavero.clapper_given'),
@@ -342,7 +348,7 @@ export const notes = {
       },
       {
         when: { item: 'calavero.cork_pads' },
-        text: 'I have the cork pads. The tavern stools on Harbor Quay need them.',
+        text: "I have the cork pads from Clockmaker's Lane, ready to go under the tavern stools on Harbor Quay.",
       },
       {
         when: flag('calavero.cork_pads_seen'),
@@ -444,7 +450,8 @@ export const notes = {
     ],
   },
   'calavero.note.chord': {
-    text: 'The culvert on the Upper Terraces and the cistern in Market Square are humming three notes. The bronze forks down in U02 Acoustic Dampener Gallery would want to hear them.',
+    // From the Reveal, before she has been near either of them.
+    text: 'Something on the Upper Terraces is humming a new tune, and something in Market Square is humming along. Both want a closer listen.',
   },
   'calavero.note.seabed': {
     text: "The harbor floor is dry. Clockmaker's Stairs still reach Harbor Quay, and steps go on down to the Exposed Sea-Bed. There is a bronze arch in the seawall, east of the pier.",
@@ -454,15 +461,24 @@ export const notes = {
     text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
   },
   'calavero.note.chord_sketch': {
-    text: 'Storm culvert hum: low III, high IV. Market cistern resonance: middle I. One pipe carries it all from the Upper Terraces to Market Square, and it ends at three bronze forks in U02 Acoustic Dampener Gallery.',
+    // The whole chord. While she has heard only half of it, one of the last two states stands in.
+    text: 'The whole chord: LOW III and HIGH IV from the culvert on the Upper Terraces, MID I from the cistern in Market Square. The three bronze forks in U02 Acoustic Dampener Gallery would want to hear it.',
     states: [
       {
         when: flag('selenostat.act3_acoustic_locked'),
         text: 'The three bronze forks in U02 Acoustic Dampener Gallery stand at III, I and IV, and the town hums in tune.',
       },
       {
-        when: { item: 'calavero.tuning_spanner' },
-        text: 'I have the spanner for the three bronze forks in U02 Acoustic Dampener Gallery. The town hums low III, middle I, high IV.',
+        when: all({ item: 'calavero.tuning_spanner' }, CHORD_WHOLE),
+        text: 'I have the spanner for the three bronze forks in U02 Acoustic Dampener Gallery. The town hums LOW III, MID I, HIGH IV.',
+      },
+      {
+        when: all(flag('calavero.culvert_heard'), { not: CHORD_WHOLE }),
+        text: 'The culvert on the Upper Terraces hums LOW III and HIGH IV, with a gap in the middle. The missing part is still humming, somewhere else in town.',
+      },
+      {
+        when: all(flag('calavero.cistern_heard'), { not: CHORD_WHOLE }),
+        text: 'The cistern in Market Square hums MID I, with room above and below it. The other parts are still humming, somewhere else in town.',
       },
     ],
   },
@@ -631,14 +647,31 @@ export const scripts = {
     { run: 'selenostat.u05.siphon_log.read' },
   ],
 
-  // The post-Change chord, heard at the culvert or the cistern (PZL-302). Neither ever ends the
-  // script that called it.
-  'calavero.chord.observe': [
+  // The post-Change chord (PZL-302). The culvert has its low and high notes and the cistern its
+  // middle one, in either order. Neither ever ends the script that called it.
+  'calavero.chord.culvert': [
     { sfx: 'chord_triad' },
-    { set: 'calavero.chord_observed' },
+    { set: 'calavero.culvert_heard' },
+    { if: flag('calavero.cistern_heard'), then: [{ set: 'calavero.chord_observed' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
-    { say: 'Three distinct pulses rise through the cold mist: LOW (III), MID (I), HIGH (IV). The low and the high belong to the storm culvert, and the middle to the market cistern. One pipe carries all three. I write it down.' },
+    { if: CHORD_WHOLE, then: [
+      { say: 'Three beats to the LOW note (III), four to the HIGH (IV), and a gap between them just the size of what the cistern was humming. I write down the set: LOW III, MID I, HIGH IV.' },
+    ], else: [
+      { say: 'Three beats to the LOW note (III), four to the HIGH (IV), and a gap between them one voice wide. Somebody else in town must have the middle.' },
+    ] },
+  ],
+  'calavero.chord.cistern': [
+    { sfx: 'chord_triad' },
+    { set: 'calavero.cistern_heard' },
+    { if: flag('calavero.culvert_heard'), then: [{ set: 'calavero.chord_observed' }] },
+    { noteDone: 'calavero.note.chord' },
+    { note: 'calavero.note.chord_sketch' },
+    { if: CHORD_WHOLE, then: [
+      { say: 'One slow beat at a time: MID (I). It would drop straight into the hole in the middle of the culvert\'s tune. So that is all of it: LOW III, MID I, HIGH IV.' },
+    ], else: [
+      { say: 'One slow beat at a time: MID (I). It sounds like the filling of a sandwich. The bread must be humming somewhere else in town.' },
+    ] },
   ],
 
   // Shared by the door in rooms/city.js and the entity in quarters/market.js.

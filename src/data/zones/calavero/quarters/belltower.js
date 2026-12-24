@@ -1,7 +1,7 @@
 // R04 Bell-Tower Alley and the Sea-Beacon: docs/ACT-1.md sections 4.4, 7, 9.3 and 9.5.
 // Items, notes and the named speaker calavero.nina_named live in ../shared.js.
 import { passerby } from '../passersby.js';
-import { BY_DAY, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
+import { BY_DAY, SEEKS_VIEW, afterChange, afterSaved, at, tile, walker, offerItem } from '../shared.js';
 
 export const entities = [
   {
@@ -123,6 +123,8 @@ export const npcs = {
 
 export const items = {};
 
+const NO_VIEWS_HERE = "A VIEW? This is a LISTENING post, lady. Go ask the man who polishes the sun-dial in the plaza. He's got a VIEW about everything.";
+
 export const scripts = {
   'calavero.humming_flagstone.look': [
     afterSaved({ say: 'One paving stone under one mat, neither of them humming. I leave the mat. The terriers have got used to it.' }),
@@ -197,6 +199,14 @@ export const scripts = {
         { by: 'calavero.nina_named', say: "The stairs go all the way up now. There's a speaking tube at the top. You turn the mirror, First Mate, and I'll shout where it's pointing!" },
       ] },
     ),
+    { if: { all: [SEEKS_VIEW, { flag: 'calavero.met_nina' }] }, then: [
+      // She has given her name by the time the tower is open.
+      { if: { flag: 'calavero.p2_tower_chute_open' }, then: [
+        { by: 'calavero.nina_named', say: NO_VIEWS_HERE },
+      ], else: [
+        { by: 'calavero.nina', say: NO_VIEWS_HERE },
+      ] },
+    ] },
     { if: { flag: 'calavero.p2_tower_chute_open' }, then: [
       { by: 'calavero.nina_named', say: "Don't wake the whale, lady. Just poke its ribs gently." },
       { end: true },
