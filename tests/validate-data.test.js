@@ -50,6 +50,14 @@ function condition(when, context) {
     case 'flag':
       assert.match(value, idPattern, context);
       break;
+    case 'tried': {
+      assert.equal(value.length, 2, context);
+      reference(items, value[0], context);
+      const placed = Object.values(rooms).flatMap((room) => [room, ...Object.values(room.variants ?? {})])
+        .some((room) => (room.entities ?? []).some(({ id }) => id === value[1]));
+      assert.ok(placed || Object.hasOwn(npcs, value[1]), `${context}: unknown entity ${value[1]}`);
+      break;
+    }
     default:
       assert.fail(`${context}: unknown condition ${key}`);
   }

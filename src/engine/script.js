@@ -26,7 +26,17 @@ const STEP_TICKS = 16; // ticks of walking per footstep
 const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
 
+const TOAST_TICKS = 150;
+const PULSE_TICKS = 150;
+const TAP_GRACE = 25; // after a script, long enough for the tap that follows the one that closed it
+
 export const sfx = (ctx, id) => ctx.events.push({ type: 'sfx', id });
+
+/** Say something in passing, without stopping play, and point out the HUD button it is about. */
+export function announce({ notices }, text, button) {
+  notices.toasts.push({ text, left: TOAST_TICKS });
+  notices.pulse[button] = PULSE_TICKS;
+}
 
 export function syncMusic({ state, world, events }, before = musicFor(state, world)) {
   updateMusicZone(state, world);
@@ -431,10 +441,11 @@ const STEPS = {
     delete state.flags[step.unset];
   },
   give({ state, world, events }, step) {
-    getItem(world, step.give, state); // throws for an unknown item
+    const { name } = getItem(world, step.give, state); // throws for an unknown item
     if (state.inventory.includes(step.give)) return;
     state.inventory.push(step.give);
     events.push({ type: 'give', id: step.give });
+    announce(state, `Got: ${name}`, 'bag');
   },
   take({ state }, step) {
     state.inventory = state.inventory.filter((id) => id !== step.take);
@@ -561,8 +572,9 @@ function pushFrame(state, world, id) {
  * Begin a script and run it up to its first wait. Queued movement is dropped.
  * `item` is the item whose use started it; it is deselected unless the script
  * finishes with `{ end: true, success: false }`. `partner` is a walker who stops for it.
+ * `tried` is `[itemId, entityId]` for an item that the entity has no use for, which stays in hand.
  */
-export function startScript(ctx, id, { item = null, partner = null } = {}) {
+export function startScript(ctx, id, { item = null, partner = null, tried = null } = {}) {
   const { state, world } = ctx;
   const savedPath = state.path;
   state.mode = 'script';
@@ -571,6 +583,7 @@ export function startScript(ctx, id, { item = null, partner = null } = {}) {
   if (item !== null) state.equippedItem = null;
   state.script = {
     stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner, waited: false, touchedScreen: false, savedPath,
+    ...(tried ? { tried } : {}),
   };
   pushFrame(state, world, id);
   run(ctx);
@@ -629,6 +642,7 @@ function finishScript(ctx) {
   state.script = null;
   const isLeaving = state.mode === 'title';
   if (!isLeaving) state.mode = 'play';
+  if (waited !== false) state.notices.tapGrace = TAP_GRACE;
   // A cutscene that forgot to clean up must not leave the screen black, while an instant
   // non-blocking cue (like an arrival sound) leaves an active door fade-in and walk undisturbed.
   if (waited !== false || touchedScreen) {

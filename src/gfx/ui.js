@@ -20,7 +20,8 @@ export const FALLBACK_LAYOUT = {
     equipped: rect(262, 4, 22, 22), bag: rect(286, 4, 22, 22), notebook: rect(310, 4, 22, 22),
     help: rect(334, 4, 22, 22), mute: rect(358, 4, 22, 22),
   },
-  prompt: rect(32, 192, 320, 18),
+  prompt: { ...rect(32, 192, 320, 18), pad: 25 },
+  toast: { right: 380, y: 29, h: 18, pad: 16, maxW: 260 },
   dialog: {
     box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),
     text: rect(74, 154, 288, 42), lineHeight: 13, lines: 3, more: rect(360, 198, 8, 6),
@@ -84,9 +85,15 @@ function fallbackChoiceRects(state) {
 
 function fallbackPromptRect(text) {
   const area = layout.ui.prompt;
-  const label = fitText(text, area.w - 30);
-  const w = measureText(label) + 30;
+  const label = fitText(text, area.w - area.pad);
+  const w = measureText(label) + area.pad;
   return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+}
+
+function fallbackToastRect(text) {
+  const { right, y, h, pad, maxW } = layout.ui.toast;
+  const w = Math.min(maxW, measureText(text) + pad);
+  return rect(right - w, y, w, h);
 }
 
 const layout = {
@@ -94,6 +101,8 @@ const layout = {
   titleButtons: fallbackTitleButtons,
   choiceRects: fallbackChoiceRects,
   promptRect: fallbackPromptRect,
+  toastRect: fallbackToastRect,
+  visibleToast: (state) => (state.screen?.overlay ? null : state.notices?.toasts[0] ?? null),
   notebookLines: null,
   hasCalaveroMap: (state) => Boolean(state.flags?.['calavero.arrival_seen']) || state.currentRoom !== 'terrace.r00',
   evaluateCondition: null,
@@ -102,8 +111,15 @@ const layout = {
 /** Rectangles in use, for drawing that lives outside this module. */
 export const uiLayout = () => layout.ui;
 
-/** Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `promptRect`, `notebookLines`, `hasCalaveroMap`. */
-export function configureUI({ UI_LAYOUT, titleButtons, choiceRects, promptRect, notebookLines, hasCalaveroMap, evaluateCondition } = {}) {
+/**
+ * Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `promptRect`, `toastRect`,
+ * `visibleToast`, `notebookLines`, `hasCalaveroMap`.
+ */
+export function configureUI({
+  UI_LAYOUT, titleButtons, choiceRects, promptRect, toastRect, visibleToast, notebookLines, hasCalaveroMap, evaluateCondition,
+} = {}) {
+  if (toastRect) layout.toastRect = toastRect;
+  if (visibleToast) layout.visibleToast = visibleToast;
   if (UI_LAYOUT) layout.ui = UI_LAYOUT;
   if (titleButtons) layout.titleButtons = titleButtons;
   if (choiceRects) layout.choiceRects = choiceRects;
@@ -249,8 +265,14 @@ function drawHud(ctx, state, world) {
   const buttons = [['bag', 'hud_bag', 'inventory'], ['notebook', 'hud_notebook', 'notebook'], ['help', 'hud_help', 'help']];
   for (const [id, icon, mode] of buttons) {
     const r = hud[id];
-    drawPanel(ctx, r, state.mode === mode ? 'active' : 'indigo');
+    // Three slow beats of light round a button that has something new behind it.
+    const isLit = state.mode === 'play' && Math.floor((state.notices?.pulse[id] ?? 0) / 25) % 2 === 1;
+    drawPanel(ctx, r, state.mode === mode || isLit ? 'active' : 'indigo');
     drawSprite(ctx, icons, icon, r.x + ((r.w - 14) >> 1), r.y + ((r.h - 14) >> 1));
+    if (isLit) {
+      const b = brush(ctx, r.x, r.y);
+      for (const [x, y, w, h] of [[1, -1, r.w - 2, 1], [1, r.h, r.w - 2, 1], [-1, 1, 1, r.h - 2], [r.w, 1, 1, r.h - 2]]) b(UI.cursor, x, y, w, h);
+    }
   }
   if (state.equippedItem) {
     const r = hud.equipped;
@@ -295,10 +317,24 @@ function drawPrompt(ctx, state) {
   const text = state.ui?.prompt;
   if (!text) return;
   const r = layout.promptRect(text);
-  const label = fitText(text, layout.ui.prompt.w - 30);
+  const label = fitText(text, layout.ui.prompt.w - layout.ui.prompt.pad);
   drawPanel(ctx, r);
-  drawKey(ctx, 'Z', r.x + 7, r.y + 4);
-  shadowText(ctx, label, r.x + 22, r.y + 5, UI.text);
+  drawKey(ctx, 'Z', r.x + 5, r.y + 4);
+  shadowText(ctx, label, r.x + 19, r.y + 5, UI.text);
+}
+
+const TOAST_FADE = 15;
+
+/** A word in passing, under the HUD. It fades at the end and never takes a tap. */
+function drawToast(ctx, state) {
+  const toast = layout.visibleToast(state);
+  if (!toast) return;
+  const r = layout.toastRect(toast.text);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, toast.left / TOAST_FADE);
+  drawPanel(ctx, r);
+  shadowText(ctx, fitText(toast.text, r.w - layout.ui.toast.pad), r.x + 8, r.y + 5, UI.accent);
+  ctx.restore();
 }
 
 // --- Dialog ------------------------------------------------------------------------
@@ -957,6 +993,7 @@ function drawNotebook(ctx, state, world) {
 
 const HELP_ROWS = [
   ['Walk', ['Arrows', 'WASD'], 'Tap the ground'],
+  ['Jog', [], 'Double-tap'],
   ['Look, use, talk', ['Z', 'Space'], 'Tap the thing'],
   ['Satchel', ['X'], 'hud_bag'],
   ['Notebook', ['N'], 'hud_notebook'],
@@ -964,6 +1001,8 @@ const HELP_ROWS = [
   ['Help', ['H'], 'hud_help'],
   ['Back', ['Esc'], 'Tap outside'],
 ];
+
+const HELP_ROW_H = 14;
 
 function drawHelp(ctx) {
   const at = layout.ui.help;
@@ -975,11 +1014,13 @@ function drawHelp(ctx) {
   shadowText(ctx, 'Keyboard', x + 118, y + 15, UI.textDim);
   shadowText(ctx, 'Mouse or touch', x + 206, y + 15, UI.textDim);
   HELP_ROWS.forEach(([action, keys, tap], i) => {
-    const ry = y + 28 + i * 16;
-    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 2, at.panel.w - 24, 16);
+    const ry = y + 26 + i * HELP_ROW_H;
+    if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 1, at.panel.w - 24, HELP_ROW_H);
     shadowText(ctx, action, x + 18, ry + 2, UI.text);
     let kx = x + 118;
     for (const key of keys) kx += drawKey(ctx, key, kx, ry + 1) + 4;
+    // Only a pointer can jog, so the keyboard has nothing to press.
+    if (keys.length === 0) shadowText(ctx, '-', kx + 3, ry + 2, UI.textDim);
     if (tap.startsWith('hud_')) drawSprite(ctx, icons, tap, x + 206, ry - 1);
     else shadowText(ctx, tap, x + 206, ry + 2, UI.text);
   });
@@ -1011,6 +1052,7 @@ export function drawUI(ctx, state, world, view = {}) {
     if (state.screen?.overlay !== 'credits_roll' && state.script?.choice?.layout !== 'bottom') drawDialog(ctx, state);
     drawChoices(ctx, state);
   }
+  drawToast(ctx, state);
   if (state.mode === 'inventory') drawInventory(ctx, state, world);
   if (state.mode === 'notebook') drawNotebook(ctx, state, world);
   if (state.mode === 'help') drawHelp(ctx);

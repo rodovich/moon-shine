@@ -207,6 +207,43 @@ export function findPath(grid, from, to, options) {
   return found && finish(grid, from, found, options);
 }
 
+/**
+ * Cell centres within `radius` pixels of a point, nearest to it first, that can be walked to from
+ * `from` in at most `limit` pixels. One bounded flood answers for all of them, so asking is cheap
+ * even when most of the cells round the point are on the far side of a wall.
+ */
+export function reachableNear(grid, from, [x, y], radius, limit) {
+  const start = cellOf(from[1]) * grid.cols + cellOf(from[0]);
+  const cost = new Map([[start, 0]]);
+  const closed = new Set();
+  const open = new Queue();
+  open.push(start, 0);
+  const found = [];
+  while (open.size > 0) {
+    const cell = open.pop();
+    if (closed.has(cell)) continue;
+    closed.add(cell);
+    const cx = cell % grid.cols;
+    const cy = Math.floor(cell / grid.cols);
+    const at = [centerOf(cx), centerOf(cy)];
+    const distance = Math.sqrt((at[0] - x) ** 2 + (at[1] - y) ** 2);
+    if (distance <= radius) found.push({ at, distance, cost: cost.get(cell) });
+    for (const [dx, dy] of STEPS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (isSolidCell(grid, nx, ny)) continue;
+      const isDiagonal = dx !== 0 && dy !== 0;
+      if (isDiagonal && (isSolidCell(grid, nx, cy) || isSolidCell(grid, cx, ny))) continue;
+      const next = ny * grid.cols + nx;
+      const nextCost = cost.get(cell) + (isDiagonal ? DIAGONAL : STRAIGHT);
+      if (nextCost * CELL > limit * STRAIGHT || nextCost >= (cost.get(next) ?? Infinity)) continue;
+      cost.set(next, nextCost);
+      open.push(next, nextCost);
+    }
+  }
+  return found.sort((a, b) => a.distance - b.distance || a.cost - b.cost).map(({ at }) => at);
+}
+
 /** How far a step of (dx, dy) goes in the direction of `facing`. */
 const along = (facing, dx, dy) => DIRECTIONS[facing][0] * dx + DIRECTIONS[facing][1] * dy;
 

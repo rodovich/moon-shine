@@ -2215,11 +2215,74 @@ function bakeGroves(ctx, atlas, at, P) {
 
 // --- Hillside, terraces and cliffs ---------------------------------------------------
 
+/**
+ * Where a retaining wall one tile thick turns a corner between two streets, as from Bell-Tower Alley
+ * down to Market Square. In plain masonry that reads as more paving, so the whole run gets a railing,
+ * a dark face and a shadow. Returns the way it drops, 'south', 'west' or 'east', or null for any other cell.
+ */
+export function ledgeDrop(at, c, r) {
+  const hill = (x, y) => at(x, y) === 'retaining_wall';
+  const street = (x, y) => CITY_WALK.has(at(x, y)) && !String(at(x, y)).startsWith('steps');
+  const across = (x, y) => hill(x, y) && street(x - 1, y) && street(x + 1, y) && hill(x, y + 1) && street(x, y + 2);
+  if (!hill(c, r)) return null;
+  // The end of the wall stands on the run under the upper street, so it drops on its other side.
+  if (across(c, r)) return hill(c + 1, r + 1) ? 'west' : hill(c - 1, r + 1) ? 'east' : null;
+  if (across(c, r - 1)) return 'south'; // the corner
+  if (!street(c, r - 1)) return null;
+  for (const dir of [-1, 1]) {
+    let x = c;
+    while (hill(x, r) && street(x, r - 1)) x += dir;
+    if (hill(x, r) && across(x, r - 1)) return 'south';
+  }
+  return null;
+}
+
+function drawLedge(ctx, x, y, P, drop, seed) {
+  const b = brush(ctx, x, y);
+  const [s0, s1, , s3] = P.stone;
+  const [, i1, i2] = P.iron;
+  if (drop === 'south') {
+    b(s3, 0, 0, 16, 7);
+    b(P.shadow, 0, 4, 16, 2);
+    // Railing, coping, then the face in shade down to the street below.
+    b(P.ink, 0, 1, 16, 2);
+    b(i2, 0, 1, 16, 1);
+    for (const px of [2, 7, 12]) { b(P.ink, px, 0, 2, 6); b(i1, px, 1, 1, 4); }
+    b(CREAM, 0, 6, 16, 1);
+    b(P.ink, 0, 7, 16, 1);
+    b(s0, 0, 8, 16, 7);
+    for (const [row, shift] of [[8, 0], [12, 5]]) for (const px of [0, 9]) b(s1, (px + shift + seed * 3) % 16 & 14, row, 5, 2);
+    b(P.ink, 0, 11, 16, 1);
+    b(P.ink, 0, 15, 16, 1);
+    b(P.shadow, 0, 16, 16, 5);
+    return;
+  }
+  // Seen from above, edge on. Columns count from the foot of the wall to the street on top.
+  const col = (color, i, w = 1, top = 0, h = 16) => b(color, drop === 'west' ? i : 16 - i - w, top, w, h);
+  col(s0, 0, 8);
+  for (const top of [1, 6, 11]) col(s1, 1 + (top + seed) % 3, 4, top, 3);
+  for (const top of [4, 9, 14]) col(P.ink, 0, 8, top, 1);
+  col(P.ink, 0);
+  col(P.ink, 8);
+  col(CREAM, 9, 2);
+  col(s3, 11, 5);
+  col(P.shadow, 14, 2);
+  col(P.ink, 12, 2);
+  col(i2, 12);
+  for (const top of [2, 10]) { col(P.ink, 11, 4, top, 3); col(i1, 12, 2, top + 1, 1); }
+  b(P.shadow, drop === 'west' ? -5 : 16, 0, 5, 16);
+}
+
 /** Retaining walls: a dressed face where the ground drops, dry hillside behind it. */
 function bakeHillside(ctx, atlas, at, P) {
   const hill = (k) => k === 'retaining_wall';
   forEachCell(at, (k, c, r) => {
     if (!hill(k)) return;
+    const ledge = ledgeDrop(at, c, r);
+    if (ledge) {
+      drawLedge(ctx, c * TILE, r * TILE, P, ledge, c * 5 + r);
+      return;
+    }
     const x = c * TILE;
     const y = r * TILE;
     const south = at(c, r + 1);

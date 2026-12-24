@@ -5,13 +5,13 @@ import {
   getHitRect, getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
   musicFor, outOfReachScript, rectCenter, solidWalkers, targetAt,
 } from './world.js';
-import { facingToward, findPath, findPathToEntity, reachPoints, walkToward } from './pathfinding.js';
+import { facingToward, findPath, findPathToEntity, reachPoints, reachableNear, walkToward } from './pathfinding.js';
 import {
-  WALK_SPEED, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
+  WALK_SPEED, announce, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
   updateMovers, updateScript, updateTweens,
 } from './script.js';
 import {
-  END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, inventoryButtons, maxNoteScroll, noteTabOf, titleButtons,
+  END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, inventoryButtons, maxNoteScroll, noteTabOf, titleButtons, visibleToast,
 } from './ui-layout.js';
 import { normalizeIntents } from './input.js';
 
@@ -25,6 +25,7 @@ const CITY_WALK = { flat: { straight: 1.875, diagonal: 1.3125 }, stairs: { strai
 const JOG = { flat: { straight: 2.25 }, stairs: { straight: 1.75 } };
 const DETOUR_RATIO = 2.5; // a click on the ground will not take her farther round than this, times the
 const DETOUR_SLACK = 160; // straight distance, or this many pixels more than it, whichever allows more
+const TAP_REACH = 24; // pixels from a tap on a wall or a planter to ground that will do instead
 const BARRIER_STEP = 2; // pixels between places tried when backing off to the near side of a barrier
 const PUSH_TICKS = 18; // of walking into somebody before they step aside
 const MAX_WAIT = 180; // ticks a path waits for walkers to clear it
@@ -49,6 +50,7 @@ export function step(state, world, rawIntents) {
   const ctx = { state, world, events: [] };
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
+  const hadMap = hasCalaveroMap(state);
   const nav = updateNav(state, intents.move);
   updateDoorHold(state, intents.move);
 
@@ -67,9 +69,20 @@ export function step(state, world, rawIntents) {
       stepPlay(ctx, intents);
   }
 
+  if (!hadMap && hasCalaveroMap(state)) announce(state, 'Map added to Notebook', 'notebook');
+  updateNotices(state);
   updateEndCard(state, world);
   updateHighlights(state, world, intents);
   return ctx.events;
+}
+
+/** Toasts and lit buttons run down only while they can be seen, so none is spent behind a picture or a menu. */
+function updateNotices(state) {
+  const { toasts, pulse } = state.notices;
+  const toast = visibleToast(state);
+  if (toast && --toast.left <= 0) toasts.shift();
+  if (state.mode !== 'play' || state.screen.overlay !== null) return;
+  for (const id of Object.keys(pulse)) if (--pulse[id] <= 0) delete pulse[id];
 }
 
 /** Turn a held direction into single menu moves with key repeat. */
@@ -190,6 +203,7 @@ function openMenu(ctx, mode) {
   // Switching between menus keeps the place to return to.
   if (state.mode === 'play' || state.mode === 'title') ui.returnMode = state.mode;
   state.mode = mode;
+  delete state.notices.pulse[{ inventory: 'bag', notebook: 'notebook' }[mode]]; // it has been noticed
   state.path = null;
   markStanding(state.cheryl);
   ui.combineWith = null;
@@ -388,7 +402,12 @@ const refusal = (state, world, kind) => {
 
 function stepPlay(ctx, intents) {
   const { state, world } = ctx;
-  const hit = uiHit(ctx, intents);
+  const inGrace = state.notices.tapGrace > 0;
+  if (inGrace) state.notices.tapGrace--;
+  const uiTarget = uiHit(ctx, intents);
+  // Right after a script the prompt is back where she would tap to walk away, so the tap goes through it.
+  const isWalkingOff = inGrace && uiTarget?.area === 'prompt';
+  const hit = isWalkingOff ? null : uiTarget;
 
   if (isSliceOver(state, world)) {
     markStanding(state.cheryl);
@@ -417,7 +436,7 @@ function stepPlay(ctx, intents) {
     }
   }
   if (intents.click && !hit) {
-    clickWorld(ctx, intents.click, intents.run);
+    clickWorld(ctx, intents.click, intents.run, isWalkingOff ? state.ui.focusTarget : null);
     if (state.mode !== 'play') return;
   }
 
@@ -634,12 +653,23 @@ function planGroundWalk(state, world, goal) {
   const [dx, dy] = [goal[0] - x, goal[1] - y];
   const distance = lengthOf(dx, dy);
   const isLong = ({ points }, direct) => isDetour(lengthAlong([x, y], points), direct);
+  // People do not count as a barrier, because they step aside.
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+
+  // Nobody can stand on a wall lip, a planter or a railing, but a tap there means the ground beside it.
+  if (isSolidCell(grid, Math.floor(goal[0] / CELL), Math.floor(goal[1] / CELL))) {
+    const limit = Math.max(distance * DETOUR_RATIO, distance + DETOUR_SLACK);
+    const [spot] = reachableNear(grid, [x, y], goal, TAP_REACH, limit);
+    if (spot) {
+      const beside = planPath(state, world, null, spot);
+      if (!isLong(beside, distance)) return beside;
+    }
+  }
+
   const path = planPath(state, world, null, goal);
   if (!isLong(path, distance)) return path;
 
-  // Back along the straight line from the goal to the first place that is not a detour. People do not
-  // count as a barrier, because they step aside.
-  const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+  // Back along the straight line from the goal to the first place that is not a detour.
   let tried = null; // the last cell looked at, as the way to anywhere in one cell is the same
   for (let left = distance; left > 0; left -= BARRIER_STEP) {
     const spot = [x + (dx * left) / distance, y + (dy * left) / distance].map(Math.round);
@@ -674,11 +704,13 @@ function planOn(grid, state, world, target, goal) {
   return plan(points, reached, reached ? target.id : null, reached || outOfReach ? facing : null, outOfReach);
 }
 
-function clickWorld(ctx, click, run) {
+/** `except` is the id of a thing that this click cannot be meant for, whatever it lands on. */
+function clickWorld(ctx, click, run, except = null) {
   const { state, world } = ctx;
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
-  const target = targetAt(state, world, ...goal);
+  const found = targetAt(state, world, ...goal);
+  const target = found?.id === except ? null : found;
   const walker = ambientAt(state, world, ...goal);
   const targetY = target?.kind === 'entity' ? (target.entity.y ?? -Infinity) : -Infinity;
   const behindWalker = target?.kind === 'entity' && !isNpc(world, target.id)
@@ -878,7 +910,7 @@ function interactWith(ctx, target) {
   if (item !== null) {
     const script = entity.use?.[item];
     if (script) startScript(ctx, script, { item, partner });
-    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'), { partner });
+    else startScript(ctx, entity.useAny ?? refusal(state, world, 'use'), { partner, tried: [item, entity.id] });
     return;
   }
   if (isNpc(world, entity.id)) state.stats.talks++;

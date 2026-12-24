@@ -381,6 +381,15 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.use.refuse': [
+    // The right tool at the wrong end of the wire, or on the wrong part of the fig.
+    { if: { all: [{ tried: ['terrace.pruning_shears', 'terrace.r00.laundry_pulley'] }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
+      { say: 'Right shears, wrong end of the wire. The snag is that fig vine, wound round the left wheel up on the trellis. One snip there.' },
+      { end: true, success: false },
+    ] },
+    { if: { all: [{ tried: ['terrace.pruning_shears', 'terrace.r00.fig_planter'] }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
+      { say: 'The tree can keep its figure. The trouble is the vine just above it, wound round the left wheel on the trellis. That is what wants a snip.' },
+      { end: true, success: false },
+    ] },
     { say: "I can put that to better use somewhere else. Margo's things generally give you a clue where." },
     { end: true, success: false },
   ],

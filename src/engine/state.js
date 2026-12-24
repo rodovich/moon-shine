@@ -36,6 +36,13 @@ const defaultUi = () => ({
   nav: { x: 0, y: 0, ticks: 0 }, // held direction, for menu key repeat
 });
 
+/** What is only worth a moment's attention, and so is never saved: see announce and finishScript. */
+const defaultNotices = () => ({
+  toasts: [], // { text, left } in ticks, shown one at a time from the front
+  pulse: {}, // ticks left to highlight a HUD button, by its id
+  tapGrace: 0, // ticks in which a tap on the prompt is meant for the ground beneath it
+});
+
 const defaultState = () => ({
   version: STATE_VERSION,
   tick: 0,
@@ -63,6 +70,7 @@ const defaultState = () => ({
   doorLatch: null, // the door just used; it cannot fire again until Cheryl leaves it
   doorHold: null, // the direction held since arriving in this room, as { x, y, at, into }; never saved
   insideTriggers: [],
+  notices: defaultNotices(),
   ui: defaultUi(),
   stats: { steps: 0, talks: 0, puzzles: 0 },
 });
@@ -98,8 +106,8 @@ export function createState(world, opts = {}) {
   return state;
 }
 
-/** Save text. Bubbles over passers-by last about a second, and a held key only as long as it is held, so both are left out. */
-export function serialize({ doorHold, ...state }) {
+/** Save text. Bubbles over passers-by and notices last a moment, and a held key only as long as it is held, so all are left out. */
+export function serialize({ doorHold, notices, ...state }) {
   const npcStates = Object.fromEntries(Object.entries(state.npcStates).map(([id, { emote, ...own }]) => [id, own]));
   return JSON.stringify({ ...state, npcStates });
 }
@@ -144,7 +152,7 @@ export function deserialize(text, world = null) {
   if (raw.version !== STATE_VERSION) return null;
 
   const base = defaultState();
-  const state = { ...base, ...raw, doorHold: null };
+  const state = { ...base, ...raw, doorHold: null, notices: defaultNotices() };
   if (raw.visitedRooms === undefined && typeof state.currentRoom === 'string' && state.currentRoom !== '') {
     state.visitedRooms = [state.currentRoom];
   }

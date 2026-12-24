@@ -141,20 +141,20 @@ test('the zenith mirror tilts to its three stops, then stands in a beam', () => 
   assert.ok(differing(frame('calavero.city', at), frame('calavero.city', { ...at, flags: on('calavero.beam_c_locked') })) > 1000);
 });
 
-test('the surface chord can be read with the sound off: LO III, MID I, HI IV, after the Change only', () => {
-  for (const slug of ['rain_culvert', 'whispering_cistern']) {
+test('the surface chord can be read with the sound off: LOW III and HIGH IV at the culvert, MID I at the cistern', () => {
+  for (const [slug, beats, order] of [['rain_culvert', [0, 2], /0202/], ['whispering_cistern', [1], /^1$/]]) {
     const entity = { id: `calavero.city.${slug}`, sprite: slug, x: 300, y: 300 };
     for (const phase of ['normal', 'saved']) assert.ok(!names(entity, { phase }).some((n) => n.startsWith('chord')), `${slug} ${phase}`);
     const lit = [];
     for (let tick = 0; tick < 400; tick++) {
       const all = props(entity, { tick });
       const tags = all.filter((p) => p.name.startsWith('chord_tag'));
-      assert.deepEqual(tags.map((p) => p.frame), [0, 1, 2], 'all three plaques are always up');
+      assert.deepEqual(tags.map((p) => p.frame), beats, 'its own plaques, and no others, are always up');
       const now = tags.find((p) => p.name === 'chord_tag_lit')?.frame;
       if (now !== undefined && now !== lit.at(-1)) lit.push(now);
       if (now === undefined) assert.ok(!all.some((p) => p.name === 'chord_ring'), 'no ring without its plaque');
     }
-    assert.match(lit.join(''), /012012/, `${slug} plays in order`);
+    assert.match(lit.join(''), order, `${slug} plays in order`);
   }
   assert.equal(new Set([0, 1, 2].map((f) => cell('chord_tag', f))).size, 3);
 });

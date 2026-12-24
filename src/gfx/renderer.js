@@ -240,13 +240,13 @@ const PROPS = {
   'calavero.city.rain_culvert': ({ entity, state, tick }) => {
     const beat = tick % PULSE;
     const frame = beat < 150 && state.cityPhase !== 'saved' ? (Math.floor(beat / 14) % 2) + 1 : 0;
-    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -16 })];
+    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -16, beats: [0, 2] })];
   },
   'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
   'calavero.city.whispering_cistern': (at) => {
     const { entity, state, tick } = at;
     const frame = symptom(at, SYMPTOMS.cistern, (beat) => (beat < 96 ? SYMPTOMS.cistern.burp : Math.floor(tick / 12) % 3));
-    return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -52 })];
+    return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -52, beats: [1] })];
   },
   'calavero.city.market_puddle': (at) => [{
     name: 'market_puddle', floor: true,
@@ -461,21 +461,25 @@ const baffle = (which, west, rest, beat) => ({ entity, state, tick }) => {
 
 const CHORD_BEAT = 44;
 const CHORD_CYCLE = CHORD_BEAT * 3 + 36;
+/** The cutscenes that show the Change. A sign over the street there would answer a riddle nobody has asked yet. */
+const showsChange = (state) => Boolean(state.script?.stack?.some(({ id }) => id === REVEAL || id === CITY_CHANGE));
+
 /**
- * The surface chord made visible: rings on the ground and three plaques, lit in turn, that
- * say LO III, MID I, HI IV. The plaques stay up between beats, so a still picture is enough,
- * and are drawn over the steam that the vents blow across them.
+ * One place's share of the surface chord made visible: rings on the ground and a plaque for each of
+ * its `beats` (0 LOW III, 1 MID I, 2 HIGH IV), lit when the town sounds it. The plaques stay up between
+ * beats, so a still picture is enough, and are drawn over the steam that the vents blow across them.
  */
-function chordCue(entity, state, { dy, top }) {
+function chordCue(entity, state, { dy, top, beats }) {
   if (state.cityPhase !== 'changed') return [];
   const t = state.tick % CHORD_CYCLE;
   const beat = t < CHORD_BEAT * 3 ? Math.floor(t / CHORD_BEAT) : -1;
   const age = t % CHORD_BEAT;
-  const rings = beat < 0 ? [] : [0, 14].filter((late) => age >= late && age - late < 32)
+  const rings = !beats.includes(beat) ? [] : [0, 14].filter((late) => age >= late && age - late < 32)
     .map((late) => ({ name: 'chord_ring', frame: Math.floor((age - late) / 4), y: entity.y + dy, floor: true }));
-  return [...rings, ...[0, 1, 2].map((i) => ({
+  if (showsChange(state)) return rings;
+  return [...rings, ...beats.map((i, n) => ({
     name: i === beat ? 'chord_tag_lit' : 'chord_tag', frame: i,
-    x: entity.x + (i - 1) * 28, y: entity.y + top - (i === beat ? 3 : 0), high: true, above: true,
+    x: entity.x + n * 28 - (beats.length - 1) * 14, y: entity.y + top - (i === beat ? 3 : 0), high: true, above: true,
   }))];
 }
 
@@ -3189,8 +3193,10 @@ export function render(ctx, state, world, viewState = createViewState()) {
   }
   const room = engine.getRoom(world, state.currentRoom, state.cityPhase);
   // E4: District banner tracking in viewState (cosmetic only; never mutates state).
+  // A district counts from a tile inside its edge. Market Square's rectangle laps over the retaining
+  // wall by that much, and up there Cheryl is still in Bell-Tower Alley.
   const hitDistrict = (room.districts ?? []).find(({ rect: [rx, ry, rw, rh] }) => (
-    state.cheryl.x >= rx && state.cheryl.x < rx + rw && state.cheryl.y >= ry && state.cheryl.y < ry + rh
+    state.cheryl.x >= rx + TILE && state.cheryl.x < rx + rw - TILE && state.cheryl.y >= ry + TILE && state.cheryl.y < ry + rh - TILE
   ));
   viewState.glides ??= {};
   if (viewState.room !== state.currentRoom) {

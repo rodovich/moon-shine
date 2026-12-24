@@ -20,7 +20,9 @@ export const UI_LAYOUT = Object.freeze({
     help: rect(334, 4, 22, 22),
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
-  prompt: rect(32, 192, 320, 18), // the most it may use; draw it centred and sized to its text
+  // The most it may use; draw it centred and sized to its text, with `pad` for the keycap and the ends.
+  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25 }),
+  toast: Object.freeze({ right: 380, y: 29, h: 18, pad: 16, maxW: 260 }),
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
     portrait: rect(16, 153, 48, 48),
@@ -87,12 +89,27 @@ function fitText(text, width) {
   return `${s.trimEnd()}...`;
 }
 
-/** Centred pill rectangle for the bottom interaction prompt, matching drawPrompt. */
+/** Centred pill rectangle for the bottom interaction prompt, matching drawPrompt. No wider than its text needs. */
 export function promptRect(text) {
   const area = UI_LAYOUT.prompt;
-  const label = fitText(text, area.w - 30);
-  const w = measureText(label) + 30;
+  const label = fitText(text, area.w - area.pad);
+  const w = measureText(label) + area.pad;
   return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+}
+
+/** Where a toast goes: under the HUD buttons that it is about, and above anything Cheryl can choose or read. */
+export function toastRect(text) {
+  const { right, y, h, pad, maxW } = UI_LAYOUT.toast;
+  const w = Math.min(maxW, measureText(text) + pad);
+  return rect(right - w, y, w, h);
+}
+
+/** The toast on screen now, or null. It waits its turn behind a full-screen picture, a menu or a tall list of choices. */
+export function visibleToast(state) {
+  const [toast] = state.notices?.toasts ?? [];
+  if (!toast || state.screen.overlay || (state.mode !== 'play' && state.mode !== 'script')) return null;
+  const { y, h } = UI_LAYOUT.toast;
+  return state.mode === 'script' && choiceRects(state).some((r) => r.y < y + h) ? null : toast;
 }
 
 /** Break text into lines no wider than `width`, splitting only between words. */

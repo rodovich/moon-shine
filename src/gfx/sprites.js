@@ -665,6 +665,7 @@ const MICRO = {
   '8': ['###', '#.#', '###', '#.#', '###'], '.': ['...', '...', '...', '...', '.#.'],
   D: ['##.', '#.#', '#.#', '#.#', '##.'], R: ['##.', '#.#', '##.', '#.#', '#.#'],
   '2': ['##.', '..#', '.#.', '#..', '###'], M: ['#.#', '###', '###', '#.#', '#.#'],
+  W: ['#.#', '#.#', '###', '###', '#.#'],
   '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
 };
 
@@ -4786,6 +4787,68 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   }
 }
 
+/**
+ * The Tile-Polisher, down on both knees and buffing: low and wide where every passer-by is tall and
+ * narrow, with a sun-yellow cap and a violet apron that nobody else in town wears. `dir` only picks the
+ * side the cloth is on, because the work is always on the floor. The cloth moves each frame and leaves a gleam.
+ */
+function paintTilePolisher(ctx, dir, frame) {
+  const flip = dir === 'right' || dir === 'up';
+  const px = (color, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(flip ? 28 - x - w : x, y, w, h);
+  };
+  const k = '#261e24';
+  const [sk0, sk1, sk2] = SKIN_TAN;
+  const [v0, v1, v2] = ['#4c2f78', '#7648a8', '#a47ad2'];
+  const [c0, c1, c2] = ['#c98a1c', '#ffc93c', '#fff0a0'];
+  const reach = [0, 2, 1, -1][frame];
+
+  // Soles, shins and the seat resting on them.
+  px(k, 15, 14, 12, 8);
+  px('#284c66', 16, 15, 9, 6);
+  px('#3c6e8e', 16, 15, 8, 3);
+  px('#4a2f22', 23, 18, 3, 3);
+  px(k, 16, 18, 7, 1);
+  // A back bent low over the work, with the apron strings crossing it.
+  px(k, 9, 8, 16, 9);
+  px(k, 11, 7, 12, 1);
+  px('#dfc394', 10, 9, 14, 7);
+  px('#fff3d6', 12, 8, 10, 3);
+  px(v0, 10, 12, 13, 5);
+  px(v1, 10, 12, 12, 3);
+  px(v2, 11, 12, 6, 1);
+  px(v1, 19, 9, 2, 4);
+  px(v2, 22, 12, 3, 2); // the bow
+  // Head down, cap first.
+  px(k, 4, 3, 11, 10);
+  px(sk1, 5, 8, 7, 4);
+  px(sk2, 5, 8, 4, 2);
+  px(sk0, 9, 11, 3, 1);
+  px(k, 6, 9, 1, 2);
+  px('#5e4238', 11, 8, 3, 3);
+  px(k, 5, 2, 9, 1);
+  px(c0, 5, 3, 9, 5);
+  px(c1, 5, 3, 8, 4);
+  px(c2, 6, 3, 4, 1);
+  px(k, 2, 7, 10, 2); // the peak
+  px(c1, 3, 7, 8, 1);
+  // Both arms straight down on a folded cloth.
+  const cloth = 4 - reach;
+  px(k, cloth + 3, 13, 7, 7);
+  px(sk1, cloth + 4, 14, 5, 4);
+  px(sk2, cloth + 4, 14, 2, 4);
+  px(k, cloth - 1, 17, 11, 5);
+  px('#ffffff', cloth, 18, 9, 3);
+  px('#9bd9d2', cloth, 20, 9, 1);
+  px(sk1, cloth + 3, 17, 4, 2);
+  // The tile it has just left.
+  const [gx, gy] = [[1, 14], [15, 23], [12, 23], [1, 15]][frame];
+  const glint = frame === 0 || frame === 3 ? '#ffffff' : '#c4fbff';
+  px(glint, gx - 1, gy, 3, 1);
+  px(glint, gx, gy - 1, 1, 3);
+}
+
 // --- Cats --------------------------------------------------------------------------
 // k ink, m coat, l light coat, d markings, w bib and socks, e eye, i ear and nose.
 // "l" on the back is a highlight and "d" the tabby bars, so a cat of one colour has quiet ones.
@@ -4965,10 +5028,6 @@ const NPC_CONFIGS = {
     hair: ['#241e24', '#3f3640', '#5e5260'], top: ['#2c2834', '#464050', '#665e72'],
     bowtie: true, prop: 'fan', pants: ['#1e1b24', '#34303e'],
   },
-  npc_tile_polisher: {
-    skin: SKIN_TAN, hair: ['#3a2822', '#5e4238', '#846052'], top: ['#b8966a', '#dfc394', '#f4e4c1'],
-    hat: 'kerchief', pants: ['#284c66', '#3c6e8e'],
-  },
   npc_tourist: {
     skin: SKIN_SUNBURN, sunburnNose: true, hair: ['#a87436', '#d9a04e', '#f2c874'],
     top: ['#d94130', '#f29f38', '#4ea8a8'], stripes: true, accent: ['#4ea8a8', '#fffbe8'],
@@ -5043,6 +5102,10 @@ function buildActorSprites() {
     }
     out[name] = out[`${name}_down`];
   }
+  for (const dir of CARDINAL_DIRS) {
+    out[`npc_tile_polisher_${dir}`] = prop(28, 25, 14, 22, (ctx, P, f) => paintTilePolisher(ctx, dir, f), 4);
+  }
+  out.npc_tile_polisher = out.npc_tile_polisher_down;
   for (const [name, fur] of Object.entries(CAT_CONFIGS)) {
     for (const dir of CARDINAL_DIRS) {
       const box = CAT_BOX[dir === 'left' || dir === 'right' ? 'side' : 'front'];
@@ -5563,7 +5626,7 @@ function paintChordTag(ctx, beat, lit) {
   b(edge, 1, 1, 24, 19);
   b('#0d0a18', 2, 2, 22, 17);
   b(face, 3, 3, 20, 15);
-  micro(ctx, ['LO', 'MID', 'HI'][beat], [9, 7, 9][beat], 4, edge);
+  micro(ctx, ['LOW', 'MID', 'HIGH'][beat], [7, 7, 5][beat], 4, edge);
   drawText(ctx, text, 13 - (measureText(text) >> 1), 10, ink);
 }
 

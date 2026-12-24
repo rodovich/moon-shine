@@ -98,6 +98,9 @@ const CONDITIONS = {
   item: (c, state) => state.inventory.includes(c.item),
   phase: (c, state) => state.cityPhase === c.phase,
   room: (c, state) => state.currentRoom === c.room,
+  // `{ tried: [itemId, entityId] }`: in a `useAny` script, what was just held up to what. It lets a
+  // shared refusal give a better answer to a near miss.
+  tried: (c, state) => c.tried.every((id, i) => state.script?.tried?.[i] === id),
   all: (c, state, world) => c.all.every((sub) => evaluateCondition(sub, state, world)),
   any: (c, state, world) => c.any.some((sub) => evaluateCondition(sub, state, world)),
   not: (c, state, world) => !evaluateCondition(c.not, state, world),
