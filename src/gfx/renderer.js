@@ -7,7 +7,7 @@ import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
 import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
-import { drawTitle } from './title.js';
+import { drawCalaveroSkyline, drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
 
 // --- Wiring --------------------------------------------------------------------
@@ -3043,15 +3043,8 @@ function paintCreditsBay(ctx) {
     const n = 5 + Math.floor((y - horizon) / 5 + hash(y, 191) * 6);
     b('#d6e8fa', BAY_MOON.x - (n >> 1) + Math.round(Math.sin(y) * 3), y, n, 1);
   }
-  // Calavero on its hill to the west, a handful of lamps still lit.
-  let seed = 300;
-  for (const [base, w0] of [[154, 11], [168, 13], [184, 15], [204, 18]]) {
-    for (let x = -4; x < 84 - (base - 154) * 0.2;) {
-      const w = w0 + Math.floor(hash(seed, 192) * 6);
-      nightHouse(ctx, x, base, w, 12 + Math.floor(hash(seed, 193) * 7), seed++);
-      x += w + 1;
-    }
-  }
+  // Calavero's own landmark skyline framing both margins of the credits roll.
+  drawCalaveroSkyline(ctx, { x: 0, y: horizon - 90, w: VIEW_W, h: 90, tick: 0, palette: 'night' });
   // The page.
   const x0 = (VIEW_W - CREDITS_W) >> 1;
   for (let y = 0; y < VIEW_H; y++) for (let x = x0; x < x0 + CREDITS_W; x++) b(y / VIEW_H < 0.25 + dither(x, y) * 0.5 ? '#241c4c' : '#191338', x, y);

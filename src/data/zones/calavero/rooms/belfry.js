@@ -102,7 +102,7 @@ export const scripts = {
         { set: 'calavero.beam_b_locked' },
         { sfx: 'beam_lock' },
         { sfx: 'puzzle_solve' },
-        shouts('HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!'),
+        { by: NINA, mood: 'grin', say: 'HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!' },
         { run: 'calavero.act3.check_optical' }),
       tryAgain('4', 'Detent 4 (Far Seaward)', 'Whoa, overshot into the bay! One click back landward!'),
       { text: '(Step back)', cancel: true, then: [] },
