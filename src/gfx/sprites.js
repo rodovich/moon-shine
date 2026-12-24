@@ -11,6 +11,19 @@ import { drawText, measureText } from './font.js';
 
 const GLINT = '#fffbe8';
 
+/**
+ * Where each phase's frames begin in the props that show the machine's symptoms: the pulse by day,
+ * how the Change leaves them, and the saved night, when they are only a puddle, a fountain and so on.
+ */
+export const SYMPTOMS = {
+  cistern: { day: 0, burp: 3, changed: 4, saved: 5 },
+  puddle: { day: 0, changed: 4, saved: 5 },
+  clocks: { stuck: 0, unison: 4, reach: 3, night: 11 },
+  stools: { rest: 0, jitter: 1, corked: 3 },
+  oven: { shimmer: 0, cold: 3, lit: 4 },
+  bread: { day: 0, puffed: 1 },
+};
+
 // --- Cheryl ------------------------------------------------------------------
 // k ink, H/h/g/G hair from shade to silver, S/s/L skin, T/t/u jacket,
 // c blouse, p trousers, y shoes and hairpin, b satchel leather.
@@ -843,7 +856,10 @@ function paintGate(ctx, P, state) {
 function paintCistern(ctx, P, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  const burp = frame === 3;
+  const { burp: BURP, changed, saved } = SYMPTOMS.cistern;
+  const burp = frame === BURP;
+  const holding = frame === changed;
+  const quiet = frame >= saved;
   // Wide octagonal limestone basin
   disc(ctx, 32, 34, 30, 16, P.ink);
   disc(ctx, 32, 33, 29, 15, s1);
@@ -853,9 +869,23 @@ function paintCistern(ctx, P, frame) {
   disc(ctx, 32, 29, 24, 10, P.sea[1]);
   disc(ctx, 32, 28, 22, 8, P.sea[2]);
   // Sparkling water ripples in basin
-  const r = 6 + (frame % 3) * 5;
-  disc(ctx, 32, 29, r, Math.max(2, r >> 1), P.sea[3]);
-  disc(ctx, 32, 29, Math.max(1, r - 2), Math.max(1, (r - 2) >> 1), P.sea[2]);
+  if (holding) {
+    // One held note: rings that stand where they are.
+    for (const [r, h] of [[20, 7], [15, 5]]) {
+      disc(ctx, 32, 28, r, h, P.sea[3]);
+      disc(ctx, 32, 28, r - 1, h - 1, P.sea[1]);
+    }
+  } else if (quiet) {
+    // The Moon is in there with the coins.
+    disc(ctx, 45, 31, 4, 2, '#eef6ff');
+    b('#b8d8f0', 42, 33, 6, 1);
+    b('#ffe39a', 25, 34, 1, 1);
+    b('#ffe39a', 36, 35, 1, 1);
+  } else {
+    const r = 6 + (frame % 3) * 5;
+    disc(ctx, 32, 29, r, Math.max(2, r >> 1), P.sea[3]);
+    disc(ctx, 32, 29, Math.max(1, r - 2), Math.max(1, (r - 2) >> 1), P.sea[2]);
+  }
   // Scalloped stone shell pedestal
   disc(ctx, 32, 24, 10, 6, P.ink);
   disc(ctx, 32, 23, 9, 5, s2);
@@ -887,7 +917,13 @@ function paintCistern(ctx, P, frame) {
     disc(ctx, 19, 10, 5, 4, P.lunar[3]);
     b('#ffffff', 18, 9, 2, 2);
     b(P.lunar[2], 24, 18, 3, 6);
-  } else {
+  } else if (quiet) {
+    // A thread of plain water, straight down from the snout.
+    const drip = frame - saved;
+    b(P.sea[3], 21, 18, 1, 9);
+    b('#ffffff', 21, 19 + drip * 4, 1, 2);
+    b(P.sea[3], 19 - drip, 27, 5 + drip * 2, 1);
+  } else if (!holding) {
     const dy = frame % 2;
     b(P.sea[3], 20, 16 + dy, 4, 2);
     b(P.sea[3], 18, 18, 3, 4);
@@ -984,7 +1020,10 @@ function paintRisingBottle(b, ink, frame) {
   b('#fdf4dc', -4, -10, 9, 7);
   b('#dfc394', 4, -10, 1, 7);
   b('#a84228', -2, -8, 5, 1);
-  b('#43302f', -1, -6, 3, 1);
+  b('#43302f', 0, -6, 1, 2);
+  b('#f0962a', -3, -6, 2, 2); // the quince
+  b('#3f8a38', 2, -6, 2, 1); // and the rosemary
+  b('#3f8a38', 3, -7, 1, 3);
   // The tag of 1866, on its string, turning a little as it comes.
   b('#f0cc98', -2, -18, 5, 1);
   b(ink, 4, -19, 8, 7);
@@ -1052,7 +1091,17 @@ function paintPuddle(ctx, P, frame) {
   disc(ctx, 14, 8, 12, 6, P.sea[0]);
   disc(ctx, 14, 8, 11, 5, P.sea[1]);
   disc(ctx, 14, 8, 9, 4, P.sea[2]);
-  if (frame > 0) {
+  if (frame === SYMPTOMS.puddle.changed) {
+    // Flat and copper, like a dropped coin.
+    b(P.sea[3], 8, 6, 9, 1);
+    b(P.sea[3], 11, 5, 4, 1);
+  } else if (frame >= SYMPTOMS.puddle.saved) {
+    // Not a ring on it: just the Moon, and now and then a glint off its edge.
+    const wink = frame - SYMPTOMS.puddle.saved;
+    disc(ctx, 17, 7, 3, 2, '#d6ecff');
+    b('#ffffff', 16, 6, 2, 1);
+    b(wink ? '#ffffff' : '#8fb4dc', 14, 10, 5, 1);
+  } else if (frame > 0) {
     const rx = frame * 3 + 1;
     const ry = Math.max(1, Math.round(rx * 0.45));
     disc(ctx, 14, 8, rx, ry, P.sea[3]);
@@ -1386,14 +1435,30 @@ function paintTowerDoor(ctx, P, open) {
   b('#fffbe8', 15, 13, 2, 14);
 }
 
+/** What the clocks are doing in a frame: how far the pendulums are out, and where the hands point. */
+function clockwork(frame) {
+  const { unison, reach, night } = SYMPTOMS.clocks;
+  // Degrees clockwise from twelve. By day and through the Change it is 3:14; on the saved night, 10:05.
+  if (frame >= night) return { swing: frame - night - 1, hour: 302, minute: 30 };
+  if (frame >= unison) return { swing: frame - unison - reach, hour: 97, minute: 84, isUnison: true };
+  return { swing: [0, -1, 0, 1][frame], hour: 97, minute: 84 };
+}
+
+/** A clock hand from (x, y), `length` pixels long and `thick` across. */
+function clockHand(b, color, x, y, degrees, length, thick = 1) {
+  const a = (degrees * Math.PI) / 180;
+  for (let i = 0; i <= length; i++) b(color, x + Math.round(Math.sin(a) * i), y - Math.round(Math.cos(a) * i), thick, thick);
+}
+
 /**
  * The clockmaker's frontage: a great enamel dial, off centre and geared to nothing in particular, over
- * his wall of clocks, with a smaller one hung out on an iron bracket. Every hand reads 3:14.
+ * his wall of clocks, with a smaller one hung out on an iron bracket. They all tell the same time.
  */
 function paintClockFront(ctx, P, frame) {
   const b = brush(ctx);
   const cobalt = ['#16245c', '#2c4aa8', '#6f94e8'];
-  const swing = [0, -1, 0, 1][frame];
+  const { swing: out, hour, minute } = clockwork(frame);
+  const swing = Math.sign(out);
   // The eccentric: a brass wheel behind the dial, a tooth further on each frame.
   const [gx, gy] = [44, 32];
   for (let i = 0; i < 10; i++) {
@@ -1412,8 +1477,8 @@ function paintClockFront(ctx, P, frame) {
   disc(ctx, 49 + swing, 15, 7, 7, P.ink);
   disc(ctx, 49 + swing, 15, 6, 6, P.brass[3]);
   disc(ctx, 49 + swing, 15, 4, 4, '#fffdf2');
-  b(P.ink, 49 + swing, 15, 3, 1);
-  b(P.ink, 49 + swing, 12, 1, 3);
+  clockHand(b, P.ink, 49 + swing, 15, minute, 3);
+  clockHand(b, P.ink, 49 + swing, 15, hour, 2);
   // The great dial.
   const [cx, cy] = [22, 22];
   disc(ctx, cx, cy, 22, 22, P.ink);
@@ -1432,9 +1497,9 @@ function paintClockFront(ctx, P, frame) {
   disc(ctx, cx - 3, cy + 5, 4, 4, cobalt[1]);
   disc(ctx, cx - 3, cy + 5, 2, 2, '#ffd86a');
   disc(ctx, cx - 2, cy + 4, 1, 1, cobalt[1]);
-  b(P.ink, cx, cy - 1, 11, 2);
-  b(P.ink, cx + 9, cy, 6, 1);
-  b(P.ink, cx, cy - 8, 2, 9);
+  clockHand(b, P.ink, cx, cy - 1, hour, 7, 2);
+  clockHand(b, P.ink, cx, cy - 1, minute, 15);
+  clockHand(b, P.ink, cx, cy - 1, minute, 10, 2);
   b('#d94130', cx - 1, cy - 2, 3, 3);
   ctx.save();
   ctx.translate(4, 42);
@@ -1443,7 +1508,7 @@ function paintClockFront(ctx, P, frame) {
 }
 
 /** What the great dial does to the paving: a run of smooth slabs, and its shadow across them. */
-function paintClockShade(ctx, P) {
+function paintClockShade(ctx, P, isNight) {
   const [cx, cy] = [42, 24];
   disc(ctx, cx, cy, 42, 24, (x, y) => {
     const r = Math.hypot((x + 0.5) / 42, (y + 0.5) / 24);
@@ -1456,8 +1521,13 @@ function paintClockShade(ctx, P) {
     const a = (i / 12) * Math.PI * 2;
     b(P.paving[0], cx - 1 + Math.round(Math.cos(a) * 24), cy + Math.round(Math.sin(a) * 13), 3, 1);
   }
-  b(P.paving[0], cx, cy - 1, 19, 2);
-  b(P.paving[0], cx, cy - 8, 2, 8);
+  const { hour, minute } = clockwork(isNight ? SYMPTOMS.clocks.night : 0);
+  const hand = (degrees, n) => {
+    const a = (degrees * Math.PI) / 180;
+    for (let i = 0; i <= n; i++) b(P.paving[0], cx + Math.round(Math.sin(a) * i), cy - 1 - Math.round(Math.cos(a) * i * 0.58), 2, 2);
+  };
+  hand(hour, 11);
+  hand(minute, 20);
 }
 
 /** A market pitch in striped canvas: two gables, a scalloped valance, and a pole at each front corner. */
@@ -1495,13 +1565,13 @@ function paintMarketPitch(ctx, P, [dark, mid, light]) {
   }
 }
 
-/** Aldo's wall of 42 clocks all reading 3:14 and stuttering together! */
+/** Aldo's wall of 42 clocks: stuttering by day, one great swing during the Change, and at peace after it. */
 function paintClockWall(ctx, P, frame) {
   const b = brush(ctx);
   b(P.ink, 0, 2, 52, 30);
   b(P.wood[0], 1, 3, 50, 28);
   b(P.wood[1], 2, 4, 48, 26);
-  const swing = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+  const { swing, hour, minute, isUnison } = clockwork(frame);
   // Nine visible ornate brass clock faces & swinging pendulums
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 5; col++) {
@@ -1509,11 +1579,11 @@ function paintClockWall(ctx, P, frame) {
       const cy = 9 + row * 12;
       disc(ctx, cx, cy, 4, 4, P.brass[2]);
       disc(ctx, cx, cy, 3, 3, '#fffdf2');
-      // Hands reading 3:14!
-      b(P.ink, cx, cy, 3, 1);
-      b(P.ink, cx, cy - 2, 1, 2);
-      // Pendulum bob beneath
-      b(P.brass[3], cx + swing, cy + 5, 2, 2);
+      clockHand(b, P.ink, cx, cy, minute, 2);
+      clockHand(b, P.ink, cx, cy + (hour < 180 ? 1 : 0), hour, 1);
+      // Pendulum and bob beneath
+      if (isUnison) for (const [k, y] of [[0.4, 4], [0.8, 5]]) b(P.brass[2], cx + Math.round(swing * k), cy + y);
+      b(isUnison ? '#ffe9a0' : P.brass[3], cx + swing, cy + (isUnison && Math.abs(swing) < 3 ? 6 : 5), 2, 2);
     }
   }
 }
@@ -1714,37 +1784,77 @@ function paintBunting(ctx, P, frame) {
   }
 }
 
-/** Wall-mounted warm brick sourdough bakery oven (1 tile, 20x24). */
+/** Wall-mounted brick bakery oven (1 tile, 20x24). Its fire has been out for hours, and is lit at last on the saved night. */
 function paintBakeryOven(ctx, P, frame) {
   const b = brush(ctx);
+  const { cold, lit } = SYMPTOMS.oven;
   b(P.ink, 1, 2, 18, 21);
   b(P.stone[2], 2, 3, 16, 19);
   b(P.stone[3], 2, 3, 16, 3);
   b(P.roof[1], 3, 6, 14, 15);
-  // Arched brick oven mouth with glowing embers!
+  // Arched brick mouth.
   b(P.ink, 5, 10, 10, 10);
-  b('#4a1610', 6, 11, 8, 8);
-  b(P.vermilion[1], 7, 13, 6, 5);
-  b(frame ? P.vermilion[3] : P.vermilion[2], 8, 14, 4, 3);
+  b(P.ink, 6, 9, 8, 1);
+  if (frame >= lit) {
+    const flick = frame - lit;
+    // Real fire, and its light on the bricks round it.
+    b('#a8481c', 4, 9, 1, 10);
+    b('#a8481c', 15, 9, 1, 10);
+    b('#a8481c', 5, 8, 10, 1);
+    b('#8a2c10', 6, 10, 8, 9);
+    b('#d9541c', 6, 13, 8, 6);
+    b('#ff9a2e', 7 + flick, 12 - flick, 2, 6);
+    b('#ff9a2e', 11 - flick, 11 + flick, 2, 7);
+    b('#ffd35a', 8, 14, 4, 4);
+    b('#fff6c0', 9, 15 + flick, 2, 3 - flick);
+    b('#5a2a18', 6, 18, 8, 1);
+  } else {
+    b('#17121c', 6, 10, 8, 9);
+    b('#3a3038', 7, 17, 6, 1); // ash
+    b('#574c52', 9, 17, 2, 1);
+  }
   b(P.stone[3], 4, 19, 12, 2);
   // Chimney flue at top
   b(P.ink, 6, 0, 8, 4);
   b(P.iron[2], 7, 1, 6, 2);
+  if (frame >= cold) return;
+  // By day the bricks are still warm, and the air over them will not keep still.
+  b('#4a2420', 6, 10, 1, 8);
+  b('#4a2420', 13, 10, 1, 8);
+  for (let i = 0; i < 7; i++) {
+    const x = [6, 9, 12][i % 3] + ((i + frame) % 3 === 0 ? 1 : 0);
+    b(i % 2 ? 'rgba(255,214,150,0.6)' : 'rgba(255,244,214,0.75)', x, 13 - ((i * 2 + frame) % 12), 2, 1);
+  }
 }
 
-/** 1-tile wooden bakery bread display table (22x22). */
-function paintBakeryDisplay(ctx, P) {
-  const b = brush(ctx);
+/** 1-tile bakery bread table. When the sea leaves, the dough pines, and three loaves take the table over. */
+function paintBakeryDisplay(ctx, P, frame) {
+  const b = brush(ctx, 9, 8);
   b(P.ink, 1, 6, 20, 15);
   b(P.wood[1], 2, 7, 18, 13);
   b(P.wood[2], 2, 7, 18, 5);
   b(P.wood[3], 2, 7, 18, 1);
   // Crisp white cloth & golden sourdough loaves!
   b('#fffdf2', 3, 8, 16, 4);
-  for (const [lx, ly] of [[7, 8], [14, 9]]) {
-    disc(ctx, lx, ly, 4, 3, P.ink);
-    disc(ctx, lx, ly - 1, 3, 2, P.ochre[2]);
-    b('#fffbe8', lx - 1, ly - 2, 2, 1);
+  if (frame !== SYMPTOMS.bread.puffed) {
+    for (const [lx, ly] of [[7, 8], [14, 9]]) {
+      disc(ctx, 9 + lx, 8 + ly, 4, 3, P.ink);
+      disc(ctx, 9 + lx, 8 + ly - 1, 3, 2, P.ochre[2]);
+      b('#fffbe8', lx - 1, ly - 2, 2, 1);
+    }
+    return;
+  }
+  const crust = ['#7a3f1c', '#b86a2a', '#e09a44', '#ffd488'];
+  for (const [cx, cy, rx, ry] of [[10, 11, 10, 10], [29, 11, 10, 10], [20, 18, 12, 10]]) {
+    disc(ctx, cx, cy, rx, ry, P.ink);
+    disc(ctx, cx, cy, rx - 1, ry - 1, (x, y) => {
+      const v = (x + y * 1.3) / rx + (dither(x + 32, y + 32) - 0.5) * 0.3;
+      return v < -0.95 ? crust[3] : v < 0.35 ? crust[2] : v < 1.05 ? crust[1] : crust[0];
+    });
+    // The baker's cross, stretched until it shows the crumb.
+    const slash = brush(ctx, cx, cy);
+    for (let i = 4 - rx; i < rx - 3; i++) slash('#fff0cc', i, -2 + Math.round((i * i) / 26), 1, 2);
+    for (let i = 3 - ry; i < 4; i++) slash('#fff0cc', Math.round(i / 5), i, 2, 1);
   }
 }
 
@@ -2291,17 +2401,30 @@ function paintHatchZero(ctx, P, frame) {
   b(b1, 33, 33, 14, 4);
   b(b3, 34, 33, 12, 1);
   // AUNT MARGO'S GLEAMING GREEN 1974 MOONSHINE BOTTLE UPRIGHT INSIDE!
-  b(P.ink, 38, 13, 4, 6);
-  b(P.ink, 36, 18, 8, 16);
-  b('#d96b43', 39, 14, 2, 2); // terracotta wax cap!
-  b('#2f8f57', 39, 16, 2, 3); // green glass neck
-  b('#2f8f57', 37, 19, 6, 14); // emerald bottle body
-  b('#6fd68a', 37, 19, 2, 13); // bright green highlight
-  b('#c8ffd0', 38, 20, 1, 8);
-  b('#1a5c3c', 42, 19, 1, 14);
-  b('#fdf4dc', 37, 23, 6, 6); // cream '74 label!
-  b('#a84228', 38, 25, 4, 1);
-  b('#43302f', 38, 27, 4, 1);
+  // The bottle of the opening close-up, a sixth of the size: long neck, sloping shoulders, square body.
+  b(P.ink, 38, 11, 4, 9);
+  b(P.ink, 37, 19, 6, 1);
+  b(P.ink, 36, 20, 8, 1);
+  b(P.ink, 34, 21, 12, 13);
+  b('#d96b43', 39, 12, 2, 2); // terracotta wax cap!
+  b('#2f8f57', 39, 14, 2, 5);
+  b('#c8ffd0', 39, 14, 1, 5);
+  b('#2f8f57', 38, 19, 4, 1);
+  b('#2f8f57', 37, 20, 6, 1);
+  b('#2f8f57', 35, 21, 10, 12);
+  b('#1a5c3c', 44, 21, 1, 12);
+  b('#6fd68a', 35, 21, 2, 12);
+  b('#c8ffd0', 37, 20, 2, 2);
+  b('#c8ffd0', 35, 21, 1, 3);
+  // Cream '74 label, a quince on the left of the year and a sprig of rosemary on the right. They are
+  // near its top, to clear the head of anyone who has come up to look.
+  b('#fdf4dc', 35, 23, 10, 7);
+  b('#a84228', 35, 23, 10, 1);
+  b('#f0962a', 36, 25, 2, 2);
+  b('#43302f', 39, 25, 2, 2);
+  b('#3f8a38', 43, 24, 1, 3);
+  b('#3f8a38', 42, 25, 1, 1);
+  b('#a84228', 37, 28, 6, 1);
   // Diagonal plate-glass specular reflections & animated condensation glint!
   b('rgba(196,251,255,0.55)', 32, 13, 2, 18);
   b('rgba(255,255,255,0.75)', 33, 14, 1, 9);
@@ -2310,6 +2433,49 @@ function paintHatchZero(ctx, P, frame) {
   b(P.ink, 33, 40, 14, 6);
   b(b3, 34, 41, 12, 4);
   micro(ctx, '0', 38, 41, P.ink);
+}
+
+/** Four tavern stools, two and two: round seats on three legs. `frame` is at rest, two of jitter, or corked. */
+function paintBarStools(ctx, P, frame) {
+  const b = brush(ctx);
+  const { jitter, corked } = SYMPTOMS.stools;
+  const nudge = frame === jitter ? [[0, 1], [1, 0], [-1, 0], [0, 1]] : frame === jitter + 1 ? [[1, 0], [0, 1], [0, 1], [-1, 0]] : [];
+  [[5, 0], [21, 0], [3, 14], [19, 14]].forEach(([sx, sy], i) => {
+    const [dx, dy] = nudge[i] ?? [0, 0];
+    const [x, y] = [sx + dx, sy + dy];
+    // Two stout front legs with the floor to be seen between them, a rung across, and the third leg behind.
+    b(P.ink, x + 5, y + 5, 2, 6);
+    b(P.wood[0], x + 2, y + 9, 8, 1);
+    for (const [lx, side] of [[1, -1], [9, 1]]) {
+      b(P.ink, x + lx - 1, y + 5, 4, 9);
+      b(P.wood[side < 0 ? 2 : 1], x + lx, y + 5, 2, 8);
+      b(P.wood[3], x + lx, y + 5, 1, 8);
+      if (frame !== corked) continue;
+      b(P.ink, x + lx - 2, y + 11, 6, 4);
+      b('#ffe6b4', x + lx - 1, y + 12, 4, 2);
+    }
+    if (frame === corked) b('#ffe6b4', x + 5, y + 10, 2, 2);
+    disc(ctx, x + 6, y + 3, 7, 3, P.ink);
+    disc(ctx, x + 6, y + 3, 6, 2, P.wood[2]);
+    disc(ctx, x + 6, y + 2, 5, 1, P.wood[3]);
+    b(P.stucco[3], x + 3, y + 1, 4, 1);
+  });
+}
+
+/** What four stools do to the flagstones on their way out to sea, every afternoon. */
+function paintStoolScrapes(ctx, P) {
+  const b = brush(ctx);
+  for (const [x, n, seed] of [[5, 27, 1], [14, 34, 2], [26, 30, 3]]) {
+    for (let i = 0; i < n; i++) {
+      // Two feet to a groove, wandering, and skipping where a slab stands proud.
+      if (hash(i >> 1, seed, 741) < (i / n) * 0.4) continue;
+      const at = x + Math.round(Math.sin((i + seed * 9) / 8) * 1.4);
+      for (const foot of i > 4 ? [0, 5] : [0]) {
+        b(P.wood[1], at + foot, i);
+        b(P.stucco[3], at + foot + 1, i);
+      }
+    }
+  }
 }
 
 /** Pneumatic dispatch tube bank (0-40) mounted against the basalt wall. */
@@ -2330,30 +2496,110 @@ function paintTubeBank(ctx, P, frame) {
   b(P.brass[2], 1, 29, 38, 2);
 }
 
-/** Selenostat Diagnostic Status Board with 3 glowing red/amber lamps & U04 arrow! */
+/**
+ * Selenostat status board: AUX, TEL and BAL, one lamp for each bit of the frame, over the arrow to U04.
+ * Whoever reads it stands in front of its right half, so everything that matters is in the left column.
+ * A lamp that is out is a hollow ring; one that is made is a solid disc in a bright collar.
+ */
 function paintStatusBoard(ctx, P, frame) {
   const b = brush(ctx);
+  const blink = frame & 1;
+  const set = frame >> 1;
   b(P.ink, 1, 1, 34, 42);
   b(P.brass[1], 2, 2, 32, 40);
   b(P.brass[3], 2, 2, 32, 2);
   b(P.ink, 4, 4, 28, 36);
   b('#090e18', 5, 5, 26, 34);
-  // Three glowing vermilion/amber diagnostic interlock lamps!
-  const lit = frame === 0;
-  for (let i = 0; i < 3; i++) {
-    const ly = 8 + i * 7;
-    disc(ctx, 10, ly + 2, 3, 3, lit ? P.vermilion[1] : P.vermilion[0]);
-    b(lit ? P.vermilion[3] : P.vermilion[1], 9, ly + 1, 2, 2);
-    // Label bar beside each lamp (AUX / TEL / BAL)
-    b(P.brass[2], 15, ly + 1, 13, 2);
-    b(P.lunar[1], 15, ly + 4, 9, 1);
+  ['AUX', 'TEL', 'BAL'].forEach((label, i) => {
+    const y = 10 + i * 9;
+    if ((set >> i) & 1) {
+      disc(ctx, 10, y, 5, 4, '#d8ffe0');
+      disc(ctx, 10, y, 4, 3, '#35c274');
+      b('#f4fffa', 8, y - 2, 3, 2);
+      b('#1f7a4c', 16, y - 4, 14, 8);
+      micro(ctx, label, 17, y - 3, '#eafff0');
+    } else {
+      disc(ctx, 10, y, 4, 4, blink ? P.vermilion[0] : P.vermilion[1]);
+      disc(ctx, 10, y, 3, 3, '#16080c');
+      micro(ctx, label, 17, y - 3, P.brass[1]);
+    }
+  });
+  // The way to U04. It runs once all three are made.
+  const go = set === 7;
+  const x = go && blink ? 1 : 0;
+  b(go ? '#35c274' : P.vermilion[2], 6 + x, 34, 5, 2);
+  for (const [dx, n] of [[0, 6], [1, 4], [2, 2]]) b(go ? '#8ff0b0' : P.vermilion[3], 11 + x + dx, 35 - n / 2, 1, n);
+  micro(ctx, 'U04', 18, 33, go ? '#eafff0' : P.lunar[3]);
+}
+
+// Optical, Acoustic, Hydraulic: hollow until the alignment is locked, and then solid.
+const LOCK_SYMBOLS = [
+  [['..#######..', '.#.......#.', '#...###...#', '#...#.#...#', '#...###...#', '.#.......#.', '..#######..'],
+    ['..#######..', '.#########.', '####...####', '###..#..###', '####...####', '.#########.', '..#######..']],
+  [['.#.......#.', '.#.......#.', '.#.......#.', '.#.......#.', '..#######..', '.....#.....', '.....#.....'],
+    ['.###...###.', '.###...###.', '.###...###.', '.#########.', '..#######..', '....###....', '....###....']],
+  [['.....#.....', '....#.#....', '...#...#...', '..#.....#..', '..#.....#..', '...#...#...', '....###....'],
+    ['.....#.....', '....###....', '...#####...', '..#######..', '..#.#####..', '...#.###...', '....###....']],
+];
+
+/** The same board once the dry-dock lockdown has it: hazard bars, and an eye, a tuning fork and a drop. */
+function paintLockdownBoard(ctx, P, frame) {
+  const b = brush(ctx);
+  const blink = frame & 1;
+  const set = frame >> 1;
+  const done = set === 7;
+  b(P.ink, 1, 1, 34, 42);
+  b(P.brass[1], 2, 2, 32, 40);
+  b(P.brass[3], 2, 2, 32, 2);
+  b(P.ink, 4, 4, 28, 36);
+  b(done ? '#062a30' : '#241206', 5, 5, 26, 34);
+  for (const y of [5, 36]) {
+    for (let x = 0; x < 26; x++) for (let d = 0; d < 3; d++) b((x + d) % 6 < 3 ? (done ? P.lunar[2] : '#f29f38') : P.ink, 5 + x, y + d);
   }
-  // Glowing directional arrow pointing toward U04
-  b(P.vermilion[2], 8, 30, 14, 3);
-  b(P.vermilion[3], 22, 29, 2, 5);
-  b(P.vermilion[3], 24, 30, 2, 3);
-  b(P.vermilion[3], 26, 31, 1, 1);
-  micro(ctx, 'U04', 9, 34, P.lunar[3]);
+  LOCK_SYMBOLS.forEach(([hollow, solid], i) => {
+    const y = 9 + i * 9;
+    if ((set >> i) & 1) {
+      b(P.lunar[1], 5, y - 1, 13, 9);
+      stamp(ctx, solid, { '#': '#e6ffff' }, 6, y);
+      b(P.lunar[2], 20, y, 10, 7);
+      b('#e6ffff', 20, y, 10, 1);
+      for (const [x, dy] of [[22, 3], [23, 4], [24, 5], [25, 4], [26, 3], [27, 2]]) b(P.ink, x, y + dy - 1, 1, 2); // a tick
+    } else {
+      stamp(ctx, hollow, { '#': blink ? '#c9781e' : '#ffb84a' }, 6, y);
+      b('#8a4e14', 20, y, 10, 7);
+      b('#241206', 21, y + 1, 8, 5);
+    }
+  });
+}
+
+const BEACON_CALM = 4;
+
+/** A lockdown beacon on its rail. Four amber frames turn the lamp; the fifth is the steady cyan of a lock that is set. */
+function paintBeacon(ctx, P, frame) {
+  const b = brush(ctx);
+  b(P.ink, 2, 11, 10, 6);
+  b(P.brass[1], 3, 12, 8, 4);
+  b(P.brass[3], 3, 12, 8, 1);
+  if (frame === BEACON_CALM) {
+    // Shuttered down to a flat, level bar.
+    b(P.ink, 1, 5, 12, 7);
+    b('#2fa6bc', 2, 6, 10, 5);
+    b('#8ff0fa', 2, 7, 10, 3);
+    b('#ffffff', 3, 8, 8, 1);
+    return;
+  }
+  b(P.ink, 3, 2, 8, 10);
+  b(P.ink, 2, 4, 10, 8);
+  b('#5a2608', 4, 3, 6, 8);
+  b('#5a2608', 3, 5, 8, 6);
+  if (frame % 2) {
+    b('#f29f38', 4, 3, 6, 8);
+    b('#fff0b0', 5, 4, 4, 6);
+    return;
+  }
+  const at = frame ? 8 : 3; // the lamp is turned to one side
+  b('#a8500e', 4, 5, 6, 6);
+  b('#f29f38', at, 5, 3, 6);
 }
 
 /** Industrial shift Maintenance Desk with green-shaded brass lamp & mug ring. */
@@ -3489,7 +3735,7 @@ function paintSluiceArch(ctx, P, frame) {
   for (const [x, at] of [[15, 0], [23, 2], [31, 1]]) b(P.lunar[3], x, 33 + ((frame + at) % 4) * 2, 1, 2);
 }
 
-const FLOAT_LINE = 47; // where the sea meets an upright hull, in the skiff's cell
+const FLOAT_LINE = 53; // where the sea meets an upright hull, in the skiff's cell: her stripe and paint stand clear of it
 const SETTLING = [0.04, 0.24, 0.46]; // her heel: riding level, then touching, then going over
 
 /** The three boats left in the bay, by the colour of their paint. */
@@ -3572,6 +3818,20 @@ function paintAgroundSkiff(ctx, P, { hull, trim, heel, flip = false, sail = null
   for (const [x, y, n] of [[24, 40, 11], [27, 41, 7], [41, 32, 12]]) {
     for (let i = 0; i < n; i++) b(KELP[(i >> 1) % 2 ? 1 : 2], at(x + ((i >> 1) % 2)), y + i, 2, 1);
   }
+}
+
+/** One strand of the sea-bed that the Bella Fortuna brought home with her. Laid over her as she floats. */
+function paintBellaKelp(ctx) {
+  const b = brush(ctx);
+  // Over the gunwale and down her side, a frond at each turn, with its tip trailing in the water.
+  const strand = [0, 0, 1, 1, 2, 2, 1, 1, 2, 2].map((dx, i) => [20 + dx, 44 + i]);
+  const fronds = [[17, 46], [23, 48], [18, 50], [24, 52]];
+  b('#0e2a22', 16, 42, 9, 3);
+  for (const [x, y] of strand) b('#0e2a22', x - 1, y, 4, 2);
+  for (const [x, y] of fronds) b('#0e2a22', x - 1, y - 1, 5, 3);
+  b('#58c070', 17, 43, 7, 1);
+  strand.forEach(([x, y], i) => b(i % 3 === 2 ? '#9cf09a' : '#3fa45e', x, y, 2, 1));
+  for (const [x, y] of fronds) b('#58c070', x, y, 3, 1);
 }
 
 /** Three years under the bay have turned it green. The clasps still shut. */
@@ -6218,10 +6478,10 @@ export const SPRITES = {
   laundry_post: prop(18, 39, 8, 31, paintPost),
   cellar_door: prop(32, 22, 16, 14, paintCellarDoor),
   flour_shelf: prop(34, 28, 17, 20, paintFlourShelf, 2),
-  bakery_oven: prop(20, 24, 10, 18, paintBakeryOven, 2),
-  bakery_display: prop(22, 22, 11, 16, paintBakeryDisplay),
-  whispering_cistern: prop(64, 52, 32, 50, paintCistern, 4),
-  market_puddle: prop(28, 16, 14, 8, paintPuddle, 4),
+  bakery_oven: prop(20, 24, 10, 18, paintBakeryOven, 6),
+  bakery_display: prop(40, 30, 20, 24, paintBakeryDisplay, 2),
+  whispering_cistern: prop(64, 52, 32, 50, paintCistern, 7),
+  market_puddle: prop(28, 16, 14, 8, paintPuddle, 7),
   ...Object.fromEntries([['olive_stall', true], ['olive_stall_lead', false], ['olive_stall_plain', false]].map(([name, brass]) => (
     [name, prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, brass))]))),
   bulletin_board: prop(32, 34, 16, 26, paintBulletin),
@@ -6275,8 +6535,8 @@ export const SPRITES = {
     b(P.brass[0], 5, 11, 8, 1);
     b(P.brass[0], 5, 14, 6, 1);
   }),
-  clock_wall: prop(56, 76, 30, 66, paintClockFront, 4),
-  clock_shade: prop(84, 48, 42, 24, paintClockShade),
+  clock_wall: prop(56, 76, 30, 66, paintClockFront, 14),
+  clock_shade: prop(84, 48, 42, 24, (ctx, P, f) => paintClockShade(ctx, P, f === 1), 2),
   market_pitch_red: prop(52, 50, 26, 50, (ctx, P) => paintMarketPitch(ctx, P, [P.roof[1], P.roof[2], P.roof[3]])),
   market_pitch_gold: prop(52, 50, 26, 50, (ctx, P) => paintMarketPitch(ctx, P, [P.citrus[0], P.citrus[1], P.citrus[2]])),
   lens_lift: prop(34, 50, 17, 42, (ctx, P) => {
@@ -6368,17 +6628,8 @@ export const SPRITES = {
     b(P.brass[3], 45, 2, 10, 2);
     for (const bx of [8, 14, 28]) { b('#2f8f57', bx, 1, 3, 6); b('#fffdf2', bx, 3, 3, 2); }
   }),
-  bar_stools: prop(24, 20, 12, 12, (ctx, P, f) => {
-    const b = brush(ctx);
-    const creep = f % 2;
-    b(P.slate[3], 4, 14, 4, 1);
-    b(P.slate[3], 14, 15, 4, 1);
-    for (const sx of [6, 16]) {
-      b(P.ink, sx - 2, 6 + creep, 7, 10);
-      b(P.wood[2], sx - 1, 7 + creep, 5, 3);
-      b(P.wood[1], sx, 10 + creep, 3, 5);
-    }
-  }, 2),
+  bar_stools: prop(36, 30, 18, 20, paintBarStools, 4),
+  stool_scrapes: prop(36, 34, 18, 0, paintStoolScrapes),
   pier_bell: prop(30, 34, 12, 26, (ctx, P) => paintSwingBell(ctx, P, false, 0)),
   pier_bell_fitted: prop(30, 34, 12, 26, (ctx, P, f) => paintSwingBell(ctx, P, true, f), BELL_SWING.length),
   bench_guidebook: prop(19, 13, 9, 12, (ctx) => paintGuidebook(ctx)),
@@ -6424,6 +6675,7 @@ export const SPRITES = {
     [`skiff_aground_${paint}`, prop(68, 66, 34, 50, (ctx, P) => paintAgroundSkiff(ctx, P, look(P)))],
     [`skiff_afloat_${paint}`, prop(68, 66, 34, 50, (ctx, P, f) => paintAgroundSkiff(ctx, P, { ...look(P), heel: SETTLING[f], afloat: true }), SETTLING.length)],
   ])),
+  bella_kelp: prop(68, 66, 34, 50, paintBellaKelp),
   tackle_box: prop(30, 20, 13, 14, paintTackleBox),
   archive_cabinet: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, false)),
   archive_cabinet_open: prop(40, 40, 20, 32, (ctx, P) => paintArchiveCabinet(ctx, P, true)),
@@ -6486,7 +6738,9 @@ export const SPRITES = {
   }),
   hatch_zero: prop(80, 48, 40, 34, paintHatchZero, 4),
   tube_bank: prop(40, 38, 20, 26, paintTubeBank, 6),
-  status_board: prop(36, 44, 10, 28, paintStatusBoard, 2),
+  status_board: prop(36, 44, 10, 28, paintStatusBoard, 16), // a bit for each lamp, over one of blink
+  status_board_lockdown: prop(36, 44, 10, 28, paintLockdownBoard, 16),
+  lockdown_beacon: prop(14, 18, 7, 16, paintBeacon, BEACON_CALM + 1),
   maintenance_desk: prop(36, 28, 10, 18, paintMaintenanceDesk),
   gear_tooth: prop(16, 16, 8, 10, (ctx, P, f) => {
     stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0);

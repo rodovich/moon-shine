@@ -5,7 +5,7 @@
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
-import { PILLAR, READOUT, REPEATER, SPRITES, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
+import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -134,8 +134,32 @@ function hatchRise(state, age) {
   return { name: 'coldbox_hatch_rise', frame: age < HATCH_TICKS ? Math.floor(age / HATCH_STEP) : HATCH_TICKS / HATCH_STEP + smoke, shadow: 'large' };
 }
 
-/** Skiffs rock on the water. Aground, each has its own paint and its own way of lying. */
+/** Aground, each of the three skiffs has its own paint and its own way of lying. */
 const aground = (paint) => () => [{ name: `skiff_aground_${paint}` }];
+/** Afloat, before the Change and after it: each at her mooring off the wall, over where she will settle, in view of the quay. */
+const moored = (paint, x, y, beat) => ({ state, tick }) => {
+  const at = { x, y: y + Math.round(Math.sin((tick + beat) / 34)) };
+  return [
+    { name: `skiff_afloat_${paint}`, ...at },
+    // Bella came home with a souvenir. Nobody but Cheryl would know what it means.
+    ...(paint === 'bella' ? onSavedNight(state, { name: 'bella_kelp', ...at }) : []),
+  ];
+};
+
+// The fourteen-second pulse that the machine sends up through the town, and how it shows in each phase.
+const PULSE = 840;
+/** The frame of a prop that shows the pulse by day, stands changed, and is itself again once the town is saved. */
+const symptom = ({ state, tick }, { changed, saved }, byDay) => {
+  if (state.cityPhase === 'saved') return saved + (Math.floor(tick / 48) % 2);
+  return state.cityPhase === 'changed' ? changed : byDay(tick % PULSE);
+};
+const { clocks: CLOCKS, stools: STOOLS, oven: OVEN, bread: BREAD } = SYMPTOMS;
+/** Handing over the cork pads sets this. The stools have not moved since. */
+const STOOLS_CORKED = 'calavero.clapper_given';
+
+const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((lock) => `selenostat.act3_${lock}_locked`);
+/** One bit for each flag that is set, the first lowest. */
+const bits = (state, flags) => flags.reduce((sum, flag, i) => sum + (state.flags[flag] ? 1 << i : 0), 0);
 
 const PROPS = {
   porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
@@ -214,20 +238,24 @@ const PROPS = {
   },
   'calavero.city.bell_tower': () => [{ name: 'bell_tower', lift: -1 }],
   'calavero.city.rain_culvert': ({ entity, state, tick }) => {
-    const beat = tick % 840;
-    const frame = beat < 150 ? (Math.floor(beat / 14) % 2) + 1 : 0;
+    const beat = tick % PULSE;
+    const frame = beat < 150 && state.cityPhase !== 'saved' ? (Math.floor(beat / 14) % 2) + 1 : 0;
     return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -16 })];
   },
   'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
-  'calavero.city.whispering_cistern': ({ entity, state, tick }) => {
-    const beat = tick % 840;
-    const frame = beat < 96 ? 3 : Math.floor(tick / 12) % 3;
+  'calavero.city.whispering_cistern': (at) => {
+    const { entity, state, tick } = at;
+    const frame = symptom(at, SYMPTOMS.cistern, (beat) => (beat < 96 ? SYMPTOMS.cistern.burp : Math.floor(tick / 12) % 3));
     return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -52 })];
   },
-  'calavero.city.market_puddle': ({ tick }) => {
-    const beat = tick % 840;
-    const frame = beat < 140 ? (Math.floor(beat / 12) % 3) + 1 : 0;
-    return [{ name: 'market_puddle', frame, floor: true }];
+  'calavero.city.market_puddle': (at) => [{
+    name: 'market_puddle', floor: true,
+    frame: symptom(at, SYMPTOMS.puddle, (beat) => (beat < 140 ? (Math.floor(beat / 12) % 3) + 1 : 0)),
+  }],
+  'calavero.city.bakery_oven': ({ state, tick }) => {
+    if (state.cityPhase === 'changed') return [{ name: 'bakery_oven', frame: OVEN.cold }];
+    if (state.cityPhase === 'saved') return [{ name: 'bakery_oven', frame: OVEN.lit + (Math.floor(tick / 9) % 2) }];
+    return [{ name: 'bakery_oven', frame: OVEN.shimmer + (Math.floor(tick / 14) % 3) }];
   },
   'calavero.city.olive_stall': ({ entity, hasFlag }) => [{
     name: entity.sprite === 'olive_stall_plain' || hasFlag('calavero.weight_traded') ? 'olive_stall_plain' : 'olive_stall',
@@ -259,7 +287,7 @@ const PROPS = {
     { name: 'tourist_bench' }, ...onSavedNight(state, { name: 'bench_guidebook', y: entity.y - 3 }),
   ],
   'calavero.city.bakery_display': ({ entity, state, tick }) => [
-    { name: 'bakery_display' }, ...onSavedNight(state, { name: 'loaf_pennant', x: entity.x + 3, y: entity.y - 9, frame: Math.floor(tick / 24) % 2 }),
+    { name: 'bakery_display', frame: state.cityPhase === 'changed' ? BREAD.puffed : BREAD.day }, ...onSavedNight(state, { name: 'loaf_pennant', x: entity.x + 3, y: entity.y - 9, frame: Math.floor(tick / 24) % 2 }),
   ],
   'calavero.ferryman': ({ entity, state, hasFlag }) => actorProps(
     hasFlag('calavero.ferryman_awake') || cityChanged(state) ? 'npc_ferryman_awake' : 'npc_ferryman', entity, state),
@@ -275,13 +303,16 @@ const PROPS = {
   }],
   'calavero.city.tower_shutter': ({ tick }) => [{ name: 'tower_shutter', frame: Math.floor(tick / 22) % 4 }],
   'calavero.city.sluice_arch': ({ tick }) => [{ name: 'sluice_arch', frame: Math.floor(tick / 11) % 4 }],
+  'calavero.city.skiff_mid': moored('bella', 832, 1008, 0),
+  'calavero.city.skiff_pier': moored('teal', 1136, 1000, 60),
+  'calavero.city.skiff_east': moored('ochre', 1360, 996, 130),
   'calavero.city.skiff_bella_fortuna': aground('bella'),
   'calavero.city.skiff_pier_aground': aground('teal'),
   'calavero.city.skiff_east_aground': aground('ochre'),
   'calavero.city.tackle_box': () => [{ name: 'tackle_box' }],
-  'calavero.city.wax_kiosk': ({ tick }) => {
-    const beat = tick % 840;
-    const frame = beat < 120 ? Math.min(3, Math.floor(beat / 30)) : 0;
+  'calavero.city.wax_kiosk': ({ state, tick }) => {
+    const beat = tick % PULSE;
+    const frame = beat < 120 && state.cityPhase !== 'saved' ? Math.min(3, Math.floor(beat / 30)) : 0;
     return [{ name: 'wax_kiosk', frame, shadow: 'small' }];
   },
   'calavero.city.humming_flagstone': ({ entity, hasFlag, tick }) => {
@@ -291,13 +322,16 @@ const PROPS = {
     const beat = tick % 840;
     return [{ name: 'humming_flagstone', frame: beat < 160 ? Math.floor(tick / 4) % 2 : 0, floor: true }];
   },
-  'calavero.city.clock_wall': ({ entity, tick }) => {
-    const beat = tick % 840;
-    const frame = beat < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4;
+  'calavero.city.clock_wall': ({ entity, state, tick }) => {
+    const isNight = state.cityPhase === 'saved';
+    let frame;
+    if (isNight) frame = CLOCKS.night + [0, 1, 2, 1][Math.floor(tick / 30) % 4];
+    else if (state.cityPhase === 'changed') frame = CLOCKS.unison + CLOCKS.reach + Math.round(Math.sin(tick / 22) * CLOCKS.reach);
+    else frame = CLOCKS.stuck + (tick % PULSE < 90 ? (Math.floor(tick / 4) % 2 ? 1 : 3) : Math.floor(tick / 20) % 4);
     // The front stands against the wall west of the arch, with its edge clear of the way through.
     return [
       { name: 'clock_wall', x: entity.x - 18, frame, base: -7 },
-      { name: 'clock_shade', x: entity.x + 38, y: entity.y + 40, floor: true },
+      { name: 'clock_shade', x: entity.x + 38, y: entity.y + 40, frame: isNight ? 1 : 0, floor: true },
     ];
   },
   'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
@@ -314,12 +348,17 @@ const PROPS = {
     const name = sealed ? 'p5_grate_sealed' : hasFlag('calavero.p5_conservatory_open') ? 'p5_grate_open' : 'p5_grate';
     return [{ name, frame: Math.floor(tick / 22) % 2, floor: true }];
   },
-  'calavero.city.bar_stools': ({ tick }) => {
-    const beat = tick % 840;
-    return [{ name: 'bar_stools', frame: beat < 140 ? 1 : 0, shadow: 'small' }];
+  'calavero.city.bar_stools': ({ entity, state, hasFlag, tick }) => {
+    let frame = STOOLS.rest;
+    if (hasFlag(STOOLS_CORKED) || state.cityPhase === 'saved') frame = STOOLS.corked;
+    else if (tick % PULSE < 140) frame = STOOLS.jitter + (Math.floor(tick / 5) % 2);
+    return [{ name: 'bar_stools', frame }, { name: 'stool_scrapes', y: entity.y + 5, floor: true }];
   },
   'selenostat.u01.hatch_zero': ({ tick }) => [{ name: 'hatch_zero', frame: Math.floor(tick / 16) % 4, shadow: 'large' }],
-  'selenostat.u01.status_board': ({ tick }) => [{ name: 'status_board', frame: Math.floor(tick / 24) % 2 }],
+  'selenostat.u01.status_board': ({ state, tick }) => {
+    const [name, flags] = cityChanged(state) ? ['status_board_lockdown', LOCKS] : ['status_board', INTERLOCKS];
+    return [{ name, frame: bits(state, flags) * 2 + (Math.floor(tick / 24) % 2) }];
+  },
   'selenostat.u01.telemetry_card': ({ tick }) => [{ name: 'telemetry_card', frame: Math.floor(tick / 12) % 4, lift: 4 }],
   'selenostat.u01.gear_tooth': ({ tick }) => [{ name: 'gear_tooth', frame: Math.floor(tick / 16) % 2, lift: 4 }],
   'selenostat.u02.bulkhead_lever': ({ hasFlag, tick }) => [
@@ -352,8 +391,8 @@ const PROPS = {
   'selenostat.u03.iris_door': ({ entity, state, hasFlag, tick }) => {
     if (hasFlag('selenostat.core_iris_open')) return SPRITE_PROPS.iris_door_open({ tick });
     if (!cityChanged(state)) return [{ name: 'iris_door' }];
-    return [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }, ...['optical', 'acoustic', 'hydraulic'].flatMap((lock, i) => (
-      hasFlag(`selenostat.act3_${lock}_locked`) ? [{ name: 'comparator_lamp_green', x: entity.x - 22 + i * 21, y: entity.y - 15 }] : []))];
+    return [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }, ...LOCKS.flatMap((lock, i) => (
+      hasFlag(lock) ? [{ name: 'comparator_lamp_green', x: entity.x - 22 + i * 21, y: entity.y - 15 }] : []))];
   },
 
   // U04 Counterweight Shaft & Control Gallery
@@ -881,6 +920,16 @@ function drawEbb(ctx, tiles, P, room, world, cam, drain, tick) {
   }
 }
 
+/** The shore of what is left of the bay, lapping. While the sea is still going out, only as much as it has left. */
+function drawShore(ctx, { x, y, frames }, cam, tick, drain) {
+  const canvas = frames[[0, 1, 2, 1][Math.floor(tick / 26) % 4]];
+  const bottom = drain ? Math.max(0, Math.round(drain.line) - cam.y) : VIEW_H;
+  const [left, top] = [Math.max(0, x - cam.x), Math.max(0, y - cam.y)];
+  const w = Math.min(VIEW_W, x + canvas.width - cam.x) - left;
+  const h = Math.min(VIEW_H, bottom, y + canvas.height - cam.y) - top;
+  if (w > 0 && h > 0) ctx.drawImage(canvas, left + cam.x - x, top + cam.y - y, w, h, left, top, w, h);
+}
+
 /** What stands on the sea-bed while the water is going down: afloat, half out of it, or not to be seen. */
 function drainProps(entity, props, drain, tick) {
   if (entity.id === 'calavero.fisherman') return []; // he goes down there once it is safe to
@@ -976,6 +1025,45 @@ function drawRepeater(ctx, sprites, room, state, cam, view) {
       draw('repeater_arrow', arrow.x - 1, arrow.y, 2);
       for (const edge of [0, h - 1]) b('#ff5a40', x, y + edge, w, 1);
     }
+  });
+}
+
+// --- Lockdown in the relay hall and the dampener gallery ---------------------------------------
+// Three beacons on the brass rails of each, for the optical, acoustic and hydraulic locks in turn,
+// and a cold mist off whatever the floor opens on to: `[x, y, half-width]`, a puff at a time.
+const LOCKDOWN = {
+  // Hatch #0 is at (184, 56). Nothing here comes within five tiles of it, and all three beacons are in
+  // view both from there and from the status board.
+  'selenostat.u01': { beacons: [[280, 98], [312, 120], [344, 120]], mist: [[208, 178, 40], [288, 200, 40], [200, 228, 44], [268, 254, 48]] },
+  'selenostat.u02': { beacons: [[128, 184], [216, 184], [304, 184]], mist: [[136, 212, 44], [216, 226, 52], [296, 212, 44], [232, 244, 48]] },
+};
+const lockdownOf = (room, state) => (state.cityPhase === 'changed' && Object.hasOwn(LOCKDOWN, room.id) ? LOCKDOWN[room.id] : null);
+const BEACON_TURN = 176; // ticks for a lamp to go once round
+/** How far round beacon `i` has turned, 0..1. They follow one another along the rail. */
+const beaconTurn = (tick, i) => ((tick + i * 58) % BEACON_TURN) / BEACON_TURN;
+
+function drawBeacons(ctx, sprites, room, state, cam) {
+  lockdownOf(room, state)?.beacons.forEach(([x, y], i) => {
+    if (!onScreen(x - 7 - cam.x, y - 16 - cam.y, 14, 18)) return;
+    const frame = state.flags[LOCKS[i]] ? 4 : Math.floor(beaconTurn(state.tick, i) * 4);
+    drawSprite(ctx, sprites, 'lockdown_beacon', x - cam.x, y - cam.y, frame);
+  });
+}
+
+/** A slow amber sweep from each beacon until its lock is set, and mist that thins as they are. */
+function drawLockdownLight(ctx, room, state, cam) {
+  const { beacons, mist } = lockdownOf(room, state) ?? {};
+  if (!beacons) return;
+  const { tick } = state;
+  const set = LOCKS.filter((flag) => state.flags[flag]).length;
+  mist.forEach(([x, y, rx], i) => {
+    const drift = Math.round(Math.sin(tick / 90 + i * 1.7) * 14);
+    drawGlow(ctx, cam, MIST, x + drift, y, rx, 13, (0.62 + Math.sin(tick / 47 + i * 2.1) * 0.16) * (1 - set * 0.2));
+  });
+  beacons.forEach(([x, y], i) => {
+    if (state.flags[LOCKS[i]]) { drawGlow(ctx, cam, MOON, x, y - 8, 22, 16, 0.5); return; }
+    const facing = 0.5 - 0.5 * Math.cos(beaconTurn(tick, i) * Math.PI * 4);
+    drawGlow(ctx, cam, AMBER, x, y - 8, 30, 22, 0.25 + facing * 0.45);
   });
 }
 
@@ -1082,6 +1170,7 @@ const MOON = [78, 216, 230];
 const GREEN = [96, 220, 140];
 const RED = [230, 70, 48];
 const AMBER = [242, 159, 56];
+const MIST = [84, 116, 132];
 
 /** A dithered light, painted once. `strength(x, y)` is 0..1. */
 function lightPlate(key, w, h, [r, g, b], strength) {
@@ -1374,7 +1463,12 @@ function drawGalleryLight(ctx, room, state, cam) {
 /** Sun on the bared compass by day; after the Change, the Selenostat showing through the town. */
 function drawCityLight(ctx, room, state, cam) {
   const pulse = Math.sin(state.tick / 26) * 0.1;
-  if (state.cityPhase === 'saved') { drawNightLamps(ctx, room, cam, state.tick); return; }
+  if (state.cityPhase === 'saved') {
+    drawNightLamps(ctx, room, cam, state.tick);
+    const oven = entityAt(room, 'bakery_oven');
+    if (oven) drawGlow(ctx, cam, LAMPLIGHT, oven.x, oven.y + 2, 30, 24, 0.7 + Math.sin(state.tick / 7) * 0.06);
+    return;
+  }
   if (state.cityPhase !== 'changed') {
     if (!cityChanged(state) && state.flags['calavero.awning_retracted']) drawGlow(ctx, cam, SUN, 1256, 632, 46, 42, 0.5 + pulse);
     return;
@@ -1447,6 +1541,8 @@ function drawVents(ctx, room, state, cam) {
 }
 
 const ROOM_LIGHT = {
+  'selenostat.u01': drawLockdownLight,
+  'selenostat.u02': drawLockdownLight,
   'selenostat.u03': (ctx, room, state, cam) => drawVaultLight(ctx, state, cam),
   'selenostat.u04': drawGalleryLight,
   'selenostat.u05': drawSiphonLight,
@@ -1639,6 +1735,112 @@ function closeUpFrame(ctx, x, y, w, h) {
 
 const BOTTLE = { w: 208, h: 172 };
 
+// Margo's bottle, wherever it is met: a long neck, sloping shoulders, and a label with a quince and a
+// sprig of rosemary either side of the year. Every size and close-up of it follows this outline.
+const FLASK = { h: 128, half: 34, label: { x: -33, y: 67, w: 66, h: 42 } };
+/** Half its width, `y` rows down from the top of the cap. */
+function flaskHalf(y) {
+  if (y < 6) return 10; // wax cap
+  if (y < 10) return 11;
+  if (y < 36) return 9;
+  if (y < 62) return 9 + Math.round(25 * Math.sin(((y - 36) / 26) * (Math.PI / 2)) ** 1.6);
+  if (y > 122) return 34 - Math.round(((y - 122) / 5) ** 2 * 3);
+  return 34;
+}
+const CELLAR_GLASS = ['#0f3a2c', '#1a5c3c', '#2f8f57', '#43ad68', '#6fd68a'];
+const LAMPLIT_GLASS = ['#0b4a35', '#12734a', '#1fa566', '#3fcb80', '#7df0a8'];
+
+/** The bottle itself, label and all, with its middle at `cx` and the top of its cap at `top`. */
+function paintFlask(ctx, cx, top, glass = CELLAR_GLASS) {
+  const b = brush(ctx);
+  for (let y = 0; y < FLASK.h; y++) {
+    const r = flaskHalf(y);
+    b(UI.outline, cx - r - 1, top + y, r * 2 + 2);
+  }
+  b(UI.outline, cx - 10, top - 1, 20);
+  for (let y = 0; y < FLASK.h - 1; y++) {
+    const r = flaskHalf(y);
+    for (let x = -r; x < r; x++) {
+      const t = (x + 0.5) / r;
+      const d = (dither(x + 64, y) - 0.5) * 0.16;
+      let color;
+      if (y < 10) color = t < -0.45 ? '#e6a84c' : t < 0.35 + d ? '#d96b43' : t < 0.75 ? '#a84228' : '#7e2f1e';
+      else {
+        const v = Math.abs(t + 0.1) + d + (y > 104 ? 0.1 : 0);
+        color = v > 0.92 ? glass[0] : v > 0.72 ? glass[1] : v > 0.42 ? glass[2] : v > 0.2 ? glass[3] : glass[4];
+        // Cordial, a finger below the shoulder.
+        if (y < 44 && y > 10) color = v > 0.7 ? glass[1] : v > 0.35 ? glass[2] : '#58bd78';
+        if (y === 44) color = '#c8ffd0';
+      }
+      b(color, cx + x, top + y);
+    }
+  }
+  b('#7e2f1e', cx - 10, top + 6, 20, 1);
+  // Reflections: a long window on the left, a thin rim on the right.
+  b('#c8ffd0', cx - 6, top + 13, 2, 26);
+  b('#f2fff0', cx - 6, top + 15, 1, 14);
+  for (let y = 60; y < 120; y++) b(y < 80 ? '#e4ffe2' : '#a4efb0', cx - 30, top + y, 3);
+  for (let y = 46; y < 58; y++) b('#c8ffd0', cx - flaskHalf(y) + 4, top + y, 3);
+  for (let y = 64; y < 118; y++) b('#58bd78', cx + 31, top + y, 1);
+
+  // Label, hand-lettered and slightly proud of itself.
+  const lx = cx + FLASK.label.x;
+  const ly = top + FLASK.label.y;
+  b(UI.outline, lx - 1, ly - 1, 68, 44);
+  b('#fdf4dc', lx, ly, 66, 42);
+  b('#f4e4c1', lx + 48, ly, 18, 42);
+  b('#dfc394', lx + 60, ly, 6, 42);
+  b('#fffdf2', lx, ly, 12, 42);
+  for (const y of [2, 39]) b('#a84228', lx + 2, ly + y, 62, 1);
+  for (const x of [2, 63]) b('#a84228', lx + x, ly + 2, 1, 38);
+  const word = 'MOONSHINE';
+  drawText(ctx, word, cx - (measureText(word) >> 1), ly + 7, '#7e2f1e');
+  ctx.save();
+  ctx.translate(cx - measureText("'74"), ly + 18);
+  ctx.scale(2, 2);
+  drawText(ctx, "'74", 0, 0, '#43302f');
+  ctx.restore();
+  // Quince and rosemary either side of the year.
+  disc(ctx, lx + 11, ly + 27, 5, 5, '#7e2f1e');
+  disc(ctx, lx + 11, ly + 27, 4, 4, '#e6a84c');
+  b('#fff0c0', lx + 8, ly + 24, 2, 2);
+  b('#3f6338', lx + 11, ly + 20, 1, 3);
+  b('#6f9954', lx + 12, ly + 20, 3, 1);
+  for (let i = 0; i < 6; i++) {
+    b('#3f6338', lx + 51 + i, ly + 32 - i * 2, 1, 2);
+    b('#6f9954', lx + 49 + i, ly + 31 - i * 2, 2, 1);
+    b('#6f9954', lx + 53 + i, ly + 30 - i * 2, 2, 1);
+  }
+}
+
+/** The same bottle across a room: `tall` pixels high on `foot`, its label down to an orange dot and a green one. */
+function paintFarFlask(ctx, cx, foot, tall) {
+  const b = brush(ctx);
+  const k = tall / FLASK.h;
+  const half = (y) => Math.max(2, Math.round(flaskHalf(Math.min(FLASK.h - 1, Math.round(y / k))) * k));
+  const top = foot - tall;
+  b(UI.outline, cx - half(0), top - 1, half(0) * 2);
+  for (let y = 0; y <= tall; y++) b(UI.outline, cx - half(y) - 1, top + y, half(y) * 2 + 2);
+  for (let y = 0; y < tall; y++) {
+    const r = half(y);
+    b('#1fa566', cx - r, top + y, r * 2);
+    b('#12734a', cx + r - Math.ceil(r / 3), top + y, Math.ceil(r / 3));
+    b(y < tall * 0.45 ? '#e4ffe8' : '#7df0a8', cx - r, top + y, Math.ceil(r / 4));
+  }
+  const [w, h] = [Math.round(FLASK.label.w * k), Math.round(FLASK.label.h * k)];
+  const [lx, ly] = [cx - (w >> 1), top + Math.round(FLASK.label.y * k)];
+  b('#fdf4dc', lx, ly, w, h);
+  b('#dfc394', lx + w - 2, ly, 2, h);
+  b('#a84228', lx + 3, ly + 2, w - 6, 1);
+  const row = ly + (h >> 1);
+  b('#f0962a', lx + 1, row, 4, 3); // the quince
+  b('#ffd070', lx + 1, row, 2, 1);
+  b('#43302f', lx + 7, row, w - 14, 3);
+  b('#3f8a38', lx + w - 4, row - 1, 1, 5); // the rosemary
+  b('#5fae4c', lx + w - 5, row, 3, 1);
+  b('#5fae4c', lx + w - 5, row + 2, 3, 1);
+}
+
 function paintBottleScene(ctx) {
   const { w, h } = BOTTLE;
   const [s0, s1, s2, s3] = RAMPS.limestone;
@@ -1673,75 +1875,9 @@ function paintBottleScene(ctx) {
   disc(ctx, cx + 6, h - 22, 48, 5, 'rgba(20,40,36,0.55)');
   disc(ctx, cx - 2, h - 23, 34, 3, 'rgba(111,214,138,0.5)');
 
-  // The bottle: (row, half-width) profile, shaded as glass.
-  const foot = h - 23;
-  const half = (y) => {
-    if (y < 6) return 10; // wax cap
-    if (y < 10) return 11;
-    if (y < 36) return 9;
-    if (y < 62) return 9 + Math.round(25 * Math.sin(((y - 36) / 26) * (Math.PI / 2)) ** 1.6);
-    if (y > 122) return 34 - Math.round(((y - 122) / 5) ** 2 * 3);
-    return 34;
-  };
-  const top = foot - 128;
-  for (let y = 0; y < 128; y++) {
-    const r = half(y);
-    b(UI.outline, cx - r - 1, top + y, r * 2 + 2);
-  }
-  b(UI.outline, cx - 10, top - 1, 20);
-  for (let y = 0; y < 127; y++) {
-    const r = half(y);
-    for (let x = -r; x < r; x++) {
-      const t = (x + 0.5) / r;
-      const d = (dither(x + 64, y) - 0.5) * 0.16;
-      let color;
-      if (y < 10) color = t < -0.45 ? '#e6a84c' : t < 0.35 + d ? '#d96b43' : t < 0.75 ? '#a84228' : '#7e2f1e';
-      else {
-        const v = Math.abs(t + 0.1) + d + (y > 104 ? 0.1 : 0);
-        color = v > 0.92 ? '#0f3a2c' : v > 0.72 ? '#1a5c3c' : v > 0.42 ? '#2f8f57' : v > 0.2 ? '#43ad68' : '#6fd68a';
-        // Cordial, a finger below the shoulder.
-        if (y < 44 && y > 10) color = v > 0.7 ? '#1a5c3c' : v > 0.35 ? '#2f8f57' : '#58bd78';
-        if (y === 44) color = '#c8ffd0';
-      }
-      b(color, cx + x, top + y);
-    }
-  }
-  b('#7e2f1e', cx - 10, top + 6, 20, 1);
-  // Reflections: a long window on the left, a thin rim on the right.
-  b('#c8ffd0', cx - 6, top + 13, 2, 26);
-  b('#f2fff0', cx - 6, top + 15, 1, 14);
-  for (let y = 60; y < 120; y++) b(y < 80 ? '#e4ffe2' : '#a4efb0', cx - 30, top + y, 3);
-  for (let y = 46; y < 58; y++) b('#c8ffd0', cx - half(y) + 4, top + y, 3);
-  for (let y = 64; y < 118; y++) b('#58bd78', cx + 31, top + y, 1);
-
-  // Label, hand-lettered and slightly proud of itself.
-  const lx = cx - 33;
-  const ly = top + 67;
-  b(UI.outline, lx - 1, ly - 1, 68, 44);
-  b('#fdf4dc', lx, ly, 66, 42);
-  b('#f4e4c1', lx + 48, ly, 18, 42);
-  b('#dfc394', lx + 60, ly, 6, 42);
-  b('#fffdf2', lx, ly, 12, 42);
-  for (const y of [2, 39]) b('#a84228', lx + 2, ly + y, 62, 1);
-  for (const x of [2, 63]) b('#a84228', lx + x, ly + 2, 1, 38);
-  const word = 'MOONSHINE';
-  drawText(ctx, word, cx - (measureText(word) >> 1), ly + 7, '#7e2f1e');
-  ctx.save();
-  ctx.translate(cx - measureText("'74"), ly + 18);
-  ctx.scale(2, 2);
-  drawText(ctx, "'74", 0, 0, '#43302f');
-  ctx.restore();
-  // Quince and rosemary either side of the year.
-  disc(ctx, lx + 11, ly + 27, 5, 5, '#7e2f1e');
-  disc(ctx, lx + 11, ly + 27, 4, 4, '#e6a84c');
-  b('#fff0c0', lx + 8, ly + 24, 2, 2);
-  b('#3f6338', lx + 11, ly + 20, 1, 3);
-  b('#6f9954', lx + 12, ly + 20, 3, 1);
-  for (let i = 0; i < 6; i++) {
-    b('#3f6338', lx + 51 + i, ly + 32 - i * 2, 1, 2);
-    b('#6f9954', lx + 49 + i, ly + 31 - i * 2, 2, 1);
-    b('#6f9954', lx + 53 + i, ly + 30 - i * 2, 2, 1);
-  }
+  const top = h - 23 - FLASK.h;
+  paintFlask(ctx, cx, top);
+  const [lx, ly] = [cx + FLASK.label.x, top + FLASK.label.y];
   // Condensation.
   for (let i = 0; i < 34; i++) {
     const x = cx - 30 + Math.floor(hash(i, 21) * 60);
@@ -2031,7 +2167,9 @@ function paintSmallBottle(ctx) {
   b('#fdf4dc', 2, 33, 22, 20);
   b('#dfc394', 20, 33, 4, 20);
   b('#a84228', 5, 38, 14, 2);
-  b('#43302f', 8, 43, 8, 5);
+  b('#43302f', 9, 43, 6, 5);
+  b('#f0962a', 4, 44, 4, 4); // quince
+  b('#3f8a38', 18, 42, 2, 7); // rosemary
 }
 
 function paintShutter(ctx) {
@@ -2357,15 +2495,29 @@ function drawPhaselock(ctx, t) {
   if (flash > 0) { ctx.fillStyle = `rgba(214,250,255,${(flash * 0.8).toFixed(2)})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
 }
 
-// Margo's bottle, home again. The dialogue box may cover everything below y = 130.
-const PAYOFF = { w: 304, h: 200, y: 7 };
+// Margo's bottle, home again. The dialogue box covers everything below y = 144, and its name plate from 131.
+const PAYOFF = { w: 304, h: 200, y: 7, cx: 172, foot: 130 };
 
-/** Bottle, tag and all, as paintBottleScene has them, but cold right through and none the worse. */
+/** Margo's last word to Cheryl, untaped from the bottle and stood up in the lamplight. Its top left is (x, y). */
+function paintPostscript(ctx, x, y) {
+  const b = brush(ctx);
+  const [w, h] = [116, 76];
+  inkShape(ctx, [[x + 5, y + 6], [x + w + 4, y + 4], [x + w + 5, y + h + 3], [x + 7, y + h + 4]], 'rgba(20,14,40,0.5)', null);
+  inkShape(ctx, [[x, y + 2], [x + w - 1, y], [x + w + 1, y + h], [x + 2, y + h + 1]], (px, py) => (
+    px - x + py - y > w + h - 9 ? '#d9c196' : py > y + h - 3 ? '#e6d4aa' : px < x + 3 ? '#ffffff' : '#fff8e4'));
+  // The waterproof tape it came up under.
+  for (const tx of [x + 8, x + w - 26]) { b('rgba(150,206,204,0.9)', tx, y - 3, 18, 7); b('#e8fffb', tx, y - 3, 18, 1); }
+  ['P.S. If the floor', 'swallows it, give', 'the big brass lever', 'downstairs a tug.'].forEach((line, i) => drawText(ctx, line, x + 8, y + 9 + i * 12, '#43302f'));
+  const love = 'Love, M.';
+  drawText(ctx, love, x + w - 10 - measureText(love), y + 61, '#43302f');
+}
+
+/** The bottle of paintBottleScene, a long way down and back: frosted, scuffed, tagged, and none the worse. */
 function paintPayoff(ctx) {
   const { w, h } = PAYOFF;
   const b = brush(ctx);
-  const cx = 138;
-  const foot = 106;
+  const { cx, foot } = PAYOFF;
+  const top = foot - FLASK.h;
   const warm = ['#1b1434', '#2a1b40', '#472a4a', '#74433f', '#a86a3c', '#d9963e', '#f5c76b'];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -2374,7 +2526,7 @@ function paintPayoff(ctx) {
     }
   }
   // The old limestone of the yard behind, only just caught by the light.
-  for (let r = 0; r < 6; r++) {
+  for (let r = 0; r < 8; r++) {
     for (let x = (r & 1) * -26; x < w; x += 52) {
       b('rgba(27,20,52,0.45)', x, r * 18, 52, 1);
       b('rgba(27,20,52,0.45)', x, r * 18, 1, 18);
@@ -2384,108 +2536,68 @@ function paintPayoff(ctx) {
   // Rosemary and fig lean in from both sides.
   const night = PALETTES.saved;
   const lamplit = { ...night, leaf: ['#1f3a34', '#35583c', '#6f8a48', '#d2c46a'], ink: '#140f28' };
-  for (const [x, y, fw, fh, seed] of [[-10, 52, 40, 34, 1], [-8, 78, 52, 34, 2], [268, 44, 44, 38, 3], [252, 76, 60, 36, 4], [-12, -8, 46, 26, 5], [262, -10, 52, 30, 6]]) foliage(ctx, x, y, fw, fh, lamplit, seed + 60);
+  for (const [x, y, fw, fh, seed] of [[-10, 52, 40, 34, 1], [-8, 78, 52, 34, 2], [268, 44, 44, 38, 3], [262, 80, 60, 40, 4], [-12, -8, 46, 26, 5], [262, -10, 52, 30, 6]]) foliage(ctx, x, y, fw, fh, lamplit, seed + 60);
 
   // Patio flags, and Dispatch Hatch #0 standing up through them.
-  for (let y = 110; y < h; y++) for (let x = 0; x < w; x++) {
-    const v = 1 - Math.hypot((x - cx) / 210, (y - 104) / 100) + (dither(x, y) - 0.5) * 0.2;
+  const lid = foot + 6; // the middle of the hatch
+  for (let y = lid - 2; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = 1 - Math.hypot((x - cx) / 210, (y - lid + 8) / 100) + (dither(x, y) - 0.5) * 0.2;
     b(v > 0.72 ? '#b9905e' : v > 0.5 ? '#8a6a58' : v > 0.28 ? '#5a4a62' : '#37305a', x, y);
   }
-  for (const y of [128, 154, 184]) b('#241c40', 0, y, w, 2);
-  for (const [y, off] of [[110, 20], [130, 52], [156, 8], [186, 40]]) for (let x = off; x < w; x += 74) b('#241c40', x, y, 2, y === 156 ? 28 : y === 186 ? 14 : 24);
+  for (const y of [lid + 16, lid + 42]) b('#241c40', 0, y, w, 2);
+  for (const [y, off, n] of [[lid - 2, 20, 18], [lid + 18, 52, 24], [lid + 44, 8, 20]]) for (let x = off; x < w; x += 74) b('#241c40', x, y, 2, n);
   const [b0, b1, b2, b3] = RAMPS.brass;
-  disc(ctx, cx, 146, 116, 20, 'rgba(20,14,40,0.6)');
+  disc(ctx, cx, lid + 34, 116, 20, 'rgba(20,14,40,0.6)');
   for (let x = -106; x < 106; x++) {
     const sag = Math.round(17 * Math.sqrt(1 - ((x + 0.5) / 106.5) ** 2));
     const t = (x + 0.5) / 106;
-    for (let y = 112; y < 132 + sag; y++) b(pick([b1, b2, b3, b2, b2, b1, b0], (t + 1) * 3.2 + dither(x + 128, y) * 0.9), cx + x, y);
-    b(UI.outline, cx + x, 132 + sag, 1, 2);
-    b(b0, cx + x, 119 + sag, 1, 1);
-    b(b3, cx + x, 120 + sag, 1, 1);
-    if ((x + 106) % 14 === 6) { b(b0, cx + x, 125 + sag, 1, 3); b('#fff0c0', cx + x - 1, 125 + sag, 2, 2); }
+    for (let y = lid; y < lid + 20 + sag; y++) b(pick([b1, b2, b3, b2, b2, b1, b0], (t + 1) * 3.2 + dither(x + 128, y) * 0.9), cx + x, y);
+    b(UI.outline, cx + x, lid + 20 + sag, 1, 2);
+    b(b0, cx + x, lid + 7 + sag, 1, 1);
+    b(b3, cx + x, lid + 8 + sag, 1, 1);
+    if ((x + 106) % 14 === 6) { b(b0, cx + x, lid + 13 + sag, 1, 3); b('#fff0c0', cx + x - 1, lid + 13 + sag, 2, 2); }
   }
-  disc(ctx, cx, 112, 108, 18, UI.outline);
-  disc(ctx, cx, 112, 106, 17, b3);
-  disc(ctx, cx, 112, 100, 15, b1);
-  disc(ctx, cx, 112, 98, 14, (x, y) => (-x * 0.3 - y * 2 > 6 + dither(x + 128, y + 128) * 12 ? b3 : x > 40 + dither(x + 128, y + 128) * 30 ? b1 : b2));
-  for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; b(b0, cx + Math.cos(a) * 91, 112 + Math.sin(a) * 12, 2, 1); }
-  drawText(ctx, 'No. 0', cx + 60, 119, b0);
+  disc(ctx, cx, lid, 108, 18, UI.outline);
+  disc(ctx, cx, lid, 106, 17, b3);
+  disc(ctx, cx, lid, 100, 15, b1);
+  disc(ctx, cx, lid, 98, 14, (x, y) => (-x * 0.3 - y * 2 > 6 + dither(x + 128, y + 128) * 12 ? b3 : x > 40 + dither(x + 128, y + 128) * 30 ? b1 : b2));
+  for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; b(b0, cx + Math.cos(a) * 91, lid + Math.sin(a) * 12, 2, 1); }
+  drawText(ctx, 'No. 0', cx - 78, lid - 2, b0);
 
-  // The note, tucked under the base with its corner lifted.
-  inkShape(ctx, [[54, 103], [226, 100], [230, 126], [60, 129]], (x, y) => (y > 126 - (x - 60) * 0.06 ? '#e2cda2' : x < 64 ? '#fffdf2' : '#fdf4dc'));
-  drawText(ctx, 'P.S. If the floor swallows it...', 66, 108, '#7e2f1e');
-  drawText(ctx, 'Love, M.', 170, 117, '#a84228');
-  for (const [x, n] of [[68, 26], [97, 34], [134, 24]]) b('#927457', x, 121, n, 1);
-  for (const [x, y] of [[50, 100], [216, 97]]) { b('rgba(196,240,235,0.65)', x, y, 16, 6); b('rgba(255,255,255,0.6)', x, y, 16, 1); }
-  disc(ctx, cx + 4, foot + 1, 42, 4, 'rgba(40,24,30,0.55)');
+  // The bottle's shadow falls to the right, away from the note.
+  disc(ctx, cx + 16, foot + 1, 46, 4, 'rgba(40,24,30,0.55)');
   disc(ctx, cx - 4, foot + 1, 30, 2, 'rgba(111,214,138,0.5)');
+  paintPostscript(ctx, 12, 44);
+  paintFlask(ctx, cx, top, LAMPLIT_GLASS);
+  // Lamplight comes through from behind.
+  for (let y = 60; y < 126; y++) for (let x = 16; x < 27; x++) if (y < 66 || y > 109) b(x > 24 ? '#4a8a3c' : '#8fc25a', cx + x, top + y);
 
-  // Glass.
-  const tall = 100;
-  const top = foot - tall;
-  const half = (y) => {
-    if (y < 5) return 10;
-    if (y < 9) return 11;
-    if (y < 26) return 8;
-    if (y < 46) return 8 + Math.round(26 * Math.sin(((y - 26) / 20) * (Math.PI / 2)) ** 1.5);
-    if (y > 95) return 34 - Math.round(((y - 95) / 4) ** 2 * 3);
-    return 34;
-  };
-  b(UI.outline, cx - 10, top - 1, 20);
-  for (let y = 0; y < tall; y++) b(UI.outline, cx - half(y) - 1, top + y, half(y) * 2 + 2);
-  for (let y = 0; y < tall - 1; y++) {
-    const r = half(y);
-    for (let x = -r; x < r; x++) {
-      const t = (x + 0.5) / r;
-      const d = (dither(x + 64, y) - 0.5) * 0.16;
-      let color;
-      if (y < 9) color = t < -0.45 ? '#e6a84c' : t < 0.35 + d ? '#d96b43' : t < 0.75 ? '#a84228' : '#7e2f1e';
-      else {
-        const v = Math.abs(t + 0.1) + d + (y > 84 ? 0.1 : 0);
-        color = v > 0.92 ? '#0b4a35' : v > 0.72 ? '#12734a' : v > 0.42 ? '#1fa566' : v > 0.2 ? '#3fcb80' : '#7df0a8';
-        // Lamplight comes through from behind.
-        if (t > 0.45 && t < 0.8 && y > 46) color = v > 0.8 ? '#4a8a3c' : '#8fc25a';
-        if (y === 34) color = '#d8ffe0';
-      }
-      b(color, cx + x, top + y);
-    }
+  // The label has caught on something, somewhere under the bay: a corner gone and a graze beside it.
+  const [lx, ly] = [cx + FLASK.label.x, top + FLASK.label.y];
+  for (let i = 0; i < 9; i++) {
+    const n = 9 - i + (i % 3 === 1 ? 1 : 0);
+    b('#12734a', lx + 67 - n, ly + 42 - i, n, 1);
+    b('#fffdf2', lx + 66 - n, ly + 42 - i, 1, 1);
+    b('#b89a6c', lx + 65 - n, ly + 42 - i, 1, 1);
   }
-  b('#7e2f1e', cx - 10, top + 5, 20, 1);
-  b('#e4ffe8', cx - 6, top + 12, 2, 16);
-  for (let y = 46; y < 94; y++) b(y < 62 ? '#f2fff0' : '#b8f8c8', cx - 30, top + y, 3);
-  for (let y = 33; y < 44; y++) b('#e4ffe8', cx - half(y) + 4, top + y, 3);
-
-  // Label.
-  const [lx, ly] = [cx - 33, top + 49];
-  b(UI.outline, lx - 1, ly - 1, 68, 42);
-  b('#fdf4dc', lx, ly, 66, 40);
-  b('#f4e4c1', lx + 48, ly, 18, 40);
-  b('#dfc394', lx + 61, ly, 5, 40);
-  b('#fffdf2', lx, ly, 10, 40);
-  for (const y of [2, 37]) b('#a84228', lx + 2, ly + y, 62, 1);
-  for (const x of [2, 63]) b('#a84228', lx + x, ly + 2, 1, 36);
-  doubleText(ctx, '1974', cx - measureText('1974'), ly + 5, '#43302f');
-  drawText(ctx, 'MOONSHINE', cx - (measureText('MOONSHINE') >> 1), ly + 23, '#7e2f1e');
-  b('#a84228', lx + 10, ly + 33, 46, 1);
-  disc(ctx, cx, ly + 33, 3, 3, '#fdf4dc');
-  disc(ctx, cx, ly + 33, 2, 2, '#e6a84c');
+  for (const [x, y, n] of [[50, 36, 5], [47, 37, 4], [53, 34, 4]]) b('#cbb084', lx + x, ly + y, n, 1);
 
   // Four degrees, for a hundred and some feet of brine: rime on the shoulders, beads lower down.
-  for (let y = 27; y < tall - 2; y++) {
-    const r = half(y);
+  for (let y = 38; y < FLASK.h - 2; y++) {
+    const r = flaskHalf(y);
     for (let x = -r; x < r; x++) {
-      const label = y > 47 && y < 90;
+      const label = y > 65 && y < 111;
       const edge = Math.min(x + r, r - x);
-      const rime = (y < 47 ? 0.62 - Math.abs(y - 38) / 24 : y > 89 ? (y - 86) / 14 : 0) + (edge < 5 && !label ? 0.25 : 0);
+      const rime = (y < 66 ? 0.46 - Math.abs(y - 53) / 24 : y > 114 ? (y - 114) / 30 : 0) + (edge < 4 && !label ? 0.25 : 0);
       if (rime > hash(cx + x, y, 121) + 0.12) b(hash(x, y, 122) > 0.5 ? '#ffffff' : '#cdf5ee', cx + x, top + y);
     }
   }
   for (let i = 0; i < 9; i++) {
-    const [x, y] = [cx - 28 + Math.floor(hash(i, 123) * 54), top + 34 + Math.floor(hash(i, 124) * 11)];
+    const [x, y] = [cx - 28 + Math.floor(hash(i, 123) * 54), top + 49 + Math.floor(hash(i, 124) * 13)];
     b('#ffffff', x - 1, y, 3, 1);
     b('#ffffff', x, y - 1, 1, 3);
   }
-  for (const [x, y, n] of [[-26, 40, 5], [-20, 90, 4], [12, 90, 5], [-9, 91, 4], [27, 90, 6], [17, 38, 6]]) {
+  for (const [x, y, n] of [[-26, 57, 6], [-20, 111, 6], [12, 111, 8], [-9, 112, 5], [24, 111, 7], [15, 52, 7]]) {
     b('#0b4a35', cx + x + 1, top + y, 1, n);
     b('#d8ffe0', cx + x, top + y, 1, n);
     b('#ffffff', cx + x, top + y + n, 2, 2);
@@ -2528,14 +2640,14 @@ function drawPayoff(ctx, t) {
     const age = (t * 0.4 + i * 21) % 147;
     const k = age / 147;
     const side = i % 2 ? 1 : -1;
-    drawGlow(ctx, STILL, [150, 210, 225], x + 138 + side * Math.round(48 + k * 74), top + 118 + Math.round(Math.sin(k * 5 + i) * 5 - k * 12), 38, 15, 0.5 * Math.sin(k * Math.PI));
+    drawGlow(ctx, STILL, [150, 210, 225], x + PAYOFF.cx + side * Math.round(48 + k * 74), top + PAYOFF.foot + 12 + Math.round(Math.sin(k * 5 + i) * 5 - k * 12), 38, 15, 0.5 * Math.sin(k * Math.PI));
   }
-  drawGlow(ctx, STILL, LAMPLIGHT, x + 146, top + 50, 104, 74, 0.22 + Math.sin(t / 23) * 0.05);
+  drawGlow(ctx, STILL, LAMPLIGHT, x + PAYOFF.cx + 8, top + 56, 104, 74, 0.22 + Math.sin(t / 23) * 0.05);
   ctx.restore();
   closeUpFrame(ctx, x, y, w, open);
   if (open < h) return;
   // A gleam crosses the brass, then the frost answers.
-  for (const [dx, dy, at] of [[178, 22, 0], [234, 48, 16], [107, 66, 30], [130, 14, 44], [161, 44, 58], [114, 96, 72]]) {
+  for (const [dx, dy, at] of [[213, 20, 0], [268, 46, 16], [141, 72, 30], [165, 18, 44], [196, 56, 58], [147, 120, 72]]) {
     const k = (t - 16 - at + 960) % 96;
     if (t >= 16 + at && k < 18) drawSparkle(ctx, x + dx, top + dy, k < 5 || k > 12 ? 2 : 5);
   }
@@ -2767,12 +2879,11 @@ function paintToast(ctx) {
 
   // The bottle, open at last, with its tag; the cat; and, inevitably, Umberto.
   const g = (color, x, y, w, h) => b(color, 324 + x, 88 + y, w, h);
-  g(UI.outline, 5, 0, 9, 14); g(UI.outline, 1, 11, 17, 25);
-  g('#1fa566', 6, 1, 7, 12); g('#1fa566', 2, 13, 15, 22); g('#7df0a8', 3, 14, 3, 19); g('#e4ffe8', 6, 2, 2, 9); g('#12734a', 14, 14, 3, 21);
-  g('#fdf4dc', 2, 18, 15, 11); g('#a84228', 5, 21, 9, 1); g('#43302f', 7, 24, 5, 2);
-  g(UI.outline, 16, 9, 13, 9); g('#ffe082', 17, 10, 11, 7); g('#b88a3e', 19, 12, 7, 1); g('#b88a3e', 19, 14, 5, 1);
-  g(UI.outline, 12, 10, 5, 2);
-  g(UI.outline, 22, 30, 8, 6); g('#d2a068', 23, 31, 6, 4); // the cork
+  paintFarFlask(ctx, 333, 123, 42);
+  g(UI.outline, 6, -8, 6, 1); g('#e4ffe8', 6, -7, 6, 1); // no cap on it now
+  g(UI.outline, 16, 5, 13, 9); g('#ffe082', 17, 6, 11, 7); g('#b88a3e', 19, 8, 7, 1); g('#b88a3e', 19, 10, 5, 1);
+  g(UI.outline, 11, 6, 6, 2);
+  g(UI.outline, 24, 30, 8, 6); g('#d2a068', 25, 31, 6, 4); // the cork
   disc(ctx, 44, 117, 17, 7, UI.outline);
   disc(ctx, 44, 117, 16, 6, (x, y) => (y < -2 ? '#f0c89a' : (x + 32) % 7 < 2 ? '#a8623c' : '#d08a50'));
   disc(ctx, 30, 113, 7, 6, UI.outline);
@@ -3008,6 +3119,8 @@ function drawWorld(ctx, state, world, cam, view) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   copyLayer(ctx, baked.ground, cam, baked.width, baked.height);
   drawLiveCells(ctx, baked, getTileAtlas(P), cam, state, uphill);
+  const drain = drainOf(state, world);
+  if (baked.shore) drawShore(ctx, baked.shore, cam, state.tick, drain);
   const onTerrace = room.id === 'terrace.r00';
   if (P.name === 'saved') drawNightWater(ctx, room, baked, cam, state.tick);
   const calm = P.name !== 'changed';
@@ -3016,9 +3129,9 @@ function drawWorld(ctx, state, world, cam, view) {
   if (playing) drawDestination(ctx, state, cam);
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
-  const drain = drainOf(state, world);
   if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
+  drawBeacons(ctx, sprites, room, state, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   const drawHigh = (list) => { for (const p of list) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };

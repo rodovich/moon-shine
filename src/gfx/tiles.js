@@ -353,23 +353,24 @@ function paintMosaicTile(ctx, P) {
 }
 
 const WET_SILT = ['#2e2f26', '#45432f', '#565139', '#6b6547'];
+const SHALLOWS = [['#3f3636', '#574842', '#6a564a', '#84695a'], ['#4a3344', '#58394c', '#643f50', '#724a56']];
 const KELP = ['#1f4a3c', '#2f6b4a', '#58a070'];
+
+/** Which of the four WET_SILT tones the sea-bed has at a room pixel. It repeats every MACRO. */
+function siltTone(x, y) {
+  const a = (Math.PI * 2) / MACRO; // whole turns only, so the pattern meets itself
+  const bend = Math.sin(x * a) * 2.2 + Math.sin(x * a * 2 + 1.3) * 1.1;
+  const ripple = Math.sin((y + bend) * a * 8);
+  const patch = Math.sin(x * a + Math.cos(y * a) * 1.4) + Math.cos(y * a * 2 + Math.sin(x * a) * 1.2);
+  const d = (dither(x, y) - 0.5) * 0.5;
+  const tone = patch + d > 0.55 ? 2 : 1;
+  return patch + d > -0.35 ? tone + (ripple > 0.72 ? 1 : ripple < -0.7 ? -1 : 0) : tone;
+}
 
 /** Wet olive harbor silt: broken ripples the tide left, each with a glint on its crest. */
 function paintSilt(ctx, P) {
   const b = brush(ctx);
-  const a = (Math.PI * 2) / MACRO; // whole turns only, so the pattern meets itself
-  for (let y = 0; y < MACRO; y++) {
-    for (let x = 0; x < MACRO; x++) {
-      const bend = Math.sin(x * a) * 2.2 + Math.sin(x * a * 2 + 1.3) * 1.1;
-      const ripple = Math.sin((y + bend) * a * 8);
-      const patch = Math.sin(x * a + Math.cos(y * a) * 1.4) + Math.cos(y * a * 2 + Math.sin(x * a) * 1.2);
-      const d = (dither(x, y) - 0.5) * 0.5;
-      let tone = patch + d > 0.55 ? 2 : 1;
-      if (patch + d > -0.35) tone += ripple > 0.72 ? 1 : ripple < -0.7 ? -1 : 0;
-      b(WET_SILT[tone], x, y);
-    }
-  }
+  for (let y = 0; y < MACRO; y++) for (let x = 0; x < MACRO; x++) b(WET_SILT[siltTone(x, y)], x, y);
   for (let i = 0; i < 20; i++) {
     const x = Math.floor(hash(i, 301) * 56);
     const y = Math.floor(hash(i, 302) * MACRO);
@@ -3034,11 +3035,6 @@ function bakeSeaBed(ctx, at, P) {
     const x = c * TILE;
     const y = r * TILE;
     const b = brush(ctx, x, y);
-    // Where the last of the bay still laps.
-    if (at(c, r + 1) === 'water') { b(WET_SILT[0], 0, 11, 16, 5); b(P.sea[3], (c * 5) & 3, 14, 11, 1); b(CREAM, (c * 7) & 7, 15, 6, 1); }
-    if (at(c, r - 1) === 'water') { b(WET_SILT[0], 0, 0, 16, 4); b(P.sea[3], (c * 5) & 3, 0, 10, 1); }
-    if (at(c - 1, r) === 'water') { b(WET_SILT[0], 0, 0, 4, 16); b(P.sea[3], 0, (r * 5) & 3, 1, 11); }
-    if (at(c + 1, r) === 'water') { b(WET_SILT[0], 12, 0, 4, 16); b(P.sea[3], 15, (r * 5) & 3, 1, 11); }
     const n = hash(c, r, 661);
     const dry = (dc, dr) => at(c + dc, r + dr) === 'harbor_silt';
     const roomy = dry(1, 0) && dry(-1, 0) && dry(0, 1) && dry(0, -1) && dry(1, 1) && dry(-1, 1);
@@ -3066,6 +3062,85 @@ function bakeSeaBed(ctx, at, P) {
       else { b(P.ink, 5, 7, 6, 4); b('#e8dcc8', 6, 7, 4, 3); b(P.stone[1], 7, 8, 1, 2); b(P.stone[1], 9, 8, 1, 2); }
     }
   });
+}
+
+const SHORE_REACH = 3; // tiles either side of a cell that bend the waterline through it
+export const SHORE_FRAMES = 3;
+
+/**
+ * Where the last of the bay still laps. The map puts water and silt side by side in whole tiles; this
+ * is the shore that is drawn over the join: dry silt, a wet dark band, foam, and shallows with the bed
+ * showing through, along a line that ignores the tiles. It is art only, and what is solid stays solid.
+ * Returns `{ x, y, frames }`, to be laid over the animated water, or null where nothing has drained.
+ */
+function bakeShore(at, P) {
+  const isBed = (k) => k === 'harbor_silt' || k === 'barnacle_rock' || k === 'pier_piling';
+  const cells = [];
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'water' && k !== 'harbor_silt') return;
+    const near = [];
+    for (let dr = -SHORE_REACH; dr <= SHORE_REACH; dr++) {
+      for (let dc = -SHORE_REACH; dc <= SHORE_REACH; dc++) {
+        const n = at(c + dc, r + dr);
+        if (n === 'water' || isBed(n)) near.push([(c + dc) * TILE + 8, (r + dr) * TILE + 8, isBed(n)]);
+      }
+    }
+    if (near.some(([, , bed]) => bed) && near.some(([, , bed]) => !bed)) cells.push({ k, c, r, near });
+  });
+  if (!cells.some(({ k }) => k === 'harbor_silt')) return null;
+  const [c0, r0] = [Math.min(...cells.map(({ c }) => c)), Math.min(...cells.map(({ r }) => r))];
+  const [c1, r1] = [Math.max(...cells.map(({ c }) => c)), Math.max(...cells.map(({ r }) => r))];
+  const surfaces = Array.from({ length: SHORE_FRAMES }, () => createSurface((c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE));
+  // The bed under a few inches of water, and under a foot of it.
+  const [ankle, knee] = SHALLOWS;
+  /** How far out to sea a room pixel is: 0 at the waterline, about a third in open water, and negative ashore. */
+  const depthAt = (near, x, y) => {
+    let [bed, all] = [0, 0];
+    for (const [nx, ny, isDry] of near) {
+      const w = Math.exp(-((x - nx) ** 2 + (y - ny) ** 2) / 512);
+      all += w;
+      if (isDry) bed += w;
+    }
+    // The line stands a little out to sea of the tiles, so that nobody has to walk on water.
+    const ragged = 0.075 * Math.sin(x / 13 + Math.sin(y / 17) * 1.6) + 0.05 * Math.sin(y / 8 + x / 27) + (hash(x >> 1, y >> 1, 803) - 0.5) * 0.02;
+    return 0.3 + ragged - bed / all;
+  };
+  const colorAt = (k, x, y, depth, frame, isSloping) => {
+    const lap = depth + (frame - 1) * 0.022;
+    const d = dither(x, y);
+    if (depth < -0.17) return k === 'water' ? WET_SILT[siltTone(x, y)] : null;
+    if (lap < 0) {
+      const dry = -depth / 0.17;
+      if (k !== 'water' && dry > d + 0.25) return null;
+      return dry > d + 0.35 ? WET_SILT[siltTone(x, y)] : d > 0.8 && lap > -0.06 ? WET_SILT[1] : '#23221f';
+    }
+    if (lap < 0.05) return hash(x >> 2, y >> 2, 801) > 0.16 ? (lap < 0.032 ? '#fff3e0' : P.sea[3]) : ankle[1];
+    const tone = siltTone(x, y);
+    if (depth < 0.15) return ankle[tone];
+    // A second, thinner line where the last lap is running back.
+    const back = 0.17 - (frame - 1) * 0.012;
+    if (isSloping && Math.abs(depth - back) < 0.013 && hash(x >> 3, y >> 3, 802) > 0.45) return P.sea[3];
+    if (depth < 0.23) return (depth - 0.15) / 0.08 > d ? knee[tone] : ankle[tone];
+    return (depth - 0.23) / 0.11 > d ? null : knee[tone];
+  };
+  for (const { k, c, r, near } of cells) {
+    for (let py = 0; py < TILE; py++) {
+      for (let px = 0; px < TILE; px++) {
+        const [x, y] = [c * TILE + px, r * TILE + py];
+        const depth = depthAt(near, x, y);
+        if (depth > 0.34) continue;
+        // Where the bottom is level the back-wash has no edge to draw.
+        const isSloping = depth > 0.12 && depth < 0.22 && Math.hypot(depthAt(near, x + 4, y) - depthAt(near, x - 4, y), depthAt(near, x, y + 4) - depthAt(near, x, y - 4)) > 0.09;
+        surfaces.forEach(({ ctx }, frame) => {
+          const color = colorAt(k, x, y, depth, frame, isSloping);
+          if (!color) return;
+          ctx.fillStyle = color;
+          ctx.fillRect(x - c0 * TILE, y - r0 * TILE, 1, 1);
+        });
+      }
+    }
+  }
+  return { x: c0 * TILE, y: r0 * TILE, frames: surfaces.map(({ canvas }) => canvas) };
 }
 
 /** A slab lying as it fell: tipped by `angle`, with a lit top face, a broken end and a vein. */
@@ -3292,8 +3367,9 @@ export function clearTileCaches() {
 }
 
 /**
- * Bake a room's still layers. Returns `{ ground, overhead, spans, life, live, cols,
- * tileRows, width, height }`. `live` marks the cells that the renderer animates,
+ * Bake a room's still layers. Returns `{ ground, overhead, spans, shore, life, live, cols,
+ * tileRows, width, height }`. `live` marks the cells that the renderer animates, `shore` is
+ * the edge of a drained bay (see bakeShore),
  * `spans` are arches and pergolas to sort with the actors by `base`, and `life` is
  * where chimneys and flowers are.
  * Drops cached bakes of other phases for the same room so memory stays lean (E8).
@@ -3554,10 +3630,11 @@ export function bakeRoom(room, P = PALETTES.surface) {
   if (room.fringe) bakeSimple(ctx, atlas, kindGrid(room.fringe, room.legend));
 
   const spans = inCity ? bakeSpans(ctx, room, at, P) : [];
+  const shore = inCity ? bakeShore(at, P) : null;
   const over = createSurface(width, height);
   bakeOverhead(over.ctx, room, P);
 
-  const baked = { ground: ground.canvas, overhead: over.canvas, spans, life, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
+  const baked = { ground: ground.canvas, overhead: over.canvas, spans, shore, life, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
   roomCache.set(key, baked);
   return baked;
 }
