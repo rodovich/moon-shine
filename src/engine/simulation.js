@@ -50,7 +50,6 @@ export function step(state, world, rawIntents) {
   const ctx = { state, world, events: [], intents };
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
-  updateInputMode(state, intents);
   const hadMap = hasCalaveroMap(state);
   const nav = updateNav(state, stageMove(state.script?.stage, intents));
   updateDoorHold(state, intents.move);
@@ -69,6 +68,9 @@ export function step(state, world, rawIntents) {
       updateTweens(ctx);
       stepPlay(ctx, intents);
   }
+
+  // Update inputMode after hit-testing so a tap always hits the prompt that was drawn on screen.
+  updateInputMode(state, intents);
 
   if (!hadMap && hasCalaveroMap(state)) announce(state, 'Map added to Notebook', 'notebook');
   updateNotices(state);

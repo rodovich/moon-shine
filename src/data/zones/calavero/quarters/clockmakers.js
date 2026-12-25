@@ -119,7 +119,12 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: "Look at the wall, signora. All forty-two clocks just chimed on the exact second. I knew my gears weren't wrong." },
       { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
     ),
-    { if: { all: [{ phase: 'changed' }, { flag: 'selenostat.tide_leaning' }] }, then: [
+    { if: { all: [{ phase: 'changed' }, { any: [
+      { flag: 'selenostat.tide_leaning' },
+      { all: [{ flag: 'selenostat.act3_optical_locked' }, { flag: 'selenostat.act3_acoustic_locked' }] },
+      { all: [{ flag: 'selenostat.act3_optical_locked' }, { flag: 'selenostat.act3_hydraulic_locked' }] },
+      { all: [{ flag: 'selenostat.act3_acoustic_locked' }, { flag: 'selenostat.act3_hydraulic_locked' }] },
+    ] }] }, then: [
       { by: 'calavero.aldo_named', say: 'Forty-two clocks, signora, and tonight a forty-third. Very low, out by the sea wall. It is not one of mine.' },
     ] },
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [

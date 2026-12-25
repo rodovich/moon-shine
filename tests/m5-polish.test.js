@@ -120,6 +120,21 @@ test('by pointer the prompt has no keycap, fits its words, and is drawn just whe
   assert.ok(promptRect('m'.repeat(200), state, world).w <= UI_LAYOUT.prompt.w);
 });
 
+test('switching from keyboard to touch on a visible prompt pill hits the drawn pill instead of walking', () => {
+  // Exact regression caught in review: keyboard mode draws the wider pill at (299, 59);
+  // tapping its center must interact with the cold-box before switching inputMode to pointer.
+  const state = play('terrace.r00', { x: 332, y: 212, facing: 'right' });
+  state.ui.inputMode = 'keyboard';
+  step(state, world, {});
+  assert.equal(state.ui.prompt, 'Examine Garden cold-box');
+  const pill = promptRect(state.ui.prompt, state, world);
+  const cx = Math.floor(pill.x + pill.w / 2);
+  const cy = Math.floor(pill.y + pill.h / 2);
+  step(state, world, { click: { x: cx, y: cy } });
+  assert.equal(state.mode, 'script', 'center tap on drawn keyboard pill interacts with cold-box');
+  assert.equal(state.ui.inputMode, 'pointer', 'inputMode updates to pointer after hit-testing');
+});
+
 test('the close-ups name keys only to somebody pressing them, and every hint fits its strip', () => {
   const hints = (byPointer) => [
     beaconsEye.hintFor(byPointer),
