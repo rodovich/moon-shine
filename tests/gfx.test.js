@@ -5,15 +5,16 @@ import { existsSync } from 'node:fs';
 import { PixelContext, createPixelCanvas } from '../tools/pixel-canvas.js';
 import { ROOM, WORLD, makeState } from '../tools/m1-room.js';
 import { setCanvasFactory, createSurface, VIEW_W, VIEW_H } from '../src/gfx/surface.js';
-import { PALETTES, RAMPS, paletteFor } from '../src/gfx/palette.js';
+import { PALETTES, RAMPS, UI, paletteFor } from '../src/gfx/palette.js';
 import { STREET_GRATES, bakeRoom, getTileAtlas, tileKind } from '../src/gfx/tiles.js';
 import { CHERYL_FRAMES, SPRITES, getSpriteAtlas, iconName } from '../src/gfx/sprites.js';
 import { PORTRAITS, PORTRAIT_SIZE, getPortrait, portraitFor } from '../src/gfx/portraits.js';
 import { FALLBACK_LAYOUT, titleMenu, wrapText } from '../src/gfx/ui.js';
 import { createViewState, propsFor, render } from '../src/gfx/renderer.js';
 import { drawTitle } from '../src/gfx/title.js';
-import { measureText } from '../src/gfx/font.js';
+import { drawText, measureText } from '../src/gfx/font.js';
 import { FACINGS } from '../src/engine/state.js';
+import { UI_LAYOUT, inventorySlotRect } from '../src/engine/ui-layout.js';
 import terrace from '../src/data/zones/terrace/rooms/r00.js';
 import cityRoom from '../src/data/zones/calavero/rooms/city.js';
 import u01Room from '../src/data/zones/selenostat/rooms/u01.js';
@@ -114,6 +115,55 @@ test('portraits fill 48x48, and speakers find theirs', () => {
   assert.equal(portraitFor(null), 'cheryl');
   assert.equal(portraitFor('terrace.margo'), 'margo');
   assert.equal(portraitFor('calavero.stranger'), null);
+  assert.equal(portraitFor('terrace.r00.neighbor'), 'neighbor');
+});
+
+test('no two speakers in the game share a portrait, except one person under two names', () => {
+  const people = new Map();
+  for (const [speaker, { portrait }] of Object.entries(CONTENT.npcs)) {
+    if (!portrait) continue;
+    const person = speaker.split('.').pop().replace(/_named$/, '');
+    assert.equal(people.get(portrait) ?? person, person, `${portrait} is worn by two people`);
+    people.set(portrait, person);
+    assert.ok(PORTRAITS.includes(portrait), portrait);
+  }
+  assert.ok(people.size >= 18, `${people.size} faces`);
+  // Nor could the sisters be taken for each other: hardly a pixel is the same.
+  const [neighbor, auntie] = ['neighbor', 'laundry_auntie'].map((name) => getPortrait(name).data);
+  let same = 0;
+  for (let i = 0; i < neighbor.length; i += 4) if ([0, 1, 2].every((c) => neighbor[i + c] === auntie[i + c])) same++;
+  assert.ok(same < 48 * 48 * 0.2, `${same} pixels in common`);
+});
+
+test('the neighbor and the Tavern-Keeper wear the colors of their portraits, from every side', () => {
+  const { canvas, cells } = getSpriteAtlas();
+  const colors = (data) => {
+    const seen = new Set();
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) seen.add('#' + [0, 1, 2].map((c) => data[i + c].toString(16).padStart(2, '0')).join(''));
+    return seen;
+  };
+  const sprite = (name, frame) => {
+    const { x, y } = cells[name][frame];
+    return colors(cellPixels(canvas, x, y, SPRITES[name].w, SPRITES[name].h));
+  };
+  const face = (name) => colors(getPortrait(name).data);
+  const wears = (name, frame, portrait, list) => {
+    for (const color of list) assert.ok(sprite(name, frame).has(color) && face(portrait).has(color), `${name} ${frame}: ${color}`);
+  };
+  // Violet scarf, silver hair and mustard sleeves; none of her sister's red kerchief or teal dress.
+  for (let frame = 0; frame < 5; frame++) {
+    wears('neighbor_wall', frame, 'neighbor', ['#75469a', '#a67ac6', '#c8c2be', '#cc922a']);
+    for (const color of ['#d94130', '#286f82']) assert.ok(!sprite('neighbor_wall', frame).has(color), color);
+  }
+  for (const dir of ['down', 'up', 'left', 'right']) {
+    const name = `npc_tavern_keeper_${dir}`;
+    assert.deepEqual([SPRITES[name].w, SPRITES[name].h, SPRITES[name].ax, SPRITES[name].ay, SPRITES[name].frames], [16, 24, 8, 23, 4]);
+    for (let frame = 0; frame < 4; frame++) {
+      assert.ok(sprite(name, frame).size <= 15, name);
+      wears(name, frame, 'tavern_keeper', ['#5c4038', '#782838']);
+      if (dir !== 'up') wears(name, frame, 'tavern_keeper', ['#fffdf2', '#d94130', '#9bd9d2']);
+    }
+  }
 });
 
 test('tile names from room data resolve to their art', () => {
@@ -945,4 +995,69 @@ test('Cheryl can be seen over the barricade and in front of everything new', () 
   // The sluice lights whoever stands at it, so its pixels say little. It is drawn before her.
   const [arch] = inTown('sluice_arch', { cityPhase: 'changed' });
   assert.ok(!arch.high && arch.sort < 60 * 16);
+});
+
+/** True if `text` is written in `color` with its top left corner at x, y. */
+function isWritten(data, text, x, y, color) {
+  const s = createSurface(measureText(text), 9);
+  drawText(s.ctx, text, 0, 0, color);
+  const rgb = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  let drawn = 0;
+  for (let i = 0; i < s.canvas.data.length; i += 4) {
+    if (!s.canvas.data[i + 3]) continue;
+    drawn++;
+    const at = ((y + Math.floor(i / 4 / s.canvas.width)) * VIEW_W + x + ((i / 4) % s.canvas.width)) * 4;
+    if (rgb.some((v, c) => data[at + c] !== v)) return false;
+  }
+  return drawn > 0;
+}
+
+for (const input of ['keyboard', 'pointer']) {
+  test(`the satchel says what is in hand, and its button takes it out again, by ${input}`, () => {
+    const world = createWorld(CONTENT);
+    const [shears, oil] = ['terrace.pruning_shears', 'calavero.oil_can'];
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.state.inventory.push(shears, oil);
+    const { description, pairButtons } = UI_LAYOUT.inventory;
+    const shown = () => {
+      const s = createSurface(VIEW_W, VIEW_H);
+      render(s.ctx, d.state, world, createViewState());
+      const { data } = s.canvas;
+      const name = world.items[d.state.inventory[d.state.ui.invCursor]].name;
+      const badge = isWritten(data, '[Equipped]', description.x + measureText(name) + 8, description.y, '#8fdc7a');
+      const label = ['Equip', 'Unequip', 'Put away'].filter((text) => {
+        const { x, y, w, h } = pairButtons.equip;
+        return [UI.text, UI.cursor].some((color) => isWritten(data, text, x + ((w - measureText(text)) >> 1), y + ((h - 7) >> 1), color));
+      });
+      return [label.join(), badge];
+    };
+    const open = () => (input === 'keyboard' ? d.press('inventory') : d.clickRect(UI_LAYOUT.hud.bag));
+    d.equip(shears);
+    assert.equal(d.state.mode, 'play', 'equipping goes back to the world');
+    open();
+    assert.deepEqual(shown(), ['Unequip', true]);
+
+    // Another item under the cursor is not the one in hand.
+    if (input === 'keyboard') d.tap(1, 0);
+    else d.clickRect(inventorySlotRect(1));
+    assert.deepEqual(shown(), ['Equip', false]);
+    if (input === 'keyboard') d.tap(-1, 0);
+    else { d.clickRect(UI_LAYOUT.hud.bag); open(); }
+    assert.deepEqual(shown(), ['Unequip', true]);
+
+    if (input === 'keyboard') { d.tap(0, 1); d.press('interact'); }
+    else d.clickRect(pairButtons.equip);
+    assert.deepEqual([d.state.equippedItem, d.state.mode], [null, 'inventory'], 'the satchel stays open');
+    assert.deepEqual(shown(), ['Equip', false], 'at once');
+    if (input === 'keyboard') d.press('interact');
+    else d.clickRect(pairButtons.equip);
+    assert.deepEqual([d.state.equippedItem, d.state.mode], [shears, 'play']);
+  });
+}
+
+test('the badge fits beside the name of every item', () => {
+  const { items } = createWorld(CONTENT);
+  for (const { name } of Object.values(items)) {
+    assert.ok(measureText(name) + 8 + measureText('[Equipped]') <= UI_LAYOUT.inventory.description.w, name);
+  }
 });

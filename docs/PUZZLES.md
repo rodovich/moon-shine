@@ -47,6 +47,16 @@
 - **Act 2:** `postman_delivered`, `aldo_named`, `archive_open`, `archive_cabinet_open`, `tourist_moved`, `awning_retracted`, `u03_door_open`, `act2_aux_power_on`, `act2_telemetry_on`, `p3_pipefitter_open`, `u04_u03_hatch_open`, `ferryman_awake`, `harbor_capstan_pulled`, `trim_weight_placed`, `act2_ballast_ready`
 - **Act 3:** `beam_a_locked`, `beam_b_locked`, `beam_c_locked`, `act3_optical_locked`, `chord_observed`, `bellini_outsmarted`, `act3_acoustic_locked`, `sluice_gear_freed`, `pillars_equalized`, `act3_hydraulic_locked`, `core_iris_open`, `vernier_aligned`, `epilogue_moonshine_claimed`
 
+### 1.3 Using items: one rule in three parts
+
+Using the right item from the hand works everywhere, on the first try. What happens **without** it in hand depends only on where Cheryl is and what she is facing:
+
+- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the shears, stopper, can or key in hand and use it.
+- **B. From Act 1 on, a lock, slot, machine or tool job takes what plainly belongs to it.** Examining it with the part in the satchel either puts it in (Annex gate, pier bell, plinth, zenith mirror, U02 baffles, U04 console and trim pan, U05 gear) or asks first with a gesture (`(Unlock the cellar)`, `(Snip the branch)`, `(Cut the vines)`, `(Oil the crank)`). The last pull or turn is always hers.
+- **C. People, and props that are a puzzle to match, explain themselves first.** The first meeting only states the need. From then on, talking or examining offers what she carries as a silent gesture, with wrong ideas beside the right one (`offerItem` in `calavero/shared.js`). The flagstone, the terriers and the Dog-Walker count as one meeting, and so do the stools and the Tavern-Keeper. People she already knows (Aldo with the tooth or prism, Bellini at the barricade, the Fisherman with his boot) offer as soon as they have had their say.
+
+An item that is only a wrong idea or a remark needs no gesture of its own. `tests/item-rule.test.js` lists every `use` outside the terrace and fails if a new one is not accounted for.
+
 ---
 
 Authored scripts may also use local flags for pickups, one-time rewards and installed parts. Give a permanent reward or set its completion flag in the same script before returning control. Make duplicate attempts safe after an item has been spent. Recompute combined readiness checks when either input changes.

@@ -534,7 +534,7 @@ export function offerItem(item, text, script, { others = [], place = 1, cancel =
     text: other.text,
     when: i < 2 ? { item: other.item }
       : { all: [{ item: other.item }, { not: twoOf(others.slice(0, i).map((earlier) => earlier.item)) }] },
-    then: other.run ? [{ run: other.run }] : [{ by: other.by, say: other.say }, { end: true }],
+    then: other.run ? [{ run: other.run }] : [{ ...(other.by && { by: other.by }), say: other.say }, { end: true }],
   }));
   return { if: { item }, then: [{ choice: [
     ...guesses.slice(0, place),

@@ -288,7 +288,7 @@ export const scripts = {
   ],
   'terrace.neighbor.aftershock': [
     { if: { flag: 'terrace.neighbor_felt_it' }, then: [
-      { by: 'terrace.r00.neighbor', say: "Off down the steps? If you meet a woman with my face and a pulley, that's my sister. Tell her I'm still right." },
+      { by: 'terrace.r00.neighbor', say: "Off down the steps? If you meet a woman with a pulley and a theory, that's my sister. Tell her I'm still right." },
       { end: true },
     ] },
     { set: 'terrace.neighbor_met' },

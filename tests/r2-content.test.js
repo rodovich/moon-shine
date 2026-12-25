@@ -248,7 +248,7 @@ test('the baffles ask for their spanner in the notebook, and the lead follows Be
   assert.match(walkThrough(d, U02 + '.baffle_low'), /municipal tuning spanner/);
   assert.match(reads(d, id), /forks in U02 Acoustic Dampener Gallery.*municipal tuning spanner/);
   travel(d, CITY);
-  walkThrough(d, N + 'bellini');
+  pick(d, N + 'bellini', '(Not now)');
   assert.match(reads(d, id), /Bellini.*confiscated/);
   use(d, N + 'safety_exemption', N + 'bellini');
   assert.match(reads(d, id), /set one down behind him/);
@@ -417,10 +417,14 @@ test('whoever is asked about a better view points at the tile-polisher, until he
   assert.match(walkThrough(named, N + 'nina'), /LISTENING post.*Don't wake the whale/);
 });
 
-test('the crank states the problem and leaves the answer to the satchel', () => {
-  for (const items of [[], ['terrace.pruning_shears', N + 'oil_can']]) {
+test('the crank states the problem, and only what she carries is offered for it', () => {
+  for (const [items, offered] of [
+    [[], []], [['terrace.pruning_shears'], ['(Cut the vines)', '(Not yet)']],
+    [['terrace.pruning_shears', N + 'oil_can'], ['(Cut the vines)', '(Oil the crank)', '(Not yet)']],
+  ]) {
     const d = start({ spawn: 'from_p3', items });
     assert.equal(walkThrough(d, C + 'skylight_crank'), 'Half jungle, half rust.');
+    assert.deepEqual(options(d), offered);
     assert.doesNotMatch(page(d), /shears|oil/i);
   }
 });

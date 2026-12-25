@@ -105,6 +105,10 @@ export const scripts = {
       { say: 'One less argument on the terrace.' },
     ], else: [
       { say: "A fig branch has the Widow's washing by the collar. My shears have views on this." },
+      { if: { item: 'terrace.pruning_shears' }, then: [{ choice: [
+        { text: '(Snip the branch)', then: [{ run: 'calavero.widow_branch.cut' }] },
+        { text: '(Not yet)', cancel: true, then: [] },
+      ] }] },
     ] },
   ],
   'calavero.widow_branch.cut': [

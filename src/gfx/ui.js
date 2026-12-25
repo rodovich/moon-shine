@@ -269,6 +269,9 @@ export function drawMute(ctx, muted) {
   drawSprite(ctx, getSpriteAtlas(), muted ? 'hud_mute' : 'hud_sound', r.x + ((r.w - 14) >> 1), r.y + ((r.h - 14) >> 1));
 }
 
+/** The green light on whatever is in hand, here and in the satchel. */
+const EQUIPPED = '#8fdc7a';
+
 function drawHud(ctx, state, world) {
   const { hud } = layout.ui;
   const icons = getSpriteAtlas();
@@ -291,7 +294,7 @@ function drawHud(ctx, state, world) {
     drawSprite(ctx, icons, iconName(item, state.equippedItem, state.flags), r.x + 3, r.y + 3);
     const b = brush(ctx, r.x + r.w - 5, r.y + r.h - 5);
     b(UI.outline, -1, -1, 5, 5);
-    b('#8fdc7a', 0, 0, 3, 3);
+    b(EQUIPPED, 0, 0, 3, 3);
   }
 }
 
@@ -452,7 +455,7 @@ function drawInventory(ctx, state, world) {
     if (id === state.equippedItem) {
       // The same green light as the equipped badge in the HUD.
       b(UI.outline, r.w - 8, 1, 7, 7);
-      b('#8fdc7a', r.w - 7, 2, 5, 5);
+      b(EQUIPPED, r.w - 7, 2, 5, 5);
       b('#d6ffc4', r.w - 7, 2, 3, 1);
     }
     if (id === combineWith) for (let k = 0; k < r.w; k += 4) b(UI.accent, k, 0, 2, 1);
@@ -470,12 +473,13 @@ function drawInventory(ctx, state, world) {
   if (id) {
     const item = itemView(state, world, id);
     shadowText(ctx, item.name, text.x, text.y, UI.accent);
+    if (id === state.equippedItem) shadowText(ctx, '[Equipped]', text.x + measureText(item.name) + 8, text.y, EQUIPPED);
     wrapText(item.look ?? '', text.w).slice(0, 3).forEach((line, i) => shadowText(ctx, line, text.x, text.y + 12 + i * 11, UI.text));
   } else {
     shadowText(ctx, 'Room for a bottle and very little else.', text.x, text.y + 12, UI.textDim);
   }
   const any = Boolean(id);
-  drawButton(ctx, buttons.equip, id && id === state.equippedItem ? 'Put away' : 'Equip', { active: invFocus === 'equip', enabled: any });
+  drawButton(ctx, buttons.equip, id && id === state.equippedItem ? 'Unequip' : 'Equip', { active: invFocus === 'equip', enabled: any });
   if (canCombine) {
     drawButton(ctx, buttons.combine, combineWith ? 'With...' : 'Combine', { active: invFocus === 'combine', enabled: state.inventory.length > 1 });
   }

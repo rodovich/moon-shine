@@ -118,11 +118,18 @@ const dial = (right) => ({
   ],
 });
 
+const TOOTH = 'selenostat.gear_tooth';
+// Once he knows the stamp, the tooth is as welcome after the Change, or at night, as before.
+const offerTooth = { if: { flag: 'calavero.aldo_named' }, then: [
+  offerItem(TOOTH, '(Show gear tooth)', 'calavero.aldo.gear_tooth'),
+] };
+
 export const scripts = {
   'calavero.aldo.talk': [
     afterSaved(
       { by: 'calavero.aldo_named', say: "Look at the wall, signora. All forty-two clocks just chimed on the exact second. I knew my gears weren't wrong." },
       { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
+      offerTooth,
     ),
     { if: { all: [{ phase: 'changed' }, { any: [
       { flag: 'selenostat.tide_leaning' },
@@ -134,15 +141,19 @@ export const scripts = {
     ] },
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
       { by: 'calavero.aldo_named', say: 'Anything broken up in the square, signora? I still have his lathe.' },
-      offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism'),
+      offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism', { place: 0, others: [
+        { item: TOOTH, text: '(Show gear tooth)', run: 'calavero.aldo.gear_tooth' },
+      ] }),
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_a_locked' }] }, then: [
       { by: 'calavero.aldo_named', say: 'It is in? Catching the light? Then that is a Ferretti repair in a Ferretti mount. He would have found fault with it, signora. He would have been pleased.' },
+      offerTooth,
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] }, then: [
       { by: 'calavero.aldo_named', say: 'Put it back in the square, signora, in the brass cradle. It goes in only one way. He was particular about that.' },
+      offerTooth,
       { end: true },
     ] },
     afterChange(
@@ -150,6 +161,7 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: 'Listen, signora. Forty-two pendulums, all swinging together. Not one of them asked me first.' },
       { by: 'calavero.aldo_named', say: 'My great-grandfather used to say there was a clock under the town. We thought he meant it as a compliment.' },
       { by: 'calavero.aldo_named', say: 'If something small and brass has broken up there, bring it here. I still have his lathe.' },
+      offerTooth,
     ),
     { if: { not: { flag: 'calavero.oil_can_lent' } }, then: [
       // He has said enough for one visit: whatever she has to show him keeps until the next.
@@ -181,10 +193,8 @@ export const scripts = {
         { text: '(Not now)', cancel: true, then: [{ end: true }] },
       ] },
     ] },
-    { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }, { end: true }] },
-    { if: { flag: 'calavero.aldo_named' }, then: [
-      offerItem('selenostat.gear_tooth', '(Show gear tooth)', 'calavero.aldo.gear_tooth'),
-    ] },
+    { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
+    offerTooth,
   ],
   // The end of the tooth, once he knows the stamp. Until then it is as good a proof as the others.
   'calavero.aldo.gear_tooth': [

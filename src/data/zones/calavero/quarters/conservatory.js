@@ -105,6 +105,16 @@ const misses = (value, say) => ({ text: value, then: [
   { run: 'calavero.zenith_mirror.choose', tail: true },
 ] });
 
+const SHEARS = 'terrace.pruning_shears';
+const OIL = 'calavero.oil_can';
+/** The crank itself only states its problem. What she carries for it is offered as a gesture, one job at a time. */
+const offerTools = (...items) => ({ if: { any: items.map((item) => ({ item })) }, then: [{ choice: [
+  ...[[SHEARS, '(Cut the vines)', 'calavero.conservatory_vines.cut'], [OIL, '(Oil the crank)', 'calavero.skylight_crank.oil']]
+    .filter(([item]) => items.includes(item))
+    .map(([item, text, run]) => ({ text, when: { item }, then: [{ run }] })),
+  { text: '(Not yet)', cancel: true, then: [] },
+] }] });
+
 export const scripts = {
   // Lending is what counts, not carrying: the sextant is hers to keep for the night.
   'calavero.zenith_mirror.adjust': [
@@ -156,13 +166,16 @@ export const scripts = {
     { note: 'calavero.note.skylight' },
     { if: { flag: 'calavero.conservatory_vines_cut' }, then: [
       { say: 'The leaves are off. Now it is only rust, all the way through. This wants proper oil.' },
+      offerTools(OIL),
       { end: true },
     ] },
     { if: { flag: 'calavero.crank_oiled' }, then: [
       { say: 'Beautifully oiled. Also still tied up in rosemary.' },
+      offerTools(SHEARS),
       { end: true },
     ] },
     { say: 'Half jungle, half rust.' },
+    offerTools(SHEARS, OIL),
   ],
   'calavero.conservatory_vines.cut': [
     { if: { flag: 'calavero.conservatory_vines_cut' }, then: [

@@ -306,6 +306,8 @@ combinations: [{ a: 'harbor.rope', b: 'harbor.hook', run: 'harbor.makeGrapple' }
 
 Selecting an item sets `equippedItem`; interacting then looks for `entity.use[itemId]`, then `entity.useAny`, then a general refusal line. Combining works in either order.
 
+A `use` entry is never the only way to do something outside No. 4 Terrace: the entity's `interact` script has to take the item, or offer it, as well. The rule is in [PUZZLES.md section 1.3](PUZZLES.md#13-using-items-one-rule-in-three-parts).
+
 ### Fair puzzles
 
 - No dead ends: an item must not be lost or used up while it is still needed. Before a one-way door, the player must have, or be able to get on the far side, everything needed to return.

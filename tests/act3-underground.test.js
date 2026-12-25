@@ -394,15 +394,17 @@ test('PZL-301: no beam or mirror can be missing, and the surface can supply the 
 for (const input of ['keyboard', 'pointer']) {
   for (const order of [[OIL, PIN], [PIN, OIL]]) {
     test(`PZL-303: the intake gear takes ${order.map((id) => id.split('.')[1]).join(', then ')}, by ${input}`, () => {
-      const d = begin(U05, { input, items: [OIL, PIN] });
+      const d = begin(U05, { input });
       assert.match(walkThrough(d, U05 + '.intake_gear'), /wants oil and a pin/);
       assert.equal(noteOf(d, S + 'note.sluice').done, false);
       assert.match(walkThrough(d, U05 + '.east_bulkhead'), /jammed/);
       assert.equal(d.state.currentRoom, U05);
 
+      d.state.inventory.push(order[0]);
       use(d, order[0], U05 + '.intake_gear');
       assert.match(walkThrough(d, U05 + '.intake_gear'), order[0] === OIL ? /wants a bronze pin/ : /Good oil/);
       assert.equal(d.state.flags[S + 'sluice_gear_freed'], undefined);
+      d.state.inventory.push(order[1]);
       assert.match(use(d, order[1], U05 + '.intake_gear'), /One good turn/);
       assert.deepEqual([d.state.inventory.includes(OIL), d.state.inventory.includes(PIN)], [true, false]);
       assert.equal(d.state.flags[S + 'sluice_gear_freed'], undefined);

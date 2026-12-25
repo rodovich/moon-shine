@@ -15,6 +15,7 @@ const flag = (id) => ({ flag: id });
 const not = (condition) => ({ not: condition });
 const control = (id, equals) => ({ control: id, equals });
 const all = (...conditions) => ({ all: conditions });
+const any = (...conditions) => ({ any: conditions });
 
 /** Say something and stop, when `condition` holds. */
 const onlySay = (condition, say) => ({ if: condition, then: [{ say }, { end: true }] });
@@ -133,6 +134,11 @@ const beamLamp = (label, beam, mirror, target) => ({
 const lockLamp = (label, id, hint) => ({
   if: flag(id), then: [{ say: `${label}: GREEN.` }], else: [{ say: `${label}: RED. ${hint}` }],
 });
+
+// --- PZL-303: the gear of U05 ---
+
+const NEEDS_OIL = all({ item: 'calavero.oil_can' }, not(flag('selenostat.sluice_gear_oiled')));
+const NEEDS_PIN = all({ item: 'calavero.sluice_pin' }, not(flag('selenostat.sluice_pin_fitted')));
 
 // --- PZL-303: the pillars of U06 ---
 
@@ -362,6 +368,12 @@ export const act3Scripts = {
     onlySay(flag('selenostat.sluice_gear_freed'), 'It turns with one finger now. The paddles behind it idle in neutral.'),
     { if: all(flag('selenostat.sluice_gear_oiled'), flag('selenostat.sluice_pin_fitted')), then: [
       { run: 'selenostat.u05.intake_gear.free' },
+      { end: true },
+    ] },
+    // Whatever she carries for it goes on. The turn that frees it is still hers to make.
+    { if: any(NEEDS_OIL, NEEDS_PIN), then: [
+      { if: NEEDS_PIN, then: [{ run: 'selenostat.u05.intake_gear.pin' }] },
+      { if: NEEDS_OIL, then: [{ run: 'selenostat.u05.intake_gear.oil' }] },
       { end: true },
     ] },
     { note: 'selenostat.note.sluice' },

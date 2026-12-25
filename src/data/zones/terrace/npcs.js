@@ -2,10 +2,10 @@
 export const npcs = {
   'terrace.margo': { name: 'Aunt Margo', portrait: 'margo' },
 
-  // She is the sister the Laundry-Auntie gets a postcard from, hence the shared face
-  // and a voice a semitone below hers.
+  // She is the sister the Laundry-Auntie gets a postcard from, hence a voice a semitone below hers.
+  // The face is her own, and goes with neighbor_wall in gfx/sprites.js.
   'terrace.r00.neighbor': {
-    name: 'Next-Door Neighbor', portrait: 'laundry_auntie', voice: { wave: 'sine', pitch: 466, speed: 1.3 },
+    name: 'Next-Door Neighbor', portrait: 'neighbor', voice: { wave: 'sine', pitch: 466, speed: 1.3 },
   },
 
   // The cat has no reach points because it keeps moving: the engine walks Cheryl up beside it.

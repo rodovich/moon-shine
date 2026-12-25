@@ -125,6 +125,14 @@ export const items = {};
 
 const NO_VIEWS_HERE = "A VIEW? This is a LISTENING post, lady. Go ask the man who polishes the sun-dial in the plaza. He's got a VIEW about everything.";
 
+const NOTICED = 'calavero.flagstone_noticed';
+/** The mat and a wrong idea, at the stone, the dogs or their walker. Not at the first of the three she comes to. */
+const offerMat = (verb) => ({ if: { flag: NOTICED }, then: [
+  offerItem('calavero.felt_mat', `(${verb} felt mat)`, 'calavero.humming_flagstone.muffle', { others: [
+    { item: 'calavero.cork_pads', text: `(${verb} cork pads)`, run: 'calavero.humming_flagstone.cork' },
+  ] }),
+], else: [{ set: NOTICED }] });
+
 export const scripts = {
   'calavero.humming_flagstone.look': [
     afterSaved({ say: 'One paving stone under one mat, neither of them humming. I leave the mat. The terriers have got used to it.' }),
@@ -137,6 +145,7 @@ export const scripts = {
       { note: 'calavero.note.terriers' },
       { sfx: 'stone_hum' },
       { say: 'One paving stone, humming. The gravel on it is walking in circles. Something thick would settle it.' },
+      offerMat('Lay down'),
     ] },
   ],
   'calavero.humming_flagstone.cork': [
@@ -160,6 +169,7 @@ export const scripts = {
   'calavero.terriers.look': [
     { note: 'calavero.note.terriers' },
     { say: 'Three terriers, one opinion. They are looking at that flagstone the way I look at a time-share.' },
+    offerMat('Lay down'),
   ],
   'calavero.dog_walker.talk': [
     afterSaved(
@@ -175,6 +185,7 @@ export const scripts = {
       { note: 'calavero.note.terriers' },
       { by: 'calavero.dog_walker', say: "Look at Barnaby's ears! He simply cannot abide sloppy masonry." },
       { by: 'calavero.dog_walker', say: "They'll not cross that stone, and I'll not drag them. A good thick pad over the dreadful thing might settle their paws." },
+      offerMat('Offer'),
     ] },
   ],
 

@@ -691,6 +691,34 @@ function paintCastPortrait(ctx, cfg) {
     disc(ctx, cx, 13, 13, 8, '#a84228');
     disc(ctx, cx - 2, 11, 10, 6, '#d96b43');
     for (const [dx, dy] of [[-5, 9], [1, 8], [6, 10], [-2, 12]]) b('#f6dc8a', cx + dx, dy, 2, 2);
+  } else if (cfg.hat === 'headscarf') {
+    // The neighbor's: down past the ears and tied under the chin, round the parting of her silver hair.
+    const [d0, d1, d2] = ['#4c2a66', '#75469a', '#a67ac6'];
+    for (let y = 1; y < 35; y++) {
+      const out = y < 15 ? Math.round(14 * Math.sqrt(1 - ((y - 15) / 14.5) ** 2)) : y < 24 ? 14 : 14 - Math.round((y - 24) * 0.8);
+      const inner = y < 12 ? 0 : Math.round(10 * Math.sqrt(1 - ((y - 23) / 12.5) ** 2));
+      b(ink, cx - out - 1, y, out - inner + 2);
+      b(ink, cx + inner - 1, y, out - inner + 2);
+      b(d1, cx - out, y, out - inner);
+      b(d1, cx + inner, y, out - inner);
+      b(d2, cx - out, y, Math.min(out - inner, y < 12 ? out : 2));
+      b(d0, cx + out - 2, y, 2);
+      if (y >= 12 && y < 17) {
+        const brow = (y - 12) * 2;
+        b(h1, cx - inner, y, Math.max(0, inner - brow));
+        b(h2, cx - inner + 1, y, Math.max(0, inner - brow - 2));
+        b(h1, cx + brow, y, Math.max(0, inner - brow - 1));
+        b(h0, cx + inner - 2, y, 1);
+      }
+    }
+    b(h0, cx, 12, 1, 2);
+    b(ink, cx - 6, 1, 12, 1);
+    for (const [x, y] of [[-10, 8], [-4, 4], [4, 6], [10, 11], [-13, 18], [12, 21], [-12, 26]]) b('#fff3d6', cx + x, y, 2, 2);
+    // The knot, and its two ends.
+    b(ink, cx - 5, 34, 10, 5);
+    b(d2, cx - 4, 35, 3, 3);
+    b(d1, cx + 1, 35, 3, 3);
+    b(d1, cx - 1, 35, 2, 2);
   } else if (cfg.hat === 'bandana') {
     b(ink, cx - 11, 11, 22, 6);
     b('#d94130', cx - 10, 12, 20, 4);
@@ -720,8 +748,33 @@ function paintCastPortrait(ctx, cfg) {
     b('#4ea8a8', 12, 9, 24, 2);
   }
 
+  if (cfg.crinkles) {
+    // Laughter at the corners of the eyes, and round the mouth.
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? cx - 8 : cx + 7;
+      b(sk[1], x, cy + 1);
+      b(sk[1], x, cy + 3);
+      b(sk[1], side < 0 ? cx - 6 : cx + 5, cy + 7, 1, 2);
+    }
+  }
+
   // Foreground signature character props!
-  if (cfg.prop === 'clipboard') {
+  if (cfg.prop === 'rug_wall') {
+    // Elbows on the rug over the garden wall, one hand on the other, as in neighbor_wall.
+    b(ink, 0, 43, 48, 5);
+    b('#c25a36', 0, 44, 48, 4);
+    b('#e2865a', 0, 44, 48, 1);
+    b('#f4e4c1', 0, 46, 48, 1);
+    for (let x = 2; x < 48; x += 6) b('#4ea8a8', x, 47, 3, 1);
+    b(ink, 5, 39, 38, 5);
+    b(c1, 6, 40, 36, 3);
+    b(c2, 6, 40, 18, 1);
+    b(ink, 16, 38, 17, 7);
+    b(sk[2], 17, 39, 15, 5);
+    b(sk[3], 17, 39, 9, 2);
+    for (const x of [20, 23, 26]) b(sk[1], x, 41, 1, 3);
+    b(sk[1], 28, 40, 4, 4);
+  } else if (cfg.prop === 'clipboard') {
     b(ink, 35, 31, 12, 17);
     b('#b88a3e', 36, 32, 10, 15);
     b('#fffdf2', 37, 35, 8, 11);
@@ -873,6 +926,15 @@ const CAST_CONFIGS = {
     hair: ['#36201c', '#5c3830', '#865446'],
     coat: ['#1d5666', '#286f82', '#4ea8a8'],
     round: true, rosy: true, earrings: true, mouth: 'grin', hat: 'kerchief',
+  },
+  // Next door to No. 4. The Laundry-Auntie's sister, and nothing like her: silver hair, a violet scarf
+  // tied under the chin and a mustard cardigan, all as in neighbor_wall in sprites.js.
+  neighbor: {
+    bg: ['#8a6a3a', '#c0a066', '#e6d09a'],
+    skin: SKIN_TAN, hair: ['#8f8488', '#c8c2be', '#f6f0e8'],
+    coat: ['#8c5a14', '#cc922a', '#f2c864'],
+    eyes: 'soft', brow: 'raised', mouth: 'happy_smile', rosy: true, crinkles: true,
+    hat: 'headscarf', prop: 'rug_wall',
   },
   olive_seller: {
     bg: ['#6b3224', '#9c4b34', '#cc6e4c'],

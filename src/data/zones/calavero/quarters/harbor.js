@@ -361,9 +361,14 @@ export const scripts = {
       { say: 'Four stools on four sets of cork, not going anywhere. A nice clean fix.' },
       { end: true },
     ] },
-    { set: 'calavero.stools_noticed' },
     { note: 'calavero.note.stools' },
     { say: 'There are scrape marks across the flagstones, all heading out to sea. A clock would have cork under it to stop that sort of thing.' },
+    // Not on first sight: only once she has seen the marks before, or been told about them.
+    { if: { any: [{ flag: 'calavero.stools_noticed' }, { flag: 'calavero.met_tavern_keeper' }] }, then: [
+      offerItem('calavero.cork_pads', '(Fit cork pads)', 'calavero.tavern_keeper.pads', { others: [
+        { item: 'calavero.felt_mat', text: '(Try felt mat)', say: 'One mat, four stools. Three of them would still be going to sea.' },
+      ] }),
+    ], else: [{ set: 'calavero.stools_noticed' }] },
   ],
   'calavero.pier_bell.look': [
     afterSaved({ say: 'It has its clapper and it has its bay. I will not ring it. There is a man asleep two feet away, and the whole town behind him.' }),
@@ -373,6 +378,7 @@ export const scripts = {
     { if: { flag: 'calavero.bell_clapper_fitted' }, then: [
       { run: 'calavero.pier_bell.ring' },
     ], else: [
+      { if: { item: 'calavero.bell_clapper' }, then: [{ run: 'calavero.pier_bell.fit' }, { end: true }] },
       { note: 'calavero.note.bell' },
       { say: 'A fine bronze bell with no clapper. Somebody wanted a quiet life.' },
     ] },

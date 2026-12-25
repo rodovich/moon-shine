@@ -297,8 +297,8 @@ for (const input of INPUTS) {
   test(`Bellini drops the spanner for the drains and suspects nothing, by ${input}`, () => {
     const d = start({ input });
     assert.equal(findEntity(d.state, world, C + 'dropped_spanner'), null);
-    walkThrough(d, N + 'bellini');
-    assert.match(walkThrough(d, N + 'bellini'), /stamped exemption/, 'he says what would move him');
+    pick(d, N + 'bellini', '(Not now)');
+    assert.match(pick(d, N + 'bellini', '(Not now)'), /stamped exemption/, 'he says what would move him');
     const text = use(d, N + 'safety_exemption', N + 'bellini');
     assert.match(text, /zoning menace returns.*Clause Twelve-G.*routine drain clearance.*stands aside.*remarkably interesting lamppost/);
     assert.doesNotMatch(text, /Twelve feet of harbor/, 'he has said that already');

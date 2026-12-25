@@ -558,6 +558,7 @@ New, so that one-time rewards survive the item being spent:
 | `calavero.oil_can_lent` | Aldo has lent the can |
 | `calavero.postcard_taken` | The Postman has handed over the card |
 | `calavero.envelope_given` | The Postman has paid up |
+| `calavero.flagstone_noticed` | Cheryl has met the hum, at the stone, the terriers or the Dog-Walker. The mat is offered from then on |
 | `calavero.felt_mat_placed` | The mat is down |
 | `calavero.coil_offered` | The Barber has said that the coil is hers if she can pry it out |
 | `calavero.coil_taken` | Cheryl has pulled the coil out of the Barber's radio |

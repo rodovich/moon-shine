@@ -56,9 +56,9 @@ test('U05 takes oil and pin in either order, and keeps the oil', () => {
     walkThrough(d, C + 'sluice_pin');
     travel(d, U05);
     use(d, N + order[0], U05 + '.intake_gear');
-    walkThrough(d, U05 + '.intake_gear');
     assert.ok(!d.state.flags[S + 'sluice_gear_freed'], `not with ${order[0]} alone`);
-    assert.match(use(d, N + order[1], U05 + '.intake_gear'), /One good turn/);
+    assert.match(walkThrough(d, U05 + '.intake_gear'), /One good turn/, 'the other goes on out of the satchel');
+    assert.ok(!d.state.flags[S + 'sluice_gear_freed'], 'and the turn is still to come');
     walkThrough(d, U05 + '.intake_gear');
     assert.ok(d.state.flags[S + 'sluice_gear_freed']);
     assert.deepEqual([d.state.inventory.includes(N + 'oil_can'), d.state.inventory.includes(N + 'sluice_pin')], [true, false]);
@@ -157,7 +157,12 @@ test('after a whole game, all 17 residents and next door notice the night and no
   assert.deepEqual(residents.sort(), Object.keys(NIGHT).sort());
   const d = from('epilogue', 'pointer');
   const { flags, inventory } = structuredClone(d.state);
-  for (const [slug, words] of Object.entries(NIGHT)) assert.match(walkThrough(d, N + slug), words, slug);
+  for (const [slug, words] of Object.entries(NIGHT)) {
+    assert.match(walkThrough(d, N + slug), words, slug);
+    if (slug !== 'aldo') continue;
+    d.choose('(Not now)'); // the gear-tooth, which she still has
+    d.read();
+  }
   assert.deepEqual([d.state.flags, d.state.inventory], [flags, inventory], 'nobody starts anything');
 
   const home = from('finale-replay', 'pointer');

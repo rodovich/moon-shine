@@ -320,6 +320,7 @@ export const scripts = {
     { if: { flag: 'selenostat.trim_weight_placed' }, then: [
       { say: 'The 1866 Meridian 1 kg brass weight sits flush in its engraved ring. The balance beam is dead level.' },
     ], else: [
+      { if: { item: 'calavero.meridian_brass_weight' }, then: [{ run: 'selenostat.u04.trim_pan.place' }, { end: true }] },
       { note: 'selenostat.note.ballast' },
       { say: 'A precision brass trim balance pan with a circular recess engraved 1.00 KG MERIDIAN. Empty, and tilted high without its counterweight.' },
     ] },
@@ -360,6 +361,10 @@ export const scripts = {
       { end: true },
     ] },
     { say: 'Sub-Harbor Control Gallery. Three interlock lamps guard the Emergency Lever, beside a narrow slot marked TELEMETRY CARD.' },
+    // The card fits nothing else, so it goes straight in, and the lamps below report on it.
+    { if: { all: [{ item: 'selenostat.telemetry_card' }, { not: { flag: 'selenostat.act2_telemetry_on' } }] }, then: [
+      { run: 'selenostat.u04.interlock_console.slot' },
+    ] },
     { if: { flag: 'selenostat.act2_aux_power_on' }, then: [
       { say: 'AUX POWER: GREEN.' },
     ], else: [

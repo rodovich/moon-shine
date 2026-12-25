@@ -6,9 +6,13 @@ const S = 'selenostat.', U01 = S + 'u01', U02 = S + 'u02', U03 = S + 'u03', U04 
 const LONG = 45000; // The big scenes outlast the usual limit on a script.
 
 /** Talk to or examine each thing in turn, and keep a picture of it. */
-export async function visit({ look, shot, check }, stops) {
+export async function visit({ look, choose, read, shot, check }, stops) {
   for (const [id, name] of stops) {
-    const s = await look(id);
+    let s = await look(id);
+    if (s.choice?.includes('(Not now)')) {
+      await choose('(Not now)');
+      s = await read();
+    }
     check(s.mode === 'play', name);
     await shot(name);
   }

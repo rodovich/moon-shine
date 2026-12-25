@@ -185,6 +185,8 @@ test('the skylight lead asks only for what is left, in either order', () => {
     const d = start({ spawn: 'from_p3', items: ['terrace.pruning_shears', N + 'oil_can'] });
     const id = N + 'note.skylight';
     walkThrough(d, C + 'skylight_crank');
+    d.choose('(Not yet)');
+    d.read();
     assert.match(reads(d, id), /half jungle, half rust\. It will not turn until both are dealt with/);
     const does = { shears: 'terrace.pruning_shears', oil: N + 'oil_can' };
     use(d, does[first], C + 'skylight_crank');

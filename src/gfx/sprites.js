@@ -4559,6 +4559,20 @@ function paintBeard(px, facing, hy, [h0, h1, h2], cut) {
   px('#8a4a3c', 7, hy + 9, 2, 1);
 }
 
+/** The Tavern-Keeper's white shirt and red bowtie, between the two sides of his jacket and just clear of his chin. */
+function paintShirtFront(px, facing, ty) {
+  if (facing === 'up') return;
+  if (facing === 'left') {
+    px('#fffdf2', 4, ty + 2, 3, 2);
+    px('#d94130', 4, ty + 2, 2, 2);
+    return;
+  }
+  px('#4c1824', 5, ty + 2, 6, 6);
+  px('#fffdf2', 6, ty + 2, 4, 6);
+  px('#d94130', 5, ty + 2, 6, 2);
+  px('#4c1824', 7, ty + 3, 2, 1);
+}
+
 /** Aldo's pouch of small tools, slung low on one hip only. */
 function paintToolPouch(px, facing, ty) {
   const [k, hide, lit] = [TRADE_INK, '#c8703a', '#f2a860'];
@@ -4671,6 +4685,7 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   }
 
   if (cfg.seaCollar) paintSeaCollar(px, facing, ty);
+  if (cfg.shirtFront) paintShirtFront(px, facing, ty);
 
   // Head & Face (y = 2..12)
   const hy = 2 + yOff + (idle && cfg.nod ? 1 : 0);
@@ -4690,7 +4705,8 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px(h2, 6 + lean, hy + 1, 4, 2);
     // Eye
     px(cfg.asleep ? sk0 : k, 5 + lean, hy + 6, 1, cfg.asleep ? 1 : 2);
-    if (cfg.mustache) px(h0, 3 + lean, hy + 8, 4, 2);
+    if (cfg.mustache === 'thin') px(h0, 3 + lean, hy + 9, 4, 1);
+    else if (cfg.mustache) px(h0, 3 + lean, hy + 8, 4, 2);
     if (cfg.glasses) px('#e8c568', 4 + lean, hy + 6, 3, 2);
   } else {
     // Facing down
@@ -4716,7 +4732,9 @@ function paintHumanoid(ctx, cfg, dir, frame) {
       px(k, 5, hy + 6, 1, 1);
       px(k, 10, hy + 6, 1, 1);
     }
-    if (cfg.mustache) {
+    if (cfg.mustache === 'thin') {
+      px(h0, 6, hy + 9, 4, 1);
+    } else if (cfg.mustache) {
       px(h0, 4, hy + 8, 8, 2);
       px(h1, 5, hy + 8, 6, 1);
     }
@@ -4817,9 +4835,16 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px('#fffdf2', fx + 1, ty + 2, 2, 3);
   } else if (cfg.prop === 'scissors') {
     px('#eef3ec', 12 + (idle ? 1 : 0), ty + 2, 3, 3);
-  } else if (cfg.prop === 'glass') {
-    px('#9bd9d2', 11, ty + 3, 3, 3);
-    px('#fffdf2', 12, ty + 3, 1, 1);
+  } else if (cfg.prop === 'wine_glass') {
+    // Held up by the stem, and out of sight behind his back. He lifts it to the light when he is idle.
+    if (facing !== 'up') {
+      const [gx, gy] = [facing === 'left' ? 0 : 11, ty + (idle ? -1 : 1)];
+      px(TRADE_INK, gx, gy, 5, 5);
+      px('#9bd9d2', gx + 1, gy, 3, 4);
+      px('#fffdf2', gx + 1, gy, 1, 3);
+      px(TRADE_INK, gx + 1, gy + 5, 3, 3);
+      px('#9bd9d2', gx + 2, gy + 4, 1, 3);
+    }
   } else if (cfg.prop === 'snore' && idle) {
     px('#fffdf2', 12, hy + 2, 3, 3);
     px('#9bd9d2', 13, hy + 3, 1, 1);
@@ -5113,8 +5138,9 @@ const NPC_CONFIGS = {
     hat: 'souwester', pants: ['#183d56', '#286f82'],
   },
   npc_tavern_keeper: {
-    hair: ['#3a2824', '#60443c', '#88665a'], top: ['#5e1f2c', '#8e3242', '#b84e5e'],
-    accent: ['#fffdf2', '#dfc394'], apron: true, mustache: true, prop: 'glass', pants: ['#26222c', '#3c3646'],
+    // As in his portrait: a wine-red jacket open on a white shirt, a red bowtie, a pencil mustache, a glass.
+    hair: ['#362420', '#5c4038', '#846054'], top: ['#4c1824', '#782838', '#a43e50'],
+    wideAwake: true, shirtFront: true, mustache: 'thin', prop: 'wine_glass', pants: ['#26222c', '#3c3646'], shoe: '#362420',
   },
   npc_ferryman: {
     skin: SKIN_TAN, hair: ['#7a7880', '#a8a6ae', '#d8d6dc'], top: ['#182c48', '#28466e', '#3e6698'],
@@ -5191,12 +5217,15 @@ function buildActorSprites() {
 function paintNeighbor(ctx, P, frame) {
   const b = brush(ctx);
   const k = '#261e24';
-  const [sk0, sk1, sk2] = SKIN_LIGHT;
-  const { top, hair } = NPC_CONFIGS.npc_laundry_auntie;
+  // The colors of her portrait, and none of her sister's: see `neighbor` in portraits.js.
+  const [sk0, sk1, sk2] = SKIN_TAN;
+  const top = ['#8c5a14', '#cc922a', '#f2c864'];
+  const [h0, h1] = ['#c8c2be', '#f6f0e8'];
+  const [d0, d1, d2] = ['#4c2a66', '#75469a', '#a67ac6'];
   const turn = [0, -2, 2, 0, 0][frame];
   const waving = frame >= 3;
 
-  // Shoulders, then the face, then the kerchief with its knot at the back.
+  // Shoulders, then the face, then the headscarf, down past her ears and tied under the chin.
   b(k, 6, 13, 22, 5);
   b(k, 5, 14, 24, 5);
   b(top[1], 6, 14, 22, 5);
@@ -5206,10 +5235,9 @@ function paintNeighbor(ctx, P, frame) {
   b(sk1, 12, 5, 10, 9);
   b(sk2, 13 + (turn >> 1), 6, 7, 6);
   b(sk0, 13, 13, 8, 1);
-  if (turn >= 0) b(hair[1], 12, 6, turn ? 3 : 1, 5);
-  if (turn <= 0) b(hair[1], turn ? 19 : 21, 6, turn ? 3 : 1, 5);
-  b(hair[1], 13, 6, 3, 1);
-  b(hair[1], 18, 6, 3, 1);
+  b(h0, 13, 5, 8, 2);
+  b(h1, 13, 5, 3, 1);
+  b(h1, 18, 5, 2, 1);
   b(k, 14 + turn, 8, 1, 2);
   b(k, 19 + turn, 8, 1, 2);
   b('#e88272', 13 + turn, 10, 2, 1);
@@ -5220,14 +5248,20 @@ function paintNeighbor(ctx, P, frame) {
     b(waving ? '#fffdf2' : '#7e2f1e', 16, waving ? 11 : 12, 2, 1);
     if (waving) b('#7e2f1e', 16, 12, 2, 1);
   }
-  b(k, 11, 1, 12, 5);
+  b(k, 10, 1, 14, 4);
   b(k, 12, 0, 10, 1);
-  const knot = turn > 0 ? 8 : 22;
-  b(k, knot, 4, 4, 4);
-  b('#d94130', knot + 1, 5, 2, 2);
-  b('#d94130', 12, 1, 10, 4);
-  b('#f6a08a', 13, 1, 5, 1);
-  for (const [x, y] of [[14, 3], [17, 2], [20, 3]]) b('#fff3d6', x, y);
+  b(d1, 11, 1, 12, 4);
+  b(d2, 13, 1, 5, 1);
+  // Turned away, the side of the scarf hides more of her cheek.
+  const [near, far] = [turn > 0 ? 3 : 1, turn < 0 ? 3 : 1];
+  b(k, 9, 4, 3, 9);
+  b(d2, 10, 4, 1 + near, 9);
+  b(k, 22, 4, 3, 9);
+  b(d0, 23 - far, 4, 1 + far, 9);
+  b(k, 13, 13, 8, 3);
+  b(d2, 14, 13, 3, 2);
+  b(d1, 17, 13, 3, 2);
+  for (const [x, y] of [[13, 3], [17, 2], [21, 3], [10, 7], [23, 9]]) b('#fff3d6', x, y);
 
   // The rug hides her from the elbows down, and the wall below them.
   b(k, 3, 18, 28, 8);

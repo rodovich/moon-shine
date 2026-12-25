@@ -271,6 +271,7 @@ export const scripts = {
   'calavero.bellini.exemption': [
     afterSaved({ run: 'calavero.bellini.talk' }),
     { if: { not: { phase: 'changed' } }, then: [
+      { if: { not: { flag: 'calavero.bellini_named' } }, then: [{ run: 'calavero.bellini.introduce' }] },
       { by: 'calavero.bellini_named', say: 'A safety exemption? There is no emergency in Calavero, madam. I would have issued the form.' },
       { end: true, success: false },
     ] },
@@ -284,6 +285,10 @@ export const scripts = {
       ...outrage,
       { by: 'calavero.bellini_named', say: 'This is tampering with civic masonry, madam! I have a bronze spanner off the cistern grate, and I am NOT releasing municipal evidence!' },
     ] },
+    { run: 'calavero.bellini.stand_aside' },
+  ],
+  // From the stamp onward. His talk offers it when he has just finished complaining about the spanner.
+  'calavero.bellini.stand_aside': [
     { anim: 'cheryl', play: 'hold_up', ticks: 36 },
     { by: 'calavero.bellini_named', say: "...Clause Twelve-G. 'Emergency structural maintenance by qualified persons.' ...Ah. That is only how they wrote 'routine drain clearance' in 1866." },
     { by: 'calavero.bellini_named', say: 'The bylaw is perfectly clear, madam. For drains, the inspector stands aside, and sets down any drain tools on the cobbles. Neatly.' },
@@ -318,6 +323,9 @@ export const scripts = {
       { by: 'calavero.bellini_named', say: 'This is tampering with civic masonry, madam! And that is an Unauthorized Fog! I have written six tickets and I cannot find anybody to hand them to!' },
       { by: 'calavero.bellini_named', say: 'I have closed the footbridge. I have confiscated a bronze spanner off the cistern grate. I am in complete control of the situation.' },
     ] },
+    offerItem('calavero.safety_exemption', '(Show exemption stamp)', 'calavero.bellini.stand_aside', { others: [
+      { item: 'calavero.sunlight_covenant', text: '(Show sunlight covenant)', run: 'calavero.bellini.covenant' },
+    ] }),
   ],
   // He gets there first, whoever reaches for it, until Section 4-B.
   'calavero.awning_crank.look': [
