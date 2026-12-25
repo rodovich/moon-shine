@@ -690,17 +690,46 @@ test('she stops flush against walls and slides along them', () => {
   assert.deepEqual([state.cheryl.x, state.cheryl.y], [20, 211.5]);
 });
 
-test('she is nudged around a corner of up to 4 px, and no farther', () => {
+test('she slides around a corner of up to 6 px, a pixel a tick, and no farther', () => {
   const world = makeWorld();
   // The sign fills tile (4, 8): x 64-80, y 128-144. A body clears its bottom at y 148.
   const state = playState(world);
-  place(state, 50, 144);
+  for (const [y, clears] of [[144, true], [143, true], [142.5, true], [142, true], [141.5, false], [141, false], [136, false]]) {
+    place(state, 60, y);
+    const ticks = Math.ceil(148 - y);
+    run(state, world, move(1, 0), ticks);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], [60, clears ? 148 : y], `from ${y}`);
+    run(state, world, move(1, 0), 20);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y], clears ? [90, 148] : [60, y], `from ${y}: ${clears ? 'and on' : 'stays put'}`);
+  }
+  // On a diagonal she is steering for herself.
+  place(state, 60, 143);
+  run(state, world, move(1, -1), 1);
+  assert.deepEqual([state.cheryl.x, state.cheryl.y], [60, 142]);
+});
+
+test('a corner never turns her aside into a doorway that she is walking past', () => {
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    const cols = yard.ground[0].length;
+    const wall = '#'.repeat(cols);
+    yard.ground = [wall, wall, ...yard.ground.slice(2).map(() => `#${'.'.repeat(cols - 2)}#`), wall];
+    yard.triggers = [];
+    yard.doors = [{ id: 'lab.yard.side', rect: [160, 16, 32, 16], to: 'lab.hall', spawn: 'south' }];
+    yard.entities = [{ id: 'lab.yard.post', x: 180, y: 36, footprint: [176, 32, 8, 8], solid: true }];
+    c.verticalSliceEnd = null;
+  });
+  // Level with the post, 2 px below the doorway: 6 px up is the only clear way past, and it is through the door.
+  const state = playState(world);
+  place(state, 165, 34);
+  const grid = buildCollisionGrid(getRoom(world, 'lab.yard'), state, world);
+  assert.ok(isBodyFree(grid, 173, 28) && !isBodyFree(grid, 173, 34) && !isBodyFree(grid, 173, 40));
   run(state, world, move(1, 0), 40);
-  assert.ok(state.cheryl.x > 84, 'got around');
-  assert.equal(state.cheryl.y, 148);
-  place(state, 50, 143);
-  run(state, world, move(1, 0), 40);
-  assert.deepEqual([state.cheryl.x, state.cheryl.y], [60, 143], 'stays put');
+  assert.deepEqual([state.currentRoom, state.cheryl.x, state.cheryl.y], ['lab.yard', 172, 34]);
+  // Making for the door she still slides in past its jamb.
+  place(state, 158, 40);
+  run(state, world, move(0, -1), 60);
+  assert.equal(state.currentRoom, 'lab.hall');
 });
 
 test('no input can push her into anything solid', () => {
@@ -784,14 +813,24 @@ const stairsWorld = () => makeWorld((c) => {
   yard.ground = yard.ground.map((row, r) => (r >= 5 && r <= 7 ? `${row.slice(0, 18)}ssssssss${row.slice(26)}` : row));
 });
 
-test('she jogs along a path at 2.25 on the flat and 1.75 on stairs, with quicker steps', () => {
-  const world = stairsWorld();
-  for (const [y, speed, sound] of [[40, 2.25, 'step_stone'], [88, 1.75, 'step_stair']]) {
-    const state = playState(world);
+test('she jogs along a path at 2.25 on the flat and 1.75 on stairs, and at 2.5 and 1.875 in the city, with quicker steps', () => {
+  const world = createWorld((() => {
+    const content = testContent();
+    content.tilesets.lab.steps = { solid: false, stairs: true };
+    const yard = stairsWorld().rooms['lab.yard'];
+    content.rooms['lab.yard'] = yard;
+    content.rooms['calavero.city'] = { ...yard, doors: [], triggers: [], entities: [] };
+    return content;
+  })());
+  for (const [room, y, speed, sound] of [
+    ['lab.yard', 40, 2.25, 'step_stone'], ['lab.yard', 88, 1.75, 'step_stair'],
+    ['calavero.city', 40, 2.5, 'step_stone'], ['calavero.city', 88, 1.875, 'step_stair'],
+  ]) {
+    const state = playState(world, { room, spawn: 'start' });
     place(state, 300, y);
     const events = step(state, world, { click: { x: 400 - cameraFor(state, world).x, y }, run: true });
     events.push(...run(state, world, {}, 31));
-    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.moveTicks], [300 + speed * 32, y, 48]);
+    assert.deepEqual([state.cheryl.x, state.cheryl.y, state.cheryl.moveTicks], [300 + speed * 32, y, 48], `${room} ${y}`);
     assert.equal(events.filter((e) => e.id === sound).length, 3);
   }
 });

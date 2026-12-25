@@ -74,7 +74,10 @@ const OPTICAL_READY = [
 // Each stop is named for the way its beam is drawn across the floor.
 const MIRROR_STOPS = [['left', 'West'], ['center', 'Center'], ['right', 'East']];
 
-/** `home` is the stop whose tick carries this mirror's brass receiver, and `lands` says where the beam falls at each. */
+/**
+ * `home` is the stop whose tick carries this mirror's brass receiver, and `lands` says where the beam falls at
+ * each. Nothing said at another stop may name the home one: the receiver is there on the floor to be seen.
+ */
 function gimbal(letter, { beam, home, lands, before, dark, lit }) {
   const id = `selenostat.mirror_${letter}`;
   const name = `Gimbal Mirror ${letter.toUpperCase()}`;
@@ -82,7 +85,7 @@ function gimbal(letter, { beam, home, lands, before, dark, lit }) {
   const [, homeName] = MIRROR_STOPS.find(([value]) => value === home);
   const report = (value, text) => ({ if: flag(beam), then: [{ say: lands[value] }], else: [
     { say: value === home ? `${name} points ${text}, square at its brass receiver. All it wants now is a beam.`
-      : `${name} points ${text}. The brass receiver on the floor is over at the ${homeName} tick.` },
+      : `${name} points ${text}, into empty stone. A tarnished brass receiver sits on the floor in this bay.` },
   ] });
   return {
     [`selenostat.u03.mirror_${letter}.use`]: [
@@ -307,8 +310,8 @@ export const act3Scripts = {
     beam: 'calavero.beam_b_locked',
     home: 'right',
     lands: {
-      left: 'The cyan beam runs off to the West tick. The brass receiver is clear over on the East side.',
-      center: 'The cyan beam comes straight down to the Center tick, one short of the brass receiver. That is further East.',
+      left: 'The cyan beam runs off to the West wall and misses the brass receiver.',
+      center: 'The cyan beam runs straight down the middle, short of the brass receiver.',
       right: 'The cyan beam swings East, square onto the brass receiver, and runs on from there into the Phase Comparator.',
     },
     before: 'Gimbal Mirror B, beneath Shaft B (Sea-Beacon Bell-Tower). Locked out until the upper belfry shutter opens.',
@@ -320,8 +323,8 @@ export const act3Scripts = {
     home: 'left',
     lands: {
       left: 'The cyan beam swings West, square onto the brass receiver, and runs on from there into the Phase Comparator.',
-      center: 'The cyan beam comes straight down to the Center tick, one short of the brass receiver. That is further West.',
-      right: 'The cyan beam runs off to the East tick. The brass receiver is clear over on the West side.',
+      center: 'The cyan beam runs straight down the middle, short of the brass receiver.',
+      right: 'The cyan beam runs off to the East wall and misses the brass receiver.',
     },
     before: 'Gimbal Mirror C, beneath Shaft C (Glass Conservatory). Faint green light filters down from Signora Vera and her lemon trees.',
     dark: 'Gimbal Mirror C, under the Glass Conservatory. Its brass stops have come free, but only a pale shimmer falls from the dome.',

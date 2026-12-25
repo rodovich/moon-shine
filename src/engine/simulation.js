@@ -23,13 +23,14 @@ const CITY = 'calavero.city';
 const CITY_WALK = { flat: { straight: 1.875, diagonal: 1.3125 }, stairs: { straight: 1.4375, diagonal: 1 } };
 // She jogs in any room, by keys or along a path. Paths go straight at any angle, so only keys use `diagonal`.
 const JOG = { flat: { straight: 2.25, diagonal: 1.5625 }, stairs: { straight: 1.75, diagonal: 1.1875 } };
+const CITY_JOG = { flat: { straight: 2.5, diagonal: 1.75 }, stairs: { straight: 1.875, diagonal: 1.3125 } };
 const DETOUR_RATIO = 2.5; // a click on the ground will not take her farther round than this, times the
 const DETOUR_SLACK = 160; // straight distance, or this many pixels more than it, whichever allows more
 const TAP_REACH = 24; // pixels from a tap on a wall or a planter to ground that will do instead
 const BARRIER_STEP = 2; // pixels between places tried when backing off to the near side of a barrier
 const PUSH_TICKS = 18; // of walking into somebody before they step aside
 const MAX_WAIT = 180; // ticks a path waits for walkers to clear it
-const NUDGE = 4; // how far Cheryl slips sideways around a corner
+const NUDGE = 6; // how far Cheryl slips sideways around a corner
 const REACH_RADIUS = 8; // from an authored reach point
 const TOUCH_RANGE = 14; // from her body to a footprint in front of her
 const TOUCH_SLACK = 3; // how far to one side of her body still counts as in front
@@ -61,11 +62,15 @@ export function step(state, world, rawIntents) {
     case 'inventory': stepInventory(ctx, intents, nav); break;
     case 'notebook': stepNotebook(ctx, intents, nav); break;
     case 'help': stepHelp(ctx, intents); break;
-    case 'script':
+    case 'script': {
+      const { currentRoom: room, cheryl: { x, y } } = state;
       updateTweens(ctx);
       updateMovers(ctx);
       updateScript(ctx, intents, nav);
+      // A script may walk her off, or take her elsewhere in the same room.
+      if (state.currentRoom !== room || state.cheryl.x !== x || state.cheryl.y !== y) state.notices.lastInteracted = null;
       break;
+    }
     default:
       updateTweens(ctx);
       stepPlay(ctx, intents);
@@ -403,11 +408,13 @@ function toggleEquipped(ctx, item) {
     return;
   }
   state.equippedItem = item;
+  state.notices.lastInteracted = null; // there is something new to try on it
   closeMenu(ctx);
 }
 
 function unequip(ctx) {
   ctx.state.equippedItem = null;
+  ctx.state.notices.lastInteracted = null;
   sfx(ctx, 'ui_cancel');
 }
 
@@ -543,13 +550,15 @@ function updatePush(ctx, grid, heading, nudgeBlocker = null) {
 }
 
 /** Cheryl's speeds where she stands, `{ straight, diagonal }`. */
-const paceOf = (state, world, isJogging = false) =>
-  (isJogging ? JOG : state.currentRoom === CITY ? CITY_WALK : WALK)[
-    isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
+function paceOf(state, world, isJogging = false) {
+  const [walk, jog] = state.currentRoom === CITY ? [CITY_WALK, CITY_JOG] : [WALK, JOG];
+  return (isJogging ? jog : walk)[isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
+}
 
 function walkByKeys(ctx, grid, move, isJogging) {
   const { cheryl } = ctx.state;
   const { straight, diagonal } = paceOf(ctx.state, ctx.world, isJogging);
+  const isInDoorway = (...at) => (currentRoom(ctx.state, ctx.world).doors ?? []).some(({ rect }) => inRect(rect, ...at));
   const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
   let blocker = null;
@@ -559,9 +568,9 @@ function walkByKeys(ctx, grid, move, isJogging) {
   cheryl.y = slide(grid, cheryl.y, move.y * speed, (at) => [cheryl.x, at]);
   if (cheryl.x === x && cheryl.y === y) {
     if (move.y === 0) {
-      ({ at: cheryl.y, blocker } = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at]));
+      ({ at: cheryl.y, blocker } = nudge(grid, cheryl.y, (at) => [cheryl.x + move.x, at], (at) => [cheryl.x, at], isInDoorway));
     } else if (move.x === 0) {
-      ({ at: cheryl.x, blocker } = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]));
+      ({ at: cheryl.x, blocker } = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y], isInDoorway));
     }
   }
   if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx, isJogging);
@@ -618,8 +627,11 @@ function slide(grid, at, delta, place) {
   return isForward && !isBlocked(grid, place(at), place(flush)) ? flush : at;
 }
 
-/** Slip up to NUDGE pixels sideways when that would clear a corner. `ahead` and `here` map to [x, y]. */
-function nudge(grid, at, ahead, here) {
+/**
+ * Slip up to NUDGE pixels sideways, one a tick, when that would clear a corner: the nearer way if both would.
+ * `ahead` and `here` map to [x, y]. She never slips sideways into a doorway, as she was not making for it.
+ */
+function nudge(grid, at, ahead, here, isInDoorway) {
   const before = Math.floor((at - BODY) / CELL) * CELL + BODY;
   const options = [before, before + CELL]
     .map((aligned) => aligned - at)
@@ -629,6 +641,7 @@ function nudge(grid, at, ahead, here) {
   for (const d of options) {
     const next = at + Math.sign(d) * Math.min(1, Math.abs(d));
     if (!isBodyFree(grid, ...ahead(at + d)) || isSolidBlocked(grid, here(at), here(next))) continue;
+    if (isInDoorway(...here(at + d)) && !isInDoorway(...here(at))) continue;
     const walker = walkerBetween(grid, here(at), here(next)) ?? walkerBetween(grid, here(at), ahead(at + d));
     if (!walker) return { at: next, blocker: null };
     blocker ??= walker;

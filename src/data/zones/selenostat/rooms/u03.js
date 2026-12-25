@@ -75,7 +75,8 @@ const room = {
       reach: [[264, 136], [280, 136], [264, 104], [280, 104]],
       sprite: 'gimbal_mirror_a',
       spriteStates: [
-        { when: { control: 'selenostat.mirror_a', equals: 'lunar' }, verb: 'Examine' },
+        // Latched on the relay once it is lit, and on the lunar track from the Change on.
+        { when: { any: [{ flag: 'selenostat.act2_aux_power_on' }, { phase: 'changed' }] }, verb: 'Examine' },
       ],
       interact: 'selenostat.u03.mirror_a.use', useAny: 'selenostat.u03.mirror_a.use',
     },

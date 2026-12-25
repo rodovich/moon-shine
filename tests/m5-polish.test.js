@@ -98,6 +98,7 @@ test('by pointer the prompt has no keycap, fits its words, and is drawn just whe
   const KEYCAP = [0xfd, 0xf4, 0xdc].join();
   for (const [inputMode, pad, hasKey] of [['keyboard', 25, true], ['pointer', 16, false]]) {
     state.ui.inputMode = inputMode;
+    assert.ok(layout.isPromptVisible(state));
     const pill = promptRect(NOTE, state, world);
     assert.equal(pill.w, measureText(NOTE) + pad);
     assert.ok(Math.abs(pill.x + pill.w / 2 - VIEW_W / 2) <= 1, 'still in the middle');
@@ -121,7 +122,7 @@ test('by pointer the prompt has no keycap, fits its words, and is drawn just whe
 });
 
 test('switching from keyboard to touch on a visible prompt pill hits the drawn pill instead of walking', () => {
-  // Exact regression caught in review: keyboard mode draws the wider pill at (299, 59);
+  // Exact regression caught in review: keyboard mode draws a wider pill, and in the middle whatever is there;
   // tapping its center must interact with the cold-box before switching inputMode to pointer.
   const state = play('terrace.r00', { x: 332, y: 212, facing: 'right' });
   state.ui.inputMode = 'keyboard';
@@ -280,6 +281,39 @@ test('the pier bell is there to ring once it has its clapper and somebody to wak
   assert.equal(prompt(), 'Ring Pier bell');
   assert.match(walkThrough(d, C + 'pier_bell'), /All aboard/);
   assert.equal(prompt(), 'Examine Pier bell');
+});
+
+test('a mechanism that is finished with is there to look at, not to work', () => {
+  const S = 'selenostat.';
+  for (const [room, slug, working, before, after] of [
+    [CITY, 'skylight_crank', 'Turn', {}, { flags: [N + 'p5_conservatory_open'] }],
+    [CITY, 'zenith_mirror', 'Adjust', { phase: 'changed' }, { phase: 'changed', flags: [N + 'beam_c_locked'] }],
+    [U05, 'intake_gear', 'Turn', { phase: 'changed' }, { phase: 'changed', flags: [S + 'sluice_gear_freed'] }],
+    [S + 'u03', 'mirror_a', 'Rotate', {}, { flags: [S + 'act2_aux_power_on'] }],
+    [S + 'u03', 'mirror_a', 'Rotate', {}, { phase: 'changed' }],
+    [S + 'u03', 'mirror_b', 'Rotate', { phase: 'changed' }, { phase: 'changed', flags: [S + 'act3_optical_locked'] }],
+    [S + 'u03', 'mirror_c', 'Rotate', { phase: 'changed' }, { phase: 'changed', flags: [S + 'act3_optical_locked'] }],
+  ]) {
+    const prompt = (setting) => {
+      const state = play(room, {}, setting);
+      const entity = worldModule.findEntity(state, world, `${room}.${slug}`);
+      const [[x, y]] = entity.reach;
+      Object.assign(state.cheryl, { x, y, facing: y > entity.y ? 'up' : 'down' });
+      // The rosemary is over the crank until it is cut.
+      state.flags[N + 'conservatory_vines_cut'] = true;
+      step(state, world, {});
+      return [state.ui.prompt, entity.name];
+    };
+    const [[ready, name], [solved]] = [prompt(before), prompt(after)];
+    assert.deepEqual([ready, solved], [`${working} ${name}`, `Examine ${name}`]);
+  }
+});
+
+test('the first look at a baffle says that it cannot be moved yet, on one page', () => {
+  const [{ say }] = world.scripts['selenostat.baffle.look'];
+  assert.match(say, /collars bolted solid to the rails for now/);
+  assert.match(say, /^[\x20-\x7e]+$/);
+  assert.ok(layout.wrapText(say, UI_LAYOUT.dialog.text.w).length <= UI_LAYOUT.dialog.lines);
 });
 
 test('three slips of the pen are put right, and Nina has her command', () => {

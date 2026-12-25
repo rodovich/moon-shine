@@ -58,7 +58,7 @@ const room = {
       id: 'selenostat.u05.intake_gear', name: 'Intake Gear', verb: 'Turn',
       x: 272, y: 232, footprint: [256, 224, 32, 16], hitRect: [253, 192, 38, 48], solid: true,
       reach: [[264, 248], [280, 248], [248, 232], [296, 232]],
-      sprite: 'intake_gear',
+      sprite: 'intake_gear', spriteStates: [{ when: { flag: 'selenostat.sluice_gear_freed' }, verb: 'Examine' }],
       interact: 'calavero.intake_gear.turn',
       use: {
         'selenostat.gear_tooth': 'calavero.intake_gear.gear_tooth',

@@ -23,9 +23,8 @@ export const UI_LAYOUT = Object.freeze({
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
   // The most it may use; draw it sized to its text, with `pad` for the keycap and the ends, or `tapPad` for
-  // the ends alone when she is played by pointer. `upperY` is the row it moves up to, below the HUD, the
-  // room banner and the toasts: see promptRect.
-  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 }),
+  // the ends alone when she is played by pointer. It never leaves this row: see promptRect.
+  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, tapPad: 16 }),
   toast: Object.freeze({ right: 380, y: 29, h: 18, pad: 16, maxW: 260 }),
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
@@ -111,98 +110,63 @@ const overlapArea = (a, b) => {
 };
 
 const LOW_ON_SCREEN = 146; // from here down, the ground just south of Cheryl is under the bottom prompt
-/** Whether a rectangle covers enough of another to matter. Clipping the end of a wide gate leaves plenty to tap. */
-const hides = (r, other) => overlapArea(r, other) * 4 >= other.w * other.h;
 
 /** Whether the player's last input was a tap or a click, so that nothing need name a key. */
 export const isPointerMode = (state) => state?.ui?.inputMode === 'pointer';
 
 const PROMPT_MARGIN = 8; // from the sides of the screen, for a prompt that is out of the middle
-const SOUTH_LANE_HALF = 48; // half-width of the walk lane directly south of Cheryl
+const COLUMN_HALF = 12; // half-width of Cheryl and the ground straight south of her
+
+/**
+ * Whether the prompt is on screen, to be drawn and to be tapped. By pointer it goes away once she has dealt
+ * with the very thing it is about, and leaves the ground clear: a tap on the thing itself still works.
+ */
+export function isPromptVisible(state) {
+  if (!state.ui?.prompt) return false;
+  const last = state.notices?.lastInteracted;
+  return !(isPointerMode(state) && last && last === state.ui.focusTarget);
+}
 
 /**
  * The pill for the interaction prompt, for both drawPrompt and hitTestUI. No wider than its text needs.
  *
- * It belongs at the bottom, in the middle. Given `state` and `world` it moves out of the way when it
- * would cover any part of an open doorway, much of something else to interact with, or the ground Cheryl
- * is likely to be sent to next: when she is low on the screen, or has just finished with the very thing
- * the prompt is about.
- * Candidates span both the upper row (clear of HUD, banner and toasts) and the bottom row, minimizing:
- *  1. overlapping any open doorway or other interactive entity (id !== ui.focusTarget),
- *  2. covering the southward walk lane below Cheryl (and bottom-center ground) when walking off,
- *  3. overlapping Cheryl or the focusTarget itself.
+ * By keyboard it is always at the bottom, in the middle. By pointer it covers ground that she may want to tap,
+ * so given `state` and `world` it goes to whichever of the middle, the left and the right of that same row
+ * covers the fewest open doorways, then the fewest other things to interact with, then the least of them, and
+ * then, when she is low on the screen, keeps clear of Cheryl and the ground just south of her.
+ * It never goes above her, where it would take the taps of somebody walking north.
  */
 export function promptRect(text, state = null, world = null) {
   const area = UI_LAYOUT.prompt;
   const pad = isPointerMode(state) ? area.tapPad : area.pad;
   const w = measureText(fitText(text, area.w - pad)) + pad;
-  const middle = area.x + ((area.w - w) >> 1);
-  const bottom = rect(middle, area.y, w, area.h);
-  if (!state || !world) return bottom;
+  const middle = rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+  if (!isPointerMode(state) || !world) return middle;
 
   const camera = cameraFor(state, world);
   const onScreen = ([x, y, rw, rh]) => rect(x - camera.x, y - camera.y, rw, rh);
-  const { cheryl, notices, ui } = state;
   const room = currentRoom(state, world);
-  const openDoors = (room.doors ?? []).filter((door) => isDoorOpen(door, state, world))
+  const doorways = (room.doors ?? []).filter((door) => isDoorOpen(door, state, world))
     .map((door) => [onScreen(door.rect), onScreen(door.hitRect ?? door.rect)]);
-  const doorways = openDoors.flat();
-  const things = getVisibleEntities(room, state, world).filter(isInteractive)
-    .map((entity) => ({ id: entity.id, at: onScreen(getHitRect(entity, world)) }));
-  const cherylScreenX = cheryl.x - camera.x;
-  const cherylScreenY = cheryl.y - camera.y;
-  const isDoneWith = Boolean(notices?.lastInteracted) && notices.lastInteracted === ui.focusTarget;
-  const needsSouthClear = isDoneWith || cherylScreenY >= LOW_ON_SCREEN;
-  const isInTheWay = needsSouthClear ||
-    doorways.some((r) => overlaps(bottom, r)) ||
-    things.some(({ id, at }) => id !== ui.focusTarget && hides(bottom, at));
-  if (!isInTheWay) return bottom;
+  const others = getVisibleEntities(room, state, world)
+    .filter((entity) => isInteractive(entity) && entity.id !== state.ui.focusTarget)
+    .map((entity) => onScreen(getHitRect(entity, world)));
+  const [x, y] = [state.cheryl.x - camera.x, state.cheryl.y - camera.y];
+  const column = y >= LOW_ON_SCREEN ? rect(x - COLUMN_HALF, y - 28, COLUMN_HALF * 2, VIEW_H) : null;
 
-  const otherThings = things.filter(({ id }) => id !== ui.focusTarget).map(({ at }) => at);
-  const selfRects = [
-    onScreen([cheryl.x - 8, cheryl.y - 28, 16, 32]),
-    ...things.filter(({ id }) => id === ui.focusTarget).map(({ at }) => at),
+  const cost = (r) => [
+    doorways.filter((rects) => rects.some((d) => overlaps(r, d))).length,
+    others.filter((e) => overlaps(r, e)).length,
+    doorways.reduce((sum, rects) => sum + Math.max(...rects.map((d) => overlapArea(r, d))), 0) +
+      others.reduce((sum, e) => sum + overlapArea(r, e), 0),
+    column && overlaps(r, column) ? 1 : 0,
   ];
-  const southLane = needsSouthClear
-    ? rect(cherylScreenX - SOUTH_LANE_HALF, cherylScreenY, SOUTH_LANE_HALF * 2, VIEW_H - cherylScreenY)
-    : null;
-  const centerSouth = needsSouthClear ? rect((VIEW_W >> 1) - 24, area.y, 48, area.h) : null;
-
-  const left = PROMPT_MARGIN;
-  const right = VIEW_W - PROMPT_MARGIN - w;
-  const candidates = [
-    rect(middle, area.upperY, w, area.h),
-    rect(left, area.upperY, w, area.h),
-    rect(right, area.upperY, w, area.h),
-    rect(left, area.y, w, area.h),
-    rect(right, area.y, w, area.h),
-    ...(needsSouthClear || doorways.some((r) => overlaps(bottom, r)) ? [] : [bottom]),
-  ];
-
-  const cost = (r) => {
-    const doorHits = openDoors.filter((rects) => rects.some((d) => overlaps(r, d))).length;
-    const entityHits = otherThings.filter((e) => overlaps(r, e)).length;
-    const p1Area = openDoors.reduce((sum, rects) => sum + Math.max(...rects.map((d) => overlapArea(r, d))), 0) +
-      otherThings.reduce((sum, e) => sum + overlapArea(r, e), 0);
-    const southCost = (southLane && overlaps(r, southLane) ? 1 : 0) +
-      (centerSouth && overlaps(r, centerSouth) ? 1 : 0);
-    const selfHits = selfRects.filter((s) => overlaps(r, s)).length;
-    return [doorHits, entityHits, p1Area, southCost, selfHits];
-  };
   const isBetter = (a, b) => {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-    return false;
+    const i = a.findIndex((n, at) => n !== b[at]);
+    return i >= 0 && a[i] < b[i];
   };
-  let best = candidates[0];
-  let bestCost = cost(best);
-  for (const candidate of candidates.slice(1)) {
-    const c = cost(candidate);
-    if (isBetter(c, bestCost)) {
-      best = candidate;
-      bestCost = c;
-    }
-  }
-  return best;
+  const places = [middle, rect(PROMPT_MARGIN, area.y, w, area.h), rect(VIEW_W - PROMPT_MARGIN - w, area.y, w, area.h)];
+  return places.map((r) => ({ r, cost: cost(r) })).reduce((best, next) => (isBetter(next.cost, best.cost) ? next : best)).r;
 }
 
 /** Where a toast goes: under the HUD buttons that it is about, and above anything Cheryl can choose or read. */
@@ -427,7 +391,7 @@ export function hitTestUI(x, y, state, world) {
   const hasHud = !isMenuMode(state.mode) || state.ui.returnMode !== 'title';
   const button = hasHud ? hitButtons('hud', hud, x, y) : null;
   if (button && (button.id !== 'equipped' || state.equippedItem !== null)) return button;
-  if (state.mode === 'play' && !state.screen.overlay && state.ui?.prompt) {
+  if (state.mode === 'play' && !state.screen.overlay && isPromptVisible(state)) {
     const r = promptRect(state.ui.prompt, state, world);
     if (contains(r, x, y)) {
       if (world?.rooms) {

@@ -379,6 +379,7 @@ export const scripts = {
     { end: true, success: false },
   ],
   'calavero.archive_door.look': [
+    { if: { item: 'calavero.archive_key' }, then: [{ run: 'calavero.archive_door.unlock' }, { end: true }] },
     { set: 'calavero.archive_tried' },
     { run: 'calavero.records.check' },
     { say: 'MUNICIPAL RECORDS ANNEX, 1866. Locked, naturally. Nothing guards a secret like a filing system.' },

@@ -8,6 +8,7 @@ export const entities = [
   {
     id: 'calavero.city.skylight_crank', name: 'Skylight crank', verb: 'Turn', sprite: 'skylight_crank',
     ...at(11, 12), reach: [tile(11, 13)], solid: true, hitRect: [174, 180, 20, 28],
+    spriteStates: [{ when: { flag: 'calavero.p5_conservatory_open' }, verb: 'Examine' }],
     interact: 'calavero.skylight_crank.turn',
     use: {
       'terrace.pruning_shears': 'calavero.conservatory_vines.cut',
@@ -66,6 +67,7 @@ export const changedEntities = [
     // PZL-301, beam C. It comes up out of the floor with the Change, and goes back down after it.
     id: 'calavero.city.zenith_mirror', name: 'Zenith mirror', verb: 'Adjust', sprite: 'zenith_mirror',
     ...at(15, 13), hitRect: [228, 176, 40, 48], reach: [tile(15, 14), tile(15, 12), tile(14, 13), tile(16, 13)], solid: true,
+    spriteStates: [{ when: { flag: 'calavero.beam_c_locked' }, verb: 'Examine' }],
     interact: 'calavero.zenith_mirror.adjust',
     use: { 'calavero.botanical_sextant': 'calavero.zenith_mirror.adjust' },
     useAny: 'calavero.zenith_mirror.adjust',

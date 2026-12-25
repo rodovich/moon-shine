@@ -115,7 +115,7 @@ for (const input of INPUTS) {
       d.idle(20);
       const entity = findEntity(d.state, world, C + slug);
       const cam = worldModule.cameraFor(d.state, world);
-      const pill = d.state.ui.prompt ? layout.promptRect(d.state.ui.prompt, d.state, world) : null;
+      const pill = layout.isPromptVisible(d.state) ? layout.promptRect(d.state.ui.prompt, d.state, world) : null;
       const [, hitTop] = worldModule.getHitRect(entity, world);
       for (const { sign, x, y, w, h } of propsFor(entity, d.state).filter((p) => p.sign)) {
         const [left, top] = [x - (w >> 1) - cam.x, y - h - cam.y];
@@ -261,7 +261,8 @@ for (const input of INPUTS) {
         const [bx, by] = beamLanding(d.state, i);
         assert.equal(Math.sign(bx - x), side, `${text} is drawn ${text}`);
         assert.ok(by > 216, 'on the floor in front of the mirror');
-        assert.match(said, new RegExp(`^The cyan beam .*\\b${text}\\b`));
+        assert.match(said, new RegExp(`^The cyan beam .*\\b${value === 'center' ? 'middle' : text}\\b`));
+        if (value !== home) assert.match(said, value === 'center' ? /short of the brass receiver\.$/ : /misses the brass receiver\.$/);
         assert.equal(/square onto the brass receiver/.test(said), value === home);
         assert.equal(beamsHome(d.state)[i], value === home);
         assert.deepEqual(String([bx, by]) === String(receiverAt(i)), value === home, 'home is where the receiver is');
@@ -290,11 +291,39 @@ test('with no beam from the surface a mirror still turns, points out its receive
   const d = start(U03, { spawn: 'from_u04' });
   open(d, U03 + '.mirror_b');
   d.choose('Center');
-  assert.match(d.read().join(' '), /^Gimbal Mirror B points Center\. The brass receiver on the floor is over at the East tick\.$/);
+  assert.match(d.read().join(' '), /^Gimbal Mirror B points Center, into empty stone\. A tarnished brass receiver sits on the floor in this bay\.$/);
   d.choose('East');
   assert.match(d.read().join(' '), /^Gimbal Mirror B points East, square at its brass receiver\. All it wants now is a beam\.$/);
   assert.deepEqual(beamsHome(d.state), [false, false, false]);
 });
+
+for (const { i, letter, home, name } of MIRRORS) {
+  test(`Mirror ${letter.toUpperCase()}: nothing said away from its receiver gives the way, with a beam or without, but the floor shows it`, () => {
+    const names = new RegExp(`\\b${name}(ern|ward)?\\b|${home === 'right' ? 'right' : 'left'}\\b`, 'i');
+    for (const flags of [[], BEAMS.filter((_, at) => at !== 3 - i)]) {
+      for (const [value, text] of STOPS.filter(([stop]) => stop !== home)) {
+        const d = start(U03, { spawn: 'from_u04', flags, controls: { [`${S}mirror_${letter}`]: value } });
+        const said = [walkThrough(d, `${U03}.mirror_${letter}`)]; // walking up to it
+        d.choose(text); // and turning it
+        said.push(d.read().join(' '));
+        for (const line of said) {
+          assert.match(line, /brass receiver/);
+          assert.doesNotMatch(line, names, `${text}, ${flags.length} beams`);
+        }
+        d.press('cancel');
+        assert.equal(d.state.mode, 'play');
+        // Of the three ticks on the floor, the one with the answer has the most brass on it.
+        const cam = worldModule.cameraFor(d.state, world);
+        const brass = STOPS.map(([, , side]) => {
+          const [rx, ry] = [receiverAt(i)[0] + (side - (home === 'right' ? 1 : -1)) * 44 - cam.x, receiverAt(i)[1] - cam.y];
+          return count(picture(d.state), [rx - 7, ry - 7, 14, 14], (r, g, b) => r > 150 && r > b + 60);
+        });
+        const at = STOPS.findIndex(([stop]) => stop === home);
+        assert.ok(brass.every((n, stop) => stop === at || n < brass[at]), `${text}: brass ${brass}`);
+      }
+    }
+  });
+}
 
 test('older saves load: a finished optical lock shows both beams home, and an unfinished one can be finished', () => {
   const centred = { [S + 'mirror_b']: 'center', [S + 'mirror_c']: 'center' };

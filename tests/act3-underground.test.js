@@ -342,14 +342,14 @@ for (const input of ['keyboard', 'pointer']) {
     const d = begin(U03, { input, flags: BEAMS });
     walkThrough(d, U03 + '.mirror_b');
     d.choose('Center');
-    assert.match(d.read().join(' '), /^The cyan beam comes straight down to the Center tick.*further East/);
+    assert.match(d.read().join(' '), /^The cyan beam runs straight down the middle, short of the brass receiver\.$/);
     assert.equal(value(d, 'mirror_b'), 'center');
     d.choose('(Step back)');
     d.read();
     assert.equal(d.state.mode, 'play');
     walkThrough(d, U03 + '.mirror_c');
     d.choose('Center');
-    assert.match(d.read().join(' '), /^The cyan beam comes straight down to the Center tick.*further West/);
+    assert.match(d.read().join(' '), /^The cyan beam runs straight down the middle, short of the brass receiver\.$/);
     d.choose('West');
     assert.match(d.read().join(' '), /^The cyan beam swings West, square onto the brass receiver/);
     assert.equal(value(d, 'mirror_c'), 'left');
@@ -358,7 +358,7 @@ for (const input of ['keyboard', 'pointer']) {
     assert.equal(d.state.flags[OPTICAL], undefined);
     walkThrough(d, U03 + '.mirror_b');
     d.choose('West');
-    assert.match(d.read().join(' '), /^The cyan beam runs off to the West tick/);
+    assert.match(d.read().join(' '), /^The cyan beam runs off to the West wall and misses the brass receiver/);
     assert.equal(value(d, 'mirror_b'), 'left');
 
     d.events.length = 0;

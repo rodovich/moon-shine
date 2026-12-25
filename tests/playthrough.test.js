@@ -366,6 +366,12 @@ test('every terrace entity answers the keyboard from every side she can stand on
           step(state, world, { move: { x, y } });
           step(state, world, {});
           const where = `${entity.id} from the ${side} at ${sx},${sy}`;
+          // Turning to it near a corner may have slid her off the end of that side, on to a neighbour's edge.
+          const [along, from, length] = x ? [state.cheryl.y, rect[1], rect[3]] : [state.cheryl.x, rect[0], rect[2]];
+          if (along <= from || along >= from + length) {
+            assert.ok(Math.min(Math.abs((x ? sy : sx) - from), Math.abs((x ? sy : sx) - from - length)) <= 1, where);
+            continue;
+          }
           if (entity.id === T + 'terrace_gate' && state.mode === 'script') {
             assert.equal(state.script.stack[0].id, entity.interact, where);
             answered = true;

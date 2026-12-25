@@ -20,7 +20,7 @@ export const FALLBACK_LAYOUT = {
     equipped: rect(262, 4, 22, 22), bag: rect(286, 4, 22, 22), notebook: rect(310, 4, 22, 22),
     help: rect(334, 4, 22, 22), mute: rect(358, 4, 22, 22),
   },
-  prompt: { ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 },
+  prompt: { ...rect(32, 192, 320, 18), pad: 25, tapPad: 16 },
   toast: { right: 380, y: 29, h: 18, pad: 16, maxW: 260 },
   dialog: {
     box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),
@@ -108,6 +108,7 @@ const layout = {
   titleButtons: fallbackTitleButtons,
   choiceRects: fallbackChoiceRects,
   promptRect: fallbackPromptRect,
+  isPromptVisible: (state) => Boolean(state.ui?.prompt),
   toastRect: fallbackToastRect,
   visibleToast: (state) => (state.mode !== 'play' || state.screen?.overlay ? null : state.notices?.toasts[0] ?? null),
   notebookLines: null,
@@ -119,11 +120,12 @@ const layout = {
 export const uiLayout = () => layout.ui;
 
 /**
- * Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `promptRect`, `toastRect`,
- * `visibleToast`, `notebookLines`, `hasCalaveroMap`.
+ * Use the engine's layout module: `UI_LAYOUT`, `titleButtons`, `choiceRects`, `promptRect`, `isPromptVisible`,
+ * `toastRect`, `visibleToast`, `notebookLines`, `hasCalaveroMap`.
  */
 export function configureUI({
-  UI_LAYOUT, titleButtons, choiceRects, promptRect, toastRect, visibleToast, notebookLines, hasCalaveroMap, evaluateCondition,
+  UI_LAYOUT, titleButtons, choiceRects, promptRect, isPromptVisible, toastRect, visibleToast, notebookLines, hasCalaveroMap,
+  evaluateCondition,
 } = {}) {
   if (toastRect) layout.toastRect = toastRect;
   if (visibleToast) layout.visibleToast = visibleToast;
@@ -131,6 +133,7 @@ export function configureUI({
   if (titleButtons) layout.titleButtons = titleButtons;
   if (choiceRects) layout.choiceRects = choiceRects;
   if (promptRect) layout.promptRect = promptRect;
+  if (isPromptVisible) layout.isPromptVisible = isPromptVisible;
   if (notebookLines) layout.notebookLines = notebookLines;
   if (hasCalaveroMap) layout.hasCalaveroMap = hasCalaveroMap;
   if (evaluateCondition) layout.evaluateCondition = evaluateCondition;
@@ -322,8 +325,8 @@ function drawBanner(ctx, state, view) {
 
 /** What can be done here, with the key that does it for anyone playing by keyboard. */
 function drawPrompt(ctx, state, world) {
-  const text = state.ui?.prompt;
-  if (!text) return;
+  if (!layout.isPromptVisible(state)) return;
+  const text = state.ui.prompt;
   const r = layout.promptRect(text, state, world);
   const { w, pad, tapPad } = layout.ui.prompt;
   const byPointer = isPointerMode(state);

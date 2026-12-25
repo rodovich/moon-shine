@@ -338,6 +338,24 @@ test('the credits thank everyone in printable ASCII, scroll a whole pixel at a t
   for (const tick of [400, 1000, 2000, 5000]) overlay('credits_roll', tick);
 });
 
+test('the credits stop at y = 178, a clear 10 px above the choices', () => {
+  const pageAt = (tick) => {
+    const s = createSurface(VIEW_W, VIEW_H);
+    drawOverlay(s.ctx, 'credits_roll', tick, { showHint: false });
+    return s.ctx.getImageData(76, 0, 232, VIEW_H).data;
+  };
+  const rowsOf = (data, from, to) => data.slice(from * 232 * 4, to * 232 * 4);
+  const first = pageAt(0);
+  let reached = 0;
+  for (let tick = 0; tick < 1200; tick += 26) {
+    const page = pageAt(tick);
+    assert.equal(differing(rowsOf(page, 178, VIEW_H), rowsOf(first, 178, VIEW_H)), 0, `nothing below at ${tick}`);
+    reached += differing(rowsOf(page, 166, 178), rowsOf(first, 166, 178));
+  }
+  assert.ok(reached > 500, 'and the names do come up from there');
+  assert.equal(layout.UI_LAYOUT.creditsChoice.y, 188);
+});
+
 test('credits_roll stays unobstructed by dialog and hides its hint badge once choices open', () => {
   const pure = overlay('credits_roll', 180);
   const s = createSurface(VIEW_W, VIEW_H);

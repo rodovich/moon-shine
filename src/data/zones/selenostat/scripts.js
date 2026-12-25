@@ -145,7 +145,7 @@ export const scripts = {
     { say: 'Greased from top to bottom. That was a one-way conversation.' },
   ],
   'selenostat.baffle.look': [
-    { say: 'Twelve-foot tuning forks bolted to bedrock. Whoever designed this place treated an entire seaside town like an out-of-tune cello.' },
+    { say: 'Twelve-foot tuning forks, collars bolted solid to the rails for now. Somebody treated an entire town like an out-of-tune cello.' },
   ],
   'selenostat.horn_cluster.look': [
     { say: 'Bronze horns running up into the rock. One is marked CULVERT, one CISTERN. So that is who has been humming.' },

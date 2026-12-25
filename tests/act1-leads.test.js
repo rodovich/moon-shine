@@ -300,5 +300,5 @@ test('with the key already in hand nobody needs telling who kept it', () => {
   walkThrough(d, N + 'bellini');
   walkThrough(d, C + 'archive_door');
   assert.equal(entry(d, N + 'note.records'), undefined);
-  assert.ok(findEntity(d.state, world, C + 'archive_door'));
+  assert.ok(findEntity(d.state, world, C + 'archive_cabinet'), 'it opens the gate');
 });

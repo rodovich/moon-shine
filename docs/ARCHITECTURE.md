@@ -110,9 +110,9 @@ Events are plain objects, such as `{ type: 'sfx', id: 'door' }`, `{ type: 'blip'
 
 ### Movement and collision
 
-- Speeds are exact binary fractions: 1.5 px per tick on an axis, 1 px on each axis diagonally. On tiles marked `stairs: true` they are 1.1875 and 0.8125, about four fifths, and NPCs slow down in proportion.
+- Speeds are exact binary fractions: 1.5 px per tick on an axis, 1 px on each axis diagonally. On tiles marked `stairs: true` they are 1.1875 and 0.8125, about four fifths, and NPCs slow down in proportion. A jog is 2.25 (1.75 on stairs). In `calavero.city` she walks at 1.875 (1.4375) and jogs at 2.5 (1.875), by keys and by pointer alike.
 - The collision grid has **8x8 px cells**: each tile covers four. Cheryl's body is one 8x8 box centred on her feet.
-- Resolve X, then Y, so she slides along walls. When she hits a corner by 4 px or less, nudge her around it.
+- Resolve X, then Y, so she slides along walls. When a single held direction is blocked by a corner of a wall or an object that 6 px or less to one side would clear, she slides that way 1 px per tick, the nearer way if both would clear it. She never slides when both sides are blocked, or sideways into a doorway.
 - Author walkways at least 16 px wide. The art is wider than her body.
 - NPCs block movement unless `solid: false`. It must never be possible for one to trap her.
 - A *walker* is any entity or NPC whose `routine` has a `to` step. Walkers are compared with Cheryl body to body rather than by cells. One that meets her waits 45 ticks, then goes round her, and gives up on that leg if it cannot. If she walks into one for 18 ticks, it steps aside. It stands still while she is on her way to it or talking with it. Walkers pass through one another. Put their stops in lanes at least two tiles wide.
@@ -158,6 +158,7 @@ Keyboard, mouse and touch all become the same **intents**, so every action can b
 - Use `KeyboardEvent.code` for WASD, so it works on other layouts. Call `preventDefault` for keys the game uses, but leave Ctrl, Cmd and Alt combinations alone. Ignore key repeat for button actions. Clear held keys when the window loses focus.
 - Use Pointer Events for mouse and touch. Convert client coordinates using `getBoundingClientRect()`.
 - Every UI rectangle lives in `engine/ui-layout.js`. `step()` hit-tests clicks against it and `gfx/ui.js` draws from it, so they cannot disagree. Touch targets are at least 20x20 px.
+- The prompt pill stays on the bottom row (y = 192). By keyboard it is always in the middle. By pointer it takes the middle, left or right, whichever covers the fewest open doorways and other targets, and `isPromptVisible` hides it (no drawing, no hit area) once Cheryl has dealt with the thing it names. It comes back when she moves, changes rooms, faces something else, or equips or puts away an item. A tap inside it that lands on another target or an open doorway goes to that target.
 - Nothing essential may depend on hover.
 
 ## 7. Content: `src/data/`

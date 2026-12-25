@@ -55,7 +55,7 @@ We never hand the player a biography screen. Instead, Cheryl's past leaks out th
 10. **Pneumatic Dispatch Manifold — Hatch #0 (`U01`):**
     > *"There it is. Aunt Margo's 1974 Moonshine, sitting upright behind half an inch of pressurized plate glass like the crown jewels. At least the condensation suggests it's chilling nicely."*
 11. **Colossal Bronze Tuning Baffles (`U02`):**
-    > *"Twelve-foot tuning forks bolted to bedrock. Whoever designed this place treated an entire seaside town like an out-of-tune cello."*
+    > *"Twelve-foot tuning forks, collars bolted solid to the rails for now. Somebody treated an entire town like an out-of-tune cello."*
 12. **Optical Prism Vault Light-Wells (`U03`):**
     > *"Three shafts bored straight up through solid limestone, catching the sky from the plaza, the beacon, and the greenhouse. Clever. Utterly deranged, and genuinely impressive."*
 13. **Elevated Mosaic Plinth (`R03`, Post-Change):**

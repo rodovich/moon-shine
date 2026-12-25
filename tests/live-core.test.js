@@ -7,12 +7,12 @@ import {
   BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
 } from '../src/engine/live-core.js';
 import { step } from '../src/engine/simulation.js';
-import { STEP_BACK } from '../src/engine/stage-frame.js';
+import { HINT_BAR, STEP_BACK } from '../src/engine/stage-frame.js';
 import { deserialize, serialize } from '../src/engine/state.js';
 import * as layout from '../src/engine/ui-layout.js';
 import * as worldModule from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
-import { CAPTION, bobAt, captionFor } from '../src/gfx/live-core.js';
+import { CAPTION, bobAt, captionFor, hintFor } from '../src/gfx/live-core.js';
 import { configureRenderer, render } from '../src/gfx/renderer.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
 import { createPixelCanvas } from '../tools/pixel-canvas.js';
@@ -350,6 +350,33 @@ test('hunting, surging and calm each draw their own picture, opaque, the same ev
   assert.ok(near(pictures[2], crown, 3).cyan > 20, 'the bubble is cyan at the crown');
   assert.equal(new Set(pictures.map((p) => p.toString('base64'))).size, 3);
   for (const picture of pictures) for (let i = 3; i < picture.length; i += 4) if (picture[i] !== 255) assert.fail('a hole');
+});
+
+test('by pointer the hint strip never names a key, from the first ring until the pendulum has settled and it closes', () => {
+  const d = atTheRings('pointer');
+  const { ctx } = createSurface(VIEW_W, VIEW_H);
+  const strip = (inputMode) => {
+    render(ctx, { ...d.state, ui: { ...d.state.ui, inputMode } }, world);
+    return Buffer.from(ctx.getImageData(HINT_BAR.x, HINT_BAR.y, HINT_BAR.w, HINT_BAR.h).data);
+  };
+  const [turning, going] = [hintFor({ calm: null, review: false }, true), hintFor({ calm: 0, review: false }, true)];
+  const drawn = new Map(); // the strip as drawn for each thing it says
+  let ticks = 0;
+  const watch = () => {
+    assert.equal(d.state.ui.inputMode, 'pointer');
+    const hint = hintFor(data(d), true);
+    assert.doesNotMatch(hint, /\bZ\b|\bEsc\b|check/);
+    if (ticks++ % 8 && drawn.has(hint)) return;
+    const own = strip('pointer');
+    assert.ok(!own.equals(strip('keyboard')), `not the strip for keys: ${hint}`);
+    if (drawn.has(hint)) assert.ok(own.equals(drawn.get(hint)), hint);
+    drawn.set(hint, own);
+  };
+  watch();
+  TARGETS.forEach((target, i) => { d.setRing(i, target); if (d.state.script.stage) watch(); });
+  while (d.state.script.stage) { watch(); d.tick(); }
+  assert.deepEqual([...drawn.keys()], [turning, going]);
+  assert.ok(ticks > CALM_HOLD, `${ticks} ticks watched`);
 });
 
 test('the fisherman and Aldo notice the gates once the tide is leaning on them, and not before', () => {

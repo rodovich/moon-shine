@@ -3256,7 +3256,7 @@ export const CREDITS = [
 const CREDIT_STEP = { title: 24, tag: 11, moon: 34, head: 17, star: 20, role: 17, name: 11, line: 12, rule: 24, end: 14 };
 const CREDITS_H = CREDITS.reduce((y, [style]) => y + CREDIT_STEP[style], 0);
 const CREDITS_W = 232;
-const CREDITS_VIEW = { top: 10, h: 176 };
+const CREDITS_VIEW = { top: 10, h: 168 }; // it ends 10 px above the choices at y = 188
 const CREDITS_HOLD = 110; // the title rests before it starts to climb
 const BAY_MOON = { x: 342, y: 34, r: 15 };
 

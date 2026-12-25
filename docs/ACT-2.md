@@ -21,7 +21,7 @@ Where a lamp has two halves, either may come first. Whatever sets a half runs `s
 ## 2. PZL-201 on the surface
 
 1. **Aldo** (15,31) recognizes the Meridian stamp on the brass weight, the gear tooth or the envelope. Showing it or just talking to him while carrying it both work. He gives his name and `archive_key`. This needs `first_descent_seen`. Before that he says the stamp is familiar, and no more. The oil can is lent in the same conversation if it has not been already, so recognition can never hide it.
-2. **The archive gate** (`archive_door`) takes the key. The gate goes, and `archive_cabinet` stands in the same doorway.
+2. **The archive gate** (`archive_door`) takes the key, in hand or straight from the satchel. The gate goes, and `archive_cabinet` stands in the same doorway.
 3. **The cabinet** has three dials, each a choice of 0 to 9. The code is 1-8-6, stamped in the envelope. Without the envelope Cheryl does not guess. A wrong code is only reported after the third digit, costs nothing, and can be tried again. The cabinet never supplies the code itself (issue 61): the envelope has to be read.
    Inside, first, are two drawings, which open as the close-up `two_sheets` (`src/engine/two-sheets.js`): a town plan, and a linen tracing drawn from below. Arrows or the brass tabs slide the tracing, and Z or its loose corner flips it. Flipped and square on the plan, it locks, and a section of the hollow sea-arch opens under the shafts.
    - **Stepping back** (Esc or `Step back`) solves nothing and uses nothing up. The cabinet stays open, `note.archive` stays an open lead, and looking again goes straight back to the sheets.

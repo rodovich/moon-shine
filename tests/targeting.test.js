@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
-import { CARDINALS, DIRECTIONS, FACINGS, createState } from '../src/engine/state.js';
+import { CARDINALS, DIRECTIONS, FACINGS, createState, random } from '../src/engine/state.js';
 import { nearbyTarget, step } from '../src/engine/simulation.js';
 import { reachPoints } from '../src/engine/pathfinding.js';
 import {
-  buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getVisibleEntities, isBodyFree, isInteractive, rectCenter,
+  buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getVisibleEntities, inRect, isBodyFree, isInteractive, isWalker,
+  rectCenter,
 } from '../src/engine/world.js';
 
 const world = createWorld(CONTENT);
@@ -227,4 +228,133 @@ test('Issue #70: walking straight up to the Lens Lift acquires focus across its 
     assert.equal(state.cheryl.y, 468, `stops flush against lift at x=${x}`);
     assert.equal(state.ui.focusTarget, 'calavero.city.lens_lift', `offers Ride Lens Lift at x=${x}`);
   }
+});
+
+// --- Corners ----------------------------------------------------------------------------------
+
+test('a held arrow slides her round a wall corner, a bench and a planter, up to 6 px out, without a stall', () => {
+  const city = play(CITY);
+  const streets = buildCollisionGrid(currentRoom(city, world), city, world);
+  const bench = findEntity(city, world, 'calavero.city.clock_bench');
+  // Any planter with room to walk up to its left side and on along below it.
+  const planter = getVisibleEntities(currentRoom(city, world), city, world).find((entity) => {
+    if (entity.sprite !== 'flower_planter') return false;
+    const [x, y, w, h] = getFootprint(entity, world);
+    return [1, 2, 3, 4, 5, 6].every((d) => isBodyFree(streets, x - 4, y + h + 4 - d)) &&
+      Array.from({ length: 40 }, (_, i) => x - 4 + i).every((at) => isBodyFree(streets, at, y + h + 4));
+  });
+  assert.ok(planter, 'a planter with a corner');
+  const corners = [bench, planter].map((entity) => [entity.id, getFootprint(entity, world)]);
+  // The first bit of wall in the vault that stands alone at its south-west corner.
+  const vault = play('selenostat.u03');
+  const walls = buildCollisionGrid(currentRoom(vault, world), vault, world);
+  const isOpen = (x, y, w, h) => {
+    for (let dy = 4; dy <= h - 4; dy += 4) for (let dx = 4; dx <= w - 4; dx += 4) if (!isBodyFree(walls, x + dx, y + dy)) return false;
+    return true;
+  };
+  let wall = null;
+  for (let y = 48; y < 360 && !wall; y += 16) {
+    for (let x = 48; x < 480 && !wall; x += 16) {
+      if (!isBodyFree(walls, x + 4, y + 12) && isOpen(x - 24, y, 24, 32) && isOpen(x - 24, y + 16, 48, 16)) wall = [x, y, 16, 16];
+    }
+  }
+  assert.ok(wall, 'a wall with a corner');
+  for (const [room, name, [x, y, w, h]] of [...corners.map((corner) => [CITY, ...corner]), ['selenostat.u03', 'wall', wall]]) {
+    for (const run of [false, true]) {
+      for (let d = 1; d <= 6; d++) {
+        // Up against one side near the bottom. Aldo is to the left of his bench, so that one is taken from the right.
+        const dir = name === bench.id ? -1 : 1;
+        const from = dir > 0 ? x - 4 : x + w + 4;
+        const state = play(room, room === CITY ? { flags: { 'calavero.arrival_seen': true } } : {});
+        Object.assign(state.cheryl, { x: from, y: y + h + 4 - d });
+        const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
+        assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), name);
+        let stalled = 0;
+        for (let i = 0; i < 14; i++) {
+          const before = { ...state.cheryl };
+          step(state, world, { move: { x: dir, y: 0 }, run });
+          if (state.cheryl.x === before.x && state.cheryl.y === before.y) stalled++;
+          assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), `${name}: never inside it`);
+        }
+        assert.equal(stalled, 0, `${name} from ${d} px`);
+        assert.equal(state.cheryl.y, y + h + 4, `${name} from ${d} px`);
+        assert.ok((state.cheryl.x - from) * dir > 8, `${name}: past the corner`);
+      }
+    }
+  }
+});
+
+test('in every room a held arrow slides by the nearer clear way of 6 px or less, stays put where there is none, and never clips', () => {
+  const dice = { rng: 70 };
+  const roll = (n) => Math.floor(random(dice) * n);
+  let slid = 0;
+  let stayed = 0;
+  for (const room of Object.keys(world.rooms)) {
+    for (const cityPhase of PHASES) {
+      const base = play(room, { cityPhase });
+      const here = currentRoom(base, world);
+      const grid = buildCollisionGrid(here, base, world, isWalker);
+      const walkers = getVisibleEntities(here, base, world).filter(isWalker);
+      const [w, h] = [here.ground[0].length * 16, here.ground.length * 16];
+      const left = { slides: 12, stays: 12 };
+      for (let tries = 0; tries < 12000 && left.slides + left.stays > 0; tries++) {
+        const [x, y] = [roll(w), roll(h)];
+        const [dx, dy] = DIRECTIONS[CARDINALS[roll(4)]];
+        if (!isBodyFree(grid, x, y) || isBodyFree(grid, x + dx, y + dy)) continue;
+        if (here.doors.some(({ rect: [l, t, dw, dh] }) => gap([l, t, dw, dh], [x, y]) < 24)) continue;
+        if (walkers.some((walker) => gap([walker.x, walker.y, 0, 0], [x, y]) < 48)) continue;
+        const aside = (d) => [x + (dx ? 0 : d), y + (dy ? 0 : d)];
+        const clears = (d) => { const [ax, ay] = aside(d); return isBodyFree(grid, ax, ay) && isBodyFree(grid, ax + dx, ay + dy); };
+        const d = [1, 2, 3, 4, 5, 6].find((n) => clears(n) || clears(-n));
+        if (left[d === undefined ? 'stays' : 'slides']-- <= 0) { left[d === undefined ? 'stays' : 'slides'] = 0; continue; }
+        const state = structuredClone(base);
+        Object.assign(state.cheryl, { x, y });
+        const where = `${room} ${cityPhase} at ${x},${y} going ${dx},${dy}`;
+        if (d === undefined) {
+          for (let i = 0; i < 4; i++) step(state, world, { move: { x: dx, y: dy } });
+          assert.deepEqual([state.cheryl.x, state.cheryl.y], [x, y], where);
+          stayed++;
+          continue;
+        }
+        for (let i = 0; i < d; i++) step(state, world, { move: { x: dx, y: dy } });
+        const ways = [d, -d].filter(clears).map((n) => String(aside(n)));
+        assert.ok(ways.includes(String([state.cheryl.x, state.cheryl.y])), `${where}: ${state.cheryl.x},${state.cheryl.y}, not ${ways}`);
+        step(state, world, { move: { x: dx, y: dy } });
+        assert.ok((state.cheryl.x - x) * dx + (state.cheryl.y - y) * dy > 0, `${where}: and on`);
+        assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), where);
+        slid++;
+      }
+    }
+  }
+  assert.ok(slid > 100 && stayed > 100, `${slid} slid, ${stayed} stayed`);
+});
+
+test('beside every open doorway, no held arrow slides her into one that is not straight ahead', () => {
+  let poses = 0;
+  for (const room of Object.keys(world.rooms)) {
+    const base = play(room, { cityPhase: 'changed', flags: { 'calavero.arrival_seen': true, 'terrace.terrace_gate_open': true, 'calavero.p1_bakery_open': true } });
+    const here = currentRoom(base, world);
+    const grid = buildCollisionGrid(here, base, world, isWalker);
+    for (const { rect: [l, t, w, h] } of here.doors) {
+      for (let y = t - 7; y < t + h + 8; y += 3) {
+        for (let x = l - 7; x < l + w + 8; x += 3) {
+          if (!isBodyFree(grid, x, y) || inRect([l, t, w, h], x, y)) continue;
+          for (const facing of CARDINALS) {
+            const [dx, dy] = DIRECTIONS[facing];
+            const state = structuredClone(base);
+            Object.assign(state.cheryl, { x, y });
+            for (let i = 0; i < 9 && state.mode === 'play'; i++) {
+              const at = [state.cheryl.x, state.cheryl.y];
+              step(state, world, { move: { x: dx, y: dy } });
+              if (state.currentRoom === room) continue;
+              assert.ok(here.doors.some(({ rect }) => [0, 1, 2].some((n) => inRect(rect, at[0] + dx * n, at[1] + dy * n))), `${room} ${x},${y} ${facing}`);
+              break;
+            }
+            poses++;
+          }
+        }
+      }
+    }
+  }
+  assert.ok(poses > 200, `${poses} poses`);
 });

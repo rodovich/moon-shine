@@ -119,7 +119,7 @@ function clearings(onStairs, reach) {
 }
 
 test('by keys she jogs the city at the pace of a double-tap, and a single press walks as it always has', () => {
-  for (const [onStairs, walk, jog] of [[false, [1.875, 1.3125], [2.25, 1.5625]], [true, [1.4375, 1], [1.75, 1.1875]]]) {
+  for (const [onStairs, walk, jog] of [[false, [1.875, 1.3125], [2.5, 1.75]], [true, [1.4375, 1], [1.875, 1.3125]]]) {
     const [spot] = clearings(onStairs, onStairs ? 24 : 40);
     assert.ok(spot, `room to run, stairs ${onStairs}`);
     for (const [run, [straight, diagonal]] of [[false, walk], [true, jog]]) {
@@ -173,7 +173,7 @@ test('from real key presses, a double-tapped arrow jogs in every room and a sing
       return state.cheryl.x - spot[0];
     };
     assert.equal(farBy((k) => k.down('ArrowRight')), room === CITY ? 15 : 12, `${room} ${phase}: a walk`);
-    assert.equal(farBy((k) => { k.tap('ArrowRight'); k.down('ArrowRight'); }), 18, `${room} ${phase}: a jog`);
+    assert.equal(farBy((k) => { k.tap('ArrowRight'); k.down('ArrowRight'); }), room === CITY ? 20 : 18, `${room} ${phase}: a jog`);
   }
 });
 
@@ -229,7 +229,7 @@ test('from real key presses, Shift and an arrow walk, and a double-tapped arrow 
   };
   assert.equal(farBy((k) => k.down('ArrowRight')), 30);
   assert.equal(farBy((k) => { k.down('ShiftLeft', { shiftKey: true }); k.down('ArrowRight', { shiftKey: true }); }), 30);
-  assert.equal(farBy((k, tick) => { k.down('ArrowRight'); tick(); k.up('ArrowRight'); tick(); k.down('ArrowRight'); }), 36);
+  assert.equal(farBy((k, tick) => { k.down('ArrowRight'); tick(); k.up('ArrowRight'); tick(); k.down('ArrowRight'); }), 40);
 });
 
 test('jogging by keys all over Calavero never puts her inside a wall or a walker', () => {
@@ -246,8 +246,8 @@ test('jogging by keys all over Calavero never puts her inside a wall or a walker
         step(state, world, { move, run: true });
         if (state.currentRoom !== CITY) break;
         const moved = Math.max(Math.abs(state.cheryl.x - x), Math.abs(state.cheryl.y - y));
-        assert.ok(moved <= 2.25);
-        if (moved === 2.25) fast++;
+        assert.ok(moved <= 2.5);
+        if (moved === 2.5) fast++;
         const grid = buildCollisionGrid(currentRoom(state, world), state, world, worldModule.isWalker);
         assert.ok(isBodyFree(grid, state.cheryl.x, state.cheryl.y), `free at ${state.cheryl.x},${state.cheryl.y}`);
       }

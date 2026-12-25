@@ -61,8 +61,9 @@ test('before the first descent the stamp gets a glimmer, and the oil can all the
 
 for (const input of ['keyboard', 'pointer']) {
   test(`the archive cabinet wants 1-8-6, and forgives anything else, by ${input}`, () => {
-    const d = start({ items: [N + 'archive_key'], flags: ['aldo_named', 'oil_can_lent'], spawn: 'from_p3', input });
+    const d = start({ flags: ['aldo_named', 'oil_can_lent'], spawn: 'from_p3', input });
     assert.match(walkThrough(d, C + 'archive_door'), /Locked, naturally/);
+    d.state.inventory.push(N + 'archive_key');
     use(d, N + 'archive_key', C + 'archive_door');
     assert.ok(!has(d, N + 'archive_key'));
     assert.match(walkThrough(d, C + 'archive_cabinet'), /in writing/);
@@ -89,6 +90,21 @@ for (const input of ['keyboard', 'pointer']) {
     assert.match(d.read().join(' '), /Sunlight Covenant/);
     assert.ok(has(d, N + 'sunlight_covenant') && has(d, N + 'safety_exemption') && !has(d, N + 'meridian_envelope'));
     assert.match(walkThrough(d, C + 'archive_cabinet'), /better order than I found it/);
+  });
+}
+
+for (const input of ['keyboard', 'pointer']) {
+  test(`the Annex gate opens to its key from the satchel as well as from the hand, by ${input}`, () => {
+    const said = [false, true].map((inHand) => {
+      const d = start({ items: [N + 'meridian_envelope', N + 'archive_key'], flags: ['aldo_named', 'oil_can_lent'], spawn: 'from_p3', input });
+      const text = inHand ? use(d, N + 'archive_key', C + 'archive_door') : walkThrough(d, C + 'archive_door');
+      assert.deepEqual([d.state.flags[N + 'archive_open'], has(d, N + 'archive_key'), d.state.equippedItem, d.state.mode], [true, false, null, 'play']);
+      assert.ok(findEntity(d.state, world, C + 'archive_cabinet') && !findEntity(d.state, world, C + 'archive_door'));
+      assert.equal(d.events.filter(({ id }) => id === 'archive_unlock').length, 1);
+      return text;
+    });
+    assert.match(said[0], /^The key turns/);
+    assert.equal(said[0], said[1]);
   });
 }
 
