@@ -310,6 +310,8 @@ const hitButtons = (area, buttons, x, y) => {
 
 const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode === 'help';
 
+export const isMuteVisible = (state) => !state.screen.overlay || Boolean(state.script?.stage);
+
 /**
  * What the UI has at a screen point: `{ area, id?, index?, rect? }`, or null when the
  * click belongs to the world. Areas: 'hud', 'title', 'endCard', 'dialog', 'choice', 'slot',
@@ -317,7 +319,7 @@ const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode
  */
 export function hitTestUI(x, y, state, world) {
   const { hud } = UI_LAYOUT;
-  if (!state.screen.overlay && contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
+  if (isMuteVisible(state) && contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
 
   if (state.mode === 'title') {
     const index = titleButtons(state).findIndex((b) => contains(b.rect, x, y));
@@ -325,6 +327,7 @@ export function hitTestUI(x, y, state, world) {
   }
 
   if (state.mode === 'script') {
+    if (state.script?.stage && state.script.wait?.type !== 'say') return null;
     const rects = choiceRects(state);
     const index = rects.findIndex((r) => contains(r, x, y));
     if (index >= 0) return { area: 'choice', index, rect: rects[index] };

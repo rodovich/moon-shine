@@ -1,6 +1,7 @@
 // GameState: one plain JSON object. See docs/ARCHITECTURE.md section 3.
 
 import { reconcileRoomLayouts, updateMusicZone } from './world.js';
+import { hasStage } from './stages.js';
 
 export const STATE_VERSION = 2;
 
@@ -187,7 +188,17 @@ function isUsable(s) {
     (s.camera === null || (isObject(s.camera) && Number.isFinite(s.camera.x) && Number.isFinite(s.camera.y))) &&
     (s.script === null ? s.mode !== 'script' :
       isObject(s.script) && Array.isArray(s.script.stack) &&
+      isUsableStage(s.script) &&
       s.script.stack.every((frame) => isObject(frame) && typeof frame.id === 'string'));
+}
+
+function isUsableStage({ stage, wait }) {
+  if (stage == null) return wait?.type !== 'stage';
+  return isObject(stage) && hasStage(stage.id) &&
+    Number.isInteger(stage.tick) && stage.tick >= 0 &&
+    Number.isInteger(stage.guardTicks) && stage.guardTicks >= 0 &&
+    (stage.held === null || isStrings(stage.held)) && isObject(stage.data) &&
+    wait?.type === 'stage' && wait.id === stage.id;
 }
 
 function isKnownTo(s, world) {

@@ -1040,15 +1040,16 @@ export const fromTitle = (state) => state.mode === 'help' && state.ui?.returnMod
 
 /** Draw everything above the world for the current mode. */
 export function drawUI(ctx, state, world, view = {}) {
-  const staged = Boolean(state.screen?.overlay);
+  const interactive = Boolean(state.script?.stage);
+  const staged = interactive || Boolean(state.screen?.overlay);
   // Help can be opened from the title, which has no HUD.
   if (state.mode !== 'script' && !staged && !fromTitle(state)) {
     drawBanner(ctx, state, view);
     drawHud(ctx, state, world);
   }
-  if (!staged) drawMute(ctx, view.muted);
+  if (!staged || interactive) drawMute(ctx, view.muted);
   if (state.mode === 'play' && !staged) drawPrompt(ctx, state, world);
-  if (state.mode === 'script') {
+  if (state.mode === 'script' && !interactive) {
     if (state.screen?.overlay !== 'credits_roll' && state.script?.choice?.layout !== 'bottom') drawDialog(ctx, state);
     drawChoices(ctx, state);
   }

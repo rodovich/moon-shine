@@ -58,7 +58,7 @@ const input = createInput();
 attachInput(input, {
   canvas,
   win: window,
-  isMuteVisible: () => !state.screen.overlay,
+  isMuteVisible: () => uiLayout.isMuteVisible(state),
   onGesture: () => audio.unlock(),
   onMute: () => {
     const nextMuted = !audio.isMuted();

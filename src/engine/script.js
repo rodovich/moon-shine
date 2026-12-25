@@ -13,6 +13,8 @@ import {
 } from './world.js';
 import { findPath, hasClearLine, walkToward } from './pathfinding.js';
 import { CARDINALS, DIRECTIONS, FACINGS } from './state.js';
+import { keysForMove } from './input.js';
+import { getStage } from './stages.js';
 import { UI_LAYOUT, choiceGrid, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
@@ -25,6 +27,7 @@ const ASIDE_WAIT = 40; // ticks spent there
 const STEP_TICKS = 16; // ticks of walking per footstep
 const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
+const STAGE_GUARD_TICKS = 20;
 
 const TOAST_TICKS = 150;
 const PULSE_TICKS = 150;
@@ -403,6 +406,21 @@ const STEPS = {
     };
     return { type: 'choice' };
   },
+  stage({ state, world, intents }, step) {
+    const id = step.stage;
+    const def = getStage(id);
+    if (!def) throw new Error(`Unknown stage: ${id}`);
+    const held = intents?.moveKeys?.held ?? keysForMove(intents?.move ?? state.ui.nav);
+    state.script.stage = {
+      id, tick: 0, guardTicks: STAGE_GUARD_TICKS,
+      held: held.length ? [...held] : null,
+      data: def.init(state, world),
+    };
+    state.ui.nav = { x: 0, y: 0, ticks: 0 };
+    state.screen.overlay = `stage:${id}`;
+    state.screen.overlayTick = 0;
+    return { type: 'stage', id };
+  },
   writeControls(ctx, step) {
     const applied = writeControls(ctx.state, ctx.world, step.writeControls);
     enter(ctx, step, applied ? 'then' : 'else');
@@ -558,7 +576,7 @@ const STEPS = {
   },
 };
 
-const BRANCHING = new Set(['if', 'choice', 'writeControls']);
+const BRANCHING = new Set(['if', 'choice', 'stage', 'writeControls']);
 export const STEP_NAMES = Object.freeze(Object.keys(STEPS));
 
 // --- Running ----------------------------------------------------------------------------
@@ -582,7 +600,8 @@ export function startScript(ctx, id, { item = null, partner = null, tried = null
   state.ui.combineWith = null;
   if (item !== null) state.equippedItem = null;
   state.script = {
-    stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner, waited: false, touchedScreen: false, savedPath,
+    stack: [], wait: null, dialog: null, choice: null, stage: null, anims: [], item, partner,
+    waited: false, touchedScreen: false, savedPath,
     ...(tried ? { tried } : {}),
   };
   pushFrame(state, world, id);
@@ -670,8 +689,36 @@ export function updateScript(ctx, intents, nav) {
     if (!updateSay(ctx, intents.interact || hit?.area === 'dialog' || hit?.area === 'outside')) return;
   } else if (wait?.type === 'choice') {
     if (!updateChoice(ctx, intents, nav, hit)) return;
+  } else if (wait?.type === 'stage') {
+    if (!updateStage(ctx, intents, nav, hit)) return;
   }
   run(ctx);
+}
+
+/** Returns true when the stage has selected an outcome. */
+function updateStage(ctx, intents, nav, hit) {
+  const { state, world } = ctx;
+  const { script } = state;
+  const { stage } = script;
+  const def = getStage(stage.id);
+  const interact = stage.tick >= stage.guardTicks && intents.interact;
+  stage.tick++;
+  const result = intents.cancel && !def.handlesCancel
+    ? { outcome: 'back' }
+    : def.step(stage.data, {
+      nav, interact, cancel: intents.cancel, click: hit ? null : intents.click,
+    }, { state, world, sfx: (id) => sfx(ctx, id) });
+  if (!result) return false;
+
+  const frame = topFrame(script);
+  const step = frame.at.reduce((node, key) => node[key], world.scripts[frame.id]);
+  script.stage = null;
+  script.wait = null;
+  state.screen.overlay = null;
+  state.screen.overlayTick = 0;
+  if (step.on && Object.hasOwn(step.on, result.outcome)) enter(ctx, step, 'on', result.outcome);
+  else enter(ctx, step);
+  return true;
 }
 
 /** Returns true when the line has been read. */

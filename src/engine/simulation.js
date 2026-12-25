@@ -13,7 +13,7 @@ import {
 import {
   END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, inventoryButtons, maxNoteScroll, noteTabOf, titleButtons, visibleToast,
 } from './ui-layout.js';
-import { normalizeIntents } from './input.js';
+import { keysForMove, moveForKeys, normalizeIntents } from './input.js';
 
 // Pixels a tick, `diagonal` being on each axis when walking by keys. Climbing is about four fifths of the
 // pace on the flat. All are in sixteenths of a pixel so that positions stay exact.
@@ -47,11 +47,11 @@ const END_CARD_DELAY = 30; // so a confirm meant for the cutscene does not dismi
 /** Advance the game by one tick. Mutates `state` and returns the events it caused. */
 export function step(state, world, rawIntents) {
   const intents = normalizeIntents(rawIntents);
-  const ctx = { state, world, events: [] };
+  const ctx = { state, world, events: [], intents };
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
   const hadMap = hasCalaveroMap(state);
-  const nav = updateNav(state, intents.move);
+  const nav = updateNav(state, stageMove(state.script?.stage, intents));
   updateDoorHold(state, intents.move);
 
   switch (state.mode) {
@@ -73,6 +73,8 @@ export function step(state, world, rawIntents) {
   updateNotices(state);
   updateEndCard(state, world);
   updateHighlights(state, world, intents);
+  // A checkpoint earlier in this tick would serialize the active stage.
+  if (state.script?.stage) return ctx.events.filter(({ type }) => type !== 'save');
   return ctx.events;
 }
 
@@ -83,6 +85,15 @@ function updateNotices(state) {
   if (toast && --toast.left <= 0) toasts.shift();
   if (state.mode !== 'play' || state.screen.overlay !== null) return;
   for (const id of Object.keys(pulse)) if (--pulse[id] <= 0) delete pulse[id];
+}
+
+/** Only keys held at entry are blocked. Other keys can navigate immediately. */
+function stageMove(stage, intents) {
+  if (!stage?.held) return intents.move;
+  const { held, tapped } = intents.moveKeys ?? { held: keysForMove(intents.move), tapped: [] };
+  const blocked = stage.held.filter((key) => held.includes(key) && !tapped.includes(key));
+  stage.held = blocked.length ? blocked : null;
+  return moveForKeys([...held.filter((key) => !blocked.includes(key)), ...tapped]);
 }
 
 /** Turn a held direction into single menu moves with key repeat. */

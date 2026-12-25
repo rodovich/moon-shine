@@ -3125,9 +3125,21 @@ const OVERLAYS = {
   credits_roll: drawCredits,
 };
 
-/** Draw an authored overlay by name. Unknown names draw nothing. */
+const stageOverlays = new Map();
+
+/**
+ * A stage painter receives (ctx, stage, state, world). Keep simulation state
+ * read-only and keep action above the y=131 dialog nameplate if a line is shown.
+ */
+export function registerStageOverlay(id, drawFn) {
+  stageOverlays.set(id, drawFn);
+}
+
+/** Draw an interactive stage or an authored cutscene overlay. Unknown names draw nothing. */
 export function drawOverlay(ctx, name, tick, options = {}) {
-  if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick, options.showHint);
+  const { stage, state, world, showHint } = options;
+  if (stage) stageOverlays.get(stage.id)?.(ctx, stage, state, world);
+  else if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick, showHint);
 }
 
 // --- Frame ------------------------------------------------------------------------------
@@ -3222,10 +3234,12 @@ export function render(ctx, state, world, viewState = createViewState()) {
     drawWrongness(ctx, scratch.canvas, wrongness, state.tick);
   } else drawWorld(ctx, state, world, cam, viewState);
 
-  if (overlay) {
+  const stage = state.script?.stage;
+  if (overlay || stage) {
     ctx.save();
-    ctx.translate(dx, dy);
-    drawOverlay(ctx, overlay, overlayTick, { showHint: !state.script?.choice });
+    // Stage painters and stage clicks share unshifted screen coordinates.
+    if (!stage) ctx.translate(dx, dy);
+    drawOverlay(ctx, overlay, overlayTick, { showHint: !state.script?.choice, stage, state, world });
     ctx.restore();
   }
   if (fade > 0) dim(ctx, clamp(fade, 0, 1));

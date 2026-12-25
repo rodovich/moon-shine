@@ -253,7 +253,7 @@ function validateRoom(room, phase) {
 const ALLOWED_OPS = [
   'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'equip', 'note', 'noteDone',
   'walk', 'face', 'anim', 'npc', 'camera', 'wait', 'fade', 'shake', 'wrongness', 'overlay',
-  'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title',
+  'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title', 'stage',
 ];
 
 function validateSteps(steps, context) {
@@ -291,6 +291,11 @@ function validateSteps(steps, context) {
             assert.ok(measureText(value[i].text) <= r.w - 24, `${at}: bottom choice truncated: ${value[i].text}`);
           });
         }
+        break;
+      case 'stage':
+        assert.ok(typeof value === 'string' && value.trim().length > 0, at);
+        assert.ok(step.on && typeof step.on === 'object' && !Array.isArray(step.on), at);
+        for (const branch of Object.values(step.on)) validateSteps(branch, at);
         break;
       case 'if':
         condition(value, at);
