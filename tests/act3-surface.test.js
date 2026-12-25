@@ -42,6 +42,7 @@ function start({ phase = 'changed', room = CITY, spawn = 'from_p1', input, items
 const has = (d, slug) => d.state.inventory.includes(N + slug);
 const flag = (d, slug) => d.state.flags[N + slug] === true;
 const note = (d, slug) => d.state.notebook.find(({ id }) => id === N + 'note.' + slug);
+const reads = (d, slug) => noteText(world.notes[N + 'note.' + slug], d.state, world);
 const heard = (d, id) => d.events.some((event) => event.type === 'sfx' && event.id === id);
 
 /** Open a choice at a target, pick from it, and return everything said on the way. */
@@ -144,6 +145,7 @@ test('the Lens Lift is solid and reachable only after the repair during the Chan
   const lift = findEntity(state, world, id);
   const grid = buildCollisionGrid(room, state, world);
   assert.ok(isSolidEntity(lift, world) && !isBodyFree(grid, lift.x, lift.y));
+  assert.ok(lift.reach.every(([, y]) => y > lift.y), 'from in front');
   for (const point of lift.reach) {
     assert.deepEqual(findPath(grid, [state.cheryl.x, state.cheryl.y], point).at(-1), point);
   }
@@ -184,7 +186,10 @@ for (const input of INPUTS) {
     const d = start({ input });
     assert.match(walkThrough(d, C + 'zenith_mirror'), /If anybody here owns a sextant/);
     assert.equal(d.state.mode, 'play', 'no guessing without it');
-    assert.match(walkThrough(d, N + 'vera'), /exactly 34 DEG SW/);
+    const told = walkThrough(d, N + 'vera');
+    assert.match(told, /six degrees shy of forty, south-west/);
+    assert.doesNotMatch(told + reads(d, 'sextant') + walkThrough(d, N + 'vera'), /34|thirty-four/i, 'a small sum, left for her to do');
+    assert.match(reads(d, 'sextant'), /six degrees shy of forty, south-west/);
     assert.ok(has(d, 'botanical_sextant') && note(d, 'sextant') && !note(d, 'sextant').done);
     assert.match(use(d, N + 'botanical_sextant', C + 'zenith_mirror'), /hold the sextant/);
     for (const [value, words] of [['40 DEG SW', /Too steep/], ['28 DEG SW', /Too shallow/]]) {
@@ -195,8 +200,11 @@ for (const input of INPUTS) {
       assert.equal(d.state.controls['calavero.conservatory_mirror'], value);
       assert.ok(!flag(d, 'beam_c_locked'));
     }
-    d.choose('34 DEG SW');
+    d.choose('(Step back)');
     d.read();
+    assert.match(reads(d, 'sextant'), /34 DEG SW/, 'spelled out after a miss');
+    assert.match(walkThrough(d, N + 'vera'), /Thirty-four degrees south-west/);
+    pick(d, C + 'zenith_mirror', '34 DEG SW');
     assert.equal(d.state.mode, 'play');
     assert.equal(d.state.controls['calavero.conservatory_mirror'], '34 DEG SW');
     assert.ok(flag(d, 'beam_c_locked') && !has(d, 'botanical_sextant') && note(d, 'sextant').done);

@@ -91,9 +91,13 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
+// Vera gives the declination as a small sum. After a miss, she and the notebook both spell it out.
+const MISSED = 'calavero.declination_missed';
+
 /** A setting of the zenith mirror that is not tonight's. */
 const misses = (value, say) => ({ text: value, then: [
   { writeControls: [{ id: 'calavero.conservatory_mirror', value }] },
+  { set: MISSED },
   { sfx: 'mirror_turn' },
   { say: `${value}. ${say}` },
   { run: 'calavero.zenith_mirror.choose', tail: true },
@@ -215,14 +219,18 @@ export const scripts = {
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.sextant_lent' }] }, then: [
-      { by: 'calavero.vera_named', say: "Thirty-four degrees south-west, dear. The zenith mirror, right in the middle of the glasshouse. Mind the begonias, they've only just forgiven me." },
+      { if: { flag: MISSED }, then: [
+        { by: 'calavero.vera_named', say: "Thirty-four degrees south-west, dear. The zenith mirror, right in the middle of the glasshouse. Mind the begonias, they've only just forgiven me." },
+      ], else: [
+        { by: 'calavero.vera_named', say: "Six degrees shy of forty, dear, south-west. The zenith mirror, right in the middle of the glasshouse. Mind the begonias, they've only just forgiven me." },
+      ] },
       { end: true },
     ] },
     afterChange(
       { note: 'calavero.note.belfry' },
       { set: 'calavero.sextant_lent' },
       { by: 'calavero.vera_named', mood: 'fog', say: "Fabulous humidity! My ferns haven't looked this theatrical since 1981!" },
-      { by: 'calavero.vera_named', mood: 'fog', say: "And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is exactly 34 DEG SW." },
+      { by: 'calavero.vera_named', mood: 'fog', say: "And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is six degrees shy of forty, south-west." },
       { give: 'calavero.botanical_sextant' },
       { note: 'calavero.note.sextant' },
       { sfx: 'pickup' },

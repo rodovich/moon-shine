@@ -691,6 +691,7 @@ for (const input of ['keyboard', 'pointer']) {
     const resumed = deserialize(d.save, world);
     assert.deepEqual([resumed.cityPhase, resumed.currentRoom, resumed.mode], ['saved', CITY, 'play']);
     const saved = JSON.parse(d.save);
+    delete resumed.ui.inputMode; // the one thing in `ui` that is never saved
     const differing = Object.keys(saved).filter((key) => JSON.stringify(resumed[key]) !== JSON.stringify(saved[key]));
     assert.deepEqual(differing, []);
   });

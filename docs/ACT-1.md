@@ -773,7 +773,7 @@ Shears and oil work in either order.
 
 ### 9.7 Act 1 completion
 
-**`calavero.act1.check`**. When `scale_settled`, `p5_conservatory_open`, `p2_tower_chute_open` and `first_descent_seen` are all set and `act1_complete` is not: set it, add `selenostat.note.deeper`, sound `puzzle_solve`, wait 20: "Three ways under one small town, and nobody up here has noticed any of them." "That stopped being a plumbing problem some time ago."
+**`calavero.act1.check`**. When `scale_settled`, `p5_conservatory_open`, `p2_tower_chute_open` and `first_descent_seen` are all set and `act1_complete` is not: set it, add `selenostat.note.deeper`, sound `puzzle_solve`, wait 20: "Three ways under one small town, and nobody up there has noticed any of them." "That stopped being a plumbing problem some time ago."
 
 **`selenostat.frontier.look`** (`u03_wheel` and `u04_bulkhead`, M2 only). Before `act1_complete`: "It gives a quarter turn and stops. There is more to do upstairs before this lets anyone by." After: "It gives a quarter turn and stops. Something behind it is turning too, slowly, the other way." "This is as deep as Calavero goes for now. The town is still open, and so is the bakery."
 

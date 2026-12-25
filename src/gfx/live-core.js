@@ -1,7 +1,7 @@
 // "The Live Core", drawn: the pendulum in its window, the three rings that steer it, and the King Tide.
 // Amber means off its mark and cyan means on it, and every ring says so by its shape as well.
 import {
-  BANDS, CORE_RINGS, DIAL, RING_TABS, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, ringErrors,
+  BANDS, CORE_RINGS, DIAL, RING_TABS, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, canTurn, ringErrors,
 } from '../engine/live-core.js';
 import { drawText, measureText } from './font.js';
 import {
@@ -108,13 +108,12 @@ function paintBrass(ctx) {
   }
   b(RED, GAUGE.x + GAUGE.w + 4, GAUGE.y, 3, Math.round(GAUGE.h * (1 - RED_ZONE)));
 
-  for (const [rect, dir] of [[TURN_LEFT, -1], [TURN_RIGHT, 1]]) {
+  for (const rect of [TURN_LEFT, TURN_RIGHT]) {
     brassKey(ctx, rect);
     const [x, y] = [rect.x + (rect.w >> 1), rect.y + (rect.h >> 1) - 1];
     disc(ctx, x, y, 13, 13, BRASS_DARK);
     for (let i = 0; i < 14; i++) b(BRASS_LIGHT, x - 1 + Math.cos((i / 14) * TAU) * 12, y - 1 + Math.sin((i / 14) * TAU) * 12, 2, 2);
     disc(ctx, x, y, 10, 10, BRASS_MID);
-    for (let i = 0; i < 8; i++) b(UI.cursor, x + dir * (5 - i) - (dir < 0 ? 0 : 1), y - i, 1, i * 2 + 1);
   }
   brassPlate(ctx, CAPTION);
 }
@@ -276,8 +275,27 @@ function drawTabs(ctx, { at, locked, selected, calm }, tick) {
   });
 }
 
-/** The whole close-up. `plate` keeps the still parts. */
-export function drawLiveCore(ctx, data, tick, plate) {
+/** The arrows on the turning wheels. One that has nowhere left to go is dark, like the wheels of the Beacon's Eye. */
+function drawTurnArrows(ctx, data) {
+  const b = brush(ctx);
+  for (const [rect, dir] of [[TURN_LEFT, -1], [TURN_RIGHT, 1]]) {
+    const [x, y] = [rect.x + (rect.w >> 1), rect.y + (rect.h >> 1) - 1];
+    const enabled = canTurn(data, dir);
+    if (!enabled) disc(ctx, x, y, 10, 10, '#4a3326');
+    for (let i = 0; i < 8; i++) b(enabled ? UI.cursor : '#6b4a35', x + dir * (5 - i) - (dir < 0 ? 0 : 1), y - i, 1, i * 2 + 1);
+  }
+}
+
+/** The hint strip, for whichever hand is on the controls. */
+export function hintFor({ calm, review }, isPointer = false) {
+  if (calm === null) {
+    return isPointer ? 'Tap a ring: pick   Tap an arrow: turn' : 'Up / Down: ring   Left / Right: turn   Z: check   Esc: step back';
+  }
+  return `Three rings, one orbit.   ${isPointer ? 'Tap' : 'Z / tap'}: ${review ? 'step back' : 'go on'}`;
+}
+
+/** The whole close-up. `plate` keeps the still parts. `isPointer` is for someone playing by touch or mouse. */
+export function drawLiveCore(ctx, data, tick, plate, isPointer = false) {
   const { locked, selected, surge, calm, tide } = data;
   const brass = plate('live_core:brass', VIEW_W, VIEW_H, paintBrass);
   const lit = (i) => plate(`live_core:lit${i}`, VIEW_W, VIEW_H, (to) => paintBand(to, BANDS[i][0] + 1, BANDS[i][1] - 1, 'rgba(29,122,145,0.5)'));
@@ -304,12 +322,12 @@ export function drawLiveCore(ctx, data, tick, plate) {
   drawPendulum(ctx, Math.max(wobble, left * 0.6), calm, tick);
   drawTide(ctx, tide, surge, tick);
   drawTabs(ctx, data, tick);
+  drawTurnArrows(ctx, data);
   const color = calm !== null ? CYAN_LIGHT : surge !== null || data.nudge > 0 ? AMBER_LIGHT : locked[selected] ? CYAN_LIGHT : UI.text;
   const text = captionFor(data);
   drawText(ctx, text, CAPTION.x + ((CAPTION.w - measureText(text)) >> 1), CAPTION.y + 9, color);
   ctx.restore();
 
   if (calm === null || data.review) drawStepBack(ctx);
-  drawHints(ctx, calm === null ? 'Up / Down: ring   Left / Right: turn   Z: check   Esc: step back'
-    : data.review ? 'Three rings, one orbit.   Z / tap: step back' : 'Three rings, one orbit.   Z / tap: go on');
+  drawHints(ctx, hintFor(data, isPointer));
 }

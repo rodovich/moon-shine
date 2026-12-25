@@ -32,6 +32,7 @@ const defaultUi = () => ({
   hoverTarget: null, // entity or door to highlight
   focusTarget: null, // entity or door the interact key would use now
   prompt: null,
+  inputMode: 'keyboard', // 'keyboard' | 'pointer', whichever she was last played by; never saved
   hasSave: false,
   returnMode: 'play', // where closing help goes
   nav: { x: 0, y: 0, ticks: 0 }, // held direction, for menu key repeat
@@ -109,10 +110,11 @@ export function createState(world, opts = {}) {
   return state;
 }
 
-/** Save text. Bubbles over passers-by, notices and cutaways last a moment, and a held key only as long as it is held, so all are left out. */
+/** Save text. Bubbles over passers-by, notices and cutaways last a moment, a held key only as long as it is held, and the next sitting may be on another device, so all are left out. */
 export function serialize({ doorHold, notices, cutaway, ...state }) {
   const npcStates = Object.fromEntries(Object.entries(state.npcStates).map(([id, { emote, ...own }]) => [id, own]));
-  return JSON.stringify({ ...state, npcStates });
+  const { inputMode, ...ui } = state.ui;
+  return JSON.stringify({ ...state, ui, npcStates });
 }
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -163,6 +165,7 @@ export function deserialize(text, world = null) {
     if (raw[key] !== undefined && !isObject(raw[key])) return null;
     state[key] = { ...base[key], ...raw[key] };
   }
+  state.ui.inputMode = base.ui.inputMode;
   if (!isUsable(state)) return null;
   if (world) {
     if (!isKnownTo(state, world)) return null;

@@ -5830,7 +5830,7 @@ function paintSiphonLog(ctx, P) {
 }
 
 /** Kelp in a heap, and out of it a fisherman's left boot. */
-function paintKelpDrift(ctx, P) {
+function paintKelpDrift(ctx, P, hasBoot = true) {
   const b = brush(ctx);
   disc(ctx, 19, 23, 18, 5, P.shadow);
   disc(ctx, 19, 20, 17, 8, '#0d1a16');
@@ -5839,16 +5839,17 @@ function paintKelpDrift(ctx, P) {
     const x0 = 2 + i * 4;
     for (let j = 0; j < 7 + (i % 3) * 2; j++) b(KELP[j > 4 ? 2 : 1], x0 + Math.round(Math.sin(j / 2 + i) * 1.6), 20 - j, 2, 1);
   }
-  // The boot.
-  b(P.ink, 17, 2, 10, 14);
-  b(P.ink, 13, 10, 13, 7);
-  b('#d9a93a', 18, 3, 8, 12);
-  b('#f7d886', 18, 3, 3, 11);
-  b('#d9a93a', 14, 11, 10, 4);
-  b('#f7d886', 14, 11, 6, 1);
-  b('#8a6430', 23, 4, 3, 11);
-  b('#5a3a24', 18, 3, 8, 2);
-  b('#4a2f22', 14, 15, 11, 1);
+  if (hasBoot) {
+    b(P.ink, 17, 2, 10, 14);
+    b(P.ink, 13, 10, 13, 7);
+    b('#d9a93a', 18, 3, 8, 12);
+    b('#f7d886', 18, 3, 3, 11);
+    b('#d9a93a', 14, 11, 10, 4);
+    b('#f7d886', 14, 11, 6, 1);
+    b('#8a6430', 23, 4, 3, 11);
+    b('#5a3a24', 18, 3, 8, 2);
+    b('#4a2f22', 14, 15, 11, 1);
+  }
   for (const [x, y] of [[8, 17], [28, 16], [21, 22]]) { b('#5fc4ae', x, y, 3, 1); b('#ffffff', x, y); }
   barnacles(b, P, [[31, 20], [6, 21]]);
 }
@@ -7084,7 +7085,8 @@ export const SPRITES = {
   intake_gear_ready: prop(44, 49, 22, 40, (ctx, P) => paintIntakeGear(ctx, P, { oil: true, pin: true }, 0)),
   intake_gear_free: prop(44, 49, 22, 40, (ctx, P, f) => paintIntakeGear(ctx, P, { oil: true, pin: true, free: true }, f), 4),
   siphon_log: prop(28, 37, 14, 29, paintSiphonLog),
-  kelp_drift: prop(38, 29, 19, 21, paintKelpDrift),
+  kelp_drift: prop(38, 29, 19, 21, (ctx, P) => paintKelpDrift(ctx, P)),
+  kelp_drift_bare: prop(38, 29, 19, 21, (ctx, P) => paintKelpDrift(ctx, P, false)),
 
   // M4 U06 Limestone Arch Vault
   pressure_pillar: prop(44, 86, 22, 77, paintPillar),

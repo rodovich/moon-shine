@@ -336,8 +336,8 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 
 #### Beam C (`R06` Glass Conservatory + Signora Vera)
 1. **Borrow Botanical Sextant (`R06`):** Post-Change talk to `calavero.vera`:
-   - If `not calavero.sextant_lent`: sets `calavero.sextant_lent`, gives `calavero.botanical_sextant`, plays `pickup`, adds `calavero.note.sextant` (`"Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the Conservatory zenith mirror."`).
-   - Vera (`calavero.vera_named`): `"Fabulous humidity! And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is exactly 34 DEG SW. Take my brass sextant, dear, and set the dome zenith mirror right in the middle of the glasshouse."`
+   - If `not calavero.sextant_lent`: sets `calavero.sextant_lent`, gives `calavero.botanical_sextant`, plays `pickup`, adds `calavero.note.sextant`, which gives the number only once it has been set or missed (`"Signora Vera's lunar declination for tonight: six degrees shy of forty, south-west. Use her brass sextant on the Conservatory zenith mirror."`).
+   - Vera (`calavero.vera_named`): `"Fabulous humidity! And I checked the ephemeris for my nocturnal blooms: tonight's lunar declination is six degrees shy of forty, south-west. Take my brass sextant, dear, and set the dome zenith mirror right in the middle of the glasshouse."`
 2. **Calibrate Zenith Mirror (`calavero.city.zenith_mirror` at tile `(15, 13)` in `quarters/conservatory.js`, `changedEntities`):**
    - Control `calavero.conservatory_mirror` starts at `'28 DEG SW'` (domain `['28 DEG SW', '34 DEG SW', '40 DEG SW']`).
    - Without `calavero.botanical_sextant`: Cheryl examines the fine degree ring and notes she needs Vera's sextant to dial the exact lunar declination.
@@ -605,7 +605,7 @@ Defined in `src/data/zones/calavero/shared.js`:
 
 | Note ID | File | Text | Added | Done |
 | --- | --- | --- | --- | --- |
-| `calavero.note.sextant` | `calavero/shared.js` | `"Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the Conservatory zenith mirror."` | Vera post-Change | `calavero.beam_c_locked` |
+| `calavero.note.sextant` | `calavero/shared.js` | `"Signora Vera's lunar declination for tonight: six degrees shy of forty, south-west. Use her brass sextant on the Conservatory zenith mirror."` | Vera post-Change | `calavero.beam_c_locked` |
 | `calavero.note.chord_sketch` | `calavero/shared.js` | `"Surface chord from culvert and cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02."` | Culvert or Cistern post-Change | `selenostat.act3_acoustic_locked` |
 | `calavero.note.epilogue` | `calavero/shared.js` | `"Calavero is holding steady under the moon. Walk home to No. 4 Terrace and check the garden cold-box."` | `PZL-304` Climax | `terrace.epilogue_moonshine_claimed` |
 | `selenostat.note.sluice` | `selenostat/notes.js` | `"The U05 tidal intake turbine is salt-seized and missing its bronze pin. Oil it, fit the pin from the sea-bed, and open U06."` | `R08` pin or `U05` gear | `selenostat.act3_hydraulic_locked` |

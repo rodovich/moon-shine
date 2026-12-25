@@ -208,7 +208,7 @@ export const scripts = {
     { say: 'Salt in the mortar and little silver seams out on the bay. Margo picked a good spot to be left alone.' },
   ],
   'terrace.cottage_door.look': [
-    { say: 'The door swells at the bottom. Margo pencilled PLAN IT IN AUGUST on the jamb. She left the year open.' },
+    { say: 'The door swells at the bottom. Margo pencilled PLANE IT IN AUGUST on the jamb. She left the year open.' },
   ],
   'terrace.copper_pipe.look': [
     { say: 'Copper from the catch-basin to the cold-box, with a neat elbow at the turn. Someone cared how this was put together.' },

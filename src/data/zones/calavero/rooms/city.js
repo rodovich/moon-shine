@@ -64,8 +64,10 @@ export default {
     { id: 'r05', name: "Clockmaker's Lane", rect: [80, 432, 352, 272] },
     { id: 'r06', name: 'The Glass Conservatory', rect: [64, 128, 400, 240] },
     { id: 'r07', name: 'Harbor Quay', rect: [112, 832, 1360, 112] },
-    { id: 'r07', name: 'Harbor Quay', rect: [960, 944, 128, 144] },
-    { id: 'r08', name: 'The Exposed Sea-Bed', rect: [576, 944, 848, 192] },
+    // The tide-pier, and the wider end of it. Each is a tile more all round, for the renderer to take off.
+    { id: 'r07', name: 'Harbor Quay', rect: [976, 912, 96, 128] },
+    { id: 'r07', name: 'Harbor Quay', rect: [944, 1008, 160, 96] },
+    { id: 'r08', name: 'The Exposed Sea-Bed', rect: [576, 944, 848, 192], when: { phase: 'changed' } },
   ],
   spawns,
   doors,

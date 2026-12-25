@@ -432,7 +432,11 @@ function paintInstrument(ctx, layout) {
   brassPlate(ctx, plaque);
 }
 
-function drawInstrument(ctx, layout, detent, tick, aligned, resting) {
+/** The hint strip, for whichever hand is on the controls. */
+export const hintFor = (isPointer = false) => (isPointer
+  ? 'Tap a wheel: turn   Tap the glass: lock' : 'Arrows / wheels: turn   Z / glass: lock   Esc: step back');
+
+function drawInstrument(ctx, layout, { detent, tick, aligned, resting, isPointer }) {
   const { eye, left, right, scale, plaque } = layout;
   const at = centre(eye);
   const b = brush(ctx);
@@ -459,14 +463,14 @@ function drawInstrument(ctx, layout, detent, tick, aligned, resting) {
   centredText(ctx, `Detent ${detent} - ${PLACES[detent - 1]}`, plaque.x + (plaque.w >> 1), plaque.y + 6, aligned ? CYAN_LIGHT : UI.text);
   if (resting) return;
   drawStepBack(ctx);
-  drawHints(ctx, 'Arrows / wheels: turn   Z / glass: lock   Esc: step back');
+  drawHints(ctx, hintFor(isPointer));
 }
 
 /**
- * Draw the whole close-up. `view` is { detent, pan, tick, locked, resting }: `resting` is for the
+ * Draw the whole close-up. `view` is { detent, pan, tick, locked, resting, isPointer }: `resting` is for the
  * lines Nina shouts up the tube, when nothing can be turned. `plate` keeps the still parts.
  */
-export function drawBeaconsEye(ctx, { detent, pan, tick, locked = false, resting = false }, layout, plate) {
+export function drawBeaconsEye(ctx, { detent, pan, tick, locked = false, resting = false, isPointer = false }, layout, plate) {
   const { eye, spacing } = layout;
   const { w, h } = panoramaSize(layout);
   const painting = plate('beacons_eye:view', w, h, (to) => paintPanorama(to, layout));
@@ -495,5 +499,5 @@ export function drawBeaconsEye(ctx, { detent, pan, tick, locked = false, resting
   ctx.restore();
 
   ctx.drawImage(instrument, 0, 0);
-  drawInstrument(ctx, layout, detent, tick, aligned, resting);
+  drawInstrument(ctx, layout, { detent, tick, aligned, resting, isPointer });
 }

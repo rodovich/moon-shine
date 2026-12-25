@@ -84,6 +84,7 @@ function handleEvents(events) {
     } else if (ev.type === 'load') {
       const loaded = loadSavedGame();
       if (loaded) {
+        loaded.ui.inputMode = state.ui.inputMode; // whatever pressed Continue goes on being used
         state = loaded;
         state.ui.hasSave = true;
       } else {

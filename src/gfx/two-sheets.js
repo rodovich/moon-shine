@@ -234,8 +234,17 @@ function drawFold(b, stage) {
   }
 }
 
+/** The hint strip, for whichever hand is on the controls. */
+export function hintFor({ alignedTicks, review }, isPointer = false) {
+  if (alignedTicks === null) {
+    return isPointer ? 'Tap an arrow: slide   Tap the corner: flip' : 'Arrows / tabs: slide   Z / corner: flip   Esc: step back';
+  }
+  const press = isPointer ? 'Tap' : 'Z / tap';
+  return review ? `The two sheets, aligned.   ${press}: step back` : `Aligned.   ${press}: go on`;
+}
+
 /** The whole close-up. `talking` is for the lines Cheryl has about it, when nothing can be pressed. */
-export function drawTwoSheets(ctx, stage, talking = false) {
+export function drawTwoSheets(ctx, stage, { talking = false, isPointer = false } = {}) {
   const { data, tick } = stage;
   const b = brush(ctx);
   const lit = data.alignedTicks !== null;
@@ -269,9 +278,8 @@ export function drawTwoSheets(ctx, stage, talking = false) {
     }
   }
   if (!lit || data.review) drawStepBack(ctx);
-  drawHints(ctx, !lit ? 'Arrows / tabs: slide   Z / corner: flip   Esc: step back'
-    : data.review ? 'The two sheets, aligned.   Z / tap: step back' : 'Aligned.   Z / tap: go on');
+  drawHints(ctx, hintFor(data, isPointer));
 }
 
 /** The aligned sheets held still, above whatever is being said about them. */
-export const drawRestingSheets = (ctx, tick) => drawTwoSheets(ctx, { data: alignedSheets(), tick }, true);
+export const drawRestingSheets = (ctx, tick) => drawTwoSheets(ctx, { data: alignedSheets(), tick }, { talking: true });

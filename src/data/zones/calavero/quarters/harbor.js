@@ -17,6 +17,10 @@ export const entities = [
   {
     id: 'calavero.city.pier_bell', name: 'Pier bell', sprite: 'pier_bell',
     ...at(66, 64), reach: [tile(66, 65), tile(65, 64)], solid: true, hitRect: [1056, 1012, 16, 28],
+    spriteStates: [{
+      when: { all: [{ phase: 'normal' }, { flag: 'calavero.bell_clapper_fitted' }, { not: { flag: 'calavero.ferryman_awake' } }] },
+      verb: 'Ring',
+    }],
     interact: 'calavero.pier_bell.look',
     use: { 'calavero.bell_clapper': 'calavero.pier_bell.fit' },
     useAny: 'calavero.pier_bell.look',
@@ -184,7 +188,7 @@ const offerBoot = offerItem('calavero.left_boot', '(Hold up left boot)', 'calave
 ] });
 
 export const scripts = {
-  // The kelp of U05. The art goes on showing a boot, so there is another one further in.
+  // The kelp of U05. Once she has the boot the art shows none, and the only other one is out of sight.
   'calavero.kelp_drift.look': [
     { if: { flag: 'calavero.left_boot_taken' }, then: [
       { say: 'There is another boot further in. It is a right, two sizes smaller, and none of my business.' },

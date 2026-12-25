@@ -37,8 +37,11 @@ export const NUDGE_TICKS = 70;
 export const CALM_GUARD = 30;
 export const CALM_HOLD = 170;
 const LONG_CALM = 1000;
-/** How full the King Tide gauge stands, in hundredths: at rest, at the height of the surge, and after it. */
-export const TIDE = { rest: 38, peak: 97, high: 82 };
+/**
+ * How full the King Tide gauge stands, in hundredths: with no ring true, with one, at the height of the
+ * surge that answers the second, after that surge, and once all three have calmed it.
+ */
+export const TIDE = { rest: 45, one: 68, peak: 92, high: 82, calm: 38 };
 
 const inside = (click, { x, y, w, h }) =>
   Boolean(click) && click.x >= x && click.x < x + w && click.y >= y && click.y < y + h;
@@ -52,6 +55,10 @@ function ringAt(click) {
 
 const isTrue = (data, i) => data.needles[i] === CORE_RINGS[i].target * DIVISIONS;
 
+/** Whether the picked ring has another stop to the left (-1) or right (1). Once calm, nothing turns. */
+export const canTurn = ({ at, selected, calm }, dir) =>
+  calm === null && at[selected] + dir >= 0 && at[selected] + dir < CORE_RINGS[selected].stops.length;
+
 /** How far each needle is from its mark, in stops, with a sign. */
 export const ringErrors = ({ needles }) => CORE_RINGS.map(({ target }, i) => needles[i] / DIVISIONS - target);
 
@@ -64,10 +71,12 @@ export const liveCore = {
     const locked = CORE_RINGS.map(({ target }, i) => at[i] === target);
     const surged = Boolean(state.flags[SURGE_FLAG]);
     const review = Boolean(state.flags['selenostat.vernier_aligned']) && locked.every(Boolean);
-    return {
+    const data = {
       at, needles: at.map((stop) => stop * DIVISIONS), locked, selected: Math.max(0, locked.indexOf(false)),
-      surge: null, surged, tide: surged ? TIDE.high : TIDE.rest, nudge: 0, calm: review ? LONG_CALM : null, review,
+      surge: null, surged, tide: 0, nudge: 0, calm: review ? LONG_CALM : null, review,
     };
+    data.tide = tideLevel(data);
+    return data;
   },
 
   step(data, { nav, interact, cancel, click }, { state, sfx }) {
@@ -116,8 +125,8 @@ function choose(data, nav, click, sfx) {
 function turn(data, dir, state, sfx) {
   const i = data.selected;
   const { id, stops } = CORE_RINGS[i];
-  const next = Math.max(0, Math.min(stops.length - 1, data.at[i] + dir));
-  if (next === data.at[i]) return;
+  if (dir === 0 || !canTurn(data, dir)) return;
+  const next = data.at[i] + dir;
   data.at[i] = next;
   data.nudge = 0;
   state.controls[id] = stops[next];
@@ -145,8 +154,15 @@ function settle(data, state, sfx) {
   easeTide(data);
 }
 
-/** The water comes up in a rush and goes down grudgingly. */
+/** Where the tide is heading. Once it has surged it stays up, whatever is turned, until the pendulum calms it. */
+function tideLevel({ calm, surge, surged, locked }) {
+  if (calm !== null) return TIDE.calm;
+  if (surge !== null) return TIDE.peak;
+  if (surged) return TIDE.high;
+  return locked.some(Boolean) ? TIDE.one : TIDE.rest;
+}
+
+/** The water climbs and falls a hundredth at a time, so that it never jumps. */
 function easeTide(data) {
-  const level = data.surge !== null ? TIDE.peak : data.surged ? TIDE.high : TIDE.rest;
-  data.tide += Math.sign(level - data.tide) * Math.min(level > data.tide ? 4 : 1, Math.abs(level - data.tide));
+  data.tide += Math.sign(tideLevel(data) - data.tide);
 }

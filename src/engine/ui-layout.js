@@ -22,9 +22,10 @@ export const UI_LAYOUT = Object.freeze({
     help: rect(334, 4, 22, 22),
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
-  // The most it may use; draw it sized to its text, with `pad` for the keycap and the ends. `upperY` is the
-  // row it moves up to, below the HUD, the room banner and the toasts: see promptRect.
-  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, upperY: 50 }),
+  // The most it may use; draw it sized to its text, with `pad` for the keycap and the ends, or `tapPad` for
+  // the ends alone when she is played by pointer. `upperY` is the row it moves up to, below the HUD, the
+  // room banner and the toasts: see promptRect.
+  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 }),
   toast: Object.freeze({ right: 380, y: 29, h: 18, pad: 16, maxW: 260 }),
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
@@ -113,6 +114,9 @@ const LOW_ON_SCREEN = 146; // from here down, the ground just south of Cheryl is
 /** Whether a rectangle covers enough of another to matter. Clipping the end of a wide gate leaves plenty to tap. */
 const hides = (r, other) => overlapArea(r, other) * 4 >= other.w * other.h;
 
+/** Whether the player's last input was a tap or a click, so that nothing need name a key. */
+export const isPointerMode = (state) => state?.ui?.inputMode === 'pointer';
+
 const PROMPT_MARGIN = 8; // from the sides of the screen, for a prompt that is out of the middle
 const SOUTH_LANE_HALF = 48; // half-width of the walk lane directly south of Cheryl
 
@@ -130,8 +134,8 @@ const SOUTH_LANE_HALF = 48; // half-width of the walk lane directly south of Che
  */
 export function promptRect(text, state = null, world = null) {
   const area = UI_LAYOUT.prompt;
-  const label = fitText(text, area.w - area.pad);
-  const w = measureText(label) + area.pad;
+  const pad = isPointerMode(state) ? area.tapPad : area.pad;
+  const w = measureText(fitText(text, area.w - pad)) + pad;
   const middle = area.x + ((area.w - w) >> 1);
   const bottom = rect(middle, area.y, w, area.h);
   if (!state || !world) return bottom;
@@ -208,12 +212,13 @@ export function toastRect(text) {
   return rect(right - w, y, w, h);
 }
 
-/** The toast on screen now, or null. It waits its turn behind a full-screen picture, a menu or a tall list of choices. */
+/**
+ * The toast on screen now, or null. It waits for play to go on, so that it neither gives away what somebody
+ * is in the middle of saying nor is lost behind a picture or a menu.
+ */
 export function visibleToast(state) {
   const [toast] = state.notices?.toasts ?? [];
-  if (!toast || state.screen.overlay || (state.mode !== 'play' && state.mode !== 'script')) return null;
-  const { y, h } = UI_LAYOUT.toast;
-  return state.mode === 'script' && choiceRects(state).some((r) => r.y < y + h) ? null : toast;
+  return toast && state.mode === 'play' && !state.screen.overlay ? toast : null;
 }
 
 /** Break text into lines no wider than `width`, splitting only between words. */
@@ -305,10 +310,13 @@ export function choiceRects(state) {
     return Array.from({ length: count }, (_, i) =>
       rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * (rowH + rowGap), colW, rowH));
   }
-  const { x, bottom, w, rowH, gap } = UI_LAYOUT.choice;
+  const { x, bottom, rowH, gap } = UI_LAYOUT.choice;
+  const { mute } = UI_LAYOUT.hud;
   const columns = choiceColumns(count);
-  const colW = Math.floor((w - gap * (columns - 1)) / columns);
   const top = bottom - Math.ceil(count / columns) * rowH;
+  // The speaker stays on screen in a script, so a list tall enough to reach it stops short of it.
+  const w = top < mute.y + mute.h + 2 ? mute.x - 4 - x : UI_LAYOUT.choice.w;
+  const colW = Math.floor((w - gap * (columns - 1)) / columns);
   return Array.from({ length: count }, (_, i) =>
     rect(x + (i % columns) * (colW + gap), top + Math.floor(i / columns) * rowH, colW, rowH));
 }

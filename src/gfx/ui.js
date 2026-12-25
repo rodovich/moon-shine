@@ -20,7 +20,7 @@ export const FALLBACK_LAYOUT = {
     equipped: rect(262, 4, 22, 22), bag: rect(286, 4, 22, 22), notebook: rect(310, 4, 22, 22),
     help: rect(334, 4, 22, 22), mute: rect(358, 4, 22, 22),
   },
-  prompt: { ...rect(32, 192, 320, 18), pad: 25, upperY: 50 },
+  prompt: { ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 },
   toast: { right: 380, y: 29, h: 18, pad: 16, maxW: 260 },
   dialog: {
     box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),
@@ -88,10 +88,12 @@ function fallbackChoiceRects(state) {
   return options.map((_, i) => rect(x, bottom - (n - i) * rowH, w, rowH));
 }
 
-function fallbackPromptRect(text) {
+const isPointerMode = (state) => state?.ui?.inputMode === 'pointer';
+
+function fallbackPromptRect(text, state) {
   const area = layout.ui.prompt;
-  const label = fitText(text, area.w - area.pad);
-  const w = measureText(label) + area.pad;
+  const pad = isPointerMode(state) ? area.tapPad : area.pad;
+  const w = measureText(fitText(text, area.w - pad)) + pad;
   return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
 }
 
@@ -107,7 +109,7 @@ const layout = {
   choiceRects: fallbackChoiceRects,
   promptRect: fallbackPromptRect,
   toastRect: fallbackToastRect,
-  visibleToast: (state) => (state.screen?.overlay ? null : state.notices?.toasts[0] ?? null),
+  visibleToast: (state) => (state.mode !== 'play' || state.screen?.overlay ? null : state.notices?.toasts[0] ?? null),
   notebookLines: null,
   hasCalaveroMap: (state) => Boolean(state.flags?.['calavero.arrival_seen']) || state.currentRoom !== 'terrace.r00',
   evaluateCondition: null,
@@ -318,14 +320,16 @@ function drawBanner(ctx, state, view) {
   ctx.restore();
 }
 
+/** What can be done here, with the key that does it for anyone playing by keyboard. */
 function drawPrompt(ctx, state, world) {
   const text = state.ui?.prompt;
   if (!text) return;
   const r = layout.promptRect(text, state, world);
-  const label = fitText(text, layout.ui.prompt.w - layout.ui.prompt.pad);
+  const { w, pad, tapPad } = layout.ui.prompt;
+  const byPointer = isPointerMode(state);
   drawPanel(ctx, r);
-  drawKey(ctx, 'Z', r.x + 5, r.y + 4);
-  shadowText(ctx, label, r.x + 19, r.y + 5, UI.text);
+  if (!byPointer) drawKey(ctx, 'Z', r.x + 5, r.y + 4);
+  shadowText(ctx, fitText(text, w - (byPointer ? tapPad : pad)), r.x + (byPointer ? tapPad >> 1 : 19), r.y + 5, UI.text);
 }
 
 const TOAST_FADE = 15;

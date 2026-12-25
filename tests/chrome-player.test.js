@@ -51,6 +51,32 @@ test('a new game says that it has no seed, and what it started', async () => {
   ]);
 });
 
+for (const askMs of [4, 45, 90]) {
+  test(`with ${askMs} ms to reach the page, a key is let go of as she comes level, not whenever word gets back`, async () => {
+    const chrome = createFakeChrome({ askMs });
+    const player = await createPlayer({
+      mode: 'keyboard', output: tmpdir(), save: JSON.stringify(act2['archive-done']), chromium: chrome.chromium, now: chrome.now, print() {},
+    });
+    try {
+      await player.load();
+      await player.enter('continue', (s) => s.mode === 'play');
+      Object.assign(chrome.state().cheryl, { x: 1000, y: 888, facing: 'right' });
+      let reached = null;
+      const { press } = player.page.keyboard;
+      player.page.keyboard.press = (code, options) => {
+        if (code === 'Enter') reached ??= { ...chrome.state().cheryl };
+        return press(code, options);
+      };
+      await player.interact('calavero.city.pier_bell');
+      // One tick of walking past the point, at most, on either axis.
+      const [x, y] = [[1064, 1048], [1048, 1032]].reduce((a, b) => (Math.hypot(a[0] - reached.x, a[1] - reached.y) <= Math.hypot(b[0] - reached.x, b[1] - reached.y) ? a : b));
+      assert.ok(Math.abs(reached.x - x) <= 5 && Math.abs(reached.y - y) <= 5, `stopped at ${reached.x},${reached.y}`);
+    } finally {
+      await player.finish();
+    }
+  });
+}
+
 // --- Passers-by ---
 
 const PORTER = 'calavero.city.stroller_porter';

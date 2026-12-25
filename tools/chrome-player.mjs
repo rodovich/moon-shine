@@ -7,6 +7,8 @@ import { needsGoal, nextStageMove } from './stage-solvers.mjs';
 
 /** How often a passer-by may step in front of one target before the player gives up on it. */
 export const PASSERBY_LIMIT = 5;
+/** How long Chrome may take to open a page. A browser that is slower than this is never going to. */
+export const OPENING_MS = 25000;
 const PASSERBY_REACH = 40; // room pixels within which one may have had the tap instead
 
 export const LIVE = 'https://rodovich.github.io/moon-shine/';
@@ -45,7 +47,10 @@ export async function createPlayer({
   const timer = setTimeout(() => { log('TIMED OUT', `while: ${doing}; last passed: ${last}`); process.exit(2); }, limit);
   timer.unref();
 
-  const browser = await stage('launch browser', () => chromium.launch({ channel: 'chrome', headless: true }));
+  const opening = setTimeout(() => { log('STALLED', `opening the browser, while: ${doing}`); process.exit(75); }, OPENING_MS);
+  opening.unref();
+  const browser = await stage('launch browser', () => chromium.launch({ channel: 'chrome', headless: true }))
+    .catch((error) => { clearTimeout(opening); throw error; });
   doing = 'open page';
   const ctx = await browser.newContext(touch
     ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }
@@ -92,6 +97,7 @@ export async function createPlayer({
   } else {
     log('step', 'no seed save: starting with an empty store');
   }
+  clearTimeout(opening);
   log('step', 'page opened');
 
   async function load() {
@@ -170,6 +176,30 @@ export async function createPlayer({
     for (const k of [...held]) if (!keys.includes(k)) { await page.keyboard.up(k); held.delete(k); }
     for (const k of keys) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
   }
+  /**
+   * Let go of each arrow key in the page itself, on the frame that she comes level with `x` or `y`, as a finger
+   * would. Left to this script the release comes late on a busy machine, and she walks on into doors.
+   */
+  const letGoAt = (x, y, near) => page.evaluate(([x, y, near]) => {
+    const mine = window.__letGo = {};
+    const released = new Set();
+    const from = window.__g.state.cheryl;
+    const [sx, sy] = [Math.sign(x - from.x), Math.sign(y - from.y)];
+    const up = (code) => {
+      if (released.has(code)) return;
+      released.add(code);
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: code, code, bubbles: true }));
+    };
+    const watch = () => {
+      if (window.__letGo !== mine) return;
+      const { cheryl } = window.__g.state;
+      if (sx && (x - cheryl.x) * sx <= near) up(sx > 0 ? 'ArrowRight' : 'ArrowLeft');
+      if (sy && (y - cheryl.y) * sy <= near) up(sy > 0 ? 'ArrowDown' : 'ArrowUp');
+      requestAnimationFrame(watch);
+    };
+    watch();
+  }, [x, y, near]);
+  const stopLettingGo = () => page.evaluate(() => { window.__letGo = null; });
   /** The slug of the passer-by nearest to `id` or to her, if one is close enough to have been in the way. */
   const passerbyNear = (id) => page.evaluate(([id, reach]) => {
     const e = window.__e, { state: s, world: w } = window.__g;
@@ -212,7 +242,10 @@ export async function createPlayer({
     } else {
       const p = initial;
       const tolerance = 1.5;
-      for (const [x, y] of p.points) {
+      for (const [i, [x, y]] of p.points.entries()) {
+        const [prev, next] = [p.points[i - 1], p.points[i + 1]];
+        const isTurn = !prev || !next || Math.sign(next[0] - x) !== Math.sign(x - prev[0]) || Math.sign(next[1] - y) !== Math.sign(y - prev[1]);
+        if (isTurn) await letGoAt(x, y, tolerance);
         const end = now() + 5000;
         for (;;) {
           const s = await S();
@@ -220,10 +253,18 @@ export async function createPlayer({
           if (s.x < x - tolerance) keys.push('ArrowRight'); else if (s.x > x + tolerance) keys.push('ArrowLeft');
           if (s.y < y - tolerance) keys.push('ArrowDown'); else if (s.y > y + tolerance) keys.push('ArrowUp');
           if (s.mode !== 'play' || s.room !== origin) {
+            if (isTurn) await stopLettingGo();
             await hold([]);
             return null;
           }
-          if (!keys.length) break;
+          if (!keys.length) {
+            // The page has let go already. This lets go of the same keys here, before the next leg presses its own.
+            if (isTurn) {
+              await stopLettingGo();
+              await hold([]);
+            }
+            break;
+          }
           if (now() > end) throw new Error(`stuck walking to ${id} at ${s.x},${s.y} wanting ${x},${y}`);
           await hold(keys);
         }

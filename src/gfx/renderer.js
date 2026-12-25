@@ -548,6 +548,7 @@ const SPRITE_PROPS = {
     // Three quick glints and a long rest.
     { name, frame: tick % 96 < 24 ? Math.floor((tick % 96) / 8) : 3, base: -7 },
   ]])),
+  kelp_drift: ({ state }) => [{ name: flagged(state, 'calavero.left_boot_taken') ? 'kelp_drift_bare' : 'kelp_drift' }],
   // Someone walking into the open ring walks in front of it.
   iris_door_open: ({ tick, anim: { anim, age } = {} }) => [anim === 'iris_opening' && age < IRIS_TICKS
     ? { name: 'iris_door_opening', frame: Math.floor((age / IRIS_TICKS) * SPRITES.iris_door_opening.frames), base: -24 }
@@ -3089,7 +3090,7 @@ export const CREDITS = [
   ['name', 'Inspector Corrado Bellini'], ['role', 'Saw Nothing Whatsoever'],
   ['name', 'Signora Vera'], ['role', 'Lemons and Lunar Declination'],
   ['name', 'Aldo Ferretti'], ['role', 'Forty-Two Clocks, All Correct'],
-  ['name', 'Nina'], ['role', 'First Mate'],
+  ['name', 'Nina'], ['role', 'Captain of the Bell-Tower'],
   ['name', 'Dr. Helena Vane'], ['role', 'Who Left the Door Unlocked'],
   ['name', 'Aunt Margo'], ['role', 'Cellar, Correspondence, Foresight'],
   ['rule', ''],
@@ -3231,12 +3232,14 @@ export function registerStageOverlay(id, drawFn) {
   stageOverlays.set(id, drawFn);
 }
 
-registerStageOverlay('two_sheets', (ctx, stage) => drawTwoSheets(ctx, stage));
+const isPointerMode = (state) => state?.ui?.inputMode === 'pointer';
+
+registerStageOverlay('two_sheets', (ctx, stage, state) => drawTwoSheets(ctx, stage, { isPointer: isPointerMode(state) }));
 registerStageOverlay('beacons_eye', (ctx, { data }, state) => {
-  drawBeaconsEye(ctx, { ...data, tick: state.tick }, uiLayout().beaconsEye, plate);
+  drawBeaconsEye(ctx, { ...data, tick: state.tick, isPointer: isPointerMode(state) }, uiLayout().beaconsEye, plate);
 });
 
-registerStageOverlay('live_core', (ctx, { data }, state) => drawLiveCore(ctx, data, state.tick, plate));
+registerStageOverlay('live_core', (ctx, { data }, state) => drawLiveCore(ctx, data, state.tick, plate, isPointerMode(state)));
 
 /** The eyepiece as Nina's verdict finds it. */
 function drawRestingEye(ctx, tick, showHint, state) {
@@ -3343,8 +3346,8 @@ export function render(ctx, state, world, viewState = createViewState()) {
   // E4: District banner tracking in viewState (cosmetic only; never mutates state).
   // A district counts from a tile inside its edge. Market Square's rectangle laps over the retaining
   // wall by that much, and up there Cheryl is still in Bell-Tower Alley.
-  const hitDistrict = (room.districts ?? []).find(({ rect: [rx, ry, rw, rh] }) => (
-    state.cheryl.x >= rx + TILE && state.cheryl.x < rx + rw - TILE && state.cheryl.y >= ry + TILE && state.cheryl.y < ry + rh - TILE
+  const hitDistrict = (room.districts ?? []).find(({ rect: [rx, ry, rw, rh], when }) => (
+    holds(when, state, world) && state.cheryl.x >= rx + TILE && state.cheryl.x < rx + rw - TILE && state.cheryl.y >= ry + TILE && state.cheryl.y < ry + rh - TILE
   ));
   viewState.glides ??= {};
   if (viewState.room !== state.currentRoom) {

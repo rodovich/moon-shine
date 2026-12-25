@@ -50,6 +50,7 @@ export function step(state, world, rawIntents) {
   const ctx = { state, world, events: [], intents };
   state.tick++;
   if (state.screen.overlay !== null) state.screen.overlayTick++;
+  updateInputMode(state, intents);
   const hadMap = hasCalaveroMap(state);
   const nav = updateNav(state, stageMove(state.script?.stage, intents));
   updateDoorHold(state, intents.move);
@@ -78,7 +79,15 @@ export function step(state, world, rawIntents) {
   return ctx.events;
 }
 
-/** Toasts and lit buttons run down only while they can be seen, so none is spent behind a picture or a menu. */
+const KEY_INTENTS = ['interact', 'cancel', 'inventory', 'notebook', 'help'];
+
+/** Note which hand the player is using, so that hints name keys only to somebody pressing them. */
+function updateInputMode({ ui }, intents) {
+  if (intents.click) ui.inputMode = 'pointer';
+  else if (intents.move.x || intents.move.y || KEY_INTENTS.some((key) => intents[key])) ui.inputMode = 'keyboard';
+}
+
+/** Toasts and lit buttons run down only while they can be seen, so none is spent behind a script, a picture or a menu. */
 function updateNotices(state) {
   const { toasts, pulse } = state.notices;
   const toast = visibleToast(state);
@@ -166,6 +175,7 @@ function startNewGame(ctx) {
   const { state, world, events } = ctx;
   random(state); // so a second game in one sitting differs from the first
   const fresh = createState(world, { seed: state.rng, startMode: 'play' });
+  fresh.ui.inputMode = state.ui.inputMode;
   for (const key of Object.keys(state)) delete state[key];
   Object.assign(state, fresh);
   const { start } = world;

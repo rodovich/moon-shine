@@ -462,7 +462,14 @@ export const notes = {
   },
   // Act 3.
   'calavero.note.sextant': {
-    text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
+    text: "Signora Vera's lunar declination for tonight: six degrees shy of forty, south-west. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
+    states: [
+      {
+        // Worked out, or got wrong once: either way it is written down as a number.
+        when: { any: [BEAM_C, flag('calavero.declination_missed')] },
+        text: "Signora Vera's lunar declination for tonight: 34 DEG SW. Use her brass sextant on the zenith mirror in the Glass Conservatory.",
+      },
+    ],
   },
   'calavero.note.chord_sketch': {
     // The whole chord. While she has heard only half of it, one of the last two states stands in.
@@ -595,7 +602,7 @@ export const scripts = {
       { note: 'selenostat.note.deeper' },
       { sfx: 'puzzle_solve' },
       { wait: 20 },
-      { say: 'Three ways under one small town, and nobody up here has noticed any of them.' },
+      { say: 'Three ways under one small town, and nobody up there has noticed any of them.' },
       { say: 'That stopped being a plumbing problem some time ago.' },
     ] },
   ],

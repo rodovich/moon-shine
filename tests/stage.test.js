@@ -142,6 +142,7 @@ test('same-tick checkpoints skip active stages, and explicit saves resume determ
   assert.deepEqual(tick({ move: { x: -1, y: 0 }, click: tap }), [{ type: 'sfx', id: 'ui_move' }]);
   const resumed = deserialize(serialize(state), world);
   assert.ok(resumed);
+  resumed.ui.inputMode = state.ui.inputMode; // not saved: the page carries it over
   assert.deepEqual(resumed, state);
   const inputs = [{}, { move: { x: 0, y: 1 } }, { click: mute }, ...Array(20).fill(confirm)];
   for (const input of inputs) {

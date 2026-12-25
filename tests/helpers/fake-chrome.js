@@ -23,6 +23,7 @@ export function createFakeChrome({ askMs = 4 } = {}) {
   let ticked = 0;
   let game = null;
   const inits = [];
+  let frames = []; // waiting for requestAnimationFrame
 
   const pass = (ms) => {
     time += ms;
@@ -31,6 +32,9 @@ export function createFakeChrome({ askMs = 4 } = {}) {
         if (type === 'save') store.set(SAVE_KEY, serialize(game.state));
         if (type === 'load') game.state = deserialize(store.get(SAVE_KEY), world);
       }
+      const due = frames;
+      frames = [];
+      for (const fn of due) fn();
     }
   };
   const send = (type, event) => game.listeners[type]?.({ preventDefault() {}, isPrimary: true, button: 0, ...event });
@@ -53,7 +57,9 @@ export function createFakeChrome({ askMs = 4 } = {}) {
       };
       attachInput(input, { canvas, win: canvas });
       const loaded = game;
-      globalThis.window = { __g: { get state() { return loaded.state; }, world } };
+      globalThis.window = {
+        __g: { get state() { return loaded.state; }, world }, dispatchEvent: (event) => listeners[event.type]?.(event),
+      };
       time += LOAD_MS;
       ticked = time;
     },
@@ -79,6 +85,8 @@ export function createFakeChrome({ askMs = 4 } = {}) {
   };
 
   const fakes = {
+    requestAnimationFrame: (fn) => frames.push(fn),
+    KeyboardEvent: class { constructor(type, init) { Object.assign(this, init, { type }); } },
     localStorage: {
       getItem: (key) => store.get(key) ?? null, setItem: (key, text) => store.set(key, text),
     },

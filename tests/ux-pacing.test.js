@@ -45,28 +45,50 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 
 // --- #65: what Cheryl picks up ---------------------------------------------------------------
 
-test('Issue #65: an item given by a script shows a toast for 150 ticks and lights the satchel', () => {
+test('Issue #65: an item given by a script shows a toast for 150 ticks and lights the satchel, once the script is over', () => {
   const state = play('terrace.r00', { x: 280, y: 104 });
   startScript(ctxOf(state), 'terrace.pruning_shears.pickup');
   const { name } = world.items[SHEARS];
-  assert.deepEqual([visibleToast(state).text, state.notices.pulse.bag > 0], [`Got: ${name}`, true]);
+  assert.equal(state.notices.pulse.bag, 150);
 
-  // Nothing waits for it: the dialog is read as usual while it is up.
-  run(state, 149);
-  assert.equal(visibleToast(state)?.text, `Got: ${name}`);
-  run(state, 1);
-  assert.equal(visibleToast(state), null);
-  // The HUD is hidden during a script, so its light has waited for the end of it.
-  const { bag } = state.notices.pulse;
-  readOn(state);
+  // However long she takes over the lines, neither the toast nor the light is spent on them.
+  run(state, 400);
+  for (let i = 0; state.mode === 'script' && i < 3000; i++) {
+    assert.equal(visibleToast(state), null, 'not while anybody is talking');
+    step(state, world, { interact: i % 2 === 0 });
+  }
   assert.equal(state.mode, 'play');
-  assert.ok(state.notices.pulse.bag >= bag - 1);
-  run(state, 150);
+  assert.equal(visibleToast(state)?.text, `Got: ${name}`);
+  assert.ok(state.notices.pulse.bag >= 149);
+  run(state, 148);
+  assert.equal(visibleToast(state)?.text, `Got: ${name}`);
+  run(state, 2);
+  assert.equal(visibleToast(state), null);
   assert.deepEqual(state.notices.pulse, {});
 
   // An item she already has is no news.
   startScript(ctxOf(state), 'terrace.pruning_shears.pickup');
   assert.deepEqual([state.notices.toasts, state.notices.pulse], [[], {}]);
+});
+
+test('the Tavern-Keeper confesses to the clapper before a toast says that she has it', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { room: CITY, spawn: 'from_p1', startMode: 'play', input });
+    Object.assign(d.state.flags, { 'calavero.arrival_seen': true, 'calavero.met_tavern_keeper': true });
+    d.state.inventory.push('calavero.cork_pads');
+    d.use('calavero.cork_pads', 'calavero.tavern_keeper');
+    assert.ok(d.state.inventory.includes('calavero.bell_clapper'), 'she has it from the first line');
+    const lines = [];
+    while (d.state.mode === 'script') {
+      assert.equal(visibleToast(d.state), null);
+      const { dialog, wait } = d.state.script;
+      if (dialog) lines.push(dialog.lines.join(' '));
+      if (wait?.type === 'say' && wait.left === null) d.confirm();
+      else d.tick();
+    }
+    assert.match(lines.at(-1), /Quietly\?/);
+    assert.equal(visibleToast(d.state)?.text, 'Got: Bell clapper');
+  }
 });
 
 test('Issue #65: two items together take turns, and opening the satchel puts its light out', () => {
@@ -75,6 +97,7 @@ test('Issue #65: two items together take turns, and opening the satchel puts its
   const pair = createWorld(content);
   const state = createState(pair, { startMode: 'play' });
   startScript({ state, world: pair, events: [] }, 'terrace.test.pair');
+  assert.equal(state.mode, 'play', 'a script with nothing to wait for is over at once');
   const seen = new Set();
   for (let i = 0; i < 300; i++) {
     seen.add(visibleToast(state).text);
@@ -92,11 +115,20 @@ test('Issue #65: two items together take turns, and opening the satchel puts its
 test('Issue #65: a toast waits behind a full-screen picture and is never saved', () => {
   const state = play('terrace.r00', { x: 280, y: 104 });
   startScript(ctxOf(state), 'terrace.pruning_shears.pickup');
+  readOn(state);
+  run(state, 10);
   const { left } = visibleToast(state);
+  assert.ok(left < 150);
   state.screen.overlay = 'bottle_reveal';
   run(state, 40);
   assert.equal(visibleToast(state), null);
   state.screen.overlay = null;
+  for (const menu of ['inventory', 'notebook', 'help']) {
+    step(state, world, { [menu]: true });
+    assert.deepEqual([state.mode, visibleToast(state)], [menu, null]);
+    run(state, 40);
+    state.mode = 'play';
+  }
   assert.equal(visibleToast(state).left, left, 'none of its time was spent out of sight');
 
   assert.ok(state.notices.lastInteracted === null);
@@ -115,14 +147,11 @@ test('Issue #65: every toast fits, clear of the HUD, the dialog, the prompt and 
     assert.ok(r.x >= 0 && r.x + r.w <= VIEW_W, text);
     for (const other of [...Object.values(hud), dialog.box, dialog.name, UI_LAYOUT.prompt]) assert.ok(!overlaps(r, other), text);
   }
-  // A list of choices tall enough to reach it has the screen to itself.
+  // A list of choices has the screen to itself.
   const state = play('terrace.r00', { x: 280, y: 104 });
   state.notices.toasts.push({ text: 'Got: it', left: 150 });
-  const choosing = (count) => ({
-    ...state, mode: 'script', script: { choice: { options: Array.from({ length: count }, (_, index) => ({ index, text: 'x' })), cursor: 0 } },
-  });
-  assert.ok(visibleToast(choosing(4)));
-  assert.equal(visibleToast(choosing(6)), null);
+  assert.ok(visibleToast(state));
+  assert.equal(visibleToast({ ...state, mode: 'script' }), null);
 });
 
 test('Issues #65 and #67: the toast and the lit button are drawn, and a tap goes through the toast', () => {

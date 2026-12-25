@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
 import { createInput, keyDown, keyUp, takeIntents } from '../src/engine/input.js';
 import {
-  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE,
+  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
 } from '../src/engine/live-core.js';
 import { step } from '../src/engine/simulation.js';
 import { STEP_BACK } from '../src/engine/stage-frame.js';
@@ -64,12 +64,13 @@ for (const input of ['keyboard', 'pointer']) {
     d.setRing(0, TARGETS[0]);
     assert.deepEqual(data(d).locked, [true, false, false]);
     assert.deepEqual([count(d, LOCK_SFX[0]), count(d, 'wrongness_thrum'), data(d).surge], [1, 0, null]);
-    assert.equal(data(d).tide, TIDE.rest, 'one ring does not stir the sea');
+    d.idle(20);
+    assert.equal(data(d).tide, TIDE.one, 'one ring only lifts the sea');
 
     d.setRing(1, TARGETS[1]);
     assert.deepEqual(data(d).locked, [true, true, false]);
     assert.deepEqual([count(d, LOCK_SFX[1]), count(d, 'wrongness_thrum')], [1, 1]);
-    assert.ok(data(d).surge !== null && data(d).tide > TIDE.rest);
+    assert.ok(data(d).surge !== null && data(d).tide > TIDE.one);
     assert.match(captionFor(data(d)), /sea-gates shudder/);
     d.idle(SURGE_TICKS);
     assert.equal(data(d).surge, null, 'it is brief');
@@ -151,6 +152,62 @@ test('keys stop at both ends, and Z too soon only points at a ring that is off',
   d.press('interact');
   assert.equal(data(d).selected, 0, 'from a ring that is true to one that is not');
   assert.deepEqual([d.state.mode, data(d).calm], ['script', null]);
+});
+
+test('the King Tide climbs a hundredth at a time: 45, 68, red at 92 for the shudder, and calm after the third', () => {
+  const d = atTheRings('keyboard');
+  const seen = [];
+  const watch = (done, moves = () => ({})) => {
+    for (let i = 0; !done(); i++) {
+      assert.ok(i < 600);
+      const before = data(d).tide;
+      d.tick(moves(i));
+      if (!d.state.script.stage) break;
+      assert.ok(Math.abs(data(d).tide - before) <= 1, `from ${before} to ${data(d).tide}`);
+      seen.push(data(d).tide);
+    }
+  };
+  /** Presses one direction, letting go in between. */
+  const turnTo = (stop, x) => watch(() => data(d).at[data(d).selected] === stop, (i) => (i % 2 ? {} : { move: { x, y: 0 } }));
+  const down = () => { d.tick({ move: { x: 0, y: 1 } }); d.tick(); };
+  assert.equal(data(d).tide, 45);
+  turnTo(2, -1);
+  watch(() => data(d).tide === 68);
+  down();
+  turnTo(3, 1);
+  watch(() => data(d).tide === 92);
+  assert.ok(data(d).surge !== null, 'at its height while the gates still shudder');
+  watch(() => data(d).surge === null);
+  down();
+  turnTo(1, -1);
+  watch(() => data(d).calm !== null);
+  watch(() => data(d).tide === TIDE.calm);
+  assert.ok(data(d).calm < CALM_HOLD, 'before it goes on by itself');
+  assert.equal(Math.max(...seen), 92);
+});
+
+test('a turning arrow is dark where its ring has no stop left, and both are once it is calm', () => {
+  const d = atTheRings('keyboard');
+  const { ctx } = createSurface(VIEW_W, VIEW_H);
+  const lit = ({ x, y, w, h }) => {
+    render(ctx, d.state, world);
+    const px = ctx.getImageData(x + (w >> 1) - 5, y + (h >> 1) - 1, 10, 1).data;
+    return [...px].some((_, i) => i % 4 === 0 && px[i] === 255 && px[i + 1] > 230);
+  };
+  const arrows = () => [lit(TURN_LEFT), lit(TURN_RIGHT)];
+  for (const [ring, { stops, start }] of CORE_RINGS.entries()) {
+    while (data(d).selected !== ring) d.tap(0, 1);
+    assert.deepEqual(arrows(), [start > 0, start < 4], `ring ${ring} at its default`);
+    // The order keeps the rings off their marks, so that nothing surges or calms.
+    for (const stop of [0, 4, ring === 0 ? 1 : 2]) {
+      d.setRing(ring, stops[stop]);
+      assert.deepEqual(arrows(), [stop > 0, stop < 4], `ring ${ring} at stop ${stop}`);
+      assert.deepEqual([canTurn(data(d), -1), canTurn(data(d), 1)], arrows());
+    }
+  }
+  CORE_RINGS.forEach((_, i) => d.setRing(i, TARGETS[i]));
+  d.until(() => data(d).calm !== null, undefined, 'calm');
+  assert.deepEqual(arrows(), [false, false]);
 });
 
 test('a ring swept past its mark does not lock on the way', () => {
