@@ -33,6 +33,8 @@ const NUDGE = 4; // how far Cheryl slips sideways around a corner
 const REACH_RADIUS = 8; // from an authored reach point
 const TOUCH_RANGE = 14; // from her body to a footprint in front of her
 const TOUCH_SLACK = 3; // how far to one side of her body still counts as in front
+const NEAR_RANGE = 16; // from her feet to a footprint only roughly in front of her
+const NEAR_CONE = 0.6428; // cosine of the 50 degrees either side within which that may be
 const PROBE = 8; // from her feet to the spot she is attending to
 const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that count as facing something
 const TURN_DELAY = 6; // ticks in which two keys count as released together
@@ -896,6 +898,8 @@ function isInFront(at, dir, rect) {
  * What the interact key would act on. A thing is in range from its reach points, or from any
  * side when it is in front of Cheryl. The one nearest the spot she is attending to wins, and
  * between parts of one object, such as a basin and its drain, the one whose reach is nearest.
+ * Only when that finds nothing, not even a door, will a person or thing do that is close by and
+ * roughly in front, so that standing a little to one side of it is no miss.
  */
 export function nearbyTarget(state, world) {
   const { cheryl } = state;
@@ -909,11 +913,13 @@ export function nearbyTarget(state, world) {
     return (dir[0] * dx + dir[1] * dy) / (lengthOf(dx, dy) || 1);
   };
 
+  const reachTo = (points, rect) => (points.length > 0
+    ? Math.min(...points.map((p) => lengthOf(p[0] - at[0], p[1] - at[1])))
+    : distanceTo(rect, at));
+
   const consider = (target, thing, rect) => {
     const points = reachPoints(thing);
-    const reach = points.length > 0
-      ? Math.min(...points.map((p) => lengthOf(p[0] - at[0], p[1] - at[1])))
-      : distanceTo(rect, at);
+    const reach = reachTo(points, rect);
     // Facing as from the reach point also counts, as she may stand a little to one side.
     const center = rectCenter(rect);
     const aims = points.filter((p) => lengthOf(p[0] - at[0], p[1] - at[1]) <= REACH_RADIUS)
@@ -924,6 +930,15 @@ export function nearbyTarget(state, world) {
     if (best < HALF_TURN - 1e-6 && !isInFront(at, dir, rect)) return null;
     return { target, rect, reach, ahead: distanceTo(rect, probe) };
   };
+  /** The same for a thing off to one side, by the way to its middle or to the nearest part of it. */
+  const considerNear = (target, thing, rect) => {
+    if (distanceTo(rect, at) > NEAR_RANGE) return null;
+    const nearest = [0, 1].map((axis) => Math.min(Math.max(at[axis], rect[axis]), rect[axis] + rect[axis + 2]));
+    const toMiddle = aim(at, rectCenter(rect));
+    // At the corner of something wide she may face its edge and yet be turned away from it.
+    if (toMiddle < 1e-6 || Math.max(toMiddle, aim(at, nearest)) < NEAR_CONE) return null;
+    return { target, rect, reach: reachTo(reachPoints(thing), rect), ahead: distanceTo(rect, probe) };
+  };
   const pick = (found) => {
     const inRange = found.filter(Boolean);
     if (inRange.length === 0) return null;
@@ -932,9 +947,12 @@ export function nearbyTarget(state, world) {
   };
 
   // An object in front of a door, such as a gate's chain, is the thing to look at first.
-  return pick(getVisibleEntities(room, state, world).filter(isInteractive)
-    .map((entity) => consider({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world)))) ??
-    pick((room.doors ?? []).map((door) => consider({ kind: 'door', id: door.id, door }, door, door.rect)));
+  const entities = getVisibleEntities(room, state, world).filter(isInteractive);
+  const among = (test) => pick(entities
+    .map((entity) => test({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world))));
+  return among(consider) ??
+    pick((room.doors ?? []).map((door) => consider({ kind: 'door', id: door.id, door }, door, door.rect))) ??
+    among(considerNear);
 }
 
 /** Use the selected item on a target, or examine it empty-handed. */
