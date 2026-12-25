@@ -362,11 +362,11 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 
 ### 3.2 `PZL-302` - Acoustic Resonance Baffles (`selenostat.act3_acoustic_locked`)
 
-1. **Observe the Post-Change Chord (`R01` Rain Culvert OR `R02` Whispering Cistern):**
-   - Examining EITHER `calavero.city.rain_culvert` OR `calavero.city.whispering_cistern` in `changed` phase:
-     * Plays `sfx: 'chord_triad'` (three distinct resonant tones) while the renderer continuously pulses visual numbered concentric ripple rings (`LOW: III`, `MID: I`, `HIGH: IV`) around both landmarks so deaf/muted players read the exact triad visually!
-     * Sets `calavero.chord_observed = true`, adds `calavero.note.chord_sketch` (`"Surface harmonic chord: LOW = III, MID = I, HIGH = IV. Set the three bronze baffles in U02 to III - I - IV."`).
-     * Narration explicitly states: `"Three distinct pulses rise through the cold mist, ringing out in clean order: LOW (III), MID (I), HIGH (IV). I sketch III - I - IV into my notebook."`
+1. **Observe the Post-Change Chord (`R01` Rain Culvert AND `R02` Whispering Cistern, in either order):**
+   - Examining `calavero.city.rain_culvert` or `calavero.city.whispering_cistern` in `changed` phase:
+     * Each landmark sounds only its own part: the culvert plays `chord_culvert` (LOW `III`, a silent beat, HIGH `IV`) and the cistern `chord_cistern` (MID `I` alone). Once both have been heard, either plays `chord_triad` (all three tones). Meanwhile the renderer continuously pulses visual numbered concentric ripple rings (`LOW: III`, `MID: I`, `HIGH: IV`) around both landmarks so deaf/muted players read the exact triad visually!
+     * Sets `calavero.culvert_heard` or `calavero.cistern_heard`, and `calavero.chord_observed = true` once both are set. Adds `calavero.note.chord_sketch` (`"Surface harmonic chord: LOW = III, MID = I, HIGH = IV. Set the three bronze baffles in U02 to III - I - IV."`).
+     * The narration gives the same part in words, and the full set (`LOW III, MID I, HIGH IV`) once both have been heard.
 2. **Out-Bureaucrat Inspector Bellini (`R02` Market Square):**
    - Present `calavero.safety_exemption` (1866 Safety Exemption Stamp from `R05` Archive) to `calavero.bellini` at `(57, 38)` in `changed` phase (`calavero.bellini.exemption` in `quarters/plaza.js`):
      * If `calavero.bellini_outsmarted` is already true: Bellini clears his throat and inspects the lamppost even more intently (`end: true, success: false`).
@@ -684,7 +684,9 @@ All art uses `src/gfx/` allowed canvas calls only (whole-number coordinates, no 
 
 | SFX ID | Used By | Sonic Design |
 | --- | --- | --- |
-| `chord_triad` | `R01` Culvert / `R02` Cistern post-Change | Clear 3-note resonant harmonic sequence matching `III - I - IV` |
+| `chord_culvert` | `R01` Culvert post-Change, until both are heard | LOW `III` (F#4), a silent middle beat, HIGH `IV` (G4) |
+| `chord_cistern` | `R02` Cistern post-Change, until both are heard | MID `I` (D4) alone |
+| `chord_triad` | Either landmark once both have been heard | Clear 3-note resonant harmonic sequence matching `III - I - IV` |
 | `baffle_slide` | `U02` Resonance Baffles | Heavy bronze fork gliding on brass rail + damped metallic ring |
 | `chord_resolve` | `PZL-302` Acoustic Lock | Dissonant beats collapsing cleanly into a pure D-major harmonic fifth |
 | `valve_bleed` | `U06` Pressure Valves & Reset | Pressurized pneumatic air hiss + solid cast-iron valve clunk |
@@ -735,4 +737,4 @@ Every builder owns a strictly disjoint set of files so all four branches can be 
 1. **`tests/validate-data.test.js`:** All 10 maps (`terrace.r00`, `calavero.city`, `calavero.belfry`, `selenostat.u01`–`u07`) pass layer, spawn, reach, return-door, control, printable-ASCII, and script validation across all 3 phases (`normal`, `changed`, `saved`).
 2. **`tests/act3-puzzles.test.js`:** Tests all 6 completion orders of (`PZL-301`, `PZL-302`, `PZL-303`), both oil/pin orders in `U05`, invalid out-of-range valve pull + Reset Chain + all 3 valid `L/L/R` orders in `U06`, Vernier ring disagreement messages in `U07`, and Cold-Box finale replay in `R00`.
 3. **`tests/playthrough-full.test.js`:** Full headless end-to-end golden path from Title (`Start`) -> Act 0 -> Act 1 -> Act 2 -> Great City Change -> Act 3 -> Core Climax -> Epilogue Stroll -> Moonshine Payoff -> Credits -> Return to Title, run **twice** (keyboard-only and pointer-only), plus deterministic serialization comparison and save/reload across every major Act 3 milestone.
-4. **Visual & Audio QA:** Render software-canvas PNGs of `calavero.belfry`, `u05`, `u06`, `u07`, Saved Night Calavero (`R02`, `R07`, `R00`), and all 4 new overlays (`phaselock_orbit`, `moonshine_payoff`, `moonlit_toast`, `credits_roll`); verify all 4 new music tracks & 9 new SFX in `tests/audio-m4.test.js`; verify muted accessibility cues on Culvert, Cistern, Belfry, U02 Baffles, U06 Pillars, and U07 Vernier Console.
+4. **Visual & Audio QA:** Render software-canvas PNGs of `calavero.belfry`, `u05`, `u06`, `u07`, Saved Night Calavero (`R02`, `R07`, `R00`), and all 4 new overlays (`phaselock_orbit`, `moonshine_payoff`, `moonlit_toast`, `credits_roll`); verify all 4 new music tracks & 11 new SFX in `tests/audio-m4.test.js`; verify muted accessibility cues on Culvert, Cistern, Belfry, U02 Baffles, U06 Pillars, and U07 Vernier Console.

@@ -156,6 +156,8 @@ const M4_RANGES = {
 };
 
 const M4_SFX = [
+  'chord_culvert',
+  'chord_cistern',
   'chord_triad',
   'baffle_slide',
   'chord_resolve',
@@ -336,8 +338,8 @@ test('bronze_bell instrument builds legal audio graph and cleans up', () => {
   assert.ok(ctx.sources.every((s) => !s.connected));
 });
 
-test('all 9 new Act 3 & Finale SFX build legal graphs on the effects bus and clean up', () => {
-  assert.equal(M4_SFX.length, 9);
+test('all 11 new Act 3 & Finale SFX build legal graphs on the effects bus and clean up', () => {
+  assert.equal(M4_SFX.length, 11);
   for (const id of M4_SFX) {
     assert.ok(Object.hasOwn(SFX, id), `SFX.${id} exists`);
     const sfx = SFX[id];
@@ -356,6 +358,19 @@ test('all 9 new Act 3 & Finale SFX build legal graphs on the effects bus and cle
     }
     assert.ok(ctx.sources.every((s) => !s.connected), `${id} disconnects cleanly`);
   }
+});
+
+test('the culvert plays LOW and HIGH round a silent middle, the cistern only MID, and the triad all three', () => {
+  const pitches = (id) => SFX[id].parts.filter(({ wave }) => wave === 'hollow').map(({ freq }) => freq);
+  assert.deepEqual(['chord_culvert', 'chord_cistern', 'chord_triad'].map(pitches), [['F#4', 'G4'], ['D4'], ['F#4', 'D4', 'G4']]);
+  // Nothing at all sounds in the gap, not even breath, for as long as the missing beat would have.
+  const spans = SFX.chord_culvert.parts.map(({ at = 0, dur }) => [at, at + dur]);
+  const high = Math.min(...spans.map(([from]) => from).filter((from) => from > 0));
+  const low = Math.max(...spans.filter(([from]) => from < high).map(([, to]) => to));
+  assert.ok(high - low >= 0.4, `a gap of ${high - low} s`);
+  // Its two notes keep the places they have in the whole chord.
+  const starts = (id) => SFX[id].parts.filter(({ wave }) => wave === 'hollow').map(({ at }) => at);
+  assert.deepEqual(starts('chord_culvert'), [starts('chord_triad')[0], starts('chord_triad')[2]]);
 });
 
 test('new Act 3 SFX never interrupt or starve music playback', () => {
@@ -382,7 +397,7 @@ test('new Act 3 SFX never interrupt or starve music playback', () => {
   assert.ok(ctx.sources.every((s) => !s.connected));
 });
 
-test('all 54 sound effects are played somewhere: by a script, a door or the engine itself', () => {
+test('all 56 sound effects are played somewhere: by a script, a door or the engine itself', () => {
   const played = new Set();
   const collect = (value) => {
     if (value === null || typeof value !== 'object') return;
@@ -398,7 +413,7 @@ test('all 54 sound effects are played somewhere: by a script, a door or the engi
     for (const call of calls) for (const [, id] of call.matchAll(/'(\w+)'/g)) played.add(id);
   }
   const ids = Object.keys(SFX);
-  assert.equal(ids.length, 54);
+  assert.equal(ids.length, 56);
   assert.deepEqual(ids.filter((id) => !played.has(id)), [], 'defined but never played');
 });
 

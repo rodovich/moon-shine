@@ -2,7 +2,9 @@
 // gfx/ui.js draws from them, so what is drawn and what is clickable cannot disagree.
 import { VIEW_W, VIEW_H } from '../gfx/surface.js';
 import { measureText } from '../gfx/font.js';
-import { evaluateCondition } from './world.js';
+import {
+  cameraFor, currentRoom, evaluateCondition, getHitRect, getVisibleEntities, isDoorOpen, isInteractive,
+} from './world.js';
 
 export { VIEW_W, VIEW_H };
 
@@ -20,8 +22,9 @@ export const UI_LAYOUT = Object.freeze({
     help: rect(334, 4, 22, 22),
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
-  // The most it may use; draw it centred and sized to its text, with `pad` for the keycap and the ends.
-  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25 }),
+  // The most it may use; draw it sized to its text, with `pad` for the keycap and the ends. `upperY` is the
+  // row it moves up to, below the HUD, the room banner and the toasts: see promptRect.
+  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, upperY: 50 }),
   toast: Object.freeze({ right: 380, y: 29, h: 18, pad: 16, maxW: 260 }),
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
@@ -89,12 +92,53 @@ function fitText(text, width) {
   return `${s.trimEnd()}...`;
 }
 
-/** Centred pill rectangle for the bottom interaction prompt, matching drawPrompt. No wider than its text needs. */
-export function promptRect(text) {
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+const LOW_ON_SCREEN = 146; // from here down, the ground just south of Cheryl is under the bottom prompt
+/** Whether a rectangle covers enough of another to matter. Clipping the end of a wide gate leaves plenty to tap. */
+function hides(r, other) {
+  const w = Math.min(r.x + r.w, other.x + other.w) - Math.max(r.x, other.x);
+  const h = Math.min(r.y + r.h, other.y + other.h) - Math.max(r.y, other.y);
+  return w > 0 && h > 0 && w * h * 4 >= other.w * other.h;
+}
+
+const PROMPT_MARGIN = 8; // from the sides of the screen, for a prompt that is out of the middle
+
+/**
+ * The pill for the interaction prompt, for both drawPrompt and hitTestUI. No wider than its text needs.
+ *
+ * It belongs at the bottom, in the middle. Given `state` and `world` it moves up out of the way when it
+ * would cover any part of an open doorway, much of something else to interact with, or the ground Cheryl
+ * is likely to be sent to next: when she is low on the screen, or has just finished with the very thing
+ * the prompt is about.
+ * Up there it takes the middle, the left or the right, whichever hides least.
+ */
+export function promptRect(text, state = null, world = null) {
   const area = UI_LAYOUT.prompt;
   const label = fitText(text, area.w - area.pad);
   const w = measureText(label) + area.pad;
-  return rect(area.x + ((area.w - w) >> 1), area.y, w, area.h);
+  const middle = area.x + ((area.w - w) >> 1);
+  const bottom = rect(middle, area.y, w, area.h);
+  if (!state || !world) return bottom;
+
+  const camera = cameraFor(state, world);
+  const onScreen = ([x, y, rw, rh]) => rect(x - camera.x, y - camera.y, rw, rh);
+  const { cheryl, notices, ui } = state;
+  const room = currentRoom(state, world);
+  const doorways = (room.doors ?? []).filter((door) => isDoorOpen(door, state, world))
+    .flatMap((door) => [door.rect, door.hitRect ?? door.rect]).map(onScreen);
+  const things = getVisibleEntities(room, state, world).filter(isInteractive)
+    .map((entity) => ({ id: entity.id, at: onScreen(getHitRect(entity, world)) }));
+  const isDoneWith = Boolean(notices?.lastInteracted) && notices.lastInteracted === ui.focusTarget;
+  const isInTheWay = isDoneWith || cheryl.y - camera.y >= LOW_ON_SCREEN ||
+    doorways.some((r) => overlaps(bottom, r)) ||
+    things.some(({ id, at }) => id !== ui.focusTarget && hides(bottom, at));
+  if (!isInTheWay) return bottom;
+
+  const hidden = [...doorways, ...things.map(({ at }) => at), onScreen([cheryl.x - 8, cheryl.y - 28, 16, 32])];
+  const cost = (r) => hidden.filter((other) => overlaps(r, other)).length;
+  return [middle, PROMPT_MARGIN, VIEW_W - PROMPT_MARGIN - w].map((x) => rect(x, area.upperY, w, area.h))
+    .reduce((best, r) => (cost(r) < cost(best) ? r : best));
 }
 
 /** Where a toast goes: under the HUD buttons that it is about, and above anything Cheryl can choose or read. */
@@ -313,7 +357,7 @@ export function hitTestUI(x, y, state, world) {
   const button = hasHud ? hitButtons('hud', hud, x, y) : null;
   if (button && (button.id !== 'equipped' || state.equippedItem !== null)) return button;
   if (state.mode === 'play' && !state.screen.overlay && state.ui?.prompt) {
-    const r = promptRect(state.ui.prompt);
+    const r = promptRect(state.ui.prompt, state, world);
     if (contains(r, x, y)) return { area: 'prompt', rect: r };
   }
   return isMenuMode(state.mode) ? { area: 'outside' } : null;

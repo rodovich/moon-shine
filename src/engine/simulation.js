@@ -458,7 +458,10 @@ function stepPlay(ctx, intents) {
     markStanding(state.cheryl);
   }
 
-  if (state.cheryl.x !== x || state.cheryl.y !== y) syncMusic(ctx);
+  if (state.cheryl.x !== x || state.cheryl.y !== y) {
+    state.notices.lastInteracted = null;
+    syncMusic(ctx);
+  }
   updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null, nudgeBlocker);
   if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
@@ -467,6 +470,7 @@ function stepPlay(ctx, intents) {
       const target = resolveTarget(state, world, arrived.outOfReach);
       if (target?.kind === 'entity') {
         if (arrived.facing) state.cheryl.facing = arrived.facing;
+        state.notices.lastInteracted = target.id;
         startScript(ctx, outOfReachScript(world, target.entity));
         if (state.mode !== 'play') return;
       }
@@ -647,6 +651,7 @@ const isDetour = (length, direct) => length > Math.max(direct * DETOUR_RATIO, di
 /**
  * Plan a walk to a clicked spot of ground. A spot just across a barrier can be districts away on foot,
  * and nobody clicking there means that, so she goes straight up to the near side of the barrier instead.
+ * If she is there already she goes along it, provided that brings her nearer without going far.
  */
 function planGroundWalk(state, world, goal) {
   const { x, y } = state.cheryl;
@@ -670,6 +675,7 @@ function planGroundWalk(state, world, goal) {
   if (!isLong(path, distance)) return path;
 
   // Back along the straight line from the goal to the first place that is not a detour.
+  let shuffle = null; // a step or two that would hardly be noticed
   let tried = null; // the last cell looked at, as the way to anywhere in one cell is the same
   for (let left = distance; left > 0; left -= BARRIER_STEP) {
     const spot = [x + (dx * left) / distance, y + (dy * left) / distance].map(Math.round);
@@ -679,9 +685,19 @@ function planGroundWalk(state, world, goal) {
     const near = planOn(grid, state, world, null, spot);
     if (!near.reached || isLong(near.path, left)) continue;
     const around = planPath(state, world, null, spot);
-    return isLong(around, left) ? near.path : around;
+    const straight = isLong(around, left) ? near.path : around;
+    if (left >= CELL) return straight;
+    shuffle = straight;
+    break;
   }
-  return { ...path, points: [] }; // she is up against it already
+
+  // She is up against it already. Go along it only as far as the tap is away, and only to get nearer.
+  const [beside] = reachableNear(grid, [x, y], goal, distance - CELL, distance);
+  if (beside) {
+    const along = planPath(state, world, null, beside);
+    if (!isLong(along, distance)) return along;
+  }
+  return shuffle ?? { ...path, points: [] };
 }
 
 function planOn(grid, state, world, target, goal) {
@@ -795,7 +811,10 @@ function useDoor(ctx, door) {
   const { state, world, events } = ctx;
   if (!isDoorOpen(door, state, world)) {
     state.doorLatch = door.id;
-    if (door.blocked) startScript(ctx, door.blocked);
+    if (door.blocked) {
+      state.notices.lastInteracted = door.id;
+      startScript(ctx, door.blocked);
+    }
     return;
   }
   sfx(ctx, door.sfx ?? 'door');
@@ -905,6 +924,7 @@ function interactWith(ctx, target) {
   const { entity } = target;
   const item = state.equippedItem;
   if (item === null && !entity.interact) return;
+  state.notices.lastInteracted = entity.id;
   const partner = isWalker(entity) ? entity.id : null;
   if (partner) turnToCheryl(state, entity);
   if (item !== null) {
@@ -965,6 +985,7 @@ function updateHighlights(state, world, { hover }) {
   if (state.mode !== 'play' || state.screen.overlay !== null) return;
   const near = nearbyTarget(state, world);
   ui.focusTarget = near?.id ?? null;
+  if (state.notices.lastInteracted !== ui.focusTarget) state.notices.lastInteracted = null;
 
   let shown = near;
   if (hover && !hitTestUI(hover.x, hover.y, state, world)) {

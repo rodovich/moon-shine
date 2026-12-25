@@ -20,7 +20,7 @@ export const FALLBACK_LAYOUT = {
     equipped: rect(262, 4, 22, 22), bag: rect(286, 4, 22, 22), notebook: rect(310, 4, 22, 22),
     help: rect(334, 4, 22, 22), mute: rect(358, 4, 22, 22),
   },
-  prompt: { ...rect(32, 192, 320, 18), pad: 25 },
+  prompt: { ...rect(32, 192, 320, 18), pad: 25, upperY: 50 },
   toast: { right: 380, y: 29, h: 18, pad: 16, maxW: 260 },
   dialog: {
     box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),
@@ -313,10 +313,10 @@ function drawBanner(ctx, state, view) {
   ctx.restore();
 }
 
-function drawPrompt(ctx, state) {
+function drawPrompt(ctx, state, world) {
   const text = state.ui?.prompt;
   if (!text) return;
-  const r = layout.promptRect(text);
+  const r = layout.promptRect(text, state, world);
   const label = fitText(text, layout.ui.prompt.w - layout.ui.prompt.pad);
   drawPanel(ctx, r);
   drawKey(ctx, 'Z', r.x + 5, r.y + 4);
@@ -1047,7 +1047,7 @@ export function drawUI(ctx, state, world, view = {}) {
     drawHud(ctx, state, world);
   }
   if (!staged) drawMute(ctx, view.muted);
-  if (state.mode === 'play' && !staged) drawPrompt(ctx, state);
+  if (state.mode === 'play' && !staged) drawPrompt(ctx, state, world);
   if (state.mode === 'script') {
     if (state.screen?.overlay !== 'credits_roll' && state.script?.choice?.layout !== 'bottom') drawDialog(ctx, state);
     drawChoices(ctx, state);

@@ -213,6 +213,12 @@ const thud = (at, freq, dur, gain) => ({ at, wave: 'sine', freq, to: freq * 0.45
 const hiss = (at, dur, gain, type, freq, to = freq, q = 0.8, attack = 0.002) => (
   { at, wave: 'noise', freq: 440, dur, gain, attack, filter: { type, freq, to, q } });
 const drop = (at, freq, gain = 0.12) => ({ at, wave: 'sine', freq, to: freq * 1.9, dur: 0.07, gain });
+/** One voice of the culvert and cistern chord. */
+const chordNote = (at, note, dur) => [
+  { at, wave: 'hollow', freq: note, dur, gain: 0.18, attack: 0.04 },
+  { at, wave: 'triangle', freq: note, dur: dur * 0.92, gain: 0.13, attack: 0.03 },
+  { at, wave: 'sine', freq: noteToHz(note) * 2, dur: dur * 0.65, gain: 0.06, attack: 0.02 },
+];
 
 export const SFX = {
   step_stone: {
@@ -658,15 +664,23 @@ export const SFX = {
   },
 
   // Act 3 & Finale effects.
+  // The culvert/cistern resonance, III - I - IV in D major (F#4 - D4 - G4). Each landmark hums only its
+  // own part, and the culvert leaves the middle beat silent; the triad is for once both have been heard.
+  chord_culvert: {
+    echo: 0.25,
+    parts: [
+      ...chordNote(0, 'F#4', 0.36), hiss(0, 0.34, 0.05, 'bandpass', 620, 740, 2.4, 0.08),
+      ...chordNote(0.84, 'G4', 0.88), hiss(0.84, 0.66, 0.05, 'bandpass', 780, 920, 2.4, 0.08),
+    ],
+  },
+  chord_cistern: {
+    echo: 0.45,
+    parts: [...chordNote(0, 'D4', 0.96), hiss(0, 0.9, 0.05, 'bandpass', 560, 700, 2.4, 0.12)],
+  },
   chord_triad: {
     echo: 0.45,
     parts: [
-      // Three-pitch culvert/cistern resonance matching III - I - IV in D major (F#4 - D4 - G4).
-      ...[[0, 'F#4', 0.56], [0.42, 'D4', 0.56], [0.84, 'G4', 0.88]].flatMap(([at, note, dur]) => [
-        { at, wave: 'hollow', freq: note, dur, gain: 0.18, attack: 0.04 },
-        { at, wave: 'triangle', freq: note, dur: dur * 0.92, gain: 0.13, attack: 0.03 },
-        { at, wave: 'sine', freq: noteToHz(note) * 2, dur: dur * 0.65, gain: 0.06, attack: 0.02 },
-      ]),
+      ...chordNote(0, 'F#4', 0.56), ...chordNote(0.42, 'D4', 0.56), ...chordNote(0.84, 'G4', 0.88),
       hiss(0, 1.5, 0.05, 'bandpass', 620, 920, 2.4, 0.12),
     ],
   },

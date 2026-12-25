@@ -41,6 +41,7 @@ const defaultNotices = () => ({
   toasts: [], // { text, left } in ticks, shown one at a time from the front
   pulse: {}, // ticks left to highlight a HUD button, by its id
   tapGrace: 0, // ticks in which a tap on the prompt is meant for the ground beneath it
+  lastInteracted: null, // what Cheryl has just dealt with, until she moves or attends to something else: see promptRect
 });
 
 const defaultState = () => ({

@@ -532,10 +532,10 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'basket_pulley', 'cistern_burp', 'stone_hum',
     'mirror_turn', 'beam_lock', 'card_slot', 'weight_clunk', 'capstan_turn', 'pier_bell', 'awning_retract',
     'alarm_klaxon', 'counterweight_drop', 'harbor_drain', 'printer_clatter', 'archive_unlock', 'deadbolt_slide',
-    'chord_triad', 'baffle_slide', 'chord_resolve', 'valve_bleed', 'hydraulic_equalize', 'iris_open',
+    'chord_culvert', 'chord_cistern', 'chord_triad', 'baffle_slide', 'chord_resolve', 'valve_bleed', 'hydraulic_equalize', 'iris_open',
     'phaselock_surge', 'dispatch_ding', 'cork_pop',
   ];
-  assert.equal(required.length, 54);
+  assert.equal(required.length, 56);
   assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();

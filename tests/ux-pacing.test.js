@@ -40,6 +40,7 @@ const tapAt = (state, x, y) => {
   const camera = cameraFor(state, world);
   step(state, world, { click: { x: x - camera.x, y: y - camera.y } });
 };
+const middleOf = ({ x, y, w, h }) => ({ x: x + (w >> 1), y: y + (h >> 1) });
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // --- #65: what Cheryl picks up ---------------------------------------------------------------
@@ -98,9 +99,11 @@ test('Issue #65: a toast waits behind a full-screen picture and is never saved',
   state.screen.overlay = null;
   assert.equal(visibleToast(state).left, left, 'none of its time was spent out of sight');
 
-  assert.doesNotMatch(serialize(state), /notices|toast|Got:/);
-  assert.deepEqual(deserialize(serialize(state), world).notices, { toasts: [], pulse: {}, tapGrace: 0 });
-  assert.deepEqual(deserialize(JSON.stringify(state), world).notices, { toasts: [], pulse: {}, tapGrace: 0 });
+  assert.ok(state.notices.lastInteracted === null);
+  state.notices.lastInteracted = T + 'r00.pruning_shears';
+  assert.doesNotMatch(serialize(state), /notices|toast|Got:|lastInteracted/);
+  assert.deepEqual(deserialize(serialize(state), world).notices, { toasts: [], pulse: {}, tapGrace: 0, lastInteracted: null });
+  assert.deepEqual(deserialize(JSON.stringify(state), world).notices, { toasts: [], pulse: {}, tapGrace: 0, lastInteracted: null });
 });
 
 test('Issue #65: every toast fits, clear of the HUD, the dialog, the prompt and the choices', () => {
@@ -167,7 +170,9 @@ test('Issue #67: a tap on the prompt just after a dialog walks away, and a later
 
   const late = closed();
   run(late, 25);
-  step(late, world, { click: { x: 192, y: 201 } });
+  const moved = promptRect(late.ui.prompt, late, world);
+  assert.ok(moved.y < 100, 'out of the way of the ground');
+  step(late, world, { click: middleOf(moved) });
   assert.equal(late.mode, 'script', 'a deliberate tap on the prompt still works');
 
   // The key is never ambiguous, so it has no grace to wait out.
@@ -175,6 +180,213 @@ test('Issue #67: a tap on the prompt just after a dialog walks away, and a later
   step(keyed, world, {});
   step(keyed, world, { interact: true });
   assert.equal(keyed.mode, 'script');
+});
+
+/** Read to the end of whatever is open, stepping back from any choice. */
+function finish(state) {
+  for (let i = 0; state.mode === 'script' && i < 3000; i++) {
+    const canCancel = state.script.choice?.options.some(({ cancel }) => cancel);
+    step(state, world, i % 2 ? {} : canCancel ? { cancel: true } : { interact: true });
+  }
+  assert.equal(state.mode, 'play');
+}
+
+const flagged = (...names) => ({ flags: Object.fromEntries(names.map((name) => [name, true])) });
+const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((name) => `selenostat.act3_${name}_locked`);
+const CHANGED = ['calavero.arrival_seen', 'calavero.changed_reveal_seen', 'calavero.first_descent_seen'];
+const U02 = { cityPhase: 'changed', inventory: ['calavero.tuning_spanner'], ...flagged(...CHANGED) };
+const COLDBOX = flagged('terrace.pulley_freed', 'terrace.coldbox_padlock_open');
+/** Where Cheryl stands to deal with something, and with open ground to the south of her. */
+const DEALT_WITH = [
+  ['No. 4 cold-box', 'terrace.r00', 'terrace.r00.garden_coldbox', { x: 344, y: 232, facing: 'up' }, COLDBOX],
+  ["Barber's window", CITY, 'calavero.barber', { x: 328, y: 664, facing: 'up' }, flagged('calavero.arrival_seen')],
+  ...['low', 'mid', 'high'].map((slug) => [`U02 ${slug} baffle`, 'selenostat.u02', `selenostat.u02.baffle_${slug}`, null, U02]),
+  ['U07 Vernier Console', 'selenostat.u07', 'selenostat.u07.vernier_console', { x: 280, y: 296, facing: 'up' }, { cityPhase: 'changed', ...flagged(...CHANGED, ...LOCKS) }],
+];
+
+/** Cheryl in front of something she has just finished with, `pause` ticks ago. */
+function dealtWith([, room, id, at, patch], pause) {
+  const state = play(room, {}, structuredClone(patch));
+  state.insideTriggers = (currentRoom(state, world).triggers ?? []).map((trigger) => trigger.id);
+  const [x, y] = at ? [at.x, at.y] : findEntity(state, world, id).reach[0];
+  Object.assign(state.cheryl, { x, y, facing: 'up' });
+  step(state, world, {});
+  assert.equal(state.ui.focusTarget, id);
+  step(state, world, { interact: true });
+  assert.equal(state.mode, 'script', id);
+  finish(state);
+  run(state, pause);
+  assert.deepEqual([state.mode, state.ui.focusTarget, state.notices.lastInteracted], ['play', id, id]);
+  return state;
+}
+
+for (const pause of [90, 180]) {
+  test(`Issue #67: ${pause / 60} s after a dialog closes, the first tap south walks south and the prompt still works`, () => {
+    for (const spot of DEALT_WITH) {
+      const [name, , id] = spot;
+      const state = dealtWith(spot, pause);
+      const { y } = state.cheryl;
+      step(state, world, { click: { x: 192, y: 200 } });
+      assert.equal(state.mode, 'play', name);
+      assert.ok(state.path?.target === null && state.path.points.at(-1)[1] > y, `${name}: sets off south`);
+      assert.equal(state.notices.lastInteracted, null, 'forgotten at the first step');
+      run(state, 60);
+      // The gallery rail is 4 px south of the middle fork, and nobody means the long way round it.
+      const grid = worldModule.buildCollisionGrid(currentRoom(state, world), state, world);
+      const isAtRail = !worldModule.isBodyFree(grid, state.cheryl.x, state.cheryl.y + 1);
+      assert.equal(isAtRail, id === 'selenostat.u02.baffle_mid', name);
+      assert.ok(state.mode === 'play' && state.cheryl.y > y + (isAtRail ? 0 : 8), `${name}: from ${y} to ${state.cheryl.y}`);
+
+      const again = dealtWith(spot, pause);
+      const pill = promptRect(again.ui.prompt, again, world);
+      assert.equal(pill.y, UI_LAYOUT.prompt.upperY, name);
+      step(again, world, { click: middleOf(pill) });
+      assert.equal(again.mode, 'script', `${name}: a tap on the prompt`);
+
+      const direct = dealtWith(spot, pause);
+      const [hx, hy, hw, hh] = worldModule.getHitRect(findEntity(direct, world, id), world);
+      tapAt(direct, hx + hw / 2, hy + hh / 2);
+      for (let i = 0; i < 120 && direct.mode === 'play'; i++) step(direct, world, {});
+      assert.equal(direct.mode, 'script', `${name}: a tap on the thing itself`);
+    }
+  });
+
+  test(`Issue #67: the Belfry stairs answer the first tap ${pause / 60} s after the Harbor Bell, or before it`, () => {
+    const BELL = 'calavero.belfry.harbor_bell_frame';
+    for (const examines of [true, false]) {
+      const state = play('calavero.belfry', { x: 184, y: 72, facing: 'up' }, { cityPhase: 'changed', ...flagged(...CHANGED) });
+      step(state, world, {});
+      assert.equal(state.ui.focusTarget, BELL);
+      if (examines) {
+        step(state, world, { interact: true });
+        finish(state);
+      }
+      run(state, pause);
+      const camera = cameraFor(state, world);
+      // The middle of the stairs, which is just where the prompt used to be.
+      const click = { x: 128 - camera.x, y: 199 - camera.y };
+      assert.ok(layout.contains(promptRect(state.ui.prompt), click.x, click.y));
+      step(state, world, { click });
+      assert.equal(state.path?.target, 'calavero.belfry.stair_down');
+      for (let i = 0; i < 400 && state.currentRoom !== CITY; i++) step(state, world, {});
+      assert.equal(state.currentRoom, CITY);
+    }
+  });
+}
+
+test('Issue #67: the prompt remembers what she dealt with only until she moves or turns to something else', () => {
+  const spot = DEALT_WITH[1];
+  const walked = dealtWith(spot, 90);
+  step(walked, world, { move: { x: 0, y: 1 } });
+  step(walked, world, { move: { x: 0, y: -1 } });
+  run(walked, 2);
+  assert.deepEqual([walked.ui.focusTarget, walked.notices.lastInteracted], [spot[2], null]);
+  assert.equal(promptRect(walked.ui.prompt, walked, world).y, UI_LAYOUT.prompt.y, 'back at the bottom');
+
+  const turned = dealtWith(spot, 90);
+  turned.cheryl.facing = 'down';
+  run(turned, 1);
+  assert.equal(turned.notices.lastInteracted, null);
+
+  // A look in the satchel is neither.
+  const looked = dealtWith(spot, 90);
+  step(looked, world, { inventory: true });
+  run(looked, 30);
+  step(looked, world, { inventory: true });
+  run(looked, 2);
+  assert.equal(looked.notices.lastInteracted, spot[2]);
+  assert.equal(deserialize(serialize(looked), world).notices.lastInteracted, null);
+});
+
+test('Issue #67: wherever she stands, the prompt hides no doorway and clears the HUD, the banner and the toasts', () => {
+  const { hud, prompt } = UI_LAYOUT;
+  const names = [...Object.values(world.rooms).map(({ id, name }) => `${id.split('.')[1].toUpperCase()} ${name}`),
+    ...world.rooms[CITY].districts.map(({ name }) => name)];
+  const banners = names.map((name) => ({ x: 6, y: 5, w: measureText(name) + 34, h: 20 }));
+  const toasts = [...Object.values(world.items).map(({ name }) => toastRect(`Got: ${name}`)), toastRect('Map added to Notebook')];
+  const seen = { [prompt.y]: 0, [prompt.upperY]: 0 };
+  for (const room of Object.keys(world.rooms)) {
+    for (const cityPhase of ['normal', 'changed']) {
+      const base = play(room, {}, { cityPhase });
+      const here = currentRoom(base, world);
+      base.insideTriggers = (here.triggers ?? []).map(({ id }) => id);
+      const grid = worldModule.buildCollisionGrid(here, base, world);
+      for (const thing of worldModule.getVisibleEntities(here, base, world).filter(worldModule.isInteractive)) {
+        for (const [x, y] of [thing.reach ?? []].flat(thing.reach && Array.isArray(thing.reach[0]) ? 1 : 0).filter((at) => at.length === 2)) {
+          if (!worldModule.isBodyFree(grid, x, y)) continue;
+          const state = { ...structuredClone(base), cheryl: { ...base.cheryl, x, y, facing: y > thing.y ? 'up' : 'down' } };
+          step(state, world, {});
+          if (state.mode !== 'play' || !state.ui.prompt) continue;
+          const pill = promptRect(state.ui.prompt, state, world);
+          const where = `${state.ui.prompt} at ${x},${y} in ${room}, ${cityPhase}`;
+          seen[pill.y]++;
+          for (const other of [...Object.values(hud), ...banners, ...toasts]) assert.ok(!overlaps(pill, other), where);
+          assert.ok(pill.x >= 0 && pill.x + pill.w <= VIEW_W, where);
+          assert.deepEqual(layout.hitTestUI(...Object.values(middleOf(pill)), state, world), { area: 'prompt', rect: pill }, where);
+          if (pill.y !== prompt.y) continue;
+          const camera = cameraFor(state, world);
+          assert.ok(y - camera.y < 146, where);
+          for (const door of here.doors ?? []) {
+            const [dx, dy, w, h] = door.rect;
+            if (worldModule.isDoorOpen(door, state, world)) assert.ok(!overlaps(pill, { x: dx - camera.x, y: dy - camera.y, w, h }), `${where}: ${door.id}`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(seen[prompt.y] > 50 && seen[prompt.upperY] > 50, JSON.stringify(seen));
+});
+
+test('Issue #67: the prompt makes way for the olive stall and the Phase Comparator, and is drawn where it is tapped', () => {
+  for (const [room, other, find] of [
+    [CITY, 'calavero.city.olive_stall', ({ x }) => Math.abs(x - 888) < 60],
+    ['selenostat.u03', 'selenostat.u03.phase_comparator', ({ x }) => Math.abs(x - 272) < 60],
+  ]) {
+    const state = play(room, {}, flagged(...CHANGED));
+    state.insideTriggers = (currentRoom(state, world).triggers ?? []).map(({ id }) => id);
+    // Stand so that the thing is at the bottom of the screen, with the prompt for whatever is in front of her.
+    const thing = findEntity(state, world, other);
+    assert.ok(find(thing));
+    Object.assign(state.cheryl, { x: thing.x, y: thing.y - 92, facing: 'up' });
+    state.ui.prompt = 'Examine something';
+    const pill = promptRect(state.ui.prompt, state, world);
+    assert.equal(pill.y, UI_LAYOUT.prompt.upperY, other);
+    assert.equal(promptRect(state.ui.prompt).y, UI_LAYOUT.prompt.y, 'the text alone still gives the usual place');
+
+    const draw = (prompt) => {
+      const s = createSurface(VIEW_W, VIEW_H);
+      render(s.ctx, { ...state, tick: 1000, ui: { ...state.ui, prompt } }, world, { ...createViewState(), room, bannerTick: -999 });
+      return s.canvas.data;
+    };
+    const [plain, prompted] = [draw(null), draw(state.ui.prompt)];
+    const box = { x0: VIEW_W, y0: VIEW_H, x1: 0, y1: 0 };
+    for (let i = 0; i < plain.length; i++) {
+      if (plain[i] === prompted[i]) continue;
+      const [x, y] = [(i >> 2) % VIEW_W, Math.floor((i >> 2) / VIEW_W)];
+      Object.assign(box, { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x + 1), y1: Math.max(box.y1, y + 1) });
+    }
+    assert.deepEqual({ x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 }, pill);
+  }
+});
+
+test('Issue #67: up against a wall, a tap past it goes along the wall if that is nearer', () => {
+  // Each of these used to do nothing at all: the straight line to the tap is blocked at her feet.
+  for (const [from, to] of [[[332, 204], [354, 251]], [[108, 172], [171, 183]], [[1052, 404], [939, 359]], [[668, 252], [735, 343]]]) {
+    const state = play(CITY, { x: from[0], y: from[1] }, flagged(...CHANGED));
+    state.insideTriggers = currentRoom(state, world).triggers.map(({ id }) => id);
+    const away = () => Math.hypot(state.cheryl.x - to[0], state.cheryl.y - to[1]);
+    const before = away();
+    let walked = 0;
+    tapAt(state, ...to);
+    assert.ok(state.path, `${from} to ${to}`);
+    for (let i = 0; state.path && i < 400; i++) {
+      const { x, y } = state.cheryl;
+      step(state, world, {});
+      walked += Math.hypot(state.cheryl.x - x, state.cheryl.y - y);
+    }
+    assert.ok(before - away() >= 8, `${from} to ${to}: nearer by ${before - away()}`);
+    assert.ok(walked <= before, `${from} to ${to}: no farther than the tap, ${walked}`);
+  }
 });
 
 test('Issue #67: a tap on a wall lip or a planter goes to the ground beside it, on the near side', () => {

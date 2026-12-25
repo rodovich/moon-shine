@@ -650,9 +650,9 @@ export const scripts = {
   // The post-Change chord (PZL-302). The culvert has its low and high notes and the cistern its
   // middle one, in either order. Neither ever ends the script that called it.
   'calavero.chord.culvert': [
-    { sfx: 'chord_triad' },
     { set: 'calavero.culvert_heard' },
     { if: flag('calavero.cistern_heard'), then: [{ set: 'calavero.chord_observed' }] },
+    { if: CHORD_WHOLE, then: [{ sfx: 'chord_triad' }], else: [{ sfx: 'chord_culvert' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
     { if: CHORD_WHOLE, then: [
@@ -662,9 +662,9 @@ export const scripts = {
     ] },
   ],
   'calavero.chord.cistern': [
-    { sfx: 'chord_triad' },
     { set: 'calavero.cistern_heard' },
     { if: flag('calavero.culvert_heard'), then: [{ set: 'calavero.chord_observed' }] },
+    { if: CHORD_WHOLE, then: [{ sfx: 'chord_triad' }], else: [{ sfx: 'chord_cistern' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
     { if: CHORD_WHOLE, then: [

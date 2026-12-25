@@ -228,8 +228,8 @@ test('the surface controls declare the domains of the build sheet', () => {
 
 // --- PZL-302 and PZL-303 ---------------------------------------------------------------
 
-const CULVERT = { slug: 'rain_culvert', half: /LOW note \(III\).*HIGH \(IV\)/, lead: /Upper Terraces hums LOW III and HIGH IV.*somewhere else in town/, other: /\bMID\b|cistern/i };
-const CISTERN = { slug: 'whispering_cistern', half: /MID \(I\)/, lead: /Market Square hums MID I\b.*somewhere else in town/, other: /\bLOW\b|\bHIGH\b|III|IV|culvert/ };
+const CULVERT = { slug: 'rain_culvert', cue: 'chord_culvert', half: /LOW note \(III\).*HIGH \(IV\)/, lead: /Upper Terraces hums LOW III and HIGH IV.*somewhere else in town/, other: /\bMID\b|cistern/i };
+const CISTERN = { slug: 'whispering_cistern', cue: 'chord_cistern', half: /MID \(I\)/, lead: /Market Square hums MID I\b.*somewhere else in town/, other: /\bLOW\b|\bHIGH\b|III|IV|culvert/ };
 
 for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
   test(`the ${first.slug} gives its own part of the chord, and the ${second.slug} the rest, after the Change only`, () => {
@@ -239,12 +239,14 @@ for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
     assert.ok(!flag(before, 'chord_observed') && !note(before, 'chord_sketch'));
 
     const d = start();
+    const chords = () => d.events.filter(({ type, id }) => type === 'sfx' && /^chord_/.test(id)).map(({ id }) => id);
     d.state.notebook.push({ id: N + 'note.chord', done: false });
     assert.doesNotMatch(noteText(world.notes[N + 'note.chord'], d.state, world), /three|notes|culvert|cistern|fork|\bI+V?\b/i, 'she has not heard it yet');
     const half = walkThrough(d, C + first.slug);
     assert.match(half, first.half);
     assert.doesNotMatch(half, first.other);
-    assert.ok(!flag(d, 'chord_observed') && heard(d, 'chord_triad'));
+    assert.ok(!flag(d, 'chord_observed'));
+    assert.deepEqual(chords(), [first.cue], 'only its own notes');
     assert.ok(note(d, 'chord').done && !note(d, 'chord_sketch').done, 'heard, and not yet tuned');
     assert.match(sketch(d), first.lead);
     assert.doesNotMatch(sketch(d), first.other);
@@ -254,11 +256,15 @@ for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
     // Hearing the same half again is not hearing the other.
     assert.equal(walkThrough(d, C + first.slug), half);
     assert.ok(!flag(d, 'chord_observed'));
+    assert.deepEqual(chords(), [first.cue, first.cue]);
 
     const rest = walkThrough(d, C + second.slug);
     assert.match(rest, second.half);
     assert.match(rest, /LOW III, MID I, HIGH IV/);
     assert.ok(flag(d, 'chord_observed') && !note(d, 'chord_sketch').done);
+    assert.deepEqual(chords().slice(2), ['chord_triad'], 'the whole chord, once she has both halves');
+    walkThrough(d, C + first.slug);
+    assert.equal(chords().at(-1), 'chord_triad', 'and from either landmark after that');
     assert.match(sketch(d), /LOW III and HIGH IV from the culvert.*MID I from the cistern/);
     d.state.inventory.push(N + 'tuning_spanner');
     assert.match(sketch(d), /spanner.*LOW III, MID I, HIGH IV/);

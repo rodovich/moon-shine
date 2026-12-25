@@ -235,9 +235,12 @@ export default {
 ```js
 { flag: 'harbor.met' }   { item: 'harbor.rope' }   { phase: 'changed' }   { room: 'harbor.quay' }
 { all: [ ... ] }         { any: [ ... ] }          { not: { ... } }
+{ tried: ['harbor.rope', 'harbor.quay.bollard'] }
 ```
 
 A missing condition is true. An unknown key is an error, not false.
+
+`tried: [item, entity]` is true only in the script that runs because that item was just used on that entity and the entity has no `use` entry for it: its `useAny`, or a shared refusal. Both ids must match. It lets a refusal answer a near miss, such as the shears on the pulley instead of the vine. The item stays in hand.
 
 ### Scripts
 
