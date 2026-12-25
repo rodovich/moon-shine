@@ -116,7 +116,7 @@ Four leads for Act 3 come from the Surface Reveal, and also from the people and 
 | `calavero.city.p4_door` | `[1232, 624, 16, 16]` | `selenostat.u03` `from_p4` | Changed phase |
 | `selenostat.u03.p4_door` | `[352, 32, 32, 16]` | `calavero.city` `from_p4` | Changed phase |
 
-City spawns: `from_p3` (7,41), `from_p4` (75,39) and, in the changed phase, `from_p6` (76,61).
+City spawns: `from_p3` (7,41), `from_p4` [1236, 664] and, in the changed phase, `from_p6` (76,61).
 
 ### 7.3 New entities
 

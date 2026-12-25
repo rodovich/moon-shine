@@ -33,7 +33,8 @@ export const entities = [
   },
   {
     id: 'calavero.city.archive_door', name: 'Archive gate', sprite: 'archive_door',
-    x: 160, y: 616, footprint: [144, 608, 32, 16], hitRect: [144, 596, 32, 28],
+    // Solid as far back as the bars are drawn, so that nobody stands on them from the lane above.
+    x: 160, y: 616, footprint: [144, 592, 32, 32], hitRect: [144, 596, 32, 28],
     reach: [tile(9, 39), tile(10, 39)], solid: true,
     when: { not: { flag: 'calavero.archive_open' } },
     interact: 'calavero.archive_door.look',
@@ -45,7 +46,7 @@ export const entities = [
   {
     // The annex is one deep cupboard: with the gate open, the cabinet stands in the doorway.
     id: 'calavero.city.archive_cabinet', name: 'Blueprint cabinet', sprite: 'bulletin_board',
-    x: 160, y: 616, footprint: [144, 608, 32, 16], hitRect: [144, 596, 32, 28],
+    x: 160, y: 616, footprint: [144, 592, 32, 32], hitRect: [144, 596, 32, 28],
     reach: [tile(9, 39), tile(10, 39)], solid: true,
     when: { flag: 'calavero.archive_open' },
     interact: 'calavero.archive_cabinet.look',
@@ -93,10 +94,11 @@ export const npcs = {
 export const items = {};
 export const notes = {};
 
+const TOOTH = 'selenostat.gear_tooth';
 const PROOFS = [
   ['calavero.meridian_envelope', '(Show Meridian envelope)'],
   ['calavero.meridian_brass_weight', '(Show brass weight)'],
-  ['selenostat.gear_tooth', '(Show gear tooth)'],
+  [TOOTH, '(Show gear tooth)'],
 ];
 // Before the first descent the stamp means nothing to anybody.
 const MAY_RECOGNIZE = { all: [
@@ -118,9 +120,10 @@ const dial = (right) => ({
   ],
 });
 
-const TOOTH = 'selenostat.gear_tooth';
-// Once he knows the stamp, the tooth is as welcome after the Change, or at night, as before.
-const offerTooth = { if: { flag: 'calavero.aldo_named' }, then: [
+// Once he knows the stamp, the tooth is as welcome after the Change, or at night, as before. He is offered it
+// only until he has had it in front of him. Saves from before that was noted go by the open annex.
+const TOOTH_DONE = { any: ['aldo_tooth_shown', 'gear_tooth_returned', 'archive_open'].map((slug) => ({ flag: `calavero.${slug}` })) };
+const offerTooth = { if: { all: [{ flag: 'calavero.aldo_named' }, { not: TOOTH_DONE }] }, then: [
   offerItem(TOOTH, '(Show gear tooth)', 'calavero.aldo.gear_tooth'),
 ] };
 
@@ -142,7 +145,7 @@ export const scripts = {
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
       { by: 'calavero.aldo_named', say: 'Anything broken up in the square, signora? I still have his lathe.' },
       offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism', { place: 0, others: [
-        { item: TOOTH, text: '(Show gear tooth)', run: 'calavero.aldo.gear_tooth' },
+        { item: TOOTH, text: '(Show gear tooth)', run: 'calavero.aldo.gear_tooth', unless: TOOTH_DONE },
       ] }),
       { end: true },
     ] },
@@ -182,6 +185,7 @@ export const scripts = {
           { end: true },
         ] },
         ...PROOFS.map(([item, text]) => ({ text, when: { item }, then: [
+          ...(item === TOOTH ? [{ set: 'calavero.aldo_tooth_shown' }] : []),
           { run: 'calavero.aldo.recognize' },
           { if: WANTS_PADS, then: [{ run: 'calavero.aldo.offer_pads' }] },
           { end: true },
@@ -199,9 +203,11 @@ export const scripts = {
   // The end of the tooth, once he knows the stamp. Until then it is as good a proof as the others.
   'calavero.aldo.gear_tooth': [
     { if: { not: { flag: 'calavero.aldo_named' } }, then: [
+      { if: { flag: 'calavero.first_descent_seen' }, then: [{ set: 'calavero.aldo_tooth_shown' }] },
       { run: 'calavero.aldo.meridian' },
       { end: true },
     ] },
+    { set: 'calavero.aldo_tooth_shown' },
     { set: 'calavero.gear_tooth_returned' },
     { take: 'selenostat.gear_tooth' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
@@ -303,14 +309,14 @@ export const scripts = {
 
   'calavero.barber.talk': [
     afterSaved(
-      { by: 'calavero.barber', say: 'Scissors resting flat as butter knives! Switched back to lemon pomade. Problem solved!' },
+      { by: 'calavero.barber', mood: 'calm', say: 'Scissors resting flat as butter knives! Switched back to lemon pomade. Problem solved!' },
     ),
     afterChange(
-      { by: 'calavero.barber', say: 'Look at that mirror go! Must be an awfully vigorous hair-dryer next door.' },
-      { by: 'calavero.barber', say: 'And the scissors have stopped pointing at the wall. Now they point at the floor. I have given four very daring sideburns.' },
+      { by: 'calavero.barber', mood: 'calm', say: 'Look at that mirror go! Must be an awfully vigorous hair-dryer next door.' },
+      { by: 'calavero.barber', mood: 'calm', say: 'And the scissors have stopped pointing at the wall. Now they point at the floor. I have given four very daring sideburns.' },
     ),
     { if: { flag: 'calavero.coil_taken' }, then: [
-      { by: 'calavero.barber', say: 'Look! They go where I point them! Though I still blame the tonic.' },
+      { by: 'calavero.barber', mood: 'calm', say: 'Look! They go where I point them! Though I still blame the tonic.' },
       { end: true },
     ] },
     { if: { flag: 'calavero.coil_offered' }, then: [
@@ -379,7 +385,7 @@ export const scripts = {
     { wait: 14 },
     { sfx: 'pickup' },
     { anim: 'cheryl', play: 'hold_up', ticks: 30 },
-    { by: 'calavero.barber', say: "Well! First time they've faced south since April!" },
+    { by: 'calavero.barber', mood: 'calm', say: "Well! First time they've faced south since April!" },
   ],
   'calavero.archive_door.envelope': [
     { set: 'calavero.archive_tried' },

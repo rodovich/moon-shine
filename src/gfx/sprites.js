@@ -3227,6 +3227,22 @@ function paintTrimPan(ctx, P, placed) {
 }
 
 /** Clutch pressure dial: red is engaged (locked), green is free. */
+/** The King Tide gauge: high in the red until the sea calms, and then at rest in the cyan. */
+function paintTideGauge(ctx, P, calm, frame) {
+  paintClutchGauge(ctx, P, calm, frame);
+  const b = brush(ctx);
+  // The low end of its dial is water, not the green of a clutch.
+  for (let y = -10; y < 3; y++) {
+    for (let x = 2; x < 10; x++) {
+      const d = Math.hypot(x + 0.5, y + 0.5);
+      if (d > 6.5 && d < 10) b(P.lunar[2], 15 + x, 14 + y);
+    }
+  }
+  const a = calm ? -0.6 : -Math.PI + 0.55 + (frame ? 0.12 : 0);
+  for (let r = -3; r < 9; r += 0.5) b(P.ink, 14.5 + Math.cos(a) * r, 13.5 + Math.sin(a) * r);
+  if (calm) { b(P.lunar[2], 11, 19, 8, 2); b(P.lunar[3], 11, 19, 3, 1); }
+}
+
 function paintClutchGauge(ctx, P, free, frame) {
   const b = brush(ctx);
   b(P.ink, 11, 24, 8, 14);
@@ -4881,7 +4897,7 @@ function paintHumanoid(ctx, cfg, dir, frame) {
 
 /**
  * The Tile-Polisher, down on both knees and buffing: low and wide where every passer-by is tall and
- * narrow, with a sun-yellow cap and a violet apron that nobody else in town wears. `dir` only picks the
+ * narrow, in a violet apron that nobody else in town wears and the red bandana of his portrait. `dir` only picks the
  * side the cloth is on, because the work is always on the floor. The cloth moves each frame and leaves a gleam.
  */
 function paintTilePolisher(ctx, dir, frame) {
@@ -4893,7 +4909,7 @@ function paintTilePolisher(ctx, dir, frame) {
   const k = '#261e24';
   const [sk0, sk1, sk2] = SKIN_TAN;
   const [v0, v1, v2] = ['#4c2f78', '#7648a8', '#a47ad2'];
-  const [c0, c1, c2] = ['#c98a1c', '#ffc93c', '#fff0a0'];
+  const [c0, c1, c2] = ['#a8302a', '#d94130', '#f6a08a'];
   const reach = [0, 2, 1, -1][frame];
 
   // Soles, shins and the seat resting on them.
@@ -4912,7 +4928,7 @@ function paintTilePolisher(ctx, dir, frame) {
   px(v2, 11, 12, 6, 1);
   px(v1, 19, 9, 2, 4);
   px(v2, 22, 12, 3, 2); // the bow
-  // Head down, cap first.
+  // Head down, bandana first.
   px(k, 4, 3, 11, 10);
   px(sk1, 5, 8, 7, 4);
   px(sk2, 5, 8, 4, 2);
@@ -6972,6 +6988,13 @@ export const SPRITES = {
   status_board: prop(36, 44, 10, 28, paintStatusBoard, 16), // a bit for each lamp, over one of blink
   status_board_lockdown: prop(36, 44, 10, 28, paintLockdownBoard, 16),
   lockdown_beacon: prop(14, 18, 7, 16, paintBeacon, BEACON_CALM + 1),
+  // Which lock a beacon stands for, lettered as the lamps on the Iris Door are.
+  lock_letter: prop(7, 9, 3, 0, (ctx, P, f) => {
+    const b = brush(ctx);
+    b(P.ink, 0, 0, 7, 9);
+    b(P.basalt[1], 1, 1, 5, 7);
+    micro(ctx, 'OAH'[f], 2, 2, P.brass[3]);
+  }, 3),
   maintenance_desk: prop(36, 28, 10, 18, paintMaintenanceDesk),
   gear_tooth: prop(16, 16, 8, 10, (ctx, P, f) => {
     stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0);
@@ -7114,6 +7137,8 @@ export const SPRITES = {
   trim_pan_level: prop(40, 37, 20, 29, (ctx, P) => paintTrimPan(ctx, P, true)),
   clutch_gauge: prop(30, 39, 15, 31, (ctx, P, f) => paintClutchGauge(ctx, P, false, f), 2),
   clutch_gauge_free: prop(30, 39, 15, 31, (ctx, P) => paintClutchGauge(ctx, P, true, 0)),
+  tide_gauge: prop(30, 39, 15, 31, (ctx, P, f) => paintTideGauge(ctx, P, false, f), 2),
+  tide_gauge_calm: prop(30, 39, 15, 31, (ctx, P) => paintTideGauge(ctx, P, true, 0)),
   interlock_console: prop(68, 42, 34, 34, (ctx, P) => paintConsole(ctx, P, false)),
   interlock_console_amber: prop(68, 42, 34, 34, (ctx, P) => paintConsole(ctx, P, true)),
   interlock_lamp_red: prop(12, 12, 6, 6, (ctx, P, f) => paintInterlockLamp(ctx, P, false, f), 2),

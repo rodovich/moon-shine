@@ -16,6 +16,8 @@ import { PALETTES } from '../src/gfx/palette.js';
 import { SPRITES, getSpriteAtlas } from '../src/gfx/sprites.js';
 import { ledgeDrop, tileKind } from '../src/gfx/tiles.js';
 import { configureRenderer, createViewState, propsFor, render } from '../src/gfx/renderer.js';
+import { createInput, pointerDown, takeIntents } from '../src/engine/input.js';
+import { getPortrait } from '../src/gfx/portraits.js';
 import { createDriver } from './helpers/driver.js';
 
 setCanvasFactory(createPixelCanvas);
@@ -824,9 +826,13 @@ test('Issue #60: the Tile-Polisher is low, wide and in colors that no other town
   for (const name of others) {
     const { w, colors } = look(name);
     assert.ok(own.w > w * 1.5, name);
-    for (const color of ['118,72,168', '255,201,60']) assert.ok(own.colors.has(color) && !colors.has(color), `${name} ${color}`);
+    assert.ok(own.colors.has('118,72,168') && !colors.has('118,72,168'), name);
   }
-  assert.ok(!own.colors.has('217,65,48'), 'no red cap');
+  // His red bandana is the one in his portrait.
+  const portrait = getPortrait('tile_polisher').getContext('2d').getImageData(0, 0, 48, 24).data;
+  const inPortrait = new Set(Array.from({ length: portrait.length / 4 }, (_, i) => portrait.slice(i * 4, i * 4 + 3).join()));
+  for (const color of ['217,65,48', '246,160,138']) assert.ok(own.colors.has(color) && inPortrait.has(color), color);
+  assert.ok(!own.colors.has('255,201,60'), 'and no yellow cap');
   assert.equal(new Set([0, 1, 2, 3].map((f) => look('npc_tile_polisher_up', f).picture)).size, 4, 'always at work');
   const state = play(CITY, { x: 1208, y: 650 });
   assert.match(propsFor(findEntity(state, world, 'calavero.tile_polisher'), state)[0].name, /^npc_tile_polisher_/);
@@ -869,3 +875,111 @@ for (const input of ['keyboard', 'pointer']) {
     assert.doesNotMatch(d.read().join(' '), /vine/, 'nor once it is cut');
   });
 }
+
+// --- The last playtests: doorways by touch ------------------------------------------------------
+
+const PASSABLE = [
+  'calavero.arrival_seen', 'calavero.changed_reveal_seen', 'calavero.first_descent_seen', 'selenostat.bottle_seen', 'calavero.p1_bakery_open',
+  'terrace.terrace_gate_open', 'terrace.act0_complete', 'selenostat.u03_door_open', 'selenostat.core_iris_open', 'calavero.u02_bulkhead_open',
+];
+const passable = (cityPhase) => ({ cityPhase, flags: Object.fromEntries(PASSABLE.map((flag) => [flag, true])) });
+const doorOf = (state, id) => currentRoom(state, world).doors.find((door) => door.id === id);
+
+for (const [name, room, id, phase] of [
+  ['the Bakery Cellar hatch', CITY, CITY + '.p1_cellar', 'normal'],
+  ['the No. 4 Terrace stairs', CITY, CITY + '.terrace_door', 'normal'],
+  ['the Control Shaft door of U05', 'selenostat.u05', 'selenostat.u05.north_door', 'changed'],
+  ['the Selenostat Core door of U03', 'selenostat.u03', 'selenostat.u03.south_door', 'changed'],
+]) {
+  test(`by touch, the prompt for ${name} goes through it from out at the side of the screen`, () => {
+    const base = play(room, {}, passable(phase));
+    base.insideTriggers = (currentRoom(base, world).triggers ?? []).map((trigger) => trigger.id);
+    base.ui.inputMode = 'pointer';
+    const door = doorOf(base, id);
+    const isAbove = door.rect[1] < 200;
+    // Every pixel column in front of the door, and a tap at both ends and in the middle of the pill.
+    let taps = 0;
+    let shifted = 0;
+    for (let x = door.rect[0] + 6; x <= door.rect[0] + door.rect[2] - 6; x += 4) {
+      const state = structuredClone(base);
+      Object.assign(state.cheryl, { x, y: isAbove ? door.rect[1] + door.rect[3] + 8 : door.rect[1] - 8, facing: isAbove ? 'up' : 'down' });
+      step(state, world, {});
+      assert.equal(state.ui.focusTarget, id);
+      const pill = promptRect(state.ui.prompt, state, world);
+      if (pill.x === 8 || pill.x + pill.w === VIEW_W - 8) shifted++;
+      for (const tx of [pill.x + 4, pill.x + (pill.w >> 1), pill.x + pill.w - 5]) {
+        const click = { x: tx, y: pill.y + (pill.h >> 1) };
+        const camera = cameraFor(state, world);
+        const under = worldModule.targetAt(state, world, click.x + camera.x, click.y + camera.y);
+        if (under && under.id !== id) continue; // a thing under the pill has the tap: see issue #69
+        const tapped = structuredClone(state);
+        step(tapped, world, { click });
+        assert.equal(tapped.currentRoom, door.to, `from ${x}, tapped at ${tx}`);
+        taps++;
+      }
+    }
+    assert.ok(taps >= 6 && shifted > 0, `${taps} taps, ${shifted} places with the pill at one side`);
+  });
+}
+
+/** Tap a room position once, or twice `gap` ticks apart, through the real input. Returns the state once she has stopped. */
+function tapTwice(state, [wx, wy], gap = null) {
+  const input = createInput();
+  const camera = cameraFor(state, world);
+  const [x, y] = [Math.round(wx - camera.x), Math.round(wy - camera.y)];
+  const room = state.currentRoom;
+  let jogged = false;
+  for (let t = 0; t < 600; t++) {
+    if (t === 0) pointerDown(input, x, y, 0);
+    if (t === gap) pointerDown(input, x, y, (gap * 1000) / 60);
+    step(state, world, takeIntents(input));
+    jogged ||= Boolean(state.path?.run);
+    if (t > 40 && (state.currentRoom !== room || !state.path || state.mode !== 'play')) break;
+  }
+  return { state, jogged };
+}
+
+test('a double tap on a doorway or a hatch jogs her to it and through it, though the view scrolls between the taps', () => {
+  let doubles = 0;
+  for (const [room, id, phase, froms] of [
+    [CITY, CITY + '.p1_cellar', 'normal', [[0, 80], [40, 30], [-40, 30]]],
+    [CITY, CITY + '.terrace_door', 'normal', [[0, 80], [40, 30], [-40, 30]]],
+    [CITY, CITY + '.p4_door', 'changed', [[-120, 0], [-40, 30], [0, 80]]],
+    [CITY, CITY + '.p6_door', 'changed', [[0, 80], [40, 30], [-40, 30]]],
+    ['selenostat.u01', 'selenostat.u01.p1_ladder', 'normal', [[0, 80]]],
+    ['selenostat.u03', 'selenostat.u03.p4_door', 'changed', [[0, 80], [-40, 30]]],
+    ['selenostat.u04', 'selenostat.u04.u05_door', 'changed', [[0, -80], [90, -60]]],
+  ]) {
+    const base = play(room, {}, passable(phase));
+    base.insideTriggers = (currentRoom(base, world).triggers ?? []).map((trigger) => trigger.id);
+    base.ui.inputMode = 'pointer';
+    const door = doorOf(base, id);
+    const middle = worldModule.rectCenter(door.hitRect ?? door.rect);
+    const grid = worldModule.buildCollisionGrid(currentRoom(base, world), base, world);
+    for (const [dx, dy] of froms) {
+      const at = { x: middle[0] + dx, y: middle[1] + dy };
+      if (!worldModule.isBodyFree(grid, at.x, at.y)) continue;
+      const state = structuredClone(base);
+      Object.assign(state.cheryl, at);
+      const single = tapTwice(structuredClone(state), middle).state;
+      assert.equal(single.currentRoom, door.to, `${id} by a single tap from ${dx},${dy}`);
+      for (const gap of [6, 12, 20]) {
+        const { state: double, jogged } = tapTwice(structuredClone(state), middle, gap);
+        assert.equal(double.currentRoom, door.to, `${id} from ${dx},${dy}, ${gap} ticks apart`);
+        assert.deepEqual([double.cheryl.x, double.cheryl.y], [single.cheryl.x, single.cheryl.y], 'and she is left just where a single tap leaves her');
+        assert.ok(jogged || gap === 20, 'at a jog');
+        doubles++;
+      }
+    }
+  }
+  assert.ok(doubles >= 30, `${doubles} double taps`);
+});
+
+test('a double tap on somebody jogs her over and starts the talk, and one on open ground still jogs there', () => {
+  const state = play(CITY, { x: 700, y: 552 }, passable('normal'));
+  state.ui.inputMode = 'pointer';
+  const { state: talking, jogged } = tapTwice(state, [600, 545], 12);
+  assert.deepEqual([talking.mode, talking.notices.lastInteracted, jogged], ['script', 'calavero.postman', true]);
+  const walking = tapTwice(play(CITY, { x: 700, y: 456 }, passable('normal')), [760, 456], 12);
+  assert.ok(walking.jogged && walking.state.cheryl.x > 750);
+});

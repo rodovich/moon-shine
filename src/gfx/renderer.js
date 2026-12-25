@@ -425,6 +425,10 @@ const PROPS = {
     hasFlag('calavero.harbor_capstan_pulled')
       ? [{ name: 'clutch_gauge_free', shadow: 'small' }]
       : [{ name: 'clutch_gauge', frame: Math.floor(tick / 9) % 2, shadow: 'small' }]),
+  'selenostat.u07.east_pier_plaque': ({ state, tick }) => (
+    flagged(state, 'selenostat.vernier_aligned') || flagged(state, 'selenostat.act3_complete')
+      ? [{ name: 'tide_gauge_calm', shadow: 'small' }]
+      : [{ name: 'tide_gauge', frame: Math.floor(tick / 9) % 2, shadow: 'small' }]),
   'selenostat.u04.interlock_console': ({ entity, state, hasFlag, tick }) => [
     { name: leverPulled(state) ? 'interlock_console_amber' : 'interlock_console' },
     ...INTERLOCKS.map((flag, i) => ({
@@ -1166,7 +1170,8 @@ const LOCKDOWN = {
   // Hatch #0 is at (184, 56). Nothing here comes within five tiles of it, and all three beacons are in
   // view both from there and from the status board.
   'selenostat.u01': { beacons: [[280, 98], [312, 120], [344, 120]], mist: [[208, 178, 40], [288, 200, 40], [200, 228, 44], [268, 254, 48]] },
-  'selenostat.u02': { beacons: [[128, 184], [216, 184], [304, 184]], mist: [[136, 212, 44], [216, 226, 52], [296, 212, 44], [232, 244, 48]] },
+  // Here they hang under the three forks, one apiece to look at, so each is lettered for its lock.
+  'selenostat.u02': { lettered: true, beacons: [[128, 184], [216, 184], [304, 184]], mist: [[136, 212, 44], [216, 226, 52], [296, 212, 44], [232, 244, 48]] },
 };
 const lockdownOf = (room, state) => (state.cityPhase === 'changed' && Object.hasOwn(LOCKDOWN, room.id) ? LOCKDOWN[room.id] : null);
 const BEACON_TURN = 176; // ticks for a lamp to go once round
@@ -1174,10 +1179,12 @@ const BEACON_TURN = 176; // ticks for a lamp to go once round
 const beaconTurn = (tick, i) => ((tick + i * 58) % BEACON_TURN) / BEACON_TURN;
 
 function drawBeacons(ctx, sprites, room, state, cam) {
-  lockdownOf(room, state)?.beacons.forEach(([x, y], i) => {
-    if (!onScreen(x - 7 - cam.x, y - 16 - cam.y, 14, 18)) return;
+  const { beacons = [], lettered } = lockdownOf(room, state) ?? {};
+  beacons.forEach(([x, y], i) => {
+    if (!onScreen(x - 7 - cam.x, y - 16 - cam.y, 14, 27)) return;
     const frame = state.flags[LOCKS[i]] ? 4 : Math.floor(beaconTurn(state.tick, i) * 4);
     drawSprite(ctx, sprites, 'lockdown_beacon', x - cam.x, y - cam.y, frame);
+    if (lettered) drawSprite(ctx, sprites, 'lock_letter', x - cam.x, y + 1 - cam.y, i);
   });
 }
 

@@ -169,7 +169,7 @@ for (const input of INPUTS) {
       assert.match(walkThrough(d, N + 'aldo'), /brass cradle/);
       if (holding) {
         assert.match(walkThrough(d, C + 'lens_lift'), /The 1866 Commission had priorities/);
-        assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [1208, 632, 'right']);
+        assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [1236, 664, 'right']);
         assert.deepEqual(['deadbolt_slide', 'weight_clunk', 'dispatch_ding'].map((id) => heard(d, id)), [true, true, true]);
         assert.doesNotMatch(walkThrough(d, C + 'lens_lift'), /The 1866 Commission had priorities/);
         use(d, N + 'repaired_prism', C + 'mosaic_plinth');

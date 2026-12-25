@@ -58,8 +58,9 @@ export default {
     },
     {
       id: 'selenostat.u07.vernier_console', name: 'Vernier Console', verb: 'Tune',
-      x: 288, y: 280, footprint: [272, 272, 32, 16], solid: true,
-      reach: [[280, 296], [296, 296], [280, 264], [296, 264], [264, 280], [312, 280]],
+      // Solid across its whole drawn base and back to the pit, so that nobody is ever half hidden behind it.
+      x: 288, y: 280, footprint: [256, 256, 64, 32], solid: true,
+      reach: [[280, 296], [296, 296], [248, 280], [328, 280]],
       sprite: 'vernier_console',
       interact: 'selenostat.u07.vernier_console.use', useAny: 'selenostat.u07.vernier_console.use',
     },

@@ -45,8 +45,7 @@ for (const [proof, option] of [
       // Asking again gives nothing twice.
       const inventory = [...d.state.inventory];
       assert.doesNotMatch(walkThrough(d, N + 'aldo'), /Aldo Ferretti/);
-      // Now that he knows the stamp, the tooth has somewhere to go.
-      if (proof === 'selenostat.gear_tooth') d.choose('(Not now)');
+      assert.equal(d.state.mode, 'play', 'nor does he ask to see again what he has just seen');
       assert.deepEqual(d.state.inventory, inventory);
     }
   });

@@ -204,7 +204,7 @@ Loops matter more than any one route. From the market there are four ways out in
 | calavero.city | `from_r00` | (47,6) | down | M2 |
 | calavero.city | `from_p1` | (42,27) | down | M2 |
 | calavero.city | `from_p3` | (7,41) | right | M3 |
-| calavero.city | `from_p4` | (75,39) | left | M3 |
+| calavero.city | `from_p4` | [1236, 664], south-west of the plinth | right | M3 |
 | calavero.city | `from_p6` | (76,61) | down | M4 |
 | selenostat.u01 | `from_p1` | (3,4) | down | M2 |
 | selenostat.u01 | `from_p5` | (27,4) | left | M2 |
@@ -331,7 +331,7 @@ All ids are `calavero.city.<slug>` and all sprites are named after the slug unle
 | `clock_wall` | Wall of clocks | (11,28) | - | (11,29) | always | Look |
 | `clock_bench` | Workbench | (16,30) | 16-17,30 | (16,31) (17,31) | always | Look. Cork tray in M3 |
 | `barber_mirror` | Barber's shelf | (21,38) | 20.5-22.5,38 | (21,39) | always | Pull the coil out of the radio. Scissors strain at it until it is taken, then hang on their rack |
-| `archive_door` | Archive gate | (9,38) | 9-10,38 | (9,39) (10,39) | not `calavero.archive_open` | Look. Opens in PZL-201 |
+| `archive_door` | Archive gate | (9,38) | 9-10,37-38 | (9,39) (10,39) | not `calavero.archive_open` | Look. Opens in PZL-201 |
 | `drain_arch` | Drainage arch | (5,41) | - | (6,41) | always | Look. Becomes door P3 in M3 |
 
 ### 4.6 R06, `quarters/conservatory.js`
@@ -362,7 +362,7 @@ All ids are `calavero.city.<slug>` and all sprites are named after the slug unle
 | Harbor drains, R08 opens | rows 58-71 | `variants.changed.ground`. The seawall steps continue to row 60 |
 | Barricade on the East Footbridge | 57-59,41 | Solid entity, phase changed. Reach (58,40) on the public side. Bellini moves to (56,39) |
 | South Steps crack | 77-80,48 | Solid entity, phase changed. Reach (78,47). Look from the quay at (78,49) |
-| Plinth rises, P4 opens | 77-79,38-40 | Solid entity, phase changed, 3 ft tall. Hatch on its west face at (76,39), spawn (75,39). Rows 35-37 and 41-43 stay clear |
+| Plinth rises, P4 opens | 77-79,38-40 | Solid entity, phase changed, 3 ft tall. Hatch on its west face at (76,39), spawn at its south-west corner, so that a step east leads to the plinth and not back down. Rows 35-37 and 41-43 stay clear |
 | Clockmaker Stairs stay open | 13-16,44-51 | No change. The only street to the quay |
 | Belfry shutter opens | 84-89,2-9 | Sprite state on the tower, plus the stair choice at `p2_chute` in M4 |
 | P5 seals | 18-19,14-15 | `p5_grate` gains an iron shutter state, phase changed or saved. Look only |
@@ -500,7 +500,7 @@ Register each as `calavero.<slug>` in the owning quarter's `npcs`, with `room: '
 | `waiter` | Waiter | Overheated Cafe Waiter | (87,36) | left | - | sine, 415, 1.3 | Fans himself |
 | `tile_polisher` | Tile-Polisher | Sweaty Tile-Polisher | (75,42) | up | - | triangle, 247, 0.95 | Buffs. Catches the tin |
 | `tourist` | Tourist | Sunburnt Tourist | (82,40) | left | - | sine, 523, 1.2 | Turns the map round |
-| `dog_walker` | Dog-Walker | Suspicious Dog-Walker | (79,14) | right | - | reed, 440, 1.05 | Watches the dogs |
+| `dog_walker` | Dog-Walker | Suspicious Dog-Walker | (78,14) | right | - | reed, 440, 1.05 | Watches the dogs |
 | `nina` | Bell-Tower Girl | The Bell-Tower Girl | (85,11) | left | - | sine, 659, 1.4 | Listens to the ground, scans |
 | `aldo` | Clockmaker | The Old Clockmaker | (15,31) | right | - | triangle, 175, 0.75 | Winds. Checks his watch |
 | `barber` | Barber | Magnetic Barber | (20,40) | right | - | pulse, 330, 1.1 | Pulls the scissors back |

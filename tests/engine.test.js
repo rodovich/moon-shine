@@ -690,11 +690,11 @@ test('she stops flush against walls and slides along them', () => {
   assert.deepEqual([state.cheryl.x, state.cheryl.y], [20, 211.5]);
 });
 
-test('she slides around a corner of up to 6 px, a pixel a tick, and no farther', () => {
+test('she slides around any corner that less than her whole width meets, a pixel a tick, and no farther', () => {
   const world = makeWorld();
   // The sign fills tile (4, 8): x 64-80, y 128-144. A body clears its bottom at y 148.
   const state = playState(world);
-  for (const [y, clears] of [[144, true], [143, true], [142.5, true], [142, true], [141.5, false], [141, false], [136, false]]) {
+  for (const [y, clears] of [[144, true], [143, true], [142.5, true], [142, true], [141.5, true], [141, true], [140.5, true], [140, false], [136, false]]) {
     place(state, 60, y);
     const ticks = Math.ceil(148 - y);
     run(state, world, move(1, 0), ticks);
@@ -1121,9 +1121,10 @@ test('a solid thing is in reach from every side she faces it from, reach point o
     [428, 152, 'right'], [440, 164, 'up'], [440, 140, 'down'], [452, 152, 'left'],
     [428, 164, 'up-right'], [452, 164, 'up-left'], [428, 140, 'down-right'], [452, 140, 'down-left'],
     [440, 164, 'up-right'], [428, 152, 'up-right'], [440, 177, 'up'],
+    [440, 164, 'left'], // shoulder to shoulder
   ]) assert.equal(focus(x, y, facing), 'lab.yard.tap', `${x},${y} ${facing}`);
   for (const [x, y, facing] of [
-    [440, 164, 'down'], [440, 164, 'left'], [440, 164, 'down-right'], [440, 180, 'up'], [420, 172, 'up'],
+    [440, 164, 'down'], [440, 175, 'left'], [440, 164, 'down-right'], [440, 180, 'up'], [420, 172, 'up'],
   ]) assert.equal(focus(x, y, facing), null, `${x},${y} ${facing}`);
 });
 

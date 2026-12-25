@@ -76,7 +76,8 @@ export const changedEntities = [
     // rooms/city.js, so this covers the other two columns and the corners below the rest.
     id: 'calavero.city.mosaic_plinth', name: 'Raised plinth',
     x: 1264, y: 632, footprint: [1248, 608, 32, 48], solid: true,
-    reach: [tile(78, 41), tile(80, 39), tile(78, 37)], sprite: 'quartz_medallion',
+    // The last two are at the corners either side of the hatch. She comes up P4 beside the southern one.
+    reach: [tile(78, 41), tile(80, 39), tile(78, 37), tile(77, 41), tile(77, 37)], sprite: 'quartz_medallion',
     interact: 'calavero.mosaic_plinth.look',
     use: { 'calavero.repaired_prism': 'calavero.mosaic_plinth.install' },
     useAny: 'calavero.mosaic_plinth.look',
@@ -308,7 +309,7 @@ export const scripts = {
     ] },
   ],
   'calavero.bellini.after_change': [
-    { if: { flag: 'calavero.bellini_outsmarted' }, then: [
+    { if: { any: [{ flag: 'calavero.bellini_outsmarted' }, { flag: 'calavero.spanner_taken' }] }, then: [
       { run: 'calavero.bellini.lamppost' },
     ], else: [
       { run: 'calavero.bellini.on_guard' },
@@ -324,7 +325,10 @@ export const scripts = {
       { by: 'calavero.bellini_named', say: 'I have closed the footbridge. I have confiscated a bronze spanner off the cistern grate. I am in complete control of the situation.' },
     ] },
     offerItem('calavero.safety_exemption', '(Show exemption stamp)', 'calavero.bellini.stand_aside', { others: [
-      { item: 'calavero.sunlight_covenant', text: '(Show sunlight covenant)', run: 'calavero.bellini.covenant' },
+      {
+        item: 'calavero.sunlight_covenant', text: '(Show sunlight covenant)', run: 'calavero.bellini.covenant',
+        unless: { flag: 'calavero.awning_retracted' }, // he has read it by then
+      },
     ] }),
   ],
   // He gets there first, whoever reaches for it, until Section 4-B.

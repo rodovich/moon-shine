@@ -266,3 +266,62 @@ test('the stools offer the cork at first sight only if their owner has explained
   walkThrough(told, C + 'pier_bell');
   assert.ok(told.state.flags[N + 'ferryman_awake']);
 });
+
+// --- What is over and done with ---
+
+test('Aldo never asks for the gear-tooth again once he has seen it, and older saves go by the open annex', () => {
+  const offers = (d) => { walkThrough(d, N + 'aldo'); const found = options(d); if (found.length) { d.choose('(Not now)'); d.read(); } return found; };
+  for (const direct of [true, false]) {
+    const d = start({ ...LANE, flags: [N + 'oil_can_lent'], items: [TOOTH] });
+    if (direct) use(d, TOOTH, N + 'aldo');
+    else pick(d, N + 'aldo', '(Show gear tooth)');
+    assert.ok(d.state.flags[N + 'aldo_named'] && d.state.flags[N + 'aldo_tooth_shown'] && has(d, N + 'archive_key') && has(d, TOOTH));
+    assert.deepEqual(offers(d), [], 'before the Change');
+    d.state.cityPhase = 'changed';
+    assert.deepEqual(offers(d), [], 'after it');
+    d.state.inventory.push(CRACKED);
+    assert.deepEqual(offers(d), ['(Offer cracked prism)', '(Not now)'], 'nor beside the prism');
+    d.state.inventory.pop();
+    for (const flag of ['prism_repaired', 'beam_a_locked']) {
+      d.state.flags[N + flag] = true;
+      assert.deepEqual(offers(d), [], flag);
+    }
+    // From the hand, it still finds the gap in the watch.
+    assert.match(use(d, TOOTH, N + 'aldo'), /gap exactly this shape/);
+    assert.ok(!has(d, TOOTH));
+  }
+  for (const phase of ['normal', 'changed', 'saved']) {
+    const legacy = start({ spawn: phase === 'saved' ? 'from_epilogue' : 'from_p3', phase, items: [TOOTH, ...(phase === 'changed' ? [CRACKED] : [])],
+      flags: ['aldo_named', 'oil_can_lent', 'archive_open'].map((slug) => N + slug) });
+    assert.ok(!offers(legacy).includes('(Show gear tooth)'), phase);
+  }
+  // A glimpse before the first descent proves nothing, so then it is asked for as before.
+  const early = start({ ...LANE, items: [TOOTH] });
+  delete early.state.flags[N + 'first_descent_seen'];
+  use(early, TOOTH, N + 'aldo');
+  assert.ok(!early.state.flags[N + 'aldo_tooth_shown']);
+  early.state.flags[N + 'first_descent_seen'] = true;
+  assert.ok(offers(early).includes('(Show gear tooth)'));
+});
+
+test('Bellini never asks for the Covenant once the awning is back, nor for the stamp once he has stood aside', () => {
+  const setup = { ...CHANGED, flags: [...CHANGED.flags, N + 'awning_retracted'], items: [COVENANT, STAMP] };
+  const d = start(setup);
+  for (let i = 0; i < 2; i++) {
+    walkThrough(d, N + 'bellini');
+    assert.deepEqual(options(d), ['(Show exemption stamp)', '(Not now)']);
+    d.choose(i ? '(Show exemption stamp)' : '(Not now)');
+    d.read();
+  }
+  assert.ok(d.state.flags[N + 'bellini_outsmarted']);
+  walkThrough(d, N + 'bellini');
+  assert.deepEqual([options(d), d.state.mode], [[], 'play']);
+  for (const [phase, spawn, ...flags] of [
+    ['normal', 'from_p1', 'awning_retracted', 'bellini_named'], ['changed', 'from_p1', 'awning_retracted', 'spanner_taken'],
+    ['saved', 'from_epilogue', 'awning_retracted', 'bellini_outsmarted', 'spanner_taken'],
+  ]) {
+    const done = start({ spawn, phase, flags: flags.map((slug) => N + slug), items: [COVENANT, STAMP] });
+    walkThrough(done, N + 'bellini');
+    assert.deepEqual([options(done), done.state.mode], [[], 'play'], phase);
+  }
+});

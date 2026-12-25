@@ -159,9 +159,7 @@ test('after a whole game, all 17 residents and next door notice the night and no
   const { flags, inventory } = structuredClone(d.state);
   for (const [slug, words] of Object.entries(NIGHT)) {
     assert.match(walkThrough(d, N + slug), words, slug);
-    if (slug !== 'aldo') continue;
-    d.choose('(Not now)'); // the gear-tooth, which she still has
-    d.read();
+    assert.equal(d.state.mode, 'play', slug + ' has nothing left to ask');
   }
   assert.deepEqual([d.state.flags, d.state.inventory], [flags, inventory], 'nobody starts anything');
 

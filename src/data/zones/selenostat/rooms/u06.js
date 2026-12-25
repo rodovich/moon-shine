@@ -34,6 +34,12 @@ const control = (...args) => {
   return { ...base, useAny: base.interact, spriteStates: LATCHED };
 };
 
+/** A valve answers a tap anywhere on it, from the top of the red wheel to the bottom of its letter plate. */
+const valve = (...args) => {
+  const base = control(...args);
+  return { ...base, hitRect: [base.x - 17, base.y - 33, 34, 44] };
+};
+
 export default {
   id: 'selenostat.u06',
   name: 'Limestone Arch Vault',
@@ -80,11 +86,15 @@ export default {
     pillar('a', 'West Pillar A', 9),
     pillar('b', 'Center Pillar B', 15),
     pillar('c', 'East Pillar C', 21),
-    fixture('arch_gauge_board', 'Arch Gauge', 'Read', [10, 10], 'arch_gauge_board', 'selenostat.u06.arch_gauge_board.read'),
+    {
+      // As wide as it is drawn, and solid far enough back that nobody can walk out of sight behind it.
+      ...fixture('arch_gauge_board', 'Arch Gauge', 'Read', [10, 10], 'arch_gauge_board', 'selenostat.u06.arch_gauge_board.read'),
+      footprint: [144, 144, 48, 32], reach: [[168, 184], [168, 136], [136, 168], [200, 168]],
+    },
     fixture('vane_log_4', "Vane's Final Log", 'Read', [15, 10], 'vane_log_4', 'selenostat.u06.vane_log_4.read'),
-    control('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
-    control('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
-    control('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
+    valve('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
+    valve('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
+    valve('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
     { ...control('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'), hitRect: [412, 142, 24, 50] },
     {
       id: 'selenostat.u06.fig_roots', name: 'Fig Tree Roots',

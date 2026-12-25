@@ -15,8 +15,9 @@ const spawns = {
   from_r00: { x: 760, y: 104, facing: 'down' },
   from_p1: { x: 680, y: 440, facing: 'down' },
   from_p3: { x: 120, y: 664, facing: 'right' },
-  from_p4: { x: 1208, y: 632, facing: 'left' },
-  from_lens_lift: { x: 1208, y: 632, facing: 'right' },
+  // By the south-west corner of the plinth, not in front of its hatch: a step east leads to the plinth itself.
+  from_p4: { x: 1236, y: 664, facing: 'right' },
+  from_lens_lift: { x: 1236, y: 664, facing: 'right' },
   from_belfry: { x: 1384, y: 168, facing: 'down' },
   from_epilogue: { x: 744, y: 584, facing: 'down' },
 };

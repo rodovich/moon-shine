@@ -1037,6 +1037,11 @@ const CAST_MOODS = {
     ...CAST_CONFIGS.postman,
     tilt: 0, eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile', rosy: true,
   },
+  // The coil is out of his radio, and his scissors hang from their hook instead of flying at his ear.
+  barber_calm: {
+    ...CAST_CONFIGS.barber,
+    eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile', prop: null,
+  },
   tavern_keeper_relaxed: {
     ...CAST_CONFIGS.tavern_keeper,
     eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile',

@@ -98,7 +98,8 @@ const ALWAYS = { all: [] };
 export const npcs = {
   'calavero.dog_walker': {
     name: 'Suspicious Dog-Walker', portrait: 'dog_walker', voice: { wave: 'reed', pitch: 440, speed: 1.05 },
-    room: 'calavero.city', x: 1272, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
+    // Against the south wall, a tile clear of the way from the piazza to the foot of the steps.
+    room: 'calavero.city', x: 1256, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
     spriteStates: [{ when: ALWAYS, name: 'Dog-Walker' }],
     interact: 'calavero.dog_walker.talk',
     use: {

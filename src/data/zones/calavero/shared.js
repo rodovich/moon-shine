@@ -532,8 +532,11 @@ const twoOf = (items) => ({
 export function offerItem(item, text, script, { others = [], place = 1, cancel = '(Not now)' } = {}) {
   const guesses = others.map((other, i) => ({
     text: other.text,
-    when: i < 2 ? { item: other.item }
-      : { all: [{ item: other.item }, { not: twoOf(others.slice(0, i).map((earlier) => earlier.item)) }] },
+    when: i < 2 && !other.unless ? { item: other.item } : { all: [
+      { item: other.item },
+      ...(i < 2 ? [] : [{ not: twoOf(others.slice(0, i).map((earlier) => earlier.item)) }]),
+      ...(other.unless ? [{ not: other.unless }] : []),
+    ] },
     then: other.run ? [{ run: other.run }] : [{ ...(other.by && { by: other.by }), say: other.say }, { end: true }],
   }));
   return { if: { item }, then: [{ choice: [

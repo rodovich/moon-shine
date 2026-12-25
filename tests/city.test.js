@@ -704,7 +704,7 @@ test('the visibility audit would have caught the lantern that hid the dog-walker
   const lantern = getRoom(world, CITY, 'saved').entities.find(({ id }) => id === CITY + '.bell_lantern');
   const { x, y } = lantern;
   try {
-    [lantern.x, lantern.y] = center(79, 15);
+    [lantern.x, lantern.y] = center(78, 15);
     const [[who, what, pixels]] = hiddenBehind(CITY, 'saved', {}, [N + 'dog_walker']);
     assert.deepEqual([who, what], [N + 'dog_walker', lantern.id]);
     assert.ok(pixels > 100, `${pixels} pixels`);

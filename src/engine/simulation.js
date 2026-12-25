@@ -30,12 +30,12 @@ const TAP_REACH = 24; // pixels from a tap on a wall or a planter to ground that
 const BARRIER_STEP = 2; // pixels between places tried when backing off to the near side of a barrier
 const PUSH_TICKS = 18; // of walking into somebody before they step aside
 const MAX_WAIT = 180; // ticks a path waits for walkers to clear it
-const NUDGE = 6; // how far Cheryl slips sideways around a corner
 const REACH_RADIUS = 8; // from an authored reach point
 const TOUCH_RANGE = 14; // from her body to a footprint in front of her
 const TOUCH_SLACK = 3; // how far to one side of her body still counts as in front
 const NEAR_RANGE = 16; // from her feet to a footprint only roughly in front of her
 const NEAR_CONE = 0.6428; // cosine of the 50 degrees either side within which that may be
+const BESIDE_RANGE = 8; // from the side of her body to a footprint she stands shoulder to shoulder with
 const PROBE = 8; // from her feet to the spot she is attending to
 const HALF_TURN = Math.SQRT1_2; // cosine of the 45 degrees either side that count as facing something
 const TURN_DELAY = 6; // ticks in which two keys count as released together
@@ -628,14 +628,15 @@ function slide(grid, at, delta, place) {
 }
 
 /**
- * Slip up to NUDGE pixels sideways, one a tick, when that would clear a corner: the nearer way if both would.
+ * Slip sideways, a pixel a tick, when that would clear a corner: the nearer way if both would. Anything that
+ * only part of her body meets counts as a corner. Meeting it with her whole width, she has walked up to it.
  * `ahead` and `here` map to [x, y]. She never slips sideways into a doorway, as she was not making for it.
  */
 function nudge(grid, at, ahead, here, isInDoorway) {
   const before = Math.floor((at - BODY) / CELL) * CELL + BODY;
   const options = [before, before + CELL]
     .map((aligned) => aligned - at)
-    .filter((d) => d !== 0 && Math.abs(d) <= NUDGE)
+    .filter((d) => d !== 0 && Math.abs(d) < CELL)
     .sort((a, b) => Math.abs(a) - Math.abs(b));
   let blocker = null;
   for (const d of options) {
@@ -761,6 +762,14 @@ function planOn(grid, state, world, target, goal) {
 /** `except` is the id of a thing that this click cannot be meant for, whatever it lands on. */
 function clickWorld(ctx, click, run, except = null) {
   const { state, world } = ctx;
+  if (run) {
+    // The view scrolls between the taps of a double, so the second says how to go and the first said where.
+    if (state.path && (state.path.target !== null || state.path.outOfReach)) {
+      state.path.run = true;
+      return;
+    }
+    if (state.screen.fade > 0) return; // the first tap has just taken her through a door
+  }
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
   const found = targetAt(state, world, ...goal);
@@ -912,7 +921,8 @@ function isInFront(at, dir, rect) {
  * side when it is in front of Cheryl. The one nearest the spot she is attending to wins, and
  * between parts of one object, such as a basin and its drain, the one whose reach is nearest.
  * Only when that finds nothing, not even a door, will a person or thing do that is close by and
- * roughly in front, so that standing a little to one side of it is no miss.
+ * roughly in front, so that standing a little to one side of it is no miss. Failing that too, it is
+ * whoever or whatever she stands shoulder to shoulder with, but never a door, which she must face.
  */
 export function nearbyTarget(state, world) {
   const { cheryl } = state;
@@ -930,6 +940,8 @@ export function nearbyTarget(state, world) {
     ? Math.min(...points.map((p) => lengthOf(p[0] - at[0], p[1] - at[1])))
     : distanceTo(rect, at));
 
+  const nearestOf = (rect) => [0, 1].map((axis) => Math.min(Math.max(at[axis], rect[axis]), rect[axis] + rect[axis + 2]));
+
   const consider = (target, thing, rect) => {
     const points = reachPoints(thing);
     const reach = reachTo(points, rect);
@@ -946,12 +958,24 @@ export function nearbyTarget(state, world) {
   /** The same for a thing off to one side, by the way to its middle or to the nearest part of it. */
   const considerNear = (target, thing, rect) => {
     if (distanceTo(rect, at) > NEAR_RANGE) return null;
-    const nearest = [0, 1].map((axis) => Math.min(Math.max(at[axis], rect[axis]), rect[axis] + rect[axis + 2]));
     const toMiddle = aim(at, rectCenter(rect));
     // At the corner of something wide she may face its edge and yet be turned away from it.
-    if (toMiddle < 1e-6 || Math.max(toMiddle, aim(at, nearest)) < NEAR_CONE) return null;
+    if (toMiddle < 1e-6 || Math.max(toMiddle, aim(at, nearestOf(rect))) < NEAR_CONE) return null;
     return { target, rect, reach: reachTo(reachPoints(thing), rect), ahead: distanceTo(rect, probe) };
   };
+  /** The same for a thing right beside her, or that she is on a reach point of, unless it is all behind her. */
+  const considerBeside = (target, thing, rect) => {
+    const farthest = [0, 1].reduce((sum, axis) => sum + Math.max(
+      dir[axis] * (rect[axis] - at[axis]), dir[axis] * (rect[axis] + rect[axis + 2] - at[axis])), 0);
+    if (farthest < 1e-6 || aim(at, nearestOf(rect)) < -1e-6 || distanceTo(rect, at) > NEAR_RANGE) return null;
+    const gaps = [0, 1].map((axis) => Math.max(rect[axis] - BODY - at[axis], at[axis] - BODY - rect[axis] - rect[axis + 2]));
+    const isAlongside = Math.min(...gaps) < 0 && Math.max(...gaps) <= BESIDE_RANGE; // not corner to corner
+    const points = reachPoints(thing);
+    if (!isAlongside && !points.some((p) => lengthOf(p[0] - at[0], p[1] - at[1]) <= REACH_RADIUS)) return null;
+    return { target, away: distanceTo(rect, at), aim: aim(at, rectCenter(rect)), reach: reachTo(points, rect) };
+  };
+  const closest = (found) => found.filter(Boolean)
+    .sort((a, b) => a.away - b.away || b.aim - a.aim || a.reach - b.reach)[0]?.target ?? null;
   const pick = (found) => {
     const inRange = found.filter(Boolean);
     if (inRange.length === 0) return null;
@@ -960,12 +984,14 @@ export function nearbyTarget(state, world) {
   };
 
   // An object in front of a door, such as a gate's chain, is the thing to look at first.
-  const entities = getVisibleEntities(room, state, world).filter(isInteractive);
-  const among = (test) => pick(entities
+  const entities = getVisibleEntities(room, state, world).filter((entity) => isInteractive(entity) && !entity.ambient);
+  const among = (test, choose = pick) => choose(entities
     .map((entity) => test({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world))));
   return among(consider) ??
     pick((room.doors ?? []).map((door) => consider({ kind: 'door', id: door.id, door }, door, door.rect))) ??
-    among(considerNear);
+    among(considerNear) ??
+      // A passer-by in front of her is who she is facing, though there is nothing to say to them.
+      (ambientAhead(state, world) ? null : among(considerBeside, closest));
 }
 
 /** Use the selected item on a target, or examine it empty-handed. */
