@@ -20,7 +20,7 @@ export const FALLBACK_LAYOUT = {
     equipped: rect(262, 4, 22, 22), bag: rect(286, 4, 22, 22), notebook: rect(310, 4, 22, 22),
     help: rect(334, 4, 22, 22), mute: rect(358, 4, 22, 22),
   },
-  prompt: { ...rect(32, 192, 320, 18), pad: 25, tapPad: 16 },
+  prompt: { ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 },
   toast: { right: 380, y: 29, h: 18, pad: 16, maxW: 260 },
   dialog: {
     box: rect(8, 144, 368, 66), portrait: rect(16, 153, 48, 48), name: rect(72, 131, 160, 14),

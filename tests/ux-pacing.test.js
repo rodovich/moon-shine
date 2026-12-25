@@ -323,7 +323,7 @@ test('by pointer the prompt goes at once when a thing is dealt with, and comes b
     const fresh = arrivedAt(spot, 'pointer');
     assert.ok(isPromptVisible(fresh), name);
     const place = promptRect(fresh.ui.prompt, fresh, world);
-    assert.equal(place.y, 192, name);
+    assert.ok([192, 50].includes(place.y), name);
 
     const state = dealtWith(spot, 0);
     assert.ok(state.ui.prompt, 'it still knows what it would say');
@@ -393,7 +393,13 @@ for (const pause of [0, 90, 180]) {
         // The middle of the stairs, which is just where the prompt is for anybody at the keys.
         const click = { x: 128 - camera.x, y: 199 - camera.y };
         assert.ok(layout.contains(promptRect(state.ui.prompt), click.x, click.y));
+        assert.equal(layout.contains(promptRect(state.ui.prompt, state, world), click.x, click.y), by === 'keyboard');
         step(state, world, { click });
+        if (by === 'keyboard' && !(examines && pause === 0)) {
+          // To tap what is plainly a button is to press it. Only just after a dialog is the tap for the stairs.
+          assert.deepEqual([state.mode, state.notices.lastInteracted], ['script', HARBOR_BELL[2]]);
+          continue;
+        }
         assert.equal(state.path?.target, 'calavero.belfry.stair_down');
         for (let i = 0; i < 400 && state.currentRoom !== CITY; i++) step(state, world, {});
         assert.equal(state.currentRoom, CITY);
@@ -460,13 +466,13 @@ test('Issue #67: what she dealt with is remembered only until she moves, is move
   assert.equal(deserialize(serialize(looked), world).notices.lastInteracted, null);
 });
 
-test('Issue #67: wherever she stands, the prompt keeps to the bottom row, and by pointer hides the fewest doorways and things that it can', () => {
+test('Issue #67: wherever she stands, the prompt keeps to its two rows, and by pointer hides the fewest doorways and things that it can', () => {
   const { hud, prompt } = UI_LAYOUT;
   const names = [...Object.values(world.rooms).map(({ id, name }) => `${id.split('.')[1].toUpperCase()} ${name}`),
     ...world.rooms[CITY].districts.map(({ name }) => name)];
   const banners = names.map((name) => ({ x: 6, y: 5, w: measureText(name) + 34, h: 20 }));
   const toasts = [...Object.values(world.items).map(({ name }) => toastRect(`Got: ${name}`)), toastRect('Map added to Notebook')];
-  const seen = { middle: 0, left: 0, right: 0 };
+  const seen = { middle: 0, left: 0, right: 0, bottom: 0, top: 0 };
   for (const room of Object.keys(world.rooms)) {
     for (const cityPhase of ['normal', 'changed']) {
       const base = play(room, {}, { cityPhase });
@@ -485,9 +491,10 @@ test('Issue #67: wherever she stands, the prompt keeps to the bottom row, and by
           const pill = promptRect(state.ui.prompt, state, world);
           const middle = (VIEW_W - pill.w) >> 1;
           const places = { middle, left: 8, right: VIEW_W - 8 - pill.w };
-          const [place] = Object.entries(places).find(([, at]) => at === pill.x);
-          seen[place]++;
-          assert.equal(pill.y, prompt.y, where);
+          const [place] = Object.entries(places).find(([, at]) => at === pill.x) ?? ['between'];
+          if (place !== 'between') seen[place]++;
+          assert.ok([prompt.y, prompt.upperY].includes(pill.y), where);
+          seen[pill.y === prompt.y ? 'bottom' : 'top']++;
           for (const other of [...Object.values(hud), ...banners, ...toasts]) assert.ok(!overlaps(pill, other), where);
           assert.ok(pill.x >= 0 && pill.x + pill.w <= VIEW_W, where);
           const camera = cameraFor(state, world);
@@ -497,18 +504,20 @@ test('Issue #67: wherever she stands, the prompt keeps to the bottom row, and by
           const others = worldModule.getVisibleEntities(here, state, world)
             .filter((other) => worldModule.isInteractive(other) && other.id !== state.ui.focusTarget)
             .map((other) => onScreen(worldModule.getHitRect(other, world)));
-          const hidden = (left) => {
-            const r = { ...pill, x: left };
+          const hidden = (left, top = pill.y) => {
+            const r = { ...pill, x: left, y: top };
             return doors.filter((rects) => rects.some((d) => overlaps(r, d))).length * 100 + others.filter((other) => overlaps(r, other)).length;
           };
-          for (const left of Object.values(places)) assert.ok(hidden(pill.x) <= hidden(left), `${where}: ${place}`);
+          for (const top of [prompt.y, prompt.upperY]) {
+            for (const left of Object.values(places)) assert.ok(hidden(pill.x) <= hidden(left, top), `${where}: ${place}`);
+          }
           const hit = layout.hitTestUI(...Object.values(middleOf(pill)), state, world);
-          if (hidden(pill.x) === 0) assert.deepEqual(hit, { area: 'prompt', rect: pill }, where);
+          assert.deepEqual(hit, { area: 'prompt', rect: pill }, where);
         }
       }
     }
   }
-  assert.ok(seen.middle > 50 && seen.left > 10 && seen.right > 5, JSON.stringify(seen));
+  assert.ok(seen.middle > 10 && seen.left > 50 && seen.right > 5 && seen.bottom > seen.top && seen.top > 5, JSON.stringify(seen));
 });
 
 // --- #69: prompt avoids interactive targets and never steals taps from them -------------------
@@ -562,13 +571,12 @@ test('Issue #69: after using shears on the Fig tree the prompt is gone, tapping 
   assert.equal(state.flags['terrace.pulley_freed'], true);
 });
 
-test('Issue #69: across every room, tapping the center of any other interactive entity or open doorway is never stolen by the prompt pill', () => {
+test('Issue #69: across every room, by pointer the center of any other interactive entity or open doorway is never under the prompt pill', () => {
   const hudRects = (state) => Object.entries(UI_LAYOUT.hud)
     .filter(([id]) => id !== 'equipped' || state.equippedItem !== null)
     .map(([, r]) => r);
   let checkedEntities = 0;
   let checkedDoors = 0;
-  let passedThrough = 0;
 
   for (const room of Object.keys(world.rooms)) {
     for (const cityPhase of ['normal', 'changed']) {
@@ -585,7 +593,7 @@ test('Issue #69: across every room, tapping the center of any other interactive 
         const reach = reaches.find(([x, y]) => worldModule.isBodyFree(grid, x, y));
         if (!reach) continue;
         const [x, y] = reach;
-        for (const [done, equip, by] of [[false, null, 'keyboard'], [true, SHEARS, 'keyboard'], [false, SHEARS, 'pointer'], [true, null, 'pointer']]) {
+        for (const [done, equip, by] of [[false, null, 'pointer'], [true, SHEARS, 'pointer'], [false, SHEARS, 'pointer'], [true, null, 'pointer']]) {
           const state = {
             ...structuredClone(base),
             equippedItem: equip,
@@ -616,9 +624,9 @@ test('Issue #69: across every room, tapping the center of any other interactive 
             checkedEntities++;
             const hit = layout.hitTestUI(sx, sy, state, world);
             assert.equal(hit, null, `${room} (${cityPhase}) from ${state.ui.focusTarget}: prompt stole ${other.id}`);
-            if (layout.contains(pill, sx, sy)) passedThrough++;
+            assert.ok(!layout.contains(pill, sx, sy));
             // Verify clicking actually routes to `other` rather than stealing to `focusTarget`.
-            if (layout.contains(pill, sx, sy) || room === 'terrace.r00') {
+            if (room === 'terrace.r00') {
               const probe = structuredClone(state);
               step(probe, world, { click: { x: sx, y: sy } });
               if (probe.mode === 'play' && probe.path) {
@@ -658,7 +666,7 @@ test('Issue #69: across every room, tapping the center of any other interactive 
   assert.ok(checkedEntities > 500, `checked ${checkedEntities} entities`);
   assert.ok(checkedDoors > 20, `checked ${checkedDoors} open doorways`);
 
-  // Direct structural tap-through check when a wide prompt pill explicitly overlaps both another entity and an open doorway.
+  // Where there is nowhere clear to go, a prompt that lies over something else is still a button.
   const crowded = structuredClone(CONTENT);
   const crowdedRoom = crowded.rooms['terrace.r00'];
   crowdedRoom.entities.push({
@@ -668,7 +676,7 @@ test('Issue #69: across every room, tapping the center of any other interactive 
     y: 200,
     reach: [[160, 184]],
     solid: false,
-    hitRect: [0, 190, 384, 24],
+    hitRect: [0, 72, 384, 160],
     interact: 'terrace.porch_table_note.read',
   });
   crowdedRoom.doors.push({
@@ -687,13 +695,12 @@ test('Issue #69: across every room, tapping the center of any other interactive 
     step(cs, crowdedWorld, {});
     assert.ok(isPromptVisible(cs));
     const cMid = middleOf(promptRect(cs.ui.prompt, cs, crowdedWorld));
-    // Wherever along the row it goes it is over the plaque, so the plaque must have the tap.
-    assert.equal(layout.hitTestUI(cMid.x, cMid.y, cs, crowdedWorld), null, 'structural tap-through blocks stealing');
+    const under = worldModule.targetAt(cs, crowdedWorld, cMid.x + cameraFor(cs, crowdedWorld).x, cMid.y + cameraFor(cs, crowdedWorld).y);
+    assert.ok(under && under.id !== cs.ui.focusTarget, 'something else is under it');
+    assert.equal(layout.hitTestUI(cMid.x, cMid.y, cs, crowdedWorld).area, 'prompt');
     step(cs, crowdedWorld, { click: cMid });
-    assert.equal(cs.mode, 'play', 'does not immediately open focusTarget script');
-    assert.equal(cs.path?.target, 'terrace.r00.synthetic_under_pill');
+    assert.deepEqual([cs.mode, cs.notices.lastInteracted], ['script', 'terrace.r00.porch_table_note']);
   }
-  assert.ok(passedThrough > 0);
 });
 
 test('Issue #67: the prompt makes way for the olive stall and the Phase Comparator, and is drawn where it is tapped', () => {
@@ -712,8 +719,10 @@ test('Issue #67: the prompt makes way for the olive stall and the Phase Comparat
     assert.deepEqual(promptRect(state.ui.prompt, state, world), usual, 'by keyboard it stays');
     state.ui.inputMode = 'pointer';
     const pill = promptRect(state.ui.prompt, state, world);
-    assert.equal(pill.y, usual.y, other);
-    assert.ok(pill.x + pill.w < usual.x + 24 || pill.x > usual.x + usual.w - 24, `${other}: aside, at ${pill.x}`);
+    const camera = cameraFor(state, world);
+    const [left, top, w, h] = worldModule.getHitRect(thing, world);
+    const box0 = { x: left - camera.x, y: top - camera.y, w, h };
+    assert.ok(overlaps(usual, box0) && !overlaps(pill, box0), `${other}: clear of it, at ${pill.x},${pill.y}`);
 
     const draw = (prompt) => {
       const s = createSurface(VIEW_W, VIEW_H);
@@ -909,9 +918,6 @@ for (const [name, room, id, phase] of [
       if (pill.x === 8 || pill.x + pill.w === VIEW_W - 8) shifted++;
       for (const tx of [pill.x + 4, pill.x + (pill.w >> 1), pill.x + pill.w - 5]) {
         const click = { x: tx, y: pill.y + (pill.h >> 1) };
-        const camera = cameraFor(state, world);
-        const under = worldModule.targetAt(state, world, click.x + camera.x, click.y + camera.y);
-        if (under && under.id !== id) continue; // a thing under the pill has the tap: see issue #69
         const tapped = structuredClone(state);
         step(tapped, world, { click });
         assert.equal(tapped.currentRoom, door.to, `from ${x}, tapped at ${tx}`);

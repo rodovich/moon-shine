@@ -3,7 +3,7 @@
 import { VIEW_W, VIEW_H } from '../gfx/surface.js';
 import { measureText } from '../gfx/font.js';
 import {
-  cameraFor, currentRoom, evaluateCondition, getHitRect, getVisibleEntities, isDoorOpen, isInteractive, targetAt,
+  cameraFor, currentRoom, evaluateCondition, getHitRect, getVisibleEntities, isDoorOpen, isInteractive,
 } from './world.js';
 
 export { VIEW_W, VIEW_H };
@@ -23,8 +23,8 @@ export const UI_LAYOUT = Object.freeze({
     mute: rect(358, 4, 22, 22), // handled by the browser glue, never by step()
   }),
   // The most it may use; draw it sized to its text, with `pad` for the keycap and the ends, or `tapPad` for
-  // the ends alone when she is played by pointer. It never leaves this row: see promptRect.
-  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, tapPad: 16 }),
+  // the ends alone when she is played by pointer. Then it may also go up to `upperY`: see promptRect.
+  prompt: Object.freeze({ ...rect(32, 192, 320, 18), pad: 25, tapPad: 16, upperY: 50 }),
   toast: Object.freeze({ right: 380, y: 29, h: 18, pad: 16, maxW: 260 }),
   dialog: Object.freeze({
     box: rect(8, 144, 368, 66),
@@ -109,13 +109,14 @@ const overlapArea = (a, b) => {
   return w > 0 && h > 0 ? w * h : 0;
 };
 
-const LOW_ON_SCREEN = 146; // from here down, the ground just south of Cheryl is under the bottom prompt
+const LOW_ON_SCREEN = 146; // from here down, Cheryl has more ground to walk on above her than below
 
 /** Whether the player's last input was a tap or a click, so that nothing need name a key. */
 export const isPointerMode = (state) => state?.ui?.inputMode === 'pointer';
 
 const PROMPT_MARGIN = 8; // from the sides of the screen, for a prompt that is out of the middle
-const COLUMN_HALF = 12; // half-width of Cheryl and the ground straight south of her
+const PROMPT_STEP = 4; // pixels between places tried when it is hemmed in
+const LANE_HALF = 48; // either side of Cheryl, the ground that a tap to walk on north or south may fall on
 
 /**
  * Whether the prompt is on screen, to be drawn and to be tapped. By pointer it goes away once she has dealt
@@ -130,11 +131,13 @@ export function isPromptVisible(state) {
 /**
  * The pill for the interaction prompt, for both drawPrompt and hitTestUI. No wider than its text needs.
  *
- * By keyboard it is always at the bottom, in the middle. By pointer it covers ground that she may want to tap,
- * so given `state` and `world` it goes to whichever of the middle, the left and the right of that same row
- * covers the fewest open doorways, then the fewest other things to interact with, then the least of them, and
- * then, when she is low on the screen, keeps clear of Cheryl and the ground just south of her.
- * It never goes above her, where it would take the taps of somebody walking north.
+ * By keyboard it is always at the bottom, in the middle. By pointer every pixel of it does what it says, so it
+ * must not lie over anything else that she may want to tap. Given `state` and `world` it takes the place along the
+ * bottom row, or the one under the toasts, that hides the middle of the fewest things, then covers the fewest open
+ * doorways, then the fewest other things to interact with, then the least of the ground she would tap to walk on,
+ * and then the least of anything. Between places as good as each other the bottom row wins, and then the middle,
+ * the left and the right in turn. Only a wide one that would hide something wherever it went along those two rows,
+ * as with the shears in hand, goes to a row between.
  */
 export function promptRect(text, state = null, world = null) {
   const area = UI_LAYOUT.prompt;
@@ -152,21 +155,36 @@ export function promptRect(text, state = null, world = null) {
     .filter((entity) => isInteractive(entity) && entity.id !== state.ui.focusTarget)
     .map((entity) => onScreen(getHitRect(entity, world)));
   const [x, y] = [state.cheryl.x - camera.x, state.cheryl.y - camera.y];
-  const column = y >= LOW_ON_SCREEN ? rect(x - COLUMN_HALF, y - 28, COLUMN_HALF * 2, VIEW_H) : null;
+  // The ground south of her and Cheryl herself. Low on the screen there is more ground to the north, so that too.
+  const laneTop = y >= LOW_ON_SCREEN ? 0 : y - 28;
+  const lane = rect(x - LANE_HALF, laneTop, LANE_HALF * 2, VIEW_H - laneTop);
 
+  const hides = (r, { x: left, y: top, w: across, h: down }) => contains(r, left + across / 2, top + down / 2);
   const cost = (r) => [
+    doorways.filter(([, hit]) => hides(r, hit)).length + others.filter((e) => hides(r, e)).length,
     doorways.filter((rects) => rects.some((d) => overlaps(r, d))).length,
     others.filter((e) => overlaps(r, e)).length,
+    overlapArea(r, lane),
     doorways.reduce((sum, rects) => sum + Math.max(...rects.map((d) => overlapArea(r, d))), 0) +
       others.reduce((sum, e) => sum + overlapArea(r, e), 0),
-    column && overlaps(r, column) ? 1 : 0,
+    area.y - r.y,
   ];
   const isBetter = (a, b) => {
     const i = a.findIndex((n, at) => n !== b[at]);
     return i >= 0 && a[i] < b[i];
   };
-  const places = [middle, rect(PROMPT_MARGIN, area.y, w, area.h), rect(VIEW_W - PROMPT_MARGIN - w, area.y, w, area.h)];
-  return places.map((r) => ({ r, cost: cost(r) })).reduce((best, next) => (isBetter(next.cost, best.cost) ? next : best)).r;
+  const best = (places) => places.map((r) => ({ r, cost: cost(r) }))
+    .reduce((a, b) => (isBetter(b.cost, a.cost) ? b : a));
+  const [left, right] = [PROMPT_MARGIN, VIEW_W - PROMPT_MARGIN - w];
+  const at = (row) => (px) => rect(px, row, w, area.h);
+  const usual = best([...[middle.x, left, right].map(at(area.y)), ...[left, right, middle.x].map(at(area.upperY))]);
+  if (usual.cost[1] + usual.cost[2] === 0) return usual.r;
+  // Hemmed in, so look for a gap anywhere along either row.
+  const steps = Array.from({ length: Math.floor((right - left) / PROMPT_STEP) + 1 }, (_, i) => left + i * PROMPT_STEP);
+  const shifted = best([usual.r, ...steps.map(at(area.y)), ...steps.map(at(area.upperY))]);
+  if (shifted.cost[0] === 0) return shifted.r;
+  const rows = Array.from({ length: Math.floor((area.y - area.upperY) / PROMPT_STEP) }, (_, i) => area.y - i * PROMPT_STEP);
+  return best([shifted.r, ...rows.flatMap((row) => steps.map(at(row)))]).r;
 }
 
 /** Where a toast goes: under the HUD buttons that it is about, and above anything Cheryl can choose or read. */
@@ -393,17 +411,7 @@ export function hitTestUI(x, y, state, world) {
   if (button && (button.id !== 'equipped' || state.equippedItem !== null)) return button;
   if (state.mode === 'play' && !state.screen.overlay && isPromptVisible(state)) {
     const r = promptRect(state.ui.prompt, state, world);
-    if (contains(r, x, y)) {
-      if (world?.rooms) {
-        const camera = cameraFor(state, world);
-        const under = targetAt(state, world, x + camera.x, y + camera.y);
-        if (under && under.id !== state.ui.focusTarget &&
-          (under.kind === 'entity' || isDoorOpen(under.door, state, world))) {
-          return null;
-        }
-      }
-      return { area: 'prompt', rect: r };
-    }
+    if (contains(r, x, y)) return { area: 'prompt', rect: r }; // whatever lies under it
   }
   return isMenuMode(state.mode) ? { area: 'outside' } : null;
 }

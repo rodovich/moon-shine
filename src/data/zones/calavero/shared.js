@@ -687,7 +687,7 @@ export const scripts = {
     { if: CHORD_WHOLE, then: [{ sfx: 'chord_triad' }], else: [{ sfx: 'chord_cistern' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
-    { say: 'One soft, solitary hum, neither bass nor treble. And beside the basin, a drowned Meridian valve plate: "THREE VOICES SUM TO VIII. NO TWO ALIKE."' },
+    { say: 'A soft, solitary hum, neither bass nor treble. And beside the basin, a drowned Meridian valve plate: "THREE VOICES SUM TO VIII. NO TWO ALIKE."' },
     { if: CHORD_WHOLE, then: [
       { say: 'Two of those voices are up at the culvert. The third is just arithmetic.' },
     ], else: [

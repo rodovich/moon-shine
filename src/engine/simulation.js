@@ -440,6 +440,8 @@ function stepPlay(ctx, intents) {
   // Right after a script the prompt is back where she would tap to walk away, so the tap goes through it.
   const isWalkingOff = inGrace && uiTarget?.area === 'prompt';
   const hit = isWalkingOff ? null : uiTarget;
+  // The first tap of a double has just taken her through a door, so the second is not meant for this room.
+  const isSpent = Boolean(intents.click) && intents.run && state.screen.fade > 0;
 
   if (isSliceOver(state, world)) {
     markStanding(state.cheryl);
@@ -457,9 +459,14 @@ function stepPlay(ctx, intents) {
   if (hit?.id === 'equipped' || (intents.cancel && state.equippedItem !== null)) unequip(ctx);
   else if (intents.cancel) state.path = null;
 
-  if (intents.interact || hit?.area === 'prompt') {
+  const isPressed = hit?.area === 'prompt' && !isSpent;
+  if (intents.interact || isPressed) {
     const target = nearbyTarget(state, world);
-    if (target) {
+    // On her way somewhere the prompt names that, and then pressing it means that and not what she is passing.
+    const labelled = isPressed ? resolveTarget(state, world, state.ui.hoverTarget) : null;
+    if (labelled && labelled.id !== target?.id) {
+      headFor(ctx, labelled, intents.run);
+    } else if (target) {
       interactWith(ctx, target);
       if (state.mode !== 'play') return;
     } else {
@@ -467,7 +474,7 @@ function stepPlay(ctx, intents) {
       if (walker) triggerAmbientEmote(ctx, walker);
     }
   }
-  if (intents.click && !hit) {
+  if (intents.click && !hit && !isSpent) {
     clickWorld(ctx, intents.click, intents.run, isWalkingOff ? state.ui.focusTarget : null);
     if (state.mode !== 'play') return;
   }
@@ -759,6 +766,16 @@ function planOn(grid, state, world, target, goal) {
   return plan(points, reached, reached ? target.id : null, reached || outOfReach ? facing : null, outOfReach);
 }
 
+/** Set off for a door or an entity, or carry on if she is on her way there already. */
+function headFor({ state, world }, target, run) {
+  if (state.path && [state.path.target, state.path.outOfReach].includes(target.id)) {
+    state.path.run ||= run;
+    return;
+  }
+  const { x, y } = state.cheryl;
+  state.path = { ...planPath(state, world, target, target.door ? rectCenter(target.door.rect) : [target.entity.x ?? x, target.entity.y ?? y]), run };
+}
+
 /** `except` is the id of a thing that this click cannot be meant for, whatever it lands on. */
 function clickWorld(ctx, click, run, except = null) {
   const { state, world } = ctx;
@@ -768,7 +785,6 @@ function clickWorld(ctx, click, run, except = null) {
       state.path.run = true;
       return;
     }
-    if (state.screen.fade > 0) return; // the first tap has just taken her through a door
   }
   const camera = cameraFor(state, world);
   const goal = [click.x + camera.x, click.y + camera.y];
@@ -1068,6 +1084,8 @@ function updateHighlights(state, world, { hover }) {
   if (state.notices.lastInteracted !== ui.focusTarget) state.notices.lastInteracted = null;
 
   let shown = near;
+  // While the mouse is on the prompt for what is before her, it is not on whatever lies under that.
+  if (near) ui.prompt = promptFor(state, world, near);
   if (hover && !hitTestUI(hover.x, hover.y, state, world)) {
     const camera = cameraFor(state, world);
     shown = targetAt(state, world, hover.x + camera.x, hover.y + camera.y) ?? near;
@@ -1076,6 +1094,7 @@ function updateHighlights(state, world, { hover }) {
   if (state.path?.target) shown = resolveTarget(state, world, state.path.target) ?? shown;
   else if (state.path?.outOfReach) shown = resolveTarget(state, world, state.path.outOfReach) ?? shown;
   ui.hoverTarget = shown?.id ?? null;
+  ui.prompt = null;
   if (shown) {
     let unreachable = Boolean(state.path?.outOfReach && shown.id === state.path.outOfReach);
     if (!unreachable && shown.kind === 'entity' && shown.id !== near?.id && shown.id !== state.path?.target) {

@@ -12,7 +12,7 @@ import { deserialize, serialize } from '../src/engine/state.js';
 import * as layout from '../src/engine/ui-layout.js';
 import * as worldModule from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
-import { CAPTION, bobAt, captionFor, hintFor } from '../src/gfx/live-core.js';
+import { CAPTION, RED_ZONE, bobAt, captionFor, hintFor } from '../src/gfx/live-core.js';
 import { configureRenderer, render } from '../src/gfx/renderer.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
 import { createPixelCanvas } from '../tools/pixel-canvas.js';
@@ -71,11 +71,16 @@ for (const input of ['keyboard', 'pointer']) {
     assert.deepEqual(data(d).locked, [true, true, false]);
     assert.deepEqual([count(d, LOCK_SFX[1]), count(d, 'wrongness_thrum')], [1, 1]);
     assert.ok(data(d).surge !== null && data(d).tide > TIDE.one);
-    assert.match(captionFor(data(d)), /sea-gates shudder/);
+    assert.equal(captionFor(data(d)), 'Sea-gates shudder -- they hold!');
     d.idle(SURGE_TICKS);
     assert.equal(data(d).surge, null, 'it is brief');
-    assert.ok(data(d).tide >= TIDE.high, 'and the water stays up');
-    d.idle(2000);
+    d.idle(TIDE.peak - TIDE.high);
+    assert.equal(data(d).tide, TIDE.high, 'and the water stays up');
+    assert.ok(TIDE.high / 100 <= RED_ZONE - 0.05, 'plainly short of the red');
+    for (let i = 0; i < 2000; i++) {
+      d.idle(1);
+      assert.equal(data(d).tide, TIDE.high, 'it does not creep, however long she takes');
+    }
     assert.deepEqual([data(d).calm, d.state.mode], [null, 'script'], 'no clock runs out');
 
     d.setRing(2, TARGETS[2]);
@@ -303,6 +308,9 @@ test('every caption is printable ASCII and fits its plate', () => {
   for (const text of captions) {
     assert.doesNotMatch(text, /[^\x20-\x7e]/);
     assert.ok(measureText(text) <= CAPTION.w - 8, text);
+  }
+  for (const wheel of [TURN_LEFT, TURN_RIGHT]) {
+    assert.ok(CAPTION.x >= wheel.x + wheel.w || CAPTION.x + CAPTION.w <= wheel.x, 'clear of the wheels');
   }
 });
 

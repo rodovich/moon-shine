@@ -20,14 +20,14 @@ const DEG = Math.PI / 180;
 const MOON_AT = -48 * DEG; // where the lunar crosshair is cut in the outer ring
 const STOP_ANGLE = 26 * DEG; // from one stop to the next, on the outer ring and in the spirit level
 const GAUGE = { x: 306, y: 38, w: 22, h: 116 };
-const RED_ZONE = 0.86;
-export const CAPTION = { x: 152, y: 170, w: 176, h: 24 };
+export const RED_ZONE = 0.86;
+export const CAPTION = { x: 150, y: 170, w: 180, h: 24 }; // between the two wheels
 
 /** The one line under the dial. */
 export function captionFor({ at, selected, nudge, surge, calm }) {
   const { label, stops } = CORE_RINGS[selected];
   if (calm !== null) return 'The pendulum runs true.';
-  if (surge !== null) return 'The outer sea-gates shudder!';
+  if (surge !== null) return 'Sea-gates shudder -- they hold!';
   if (nudge > 0) return `${label} is still off its line.`;
   return `${label}: ${stops[at[selected]]}`;
 }

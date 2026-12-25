@@ -39,9 +39,10 @@ export const CALM_HOLD = 170;
 const LONG_CALM = 1000;
 /**
  * How full the King Tide gauge stands, in hundredths: with no ring true, with one, at the height of the
- * surge that answers the second, after that surge, and once all three have calmed it.
+ * surge that answers the second, after that surge, and once all three have calmed it. Only the surge touches
+ * the red. The level answers to the rings alone and never to the time taken, so that there is nothing to race.
  */
-export const TIDE = { rest: 45, one: 68, peak: 92, high: 82, calm: 38 };
+export const TIDE = { rest: 45, one: 68, peak: 92, high: 78, calm: 38 };
 
 const inside = (click, { x, y, w, h }) =>
   Boolean(click) && click.x >= x && click.x < x + w && click.y >= y && click.y < y + h;
