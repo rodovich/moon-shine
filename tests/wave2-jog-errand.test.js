@@ -134,11 +134,87 @@ test('by keys she jogs the city at the pace of a double-tap, and a single press 
   }
 });
 
-test('the double-tap jogs only in Calavero, and only the keys changed', () => {
+/** Play in any room, before or after the Change. */
+function inRoom(room, cityPhase) {
   const state = createState(world, { startMode: 'play' });
-  Object.assign(state.cheryl, { x: 200, y: 180 });
-  step(state, world, { move: { x: 1, y: 0 }, run: true });
-  assert.equal(state.cheryl.x, 201.5);
+  Object.assign(state, { currentRoom: room, cityPhase, flags: flags() });
+  state.insideTriggers = currentRoom(state, world).triggers.map(({ id }) => id);
+  return state;
+}
+const PLACES = Object.keys(world.rooms).flatMap((room) => ['normal', 'changed'].map((phase) => [room, phase]));
+
+/** Every open place in a room, on a coarse mesh. */
+function openSpots(base) {
+  const room = currentRoom(base, world);
+  const grid = buildCollisionGrid(room, base, world);
+  const found = [];
+  for (let y = 12; y < room.ground.length * 16; y += 8) {
+    for (let x = 12; x < room.ground[0].length * 16; x += 8) if (isBodyFree(grid, x, y)) found.push([x, y]);
+  }
+  return { grid, found };
+}
+
+test('from real key presses, a double-tapped arrow jogs in every room and a single press walks', () => {
+  for (const [room, phase] of PLACES) {
+    const base = inRoom(room, phase);
+    const { grid, found } = openSpots(base);
+    const run = Array.from({ length: 33 }, (_, i) => i - 8);
+    const isByDoor = (x, y) => currentRoom(base, world).doors.some(({ rect: [l, t, w, h] }) => x > l - 16 && x < l + w + 16 && y > t - 16 && y < t + h + 16);
+    const spot = found.find(([x, y]) => run.every((dx) => (
+      isBodyFree(grid, x + dx, y) && !isOnStairs(base, world, x + dx, y) && !isByDoor(x + dx, y))));
+    assert.ok(spot, `room to run in ${room}`);
+    const farBy = (press) => {
+      const state = structuredClone(base);
+      [state.cheryl.x, state.cheryl.y] = spot;
+      const k = keyboard();
+      press(k);
+      for (let i = 0; i < 8; i++) step(state, world, takeIntents(k.input));
+      assert.equal(state.currentRoom, room);
+      return state.cheryl.x - spot[0];
+    };
+    assert.equal(farBy((k) => k.down('ArrowRight')), room === CITY ? 15 : 12, `${room} ${phase}: a walk`);
+    assert.equal(farBy((k) => { k.tap('ArrowRight'); k.down('ArrowRight'); }), 18, `${room} ${phase}: a jog`);
+  }
+});
+
+test('jogging by keys in every other room never puts her inside a wall, and no doorway is overshot', () => {
+  const dice = { rng: 56 };
+  const pick = (n) => Math.floor(random(dice) * n);
+  let fast = 0;
+  let entered = 0;
+  for (const [room, phase] of PLACES.filter(([id]) => id !== CITY)) {
+    const base = inRoom(room, phase);
+    const { grid, found } = openSpots(base);
+    for (let i = 0; i < 12; i++) {
+      const state = structuredClone(base);
+      [state.cheryl.x, state.cheryl.y] = found[pick(found.length)];
+      for (let leg = 0; leg < 3; leg++) {
+        const move = { x: pick(3) - 1, y: pick(3) - 1 };
+        for (let t = 0; t < 40 && state.mode === 'play' && state.currentRoom === room; t++) {
+          const { x, y } = state.cheryl;
+          step(state, world, { move, run: true });
+          if (state.currentRoom !== room) break;
+          if (Math.max(Math.abs(state.cheryl.x - x), Math.abs(state.cheryl.y - y)) === 2.25) fast++;
+          const now = buildCollisionGrid(currentRoom(state, world), state, world, worldModule.isWalker);
+          assert.ok(isBodyFree(now, state.cheryl.x, state.cheryl.y), `${room}: free at ${state.cheryl.x},${state.cheryl.y}`);
+        }
+      }
+    }
+    for (const door of currentRoom(base, world).doors.filter((candidate) => isDoorOpen(candidate, base, world))) {
+      const [cx, cy] = rectCenter(door.rect);
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const at = (back) => [cx - dx * back, cy - dy * back];
+        if (!Array.from({ length: 25 }, (_, back) => back).every((back) => isBodyFree(grid, ...at(back)))) continue;
+        const state = structuredClone(base);
+        [state.cheryl.x, state.cheryl.y] = at(24);
+        for (let i = 0; i < 40 && state.currentRoom === room; i++) step(state, world, { move: { x: dx, y: dy }, run: true });
+        assert.equal(state.currentRoom, door.to, door.id);
+        entered++;
+      }
+    }
+  }
+  assert.ok(fast > 400, `${fast} ticks at full pace`);
+  assert.ok(entered >= 4, `${entered} runs through a door`);
 });
 
 test('from real key presses, Shift and an arrow walk, and a double-tapped arrow jogs', () => {

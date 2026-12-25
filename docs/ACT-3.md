@@ -393,7 +393,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
      * Checks `baffle_low === 'III'` AND `baffle_mid === 'I'` AND `baffle_high === 'IV'` AND `not selenostat.act3_acoustic_locked`.
      * Sets `selenostat.act3_acoustic_locked`, ticks off `calavero.note.chord` and `calavero.note.chord_sketch`, plays `chord_resolve` + `puzzle_solve`, announces the red arcs flattening into serene cyan waves, and calls `selenostat.act3.check_iris`!
      * Once locked, all three baffles latch safely.
-   - From the Change on, a gauge over the gallery shows the live **Harmonic Sum** (`SUM: VI / VIII`) and the trace of the three voices: ragged and red until the lock, then one slow cyan wave. The right sum in the wrong order stays red.
+   - From the Change on, a gauge over the gallery shows the live **Harmonic Sum** (`SUM: VI`, or `SUM: VI / VIII` once the cistern's valve plate has been read) and the trace of the three voices: ragged and red until the lock, then one slow cyan wave. The right sum in the wrong order stays red.
 
 ---
 

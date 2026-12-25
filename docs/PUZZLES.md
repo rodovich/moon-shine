@@ -236,7 +236,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
      - **Baffle II (Tenor):** Set to notch **`I`**
      - **Baffle III (Treble):** Set to notch **`IV`**
      - Red vibration arcs flatten into a serene cyan wave → **ACOUSTIC LOCK GREEN (`act3_acoustic_locked = true`)!**
-- **Clues / Signposting:** Fully accessible without sound via the signs over both landmarks, the Notebook, and the live Harmonic Sum gauge in `U02` (`SUM: VI / VIII`).
+- **Clues / Signposting:** Fully accessible without sound via the signs over both landmarks, the Notebook, and the live Harmonic Sum gauge in `U02` (`SUM: VI`, or `SUM: VI / VIII` once the cistern's valve plate has been read).
 - **Flags Checked / Set:** Checks phase `changed`, `archive_cabinet_open` → Sets `chord_observed`, `bellini_outsmarted`, `act3_acoustic_locked`.
 - **Controls:** Each rail shows its pitch label (LOW/MID/HIGH) and four numbered stops, I-IV. Using the spanner opens that rail's four choices and Cancel. Store one position per rail, starting at I/II/III. A plate explains that the recorded pitch's notch cancels that pitch. Check the complete tuple after each adjustment and latch the bank on success. Bellini's dropped spanner stays at a walkable public-side pickup point until collected.
 

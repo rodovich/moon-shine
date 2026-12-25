@@ -49,7 +49,9 @@ for (const [slug, label] of [['rain_culvert', '(a) Culvert: LOW III, HIGH = LOW 
 
 const gallery = at('selenostat.u02', 'from_u04', { items: ['calavero.tuning_spanner'] });
 open(gallery, U02 + 'baffle_low');
-shot(gallery, '(b) U02 as found, bass fork: SUM VI, choice bar open');
+shot(gallery, '(b) U02 before the cistern: SUM VI and no target');
+gallery.state.flags['calavero.cistern_heard'] = true;
+shot(gallery, '(b) The same with the valve plate read: VI / VIII');
 pick(gallery, 'Notch III');
 open(gallery, U02 + 'baffle_high');
 shot(gallery, '(b) LOW III set, treble fork: the sum follows');

@@ -515,15 +515,20 @@ const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
 const CHORD_SUM = 8;
 const FORKS = [['low', 'I'], ['mid', 'II'], ['high', 'III']];
 const GAUGE = { x: 212, y: 70, w: 92, h: 29, frames: 8 }; // in view beside every fork, and clear of the HUD
-/** What the Harmonic Sum gauge of U02 shows. Only the true chord calms it: the right sum in the wrong order still beats. */
+/**
+ * What the Harmonic Sum gauge of U02 shows. Only the true chord calms it: the right sum in the wrong order still beats.
+ * The target is the cistern's clue, so it is shown only once she has read the valve plate there. Older saves may
+ * know the whole chord without saying where it was heard.
+ */
 export function harmonicSum(state) {
   const sum = FORKS.reduce((n, [which, rest]) => n + NOTCHES.indexOf(control(state, `selenostat.baffle_${which}`, rest)) + 1, 0);
   const locked = flagged(state, 'selenostat.act3_acoustic_locked');
+  const hasTarget = locked || flagged(state, 'calavero.cistern_heard') || flagged(state, 'calavero.chord_observed');
   const shown = locked ? CHORD_SUM : sum;
-  return { sum: shown, locked, text: `SUM: ${ROMAN[shown]} / ${ROMAN[CHORD_SUM]}` };
+  return { sum: shown, locked, hasTarget, text: `SUM: ${ROMAN[shown]}${hasTarget ? ` / ${ROMAN[CHORD_SUM]}` : ''}` };
 }
 
-function paintHarmonicSum(ctx, { sum, locked, text }, frame) {
+function paintHarmonicSum(ctx, { sum, locked, hasTarget, text }, frame) {
   const { w, h, frames } = GAUGE;
   const b = brush(ctx);
   const [edge, face, ink] = locked ? ['#c4fbff', '#144a5c', '#ffffff'] : ['#b88a3e', '#1c1428', '#ffd98a'];
@@ -534,7 +539,8 @@ function paintHarmonicSum(ctx, { sum, locked, text }, frame) {
   drawText(ctx, text, Math.round((w - measureText(text)) / 2), 5, ink);
   // The trace of the three voices together: ragged red beating, or one slow cyan wave.
   const mid = 20;
-  const swing = 2 + Math.min(3, Math.abs(sum - CHORD_SUM));
+  // It beats less as the sum nears the target, which would give the target away before the plate is read.
+  const swing = hasTarget ? 2 + Math.min(3, Math.abs(sum - CHORD_SUM)) : 4;
   let last = null;
   for (let x = 4; x < w - 4; x++) {
     const y = mid + Math.round(locked ? Math.sin((x / 28 - frame / frames) * Math.PI * 2) * 4
@@ -557,7 +563,7 @@ function drawHarmonicSum(ctx, room, state, cam) {
   ctx.save();
   if (reading.locked) drawGlow(ctx, cam, MOON, x, y + (h >> 1), 62, 30, 0.8);
   ctx.globalAlpha = 1;
-  ctx.drawImage(plate(`sum ${reading.sum} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
+  ctx.drawImage(plate(`${reading.text} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
   ctx.restore();
 }
 

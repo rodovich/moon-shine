@@ -146,7 +146,7 @@ Keyboard, mouse and touch all become the same **intents**, so every action can b
 | Action | Keys | Mouse or touch |
 | --- | --- | --- |
 | Move | Arrows, WASD | Click or tap the ground |
-| Jog | Double-tap a direction and hold it (Calavero only) | Double-click or double-tap |
+| Jog | Double-tap a direction and hold it, in any room | Double-click or double-tap |
 | Interact, advance, confirm | Z, Space, Enter | Click the target, or the dialog box |
 | Inventory | X, I, Tab | Bag button |
 | Notebook | N | Notebook button |

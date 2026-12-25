@@ -131,14 +131,55 @@ for (const input of INPUTS) {
 test('the gauge follows every setting of the forks, and only the true chord turns it cyan', () => {
   const d = start(U02, { spawn: 'from_u04' });
   const { state } = d;
-  assert.deepEqual(harmonicSum(state), { sum: 6, locked: false, text: 'SUM: VI / VIII' });
+  assert.deepEqual(harmonicSum(state), { sum: 6, locked: false, hasTarget: false, text: 'SUM: VI' });
   const roman = ['III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   for (const [l, low] of NOTCHES.entries()) for (const [m, mid] of NOTCHES.entries()) for (const [h, high] of NOTCHES.entries()) {
     Object.assign(state.controls, { [S + 'baffle_low']: low, [S + 'baffle_mid']: mid, [S + 'baffle_high']: high });
-    assert.deepEqual(harmonicSum(state), { sum: l + m + h + 3, locked: false, text: `SUM: ${roman[l + m + h]} / VIII` });
+    for (const hasTarget of [false, true]) {
+      state.flags[N + 'cistern_heard'] = hasTarget;
+      assert.deepEqual(harmonicSum(state), {
+        sum: l + m + h + 3, locked: false, hasTarget, text: `SUM: ${roman[l + m + h]}${hasTarget ? ' / VIII' : ''}`,
+      });
+    }
   }
+  state.flags[N + 'cistern_heard'] = false;
   state.flags[ACOUSTIC] = true;
-  assert.deepEqual(harmonicSum(state), { sum: 8, locked: true, text: 'SUM: VIII / VIII' });
+  assert.deepEqual(harmonicSum(state), { sum: 8, locked: true, hasTarget: true, text: 'SUM: VIII / VIII' });
+});
+
+for (const input of INPUTS) {
+  test(`the gauge names the target only once the cistern's valve plate is read, by ${input}`, () => {
+    const d = start(CITY, { input, spawn: 'from_p1' });
+    walkThrough(d, C + 'rain_culvert');
+    assert.equal(harmonicSum(d.state).text, 'SUM: VI', 'the culvert says nothing of a sum');
+    walkThrough(d, C + 'whispering_cistern');
+    assert.equal(harmonicSum(d.state).text, 'SUM: VI / VIII');
+  });
+}
+
+test('an older save that has the whole chord has the target too', () => {
+  const { state } = start(U02, { spawn: 'from_u04', flags: [N + 'chord_observed'] });
+  assert.equal(harmonicSum(state).text, 'SUM: VI / VIII');
+});
+
+test('until the plate is read the trace beats alike at every sum, so it is no hint either, and then the target appears', () => {
+  const setTo = (low, mid, high, flags = []) => {
+    const { state } = start(U02, { spawn: 'from_u04', flags, controls: { [S + 'baffle_low']: low, [S + 'baffle_mid']: mid, [S + 'baffle_high']: high } });
+    Object.assign(state.cheryl, { x: 200, y: 168 });
+    return state;
+  };
+  const shots = (flags) => [setTo('I', 'I', 'I', flags), setTo('IV', 'III', 'I', flags)].map((state) => {
+    const cam = worldModule.cameraFor(state, world);
+    return { sum: harmonicSum(state).sum, data: picture(state), gauge: [166 - cam.x, 70 - cam.y, 92, 29] };
+  });
+  const [far, near] = shots();
+  const [farRead, nearRead] = shots([N + 'cistern_heard']);
+  assert.deepEqual([far.sum, near.sum], [3, 8]);
+  const [x, y, w] = near.gauge;
+  const trace = [x, y + 14, w, 13]; // below the lettering
+  assert.equal(changed(far.data, near.data, trace), 0);
+  assert.ok(changed(farRead.data, nearRead.data, trace) > 20, 'with the target, nearer beats less');
+  assert.ok(changed(near.data, nearRead.data, [x, y, w, 14]) > 20, 'and the target is drawn');
 });
 
 for (const input of INPUTS) {
