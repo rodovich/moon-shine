@@ -80,8 +80,21 @@ const onSavedNight = (state, prop) => (state.cityPhase === 'saved' ? [prop] : []
 
 const mirrorA = (state) => state.controls?.['selenostat.mirror_a'] ?? 'off';
 const cityChanged = (state) => Boolean(state.cityPhase) && state.cityPhase !== 'normal';
-/** Shaft A's daylight is on the relay: the awning is back and the mirror is turned to it. */
-const relayBeam = (state) => !cityChanged(state) && Boolean(state.flags['calavero.awning_retracted']) && mirrorA(state) === 'aux';
+const MIRROR_A = 'selenostat.u03.mirror_a';
+/**
+ * How far the daylight has got, 0..1 down Shaft A and then along to the relay. It is there already
+ * except in the cutaway from the plaza, where beam_drop starts just before the picture does.
+ */
+function daylight(state) {
+  const { anim, age } = animOf(state, MIRROR_A);
+  if (anim !== 'beam_drop') return { shaft: 1, ray: 1 };
+  return { shaft: clamp((age - 18) / 14, 0, 1), ray: clamp((age - 36) / 14, 0, 1) };
+}
+/** Shaft A's daylight is off the mirror and on its way to the relay: the awning is back and the mirror is turned to it. */
+const relayBeam = (state) => !cityChanged(state) && Boolean(state.flags['calavero.awning_retracted']) && mirrorA(state) === 'aux'
+  && daylight(state).ray > 0;
+/** That light has arrived, or the relay has latched. */
+const relayLive = (state) => flagged(state, 'selenostat.act2_aux_power_on') || (relayBeam(state) && daylight(state).ray === 1);
 const CITY_CHANGE = 'selenostat.act2.great_city_change';
 /** The lever is down from the moment its cutscene starts, some way before the phase flips. */
 const leverPulled = (state) => cityChanged(state) || Boolean(state.script?.stack?.some((f) => f.id === CITY_CHANGE));
@@ -372,16 +385,18 @@ const PROPS = {
   'selenostat.u02.baffle_mid': (at) => baffle('mid', 168, 'II', (tick) => Math.floor((tick + 3) / 7))(at),
   'selenostat.u02.baffle_high': (at) => baffle('high', 296, 'III', (tick) => Math.floor((tick + 5) / 6))(at),
 
+  'selenostat.u02.chute_mouth': ({ entity, state }) => [{ name: 'chute_mouth', x: entity.x + chuteRattle(state) }],
+
   // U03 Optical Prism Vault
-  'selenostat.u03.mirror_a': ({ state }) => {
+  [MIRROR_A]: ({ state }) => {
     const stop = mirrorA(state);
     const name = stop === 'off' ? 'gimbal_mirror_a' : `gimbal_mirror_a_${stop}${relayBeam(state) ? '_lit' : ''}`;
     return [{ name, shadow: 'large' }];
   },
   'selenostat.u03.mirror_b': (at) => vaultMirror('b', 'left')(at),
   'selenostat.u03.mirror_c': (at) => vaultMirror('c', 'right')(at),
-  'selenostat.u03.aux_power_relay': ({ state, hasFlag, tick }) => (
-    hasFlag('selenostat.act2_aux_power_on') || relayBeam(state)
+  'selenostat.u03.aux_power_relay': ({ state, tick }) => (
+    relayLive(state)
       ? [{ name: 'aux_power_relay_live', frame: Math.floor(tick / 14) % 2, shadow: 'large' }]
       : [{ name: 'aux_power_relay', shadow: 'large' }]),
   'selenostat.u03.shaft_a_plaque': ({ hasFlag }) => [{ name: hasFlag('calavero.awning_retracted') ? 'shaft_plaque_clear' : 'shaft_plaque', shadow: 'small' }],
@@ -392,11 +407,11 @@ const PROPS = {
   ] : [{ name: 'phase_comparator' }]),
   'selenostat.u03.p4_ceiling_hatch': ({ state, tick }) => (
     cityChanged(state) ? [{ name: 'p4_ceiling_hatch_open', frame: Math.floor(tick / 26) % 2 }] : [{ name: 'p4_ceiling_hatch' }]),
-  'selenostat.u03.iris_door': ({ entity, state, hasFlag, tick }) => {
+  'selenostat.u03.iris_door': ({ entity, state, hasFlag, tick, anim }) => {
     if (hasFlag('selenostat.core_iris_open')) return SPRITE_PROPS.iris_door_open({ tick });
     if (!cityChanged(state)) return [{ name: 'iris_door' }];
     return [{ name: 'iris_door_locked', frame: Math.floor(tick / 32) % 2 }, ...LOCKS.flatMap((lock, i) => (
-      hasFlag(lock) ? [{ name: 'comparator_lamp_green', x: entity.x - 22 + i * 21, y: entity.y - 15 }] : []))];
+      hasFlag(lock) ? [{ name: masterLampLit(anim, i) ? 'iris_lamp_cyan' : 'comparator_lamp_green', ...masterLamp(entity, i) }] : []))];
   },
 
   // U04 Counterweight Shaft & Control Gallery
@@ -441,6 +456,18 @@ export function beamsHome(state) {
     flagged(state, 'calavero.beam_b_locked') && control(state, 'selenostat.mirror_b', 'left') === 'center',
     flagged(state, 'calavero.beam_c_locked') && control(state, 'selenostat.mirror_c', 'right') === 'center',
   ];
+}
+
+const IRIS_TICKS = 66; // as long as the script gives iris_opening
+/** Where a master lock's lamp is on the lintel of the Iris Door. */
+const masterLamp = ({ x, y }, i) => ({ x: x - 22 + i * 21, y: y - 15 });
+/** With all three locks home the lamps go over from green to cyan, one after another. */
+const masterLampLit = ({ anim, age }, i) => anim === 'iris_lamps' && age >= 2 + i * 7;
+/** How far the Iris has opened, 0..1. */
+function irisOpen(state) {
+  if (!flagged(state, 'selenostat.core_iris_open')) return 0;
+  const { anim, age } = animOf(state, 'selenostat.u03.iris_door_open');
+  return anim === 'iris_opening' ? clamp(age / IRIS_TICKS, 0, 1) : 1;
 }
 
 const SWING = ['left', 'center', 'right'];
@@ -522,7 +549,9 @@ const SPRITE_PROPS = {
     { name, frame: tick % 96 < 24 ? Math.floor((tick % 96) / 8) : 3, base: -7 },
   ]])),
   // Someone walking into the open ring walks in front of it.
-  iris_door_open: ({ tick }) => [{ name: 'iris_door_open', frame: Math.floor(tick / 32) % 2, base: -24 }],
+  iris_door_open: ({ tick, anim: { anim, age } = {} }) => [anim === 'iris_opening' && age < IRIS_TICKS
+    ? { name: 'iris_door_opening', frame: Math.floor((age / IRIS_TICKS) * SPRITES.iris_door_opening.frames), base: -24 }
+    : { name: 'iris_door_open', frame: Math.floor(tick / 32) % 2, base: -24 }],
 
   intake_turbine: ({ state, tick }) => (flagged(state, 'selenostat.sluice_gear_freed')
     ? [{ name: 'intake_turbine_free', frame: Math.floor(tick / 5) % 6, floor: true }]
@@ -1089,6 +1118,38 @@ function emoteProps(entity, props, state) {
   return [{ name: `emote_${kind}`, frame: EMOTE_FRAMES[kind](age), x: entity.x, y: Math.round(entity.y) - head + rise, high: true, above: true }];
 }
 
+// Ticks of the ride down the brass chute, from its animation. The seams and the thud are in the sound.
+const CHUTE = { seams: [9, 29, 46], out: 50, air: 60, land: 77, up: 93 };
+const CHUTE_LIP = 103; // she comes out from under it
+
+const chuteAge = ({ mode, cheryl, tick }) => (mode === 'script' && cheryl.anim === 'chute_slide' ? tick - cheryl.animTick : null);
+
+/** The pipe jumps as she goes by each seam. */
+function chuteRattle(state) {
+  const age = chuteAge(state);
+  if (age === null || !CHUTE.seams.some((at) => age >= at && age < at + 8)) return 0;
+  return Math.floor(age / 2) % 2 ? 1 : -1;
+}
+
+/** Cheryl on her way out of the chute: feet first, head over heels, and sat on the floor. Null once she is up. */
+function chuteRide(state) {
+  const age = chuteAge(state);
+  if (age === null || age >= CHUTE.up) return null;
+  if (age < CHUTE.out) return [];
+  const { x, y } = state.cheryl;
+  const her = { name: 'cheryl_tumble', x, id: 'cheryl', sort: y + 0.5 };
+  if (age < CHUTE.air) return [{ ...her, y: Math.round(104 + (age - CHUTE.out) * 2.2), frame: 0, clipTop: CHUTE_LIP }];
+  if (age < CHUTE.land) {
+    const k = (age - CHUTE.air) / (CHUTE.land - CHUTE.air);
+    return [{ ...her, y: Math.round(126 + (y - 126) * k), bob: Math.round(Math.sin(k * Math.PI) * 14), frame: 1 + Math.floor(k * 3), shadow: 'feet' }];
+  }
+  const spread = age - CHUTE.land;
+  const dust = spread < 12 ? [-1, 1].map((side) => ({
+    name: 'chimney_puff', x: x + side * (8 + spread), y: y - 2 - (spread >> 2), frame: Math.min(4, spread >> 1), id: 'dust', sort: y + 1,
+  })) : [];
+  return [{ ...her, y, frame: 4, shadow: 'feet' }, ...dust];
+}
+
 function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
   const low = [];
   const high = [];
@@ -1112,8 +1173,10 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
   const cherylAnim = state.mode === 'script'
     ? (/^reach/.test(cheryl.anim ?? '') ? 'reach' : cheryl.anim ?? null)
     : null;
+  const ride = chuteRide(state);
+  if (ride) low.push(...ride);
   // Props are wider than the tile they block, so level with one she stands in front.
-  low.push({
+  else if (!state.isCherylAway) low.push({
     name: `cheryl_${cheryl.facing}`, x: cx, y: cy, sort: cheryl.y + 0.5, id: 'cheryl', shadow: 'feet', bob: stairBob(state, world, cheryl),
     frame: cherylFrame(cheryl.moving ? cheryl.moveTicks ?? state.tick : state.tick, cheryl.moving, cherylAnim),
   });
@@ -1139,6 +1202,13 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, VIEW_W, p.clipY - cam.y);
+      ctx.clip();
+      drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
+      ctx.restore();
+    } else if (p.clipTop !== undefined) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, p.clipTop - cam.y, VIEW_W, VIEW_H);
       ctx.clip();
       drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame);
       ctx.restore();
@@ -1391,8 +1461,9 @@ const RELAY = [184, 104];
 const HUB = [272, 184]; // the comparator's quartz spire
 
 /** Light in the Prism Vault: daylight down Shaft A before the Change, moonlight in all three after. */
-function drawVaultLight(ctx, state, cam) {
+function drawVaultLight(ctx, room, state, cam) {
   const { tick } = state;
+  const { shaft, ray } = daylight(state);
   const breathe = Math.sin(tick / 40) * 0.06;
   const well = ([x, y, half], tint, h, alpha) => {
     drawShaftLight(ctx, cam, tint, x, y, h, half, alpha + breathe);
@@ -1415,6 +1486,23 @@ function drawVaultLight(ctx, state, cam) {
     });
     const n = home.filter(Boolean).length;
     if (n) drawGlow(ctx, cam, MOON, ...HUB, 20 + n * 8, 18 + n * 7, 0.5 + n * 0.15 + breathe);
+    const iris = entityAt(room, 'iris_door');
+    const open = irisOpen(state);
+    if (iris) {
+      const lamps = animOf(state, iris.id);
+      LOCKS.forEach((_, i) => {
+        const { x, y } = masterLamp(iris, i);
+        if (open || masterLampLit(lamps, i)) drawGlow(ctx, cam, MOON, x, y, 13, 11, 0.8);
+      });
+      if (open) drawGlow(ctx, cam, MOON, iris.x, iris.y + 6, 46, 26, open * (0.6 + breathe));
+    }
+  } else if (state.flags['calavero.awning_retracted'] && shaft < 1) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, -cam.y, VIEW_W, Math.round(WELL_A[1] * shaft));
+    ctx.clip();
+    drawShaftLight(ctx, cam, SUN, WELL_A[0], WELL_A[1], 106, WELL_A[2], 0.85);
+    ctx.restore();
   } else if (state.flags['calavero.awning_retracted']) {
     well(WELL_A, SUN, 106, 0.85);
     // Dust turning over in the sun.
@@ -1433,14 +1521,19 @@ function drawVaultLight(ctx, state, cam) {
     const across = (y) => 1 - Math.abs(y + 0.5 - 6) / 6;
     const cool = lightPlate('ray cool', w, 12, MOON, (x, y) => across(y) * 1.5 * (1 - x / w));
     const warm = lightPlate('ray warm', w, 12, SUN, (x, y) => across(y) * 1.6 * (0.25 + (x / w) * 0.75));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 - cam.x + Math.round(w * (1 - ray)), 0, w, VIEW_H); // it runs from the mirror
+    ctx.clip();
     drawLight(ctx, cam, cool, x0, 99, 0.95);
     drawLight(ctx, cam, warm, x0, 99, 0.9 + breathe);
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = '#fffbe0';
     ctx.fillRect(x0 - cam.x, 104 - cam.y, w, 2);
+    ctx.restore();
     drawGlow(ctx, cam, SUN, WELL_A[0], WELL_A[1], 24, 20, 0.7);
   }
-  if (relayBeam(state) || state.flags['selenostat.act2_aux_power_on']) {
+  if (relayLive(state)) {
     drawGlow(ctx, cam, MOON, RELAY[0], RELAY[1], 30, 26, 0.8 + breathe * 2);
     drawGlow(ctx, cam, MOON, RELAY[0], RELAY[1] + 26, 34, 10, 0.6);
   }
@@ -1547,7 +1640,7 @@ function drawVents(ctx, room, state, cam) {
 const ROOM_LIGHT = {
   'selenostat.u01': drawLockdownLight,
   'selenostat.u02': drawLockdownLight,
-  'selenostat.u03': (ctx, room, state, cam) => drawVaultLight(ctx, state, cam),
+  'selenostat.u03': drawVaultLight,
   'selenostat.u04': drawGalleryLight,
   'selenostat.u05': drawSiphonLight,
   'selenostat.u06': drawArchLight,
@@ -3211,6 +3304,29 @@ function drawWorld(ctx, state, world, cam, view) {
   drawHighlight(ctx, room, state, world, cam);
 }
 
+const LETTERBOX = 20; // height of each bar
+
+/**
+ * The state as a cutaway shows it: another room, and no Cheryl in it. The world is drawn from this,
+ * and the interface from the real one.
+ */
+function cutawayView(state) {
+  const { room, x, y } = state.cutaway;
+  return { ...state, currentRoom: room, camera: { x, y }, isCherylAway: room !== state.currentRoom };
+}
+
+/** The bars let the view run past the room's edge by their own height, so that what stands against a wall is not under one. */
+function cutawayCamera(shown, world) {
+  const at = engine.cameraFor(shown, world);
+  const h = engine.getRoom(world, shown.currentRoom, shown.cityPhase).ground.length * TILE;
+  return h <= VIEW_H ? at : { x: at.x, y: clamp(Math.round(shown.camera.y - VIEW_H / 2), -LETTERBOX, h - VIEW_H + LETTERBOX) };
+}
+
+function drawLetterbox(ctx) {
+  ctx.fillStyle = '#0b0914';
+  for (const y of [0, VIEW_H - LETTERBOX]) ctx.fillRect(0, y, VIEW_W, LETTERBOX);
+}
+
 /** Draw one frame. `viewState` comes from `createViewState()`. */
 export function render(ctx, state, world, viewState = createViewState()) {
   if (state.mode === 'title') {
@@ -3245,14 +3361,16 @@ export function render(ctx, state, world, viewState = createViewState()) {
   }
   const { fade = 0, shake = 0, wrongness = 0, overlay = null, overlayTick = 0 } = state.screen;
   const [dx, dy] = shakeOffset(shake, state.tick);
-  const at = engine.cameraFor(state, world);
+  const shown = state.cutaway ? cutawayView(state) : state;
+  const at = state.cutaway ? cutawayCamera(shown, world) : engine.cameraFor(state, world);
   const cam = { x: Math.round(at.x) + dx, y: Math.round(at.y) + dy };
 
   if (wrongness > 0) {
     scratch ??= createSurface(VIEW_W, VIEW_H);
-    drawWorld(scratch.ctx, state, world, cam, viewState);
+    drawWorld(scratch.ctx, shown, world, cam, viewState);
     drawWrongness(ctx, scratch.canvas, wrongness, state.tick);
-  } else drawWorld(ctx, state, world, cam, viewState);
+  } else drawWorld(ctx, shown, world, cam, viewState);
+  if (state.cutaway) drawLetterbox(ctx);
 
   const stage = state.script?.stage;
   if (overlay || stage) {

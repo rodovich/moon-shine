@@ -124,6 +124,23 @@ export const scripts = {
     { say: 'Solid bronze. The sign says RELEASE LEVER, with an arrow. I do like a sign.' },
   ],
   'selenostat.west_door.look': [{ run: 'selenostat.alcove_bulkhead.look' }],
+  // The renderer draws the ride from the animation, timed to the seams and the landing in the sound.
+  // Cheryl herself stands on the landing from the moment she is in the room.
+  'selenostat.chute.slide': [
+    { sfx: 'chute_slide' },
+    { fade: 1, ticks: 12 },
+    { goto: 'selenostat.u02', spawn: 'from_p2' },
+    { anim: 'cheryl', play: 'chute_slide', async: true },
+    { fade: 0, ticks: 12 },
+    { wait: 65 },
+    { shake: 0.25, ticks: 8, async: true },
+    { wait: 18 },
+    { if: { not: { flag: 'selenostat.chute_ridden' } }, then: [
+      { set: 'selenostat.chute_ridden' },
+      { anim: 'cheryl', play: 'hands_on_hips', async: true },
+      { say: 'Remind me to thank Nina for the polish on that pipe.' },
+    ] },
+  ],
   'selenostat.chute_mouth.look': [
     { say: 'Greased from top to bottom. That was a one-way conversation.' },
   ],

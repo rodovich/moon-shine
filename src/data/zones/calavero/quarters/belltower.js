@@ -266,10 +266,7 @@ export const scripts = {
         { fade: 0, ticks: 16 },
       ] },
       { text: '(Slide down)', then: [
-        { sfx: 'chute_slide' },
-        { fade: 1, ticks: 16 },
-        { goto: 'selenostat.u02', spawn: 'from_p2' },
-        { fade: 0, ticks: 16 },
+        { run: 'selenostat.chute.slide' },
       ] },
       { text: '(Not yet)', cancel: true, then: [] },
     ] },

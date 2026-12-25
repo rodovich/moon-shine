@@ -442,7 +442,8 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
    - Called at the end of `check_optical`, `check_acoustic`, and `check_hydraulic`.
    - When `act3_optical_locked`, `act3_acoustic_locked`, and `act3_hydraulic_locked` are ALL true (and `not selenostat.core_iris_open`):
      * Sets `selenostat.core_iris_open = true`, adds `selenostat.note.core` (`"All three master locks are green. The bronze Iris Door in U03 stands open to the Selenostat Core (U07)."`), plays `iris_open` + `puzzle_solve`, `shake: 0.25, ticks: 24`.
-     * Announces: `"Far across the vault, three master locks snap green in unison, and a massive bronze iris grinds open. The Selenostat Core awaits."`
+     * All of it on screen, wherever Cheryl is: a `cutaway` to the door in U03, where the three master lamps go over to cyan and the iris opens, and back to her.
+     * She says: `"So that is what all three locks were sitting on. The Selenostat Core awaits."`
 2. **Master Phase-Lock Console (`selenostat.u07.vernier_console`):**
    - Declared controls in `src/data/zones/selenostat/controls.js`:
      * `selenostat.vernier_outer`: default `'46 DEG SW'`, domain `['22 DEG SW', '28 DEG SW', '34 DEG SW', '40 DEG SW', '46 DEG SW']` (Target: **`'34 DEG SW'`**)

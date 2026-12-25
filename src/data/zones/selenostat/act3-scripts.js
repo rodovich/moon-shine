@@ -254,13 +254,20 @@ export const act3Scripts = {
   ],
   'selenostat.act3.check_iris': [
     { if: all(flag(OPTICAL), flag(ACOUSTIC), flag(HYDRAULIC), not(flag('selenostat.core_iris_open'))), then: [
+      // Whichever lock was last, and wherever she is: the lamps, the door, and back to her.
+      { cutaway: { room: 'selenostat.u03', x: 272, y: 392 } },
+      { anim: 'selenostat.u03.iris_door', play: 'iris_lamps', ticks: 22 },
       { set: 'selenostat.core_iris_open' },
       { noteDone: 'selenostat.note.dry_dock' },
       { note: 'selenostat.note.core' },
+      { anim: 'selenostat.u03.iris_door_open', play: 'iris_opening', async: true },
       { sfx: 'iris_open' },
+      { shake: 0.25, ticks: 24, async: true },
+      { wait: 66 },
       { sfx: 'puzzle_solve' },
-      { shake: 0.25, ticks: 24 },
-      { say: 'Far across the vault, three master locks snap green in unison, and a massive bronze iris grinds open. The Selenostat Core awaits.' },
+      { wait: 45 },
+      { cutaway: null },
+      { say: 'So that is what all three locks were sitting on. The Selenostat Core awaits.' },
     ] },
   ],
   // The second lock of the three, whichever it is. The sea has noticed. Nothing here is a clock.
