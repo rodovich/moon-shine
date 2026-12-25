@@ -139,12 +139,14 @@ Keyboard, mouse and touch all become the same **intents**, so every action can b
 { move: { x: 0, y: 0 },       // held direction, each -1 | 0 | 1
   interact: false, cancel: false,
   inventory: false, notebook: false, help: false,
+  run: false,                 // jog: a double click or tap, or a double-tapped direction still held
   click: null }               // { x, y } in virtual screen pixels
 ```
 
 | Action | Keys | Mouse or touch |
 | --- | --- | --- |
 | Move | Arrows, WASD | Click or tap the ground |
+| Jog | Double-tap a direction and hold it (Calavero only) | Double-click or double-tap |
 | Interact, advance, confirm | Z, Space, Enter | Click the target, or the dialog box |
 | Inventory | X, I, Tab | Bag button |
 | Notebook | N | Notebook button |

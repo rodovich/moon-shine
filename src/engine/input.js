@@ -34,13 +34,14 @@ const BUTTON_KEYS = {
   KeyM: 'mute',
 };
 
+const DOUBLE_TAP_TICKS = 20; // from one press of a direction to the next, about a third of a second
 const DOUBLE_CLICK_MS = 350;
 const DOUBLE_CLICK_RANGE = 24; // virtual pixels; fingers are not precise, and the view scrolls between taps
 
 /** A complete set of intents with nothing happening. */
 export const emptyIntents = () => ({
   move: { x: 0, y: 0 },
-  run: false, // this tick's click is the second of a double, so jog there
+  run: false, // jog: this tick's click is the second of a double, or a double-tapped direction is still held
   interact: false,
   cancel: false,
   inventory: false,
@@ -54,7 +55,23 @@ export const emptyIntents = () => ({
 export const normalizeIntents = (intents) => ({ ...emptyIntents(), ...intents, run: Boolean(intents?.run) });
 
 export function createInput() {
-  return { held: {}, tapped: {}, pressed: {}, click: null, isDouble: false, lastClick: null, hover: null };
+  return {
+    held: {}, tapped: {}, pressed: {}, click: null, isDouble: false, lastClick: null, hover: null,
+    tick: 0, lastTap: null, isJogging: false,
+  };
+}
+
+/**
+ * Note a fresh press of a movement key. The second press of one direction soon after the first starts a jog,
+ * which lasts, whichever way she is steered, until every movement key is up.
+ */
+function tapDirection(input, code) {
+  const direction = MOVE_KEYS[code];
+  // An arrow and its letter pressed together are one press of that direction, not two.
+  if (Object.keys(input.held).some((held) => MOVE_KEYS[held] === direction)) return;
+  const { lastTap, tick } = input;
+  if (lastTap?.direction === direction && tick - lastTap.tick <= DOUBLE_TAP_TICKS) input.isJogging = true;
+  input.lastTap = { direction, tick };
 }
 
 /**
@@ -69,8 +86,11 @@ export function keyDown(input, { code, repeat = false, ctrlKey = false, metaKey 
     return { handled: false, mute: false };
   }
   if (Object.hasOwn(MOVE_KEYS, code)) {
+    if (!repeat) {
+      tapDirection(input, code);
+      input.tapped[code] = true;
+    }
     input.held[code] = true;
-    if (!repeat) input.tapped[code] = true;
     return { handled: true, mute: false };
   }
   if (!Object.hasOwn(BUTTON_KEYS, code)) return { handled: false, mute: false };
@@ -82,12 +102,15 @@ export function keyDown(input, { code, repeat = false, ctrlKey = false, metaKey 
 
 export function keyUp(input, code) {
   delete input.held[code];
+  if (Object.keys(input.held).length === 0) input.isJogging = false;
 }
 
 /** Forget held keys, for when the window loses focus. */
 export function releaseKeys(input) {
   input.held = {};
   input.tapped = {};
+  input.lastTap = null;
+  input.isJogging = false;
 }
 
 /** Record a click. With `time` in milliseconds, a second one soon after and close by asks for a jog. */
@@ -111,15 +134,18 @@ export function pointerLeave(input) {
 export function takeIntents(input) {
   const held = Object.keys(input.held);
   const tapped = Object.keys(input.tapped);
+  const move = moveForKeys([...held, ...tapped]);
   const intents = {
     ...emptyIntents(),
     ...input.pressed,
-    move: moveForKeys([...held, ...tapped]),
+    move,
     moveKeys: { held, tapped },
-    run: input.isDouble,
+    // A click says for itself whether it is a jog, whatever keys are down.
+    run: input.click ? input.isDouble : input.isJogging && (move.x !== 0 || move.y !== 0),
     click: input.click,
     hover: input.hover,
   };
+  input.tick++;
   input.isDouble = false;
   input.tapped = {};
   input.pressed = {};

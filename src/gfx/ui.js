@@ -1002,7 +1002,7 @@ function drawNotebook(ctx, state, world) {
 
 const HELP_ROWS = [
   ['Walk', ['Arrows', 'WASD'], 'Tap the ground'],
-  ['Jog', [], 'Double-tap'],
+  ['Jog', 'Double-tap', 'Double-tap'],
   ['Look, use, talk', ['Z', 'Space'], 'Tap the thing'],
   ['Satchel', ['X'], 'hud_bag'],
   ['Notebook', ['N'], 'hud_notebook'],
@@ -1027,9 +1027,9 @@ function drawHelp(ctx) {
     if (i % 2 === 0) brush(ctx)('rgba(120,100,190,0.18)', x + 12, ry - 1, at.panel.w - 24, HELP_ROW_H);
     shadowText(ctx, action, x + 18, ry + 2, UI.text);
     let kx = x + 118;
-    for (const key of keys) kx += drawKey(ctx, key, kx, ry + 1) + 4;
-    // Only a pointer can jog, so the keyboard has nothing to press.
-    if (keys.length === 0) shadowText(ctx, '-', kx + 3, ry + 2, UI.textDim);
+    // A gesture is told in words, as it is for touch. Only keys are drawn as keys.
+    if (typeof keys === 'string') shadowText(ctx, keys, kx, ry + 2, UI.text);
+    else for (const key of keys) kx += drawKey(ctx, key, kx, ry + 1) + 4;
     if (tap.startsWith('hud_')) drawSprite(ctx, icons, tap, x + 206, ry - 1);
     else shadowText(ctx, tap, x + 206, ry + 2, UI.text);
   });

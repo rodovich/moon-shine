@@ -119,6 +119,8 @@ try {
 
   await use('selenostat.gear_tooth', N + 'aldo');
   await look(N + 'barber');
+  s = await look(C + 'barber_mirror');
+  check(s.inv.includes(N + 'copper_coil'), "the coil is out of the barber's radio");
   await use(I + 'pruning_shears', C + 'conservatory_vines');
   await use(N + 'oil_can', C + 'skylight_crank');
   s = await look(C + 'skylight_crank');

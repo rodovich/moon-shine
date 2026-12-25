@@ -1603,33 +1603,86 @@ function paintClockWall(ctx, P, frame) {
   }
 }
 
-/** Barber's striped pole + shelf with scissors straining east toward copper coil! */
-function paintBarberMirror(ctx, P, calm, frame) {
+/**
+ * One pair of the barber's shears about its pivot. `turn` is the way the blades point, in degrees clockwise
+ * from east, and `open` is how far apart they are at the tips.
+ */
+function paintShears(ctx, P, x, y, turn, open) {
+  const b = brush(ctx);
+  const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  const dots = [];
+  const dot = (along, across, color) => {
+    dots.push([Math.round(x + dx * along - dy * across), Math.round(y + dy * along + dx * across), color]);
+  };
+  for (const side of [-1, 1]) {
+    for (const [along, across] of [[-1, 0.6], [-2, 1.5], [-3, 1.5]]) dot(along, across * side, P.vermilion[1]);
+    for (let along = 1; along <= 6; along++) dot(along, side * (open * along) / 6, side < 0 ? GLINT : P.iron[3]);
+  }
+  dot(0, 0, P.brass[3]);
+  for (const [px, py] of dots) {
+    b(P.ink, px - 1, py, 3, 1);
+    b(P.ink, px, py - 1, 1, 3);
+  }
+  for (const [px, py, color] of dots) b(color, px, py);
+}
+
+// Four pairs of shears, `[x, y, turn, open]`. The coil draws them through the air at the radio; without it they
+// hang from their pegs, facing south.
+const SHEARS_DRAWN = [[14, 11, 35, 2], [23, 8, 62, 1.5], [15, 20, 8, 2], [23, 17, 40, 1.5]];
+const SHEARS_RACKED = [14, 19, 24, 29].map((x) => [x, 11, 90, 0.5]);
+// Two pictures of the window at rest, then four of a tug, or three of the shears flying home.
+const lerpShears = (t) => SHEARS_DRAWN.map((from, i) => from.map((v, k) => v + (SHEARS_RACKED[i][k] - v) * t));
+const SHEARS_FRAMES = {
+  drawn: [0, 1].map((f) => SHEARS_DRAWN.map(([x, y, turn, open], i) => [x + ((f + i) % 2), y, turn, open])),
+  tug: [-1, 1, -1, 1].map((way, f) => SHEARS_DRAWN.map(([x, y, turn, open], i) => (
+    [x + (f % 2), y + ((f + i) % 3) - 1, turn + way * (i % 2 ? 22 : -22), f % 2 ? 0.5 : 2.5]))),
+  snap: [lerpShears(0.5), SHEARS_RACKED.map(([x, y, turn], i) => [x, y - 1, turn + (i % 2 ? 14 : -14), 1]), SHEARS_RACKED],
+  racked: [SHEARS_RACKED, SHEARS_RACKED],
+};
+
+/** The barber's striped pole and window: his shears, their rack, and the radio with the coil in it or out of it. */
+function paintBarberWindow(ctx, P, pose, frame) {
   const b = brush(ctx);
   // Classic red-and-white striped barber pole on left
-  b(P.ink, 1, 2, 8, 30);
-  for (let y = 4; y < 30; y++) {
-    const stripe = Math.floor((y + frame * 2) / 3) % 2;
-    b(stripe ? '#d94130' : '#fffdf2', 2, y, 6, 1);
+  b(P.ink, 0, 8, 8, 34);
+  for (let y = 10; y < 40; y++) b(Math.floor((y + frame * 2) / 3) % 2 ? P.vermilion[1] : '#fffdf2', 1, y, 6, 1);
+  b(P.brass[3], 1, 9, 6, 2);
+  b(P.brass[3], 1, 39, 6, 2);
+  // The mirror in its frame, over the tool shelf
+  b(P.ink, 9, 0, 33, 33);
+  b(P.wood[3], 10, 1, 31, 28);
+  b(P.wood[1], 10, 28, 31, 1);
+  b(P.ink, 11, 2, 29, 26);
+  b(P.glass[1], 12, 3, 27, 25);
+  for (let i = 0; i < 6; i++) b(P.glass[2], 34 - i, 9 + i, 3, 1);
+  b(P.wood[2], 10, 29, 31, 3);
+  b(P.wood[3], 10, 29, 31, 1);
+  b(P.ink, 12, 33, 2, 5);
+  b(P.ink, 37, 33, 2, 5);
+  // The rack, with a peg for each pair
+  b(P.ink, 12, 4, 21, 3);
+  b(P.brass[2], 12, 5, 21, 1);
+  for (const [x] of SHEARS_RACKED) b(P.brass[3], x, 5, 1, 2);
+  // The radio
+  const hasCoil = pose === 'drawn' || pose === 'tug';
+  const jolt = pose === 'tug' ? frame % 2 : 0;
+  b(P.ink, 28, 19 - jolt, 12, 10);
+  b(P.brass[1], 29, 20 - jolt, 10, 8);
+  b(P.brass[2], 29, 20 - jolt, 10, 1);
+  b(P.brass[3], 37, 22 - jolt);
+  b(P.brass[3], 37, 25 - jolt);
+  b(P.ink, 30, 21 - jolt, 6, 6);
+  if (hasCoil) {
+    const out = pose === 'tug' ? 1 + (frame % 2) : 0;
+    for (let i = 0; i < 3; i++) b(i === 1 ? P.copper[3] : P.copper[2], 31 - out, 22 + i * 2 - jolt, 4 + out, 1);
+    b(P.copper[1], 31, 23 - jolt, 4, 1);
+    b(P.copper[1], 31, 25 - jolt, 4, 1);
+    // It hums.
+    if (frame % 2) for (const [x, y] of [[29, 16], [33, 14], [37, 16]]) b(P.copper[3], x, y, 1, 2);
+    else b(P.copper[3], 31, 16, 5, 1);
   }
-  b(P.brass[3], 2, 2, 6, 2);
-  b(P.brass[3], 2, 30, 6, 2);
-  // Mirror & tool shelf on right
-  b(P.ink, 11, 3, 18, 20);
-  b(P.glass[2], 12, 4, 16, 16);
-  b(P.glass[3], 13, 5, 4, 10);
-  b(P.wood[2], 11, 22, 18, 4);
-  // Silver shears pointing aggressively east (jittering!) until coil is taken
-  const sx = calm ? 14 : 18 + (frame % 2);
-  b(P.iron[3], sx, 19, 6, 2);
-  b(P.iron[1], sx, 20, 4, 1);
-  if (!calm) {
-    // Glowing copper coil in barber's radio on the east end!
-    b(P.ink, 23, 15, 6, 7);
-    b(P.copper[2], 24, 16, 4, 5);
-    b(P.copper[3], 24, 17, 4, 1);
-    b(P.copper[3], 24, 19, 4, 1);
-  }
+  for (const shears of SHEARS_FRAMES[pose][frame]) paintShears(ctx, P, ...shears);
+  if (pose === 'snap' && frame > 0) for (const [x] of SHEARS_RACKED) b(GLINT, x + (frame === 1 ? 2 : -2), 3, 1, 2);
 }
 
 /** Conservatory P5 Glass & Iron Floor Grate (glittering cyan/brass catwalks below!). */
@@ -6717,8 +6770,8 @@ export const SPRITES = {
     b(P.brass[2], 14, 7, 5, 2);
     b(P.iron[3], 24, 6, 6, 2);
   }),
-  barber_mirror: prop(30, 34, 15, 24, (ctx, P, f) => paintBarberMirror(ctx, P, false, f), 2),
-  barber_mirror_calm: prop(30, 34, 15, 24, (ctx, P, f) => paintBarberMirror(ctx, P, true, f), 2),
+  ...Object.fromEntries([['', 'drawn'], ['_tug', 'tug'], ['_snap', 'snap'], ['_calm', 'racked']].map(([suffix, pose]) => (
+    [`barber_mirror${suffix}`, prop(42, 42, 21, 32, (ctx, P, f) => paintBarberWindow(ctx, P, pose, f), SHEARS_FRAMES[pose].length)]))),
   barber_pole: prop(14, 34, 7, 26, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 3, 2, 8, 30);

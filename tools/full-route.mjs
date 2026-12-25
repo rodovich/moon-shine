@@ -75,6 +75,7 @@ export const CHAPTERS = [
     async play({ door, drop, look, use, check }) {
       await use(S + 'gear_tooth', N + 'aldo');
       await look(N + 'barber');
+      check((await look(C + 'barber_mirror')).inv.includes(N + 'copper_coil'), 'the coil is out of the radio');
       await use(I + 'pruning_shears', C + 'conservatory_vines');
       await use(N + 'oil_can', C + 'skylight_crank');
       let s = await look(C + 'skylight_crank');
