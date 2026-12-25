@@ -171,6 +171,7 @@ export async function createPlayer({
     return { points: p.points, facing: p.facing, reached: p.reached, hit, ground, open, to: door?.to };
   }, id);
 
+  const OPPOSITE = { ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
   const held = new Set();
   async function hold(keys) {
     for (const k of [...held]) if (!keys.includes(k)) { await page.keyboard.up(k); held.delete(k); }
@@ -249,6 +250,12 @@ export async function createPlayer({
         const end = now() + 5000;
         for (;;) {
           const s = await S();
+          // On a straight leg a point that is behind her has served. To go back for it can overshoot it for ever.
+          const isBehind = (axis, at) => {
+            const way = isTurn ? 0 : Math.sign(next[axis] - p.points[i][axis]);
+            return way === 0 ? Math.abs(at - p.points[i][axis]) <= tolerance : (at - p.points[i][axis]) * way >= -tolerance;
+          };
+          if (!isTurn && s.mode === 'play' && s.room === origin && isBehind(0, s.x) && isBehind(1, s.y)) break;
           const keys = [];
           if (s.x < x - tolerance) keys.push('ArrowRight'); else if (s.x > x + tolerance) keys.push('ArrowLeft');
           if (s.y < y - tolerance) keys.push('ArrowDown'); else if (s.y > y + tolerance) keys.push('ArrowUp');
@@ -266,6 +273,12 @@ export async function createPlayer({
             break;
           }
           if (now() > end) throw new Error(`stuck walking to ${id} at ${s.x},${s.y} wanting ${x},${y}`);
+          // Past a turn already: the page lets go only for the way she was coming, so stand still and ask it again.
+          if (isTurn && keys.some((key) => held.has(OPPOSITE[key]))) {
+            await hold([]);
+            await letGoAt(x, y, tolerance);
+            continue;
+          }
           await hold(keys);
         }
       }

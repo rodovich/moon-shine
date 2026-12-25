@@ -51,7 +51,7 @@ test('every surface errand before the bakery cellar is opened leaves the noteboo
     ['the fig', () => use(d, 'terrace.pruning_shears', C + 'widow_branch')],
     ...['widow', 'tommaso', 'olive_seller', 'postman', 'fisherman', 'tavern_keeper', 'dog_walker', 'bellini', 'waiter', 'vera',
       'ferryman', 'tourist', 'tile_polisher', 'barber', 'aldo'].map((slug) => [slug, () => walkThrough(d, N + slug)]),
-    ...['bulletin_board', 'quartz_medallion', 'humming_flagstone', 'archive_door', 'pier_bell', 'harbor_capstan', 'bar_stools',
+    ...['barber_mirror', 'bulletin_board', 'quartz_medallion', 'humming_flagstone', 'archive_door', 'pier_bell', 'harbor_capstan', 'bar_stools',
       'skylight_crank', 'cellar_door'].map((slug) => [slug, () => walkThrough(d, C + slug)]),
     ['the postcard', () => use(d, N + 'auntie_postcard', N + 'laundry_auntie')],
     ['the envelope', () => walkThrough(d, N + 'postman')],

@@ -56,6 +56,14 @@ function post(d) {
   walkThrough(d, N + 'postman');
 }
 
+/** The barber offers the coil, and Cheryl pulls it out of the radio in his window. */
+export function pullCoil(d) {
+  walkThrough(d, N + 'barber');
+  const text = walkThrough(d, C + 'barber_mirror');
+  assert.ok(d.state.inventory.includes(N + 'copper_coil'));
+  return text;
+}
+
 export const threads = {
   P1(d) {
     use(d, 'terrace.pruning_shears', C + 'widow_branch');
@@ -78,7 +86,8 @@ export const threads = {
       d.choose('(Not now)');
       d.read();
     }
-    walkThrough(d, N + 'barber');
+    if (d.state.flags[N + 'coil_taken']) walkThrough(d, N + 'barber');
+    else pullCoil(d);
     use(d, 'terrace.pruning_shears', C + 'conservatory_vines');
     use(d, N + 'oil_can', C + 'skylight_crank');
     walkThrough(d, C + 'skylight_crank');
@@ -86,7 +95,7 @@ export const threads = {
   },
   P2(d) {
     if (!d.state.flags[N + 'envelope_given']) post(d);
-    if (!d.state.inventory.includes(N + 'copper_coil')) walkThrough(d, N + 'barber');
+    if (!d.state.inventory.includes(N + 'copper_coil')) pullCoil(d);
     use(d, N + 'felt_mat', C + 'humming_flagstone');
     use(d, N + 'copper_coil', N + 'nina');
     assert.equal(d.state.flags[N + 'p2_tower_chute_open'], true);

@@ -23,8 +23,13 @@ export const entities = [
   },
   {
     id: 'calavero.city.barber_mirror', name: "Barber's shelf", sprite: 'barber_mirror',
-    ...at(21, 38), footprint: [328, 608, 32, 16], reach: [tile(21, 39)], solid: true, hitRect: [328, 600, 32, 24],
+    ...at(21, 38), footprint: [328, 608, 32, 16], reach: [tile(21, 39)], solid: true, hitRect: [324, 586, 40, 38],
     interact: 'calavero.barber_mirror.look',
+    // While the coil is in it, it is the radio that matters, and nothing in hand gets in the way of the coil.
+    spriteStates: [{
+      when: { all: [{ phase: 'normal' }, { not: { flag: 'calavero.coil_taken' } }] },
+      name: "Barber's radio", useAny: 'calavero.barber_mirror.look',
+    }],
   },
   {
     id: 'calavero.city.archive_door', name: 'Archive gate', sprite: 'archive_door',
@@ -298,13 +303,19 @@ export const scripts = {
       { by: 'calavero.barber', say: 'Look! They go where I point them! Though I still blame the tonic.' },
       { end: true },
     ] },
-    { set: 'calavero.coil_taken' },
-    { give: 'calavero.copper_coil' },
+    { if: { flag: 'calavero.coil_offered' }, then: [
+      { by: 'calavero.barber', say: 'The radio, behind the shears! Pull hard, and mind the eyebrows!' },
+      { end: true },
+    ] },
     { by: 'calavero.barber', say: "Sit, sit! No, don't sit, the scissors are in a mood." },
     { by: 'calavero.barber', say: "It's this Milanese tonic. Excessive dietary iron. Or it's that cursed coil in my radio." },
-    { anim: 'cheryl', play: 'hands_on_hips', ticks: 30 },
-    { sfx: 'pickup' },
-    { by: 'calavero.barber', say: 'Take it! Take it before my clippers shave the doorframe!' },
+    { run: 'calavero.barber.offer_coil' },
+  ],
+  // He waves her at the window from his chair, whether she asked him or went straight to it.
+  'calavero.barber.offer_coil': [
+    { set: 'calavero.coil_offered' },
+    { note: 'calavero.note.coil' },
+    { by: 'calavero.barber', say: "If you can pry that singing coil out without losing an eyebrow, it's yours -- my scissors won't stop saluting it!" },
   ],
 
   'calavero.clock_wall.look': [
@@ -334,10 +345,31 @@ export const scripts = {
     ),
     { if: { flag: 'calavero.coil_taken' }, then: [
       { say: 'The scissors are resting. One pair still twitches in its sleep.' },
-    ], else: [
-      { note: 'calavero.note.coil' },
-      { say: "Every pair of shears on the shelf is pointing at the radio with religious conviction. Good thing I wasn't planning on a trim." },
+      { end: true },
     ] },
+    { if: { not: { flag: 'calavero.coil_offered' } }, then: [
+      { say: "Every pair of shears in the window is pointing at the radio with religious conviction. Good thing I wasn't planning on a trim." },
+      { run: 'calavero.barber.offer_coil' },
+    ] },
+    { run: 'calavero.barber_mirror.pull_coil' },
+  ],
+  // Two tugs that rattle the whole window, and a third that brings the coil out. The renderer times the
+  // shears by coil_tug and coil_snap.
+  'calavero.barber_mirror.pull_coil': [
+    { anim: 'calavero.city.barber_mirror', play: 'coil_tug' },
+    { sfx: 'magnetic_clack' },
+    { wait: 16 },
+    { sfx: 'magnetic_clack' },
+    { wait: 16 },
+    { sfx: 'chain_snap' },
+    { set: 'calavero.coil_taken' },
+    { give: 'calavero.copper_coil' },
+    { anim: 'calavero.city.barber_mirror', play: 'coil_snap', ticks: 10 },
+    { sfx: 'magnetic_clack' }, // every pair home on its hook at once
+    { wait: 14 },
+    { sfx: 'pickup' },
+    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+    { by: 'calavero.barber', say: "Well! First time they've faced south since April!" },
   ],
   'calavero.archive_door.envelope': [
     { set: 'calavero.archive_tried' },

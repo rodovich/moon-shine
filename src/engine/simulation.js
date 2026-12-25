@@ -21,8 +21,8 @@ const WALK = { flat: { straight: WALK_SPEED, diagonal: 1 }, stairs: { straight: 
 // The city is 96 tiles across, so she steps out there.
 const CITY = 'calavero.city';
 const CITY_WALK = { flat: { straight: 1.875, diagonal: 1.3125 }, stairs: { straight: 1.4375, diagonal: 1 } };
-// Only paths are jogged, and those go straight at any angle.
-const JOG = { flat: { straight: 2.25 }, stairs: { straight: 1.75 } };
+// Paths are jogged in any room and go straight at any angle. By keys she jogs only in the city.
+const JOG = { flat: { straight: 2.25, diagonal: 1.5625 }, stairs: { straight: 1.75, diagonal: 1.1875 } };
 const DETOUR_RATIO = 2.5; // a click on the ground will not take her farther round than this, times the
 const DETOUR_SLACK = 160; // straight distance, or this many pixels more than it, whichever allows more
 const TAP_REACH = 24; // pixels from a tap on a wall or a planter to ground that will do instead
@@ -473,7 +473,7 @@ function stepPlay(ctx, intents) {
   let nudgeBlocker = null;
   if (move.x || move.y) {
     state.path = null;
-    nudgeBlocker = walkByKeys(ctx, grid, move);
+    nudgeBlocker = walkByKeys(ctx, grid, move, intents.run && state.currentRoom === CITY);
   } else if (state.path) {
     arrived = walkPath(ctx, grid);
   } else {
@@ -545,9 +545,9 @@ const paceOf = (state, world, isJogging = false) =>
   (isJogging ? JOG : state.currentRoom === CITY ? CITY_WALK : WALK)[
     isOnStairs(state, world, state.cheryl.x, state.cheryl.y) ? 'stairs' : 'flat'];
 
-function walkByKeys(ctx, grid, move) {
+function walkByKeys(ctx, grid, move, isJogging) {
   const { cheryl } = ctx.state;
-  const { straight, diagonal } = paceOf(ctx.state, ctx.world);
+  const { straight, diagonal } = paceOf(ctx.state, ctx.world, isJogging);
   const speed = move.x !== 0 && move.y !== 0 ? diagonal : straight;
   const { x, y } = cheryl;
   let blocker = null;
@@ -562,7 +562,7 @@ function walkByKeys(ctx, grid, move) {
       ({ at: cheryl.x, blocker } = nudge(grid, cheryl.x, (at) => [at, cheryl.y + move.y], (at) => [at, cheryl.y]));
     }
   }
-  if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx);
+  if (cheryl.x !== x || cheryl.y !== y) markWalking(ctx, isJogging);
   else markStanding(cheryl);
   return cheryl.x === x && cheryl.y === y ? blocker : null;
 }

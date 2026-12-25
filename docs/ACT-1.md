@@ -330,7 +330,7 @@ All ids are `calavero.city.<slug>` and all sprites are named after the slug unle
 | --- | --- | --- | --- | --- | --- | --- |
 | `clock_wall` | Wall of clocks | (11,28) | - | (11,29) | always | Look |
 | `clock_bench` | Workbench | (16,30) | 16-17,30 | (16,31) (17,31) | always | Look. Cork tray in M3 |
-| `barber_mirror` | Barber's shelf | (21,38) | 20.5-22.5,38 | (21,39) | always | Look. Scissors straining at the coil until it is taken |
+| `barber_mirror` | Barber's shelf | (21,38) | 20.5-22.5,38 | (21,39) | always | Pull the coil out of the radio. Scissors strain at it until it is taken, then hang on their rack |
 | `archive_door` | Archive gate | (9,38) | 9-10,38 | (9,39) (10,39) | not `calavero.archive_open` | Look. Opens in PZL-201 |
 | `drain_arch` | Drainage arch | (5,41) | - | (6,41) | always | Look. Becomes door P3 in M3 |
 
@@ -559,7 +559,8 @@ New, so that one-time rewards survive the item being spent:
 | `calavero.postcard_taken` | The Postman has handed over the card |
 | `calavero.envelope_given` | The Postman has paid up |
 | `calavero.felt_mat_placed` | The mat is down |
-| `calavero.coil_taken` | The Barber has parted with the coil |
+| `calavero.coil_offered` | The Barber has said that the coil is hers if she can pry it out |
+| `calavero.coil_taken` | Cheryl has pulled the coil out of the Barber's radio |
 | `calavero.bellini_named` | Bellini has introduced himself |
 | `calavero.act1_complete` | All three threads are finished |
 | `selenostat.bottle_seen` | Cheryl has seen the bottle |
@@ -577,7 +578,7 @@ New, so that one-time rewards survive the item being spent:
 | `calavero.note.oil` | "The old clockmaker keeps the best machine oil in town." | Laundry-Auntie, or a crank tried without oil | `oil_can_lent` |
 | `calavero.note.terriers` | "Three terriers won't cross a humming stone by the bell tower. Something thick might muffle it." | Flagstone, dogs or Dog-Walker | `felt_mat_placed` |
 | `calavero.note.postcard` | "Deliver the postcard to the lady with the pulley on the Upper Terraces." | Postman's first talk | `postman_delivered` |
-| `calavero.note.coil` | "The girl at the bell tower wants a copper coil. The barber's radio has one." | Nina's first talk or `barber_mirror` | `p2_tower_chute_open` |
+| `calavero.note.coil` | "The girl at the bell tower wants a copper coil. The barber's radio has one." | Nina's first talk, or the Barber's offer | `p2_tower_chute_open` |
 | `calavero.note.envelope` | "A brass envelope for an office shut since 1898. Stamped inside: 1 - 8 - 6." | Envelope given | M3 |
 | `selenostat.note.bottle` | "Margo's bottle is behind Hatch #0. The way to it is the machine itself." | Bottle reveal | M4 |
 | `selenostat.note.critical` | "The status board says STRUCTURAL RESONANCE CRITICAL and points to a gallery marked U04." | Status board | M3 |
@@ -691,9 +692,12 @@ Shears and oil work in either order.
 
 **`barber.talk`**
 1. `coil_taken`: "Look! They go where I point them! Though I still blame the tonic."
-2. Else set `coil_taken`, give `copper_coil`: "Sit, sit! No, don't sit, the scissors are in a mood." "It's this Milanese tonic. Excessive dietary iron. Or it's that cursed coil in my radio." [hands_on_hips] "Take it! Take it before my clippers shave the doorframe!"
+2. `coil_offered`: "The radio, behind the shears! Pull hard, and mind the eyebrows!"
+3. Else: "Sit, sit! No, don't sit, the scissors are in a mood." "It's this Milanese tonic. Excessive dietary iron. Or it's that cursed coil in my radio." Run `barber.offer_coil`.
 
-**`barber_mirror.look`**: taken: "The scissors are resting. One pair still twitches in its sleep." Else note `coil`: "Every pair of shears on the shelf is pointing at the radio with religious conviction. Good thing I wasn't planning on a trim."
+**`barber.offer_coil`**: set `coil_offered`, note `coil`: "If you can pry that singing coil out without losing an eyebrow, it's yours -- my scissors won't stop saluting it!"
+
+**`barber_mirror.look`**: taken: "The scissors are resting. One pair still twitches in its sleep." Else, unless `coil_offered`: "Every pair of shears in the window is pointing at the radio with religious conviction. Good thing I wasn't planning on a trim." and run `barber.offer_coil`. Then she pulls: two tugs that rattle the window, and on the third set `coil_taken`, give `copper_coil`, and every pair snaps home to the rack at once. Barber: "Well! First time they've faced south since April!"
 
 ### 9.4 Town voices with no Act 1 task
 

@@ -249,8 +249,8 @@ export const notes = {
     text: 'Deliver the postcard to the Laundry-Auntie with the pulley on the Upper Terraces.',
   },
   'calavero.note.coil': {
-    // The barber's shelf can add this before Cheryl has met the girl, so it is only what she saw there.
-    text: "The barber's scissors in Clockmaker's Lane all point at his radio.",
+    // The barber can add this before Cheryl has met the girl, so it is only what he told her.
+    text: "The barber in Clockmaker's Lane says the coil in his radio is mine, if I can pry it out from behind the shears.",
     states: [
       {
         when: { flag: 'calavero.p2_tower_chute_open' },
@@ -263,6 +263,10 @@ export const notes = {
       {
         when: { item: 'calavero.copper_coil' },
         text: "I have the copper coil out of the barber's radio. It is too well made to stay in a satchel.",
+      },
+      {
+        when: { all: [{ flag: 'calavero.met_nina' }, { flag: 'calavero.coil_offered' }] },
+        text: "The girl in Bell-Tower Alley wants a copper coil. The barber in Clockmaker's Lane says I can have his, if I can pry it out of the radio.",
       },
       {
         when: { flag: 'calavero.met_nina' },

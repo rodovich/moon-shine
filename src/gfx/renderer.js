@@ -351,9 +351,11 @@ const PROPS = {
       { name: 'clock_shade', x: entity.x + 38, y: entity.y + 40, frame: isNight ? 1 : 0, floor: true },
     ];
   },
-  'calavero.city.barber_mirror': ({ hasFlag, tick }) => [
-    { name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2, shadow: 'large' },
-  ],
+  'calavero.city.barber_mirror': ({ hasFlag, anim: { anim, age }, tick }) => {
+    if (anim === 'coil_tug') return [{ name: 'barber_mirror_tug', frame: Math.floor(age / 3) % 4, shadow: 'large' }];
+    if (anim === 'coil_snap' && age < 12) return [{ name: 'barber_mirror_snap', frame: Math.floor(age / 4), shadow: 'large' }];
+    return [{ name: hasFlag('calavero.coil_taken') ? 'barber_mirror_calm' : 'barber_mirror', frame: Math.floor(tick / 10) % 2, shadow: 'large' }];
+  },
   'calavero.city.skylight_crank': ({ hasFlag, anim, tick }) => {
     const oiled = hasFlag('calavero.crank_oiled') || hasFlag('calavero.p5_conservatory_open');
     const spinning = anim.anim === 'dome_open' || hasFlag('calavero.p5_conservatory_open');

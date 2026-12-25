@@ -758,7 +758,7 @@ test('a path replans around a new obstacle and gives up rather than walking on t
 
 // --- Jogging and detours ---------------------------------------------------------------
 
-test('a quick second click asks for a jog, and no key does', () => {
+test('a quick second click asks for a jog, and Shift never does', () => {
   const input = createInput();
   for (const code of ['ShiftLeft', 'ShiftRight']) {
     assert.deepEqual(keyDown(input, { code }), { handled: false, mute: false });

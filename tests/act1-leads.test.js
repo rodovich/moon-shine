@@ -200,10 +200,10 @@ test('the skylight lead asks only for what is left, in either order', () => {
 test('the coil lead waits to meet the girl before it mentions her, then turns into a delivery', () => {
   const id = N + 'note.coil';
   const d = start({ spawn: 'from_p3', flags: [N + 'felt_mat_placed'] });
-  walkThrough(d, C + 'barber_mirror');
-  assert.equal(entry(d, id).done, false);
-  assert.equal(reads(d, id), "The barber's scissors in Clockmaker's Lane all point at his radio.");
   walkThrough(d, N + 'barber');
+  assert.equal(entry(d, id).done, false);
+  assert.equal(reads(d, id), "The barber in Clockmaker's Lane says the coil in his radio is mine, if I can pry it out from behind the shears.");
+  walkThrough(d, C + 'barber_mirror');
   assert.match(reads(d, id), /I have the copper coil/);
   assert.doesNotMatch(reads(d, id), /girl|Nina/i);
   walkThrough(d, N + 'nina');
@@ -215,6 +215,8 @@ test('the coil lead waits to meet the girl before it mentions her, then turns in
   const asked = start({ spawn: 'from_p3', flags: [N + 'felt_mat_placed'] });
   walkThrough(asked, N + 'nina');
   assert.match(reads(asked, id), /girl in Bell-Tower Alley wants a copper coil\. The barber/);
+  walkThrough(asked, N + 'barber');
+  assert.match(reads(asked, id), /girl in Bell-Tower Alley wants a copper coil\..*says I can have his/);
 });
 
 test('a lead that asks for an item becomes its delivery once Cheryl has it, and not after', () => {
