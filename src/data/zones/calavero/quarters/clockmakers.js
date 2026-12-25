@@ -119,6 +119,9 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: "Look at the wall, signora. All forty-two clocks just chimed on the exact second. I knew my gears weren't wrong." },
       { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
     ),
+    { if: { all: [{ phase: 'changed' }, { flag: 'selenostat.tide_leaning' }] }, then: [
+      { by: 'calavero.aldo_named', say: 'Forty-two clocks, signora, and tonight a forty-third. Very low, out by the sea wall. It is not one of mine.' },
+    ] },
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
       { by: 'calavero.aldo_named', say: 'Anything broken up in the square, signora? I still have his lathe.' },
       offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism'),
@@ -353,8 +356,14 @@ export const scripts = {
   // Three dials, one digit each. The envelope is what gives Cheryl the numbers, so without it
   // she does not guess, and with it she says nothing of the kind until a wrong code.
   'calavero.archive_cabinet.look': [
-    { if: { flag: 'calavero.archive_cabinet_open' }, then: [
+    { if: { flag: 'calavero.blueprint_aligned' }, then: [
       { say: 'Open, and in better order than I found it. The rest is drain permits. I read a few anyway.' },
+      { stage: 'two_sheets', on: {} },
+      { end: true },
+    ] },
+    { if: { flag: 'calavero.archive_cabinet_open' }, then: [
+      { say: 'Two sheets of linen, where I left them. They were made to agree about something.' },
+      { run: 'calavero.archive_cabinet.sheets' },
       { end: true },
     ] },
     { set: 'calavero.cabinet_seen' },
@@ -385,14 +394,36 @@ export const scripts = {
     { take: 'calavero.meridian_envelope' },
     { sfx: 'archive_unlock' },
     { sfx: 'puzzle_solve' },
-    { noteDone: 'calavero.note.archive' },
     { noteDone: 'calavero.note.envelope' },
-    { give: 'calavero.sunlight_covenant' },
-    { give: 'calavero.safety_exemption' },
-    { note: 'calavero.note.blueprint' },
-    { anim: 'cheryl', play: 'hold_up', ticks: 30 },
-    { say: "Dr. Helena Vane's drawings. The town is standing on a hollow arch, and there is a machine down there keeping the tide from shaking it to bits. Presently it is doing the opposite." },
-    { say: 'A Civic Sunlight Covenant and a Safety Exemption stamp, both in force. She drew the machine, then did the paperwork. I think I love her.' },
+    { note: 'calavero.note.archive' }, // stays open until the sheets agree
+    { say: 'Two drawings signed by Dr. Helena Vane, 1866: a plan of the town, and a linen tracing that does not agree with it.' },
+    { run: 'calavero.archive_cabinet.sheets' },
+  ],
+  // The puzzle is never used up: leaving it only shuts the drawer on it, and nothing else in the cabinet
+  // is handed over until it is solved. Solved, it opens from the cabinet for another look.
+  'calavero.archive_cabinet.sheets': [
+    { stage: 'two_sheets', on: {
+      done: [
+        { set: 'calavero.blueprint_aligned' },
+        { noteDone: 'calavero.note.archive' },
+        { note: 'calavero.note.blueprint' },
+        { overlay: 'two_sheets' },
+        { say: "Calavero sits on a hollow sea-arch, with Dr. Vane's machine hung in the gap to hush the tide. Lately it does the opposite." },
+        { say: 'So that is why stools creep, clocks run slow and paving stones hum. Not three nuisances. One machine, out of step.' },
+        { overlay: null },
+        { if: { not: { item: 'calavero.sunlight_covenant' } }, then: [
+          { wait: 20 },
+          { give: 'calavero.sunlight_covenant' },
+          { give: 'calavero.safety_exemption' },
+          { sfx: 'pickup' },
+          { anim: 'cheryl', play: 'hold_up', ticks: 30 },
+          { say: 'A Civic Sunlight Covenant and a Safety Exemption stamp, both in force. She drew the machine, then did the paperwork. I think I love her.' },
+        ] },
+      ],
+      back: [
+        { say: 'The sheets can wait. The cabinet is open now, and I am not the kind to leave a drawing crooked.' },
+      ],
+    } },
   ],
   'calavero.drain_arch.look': [
     afterSaved({ say: 'Bolted quiet for the night. Whatever hums down there has earned its sleep.' }),

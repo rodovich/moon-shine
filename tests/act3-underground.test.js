@@ -16,7 +16,7 @@ import {
 } from '../src/engine/world.js';
 import { measureText } from '../src/gfx/font.js';
 import { createDriver } from './helpers/driver.js';
-import { CITY, U01, U02, U03, U04, setVernierRing, travel, use, walkThrough } from './helpers/story.js';
+import { CITY, U01, U02, U03, U04, openConsole, travel, use, walkThrough } from './helpers/story.js';
 
 const U05 = 'selenostat.u05';
 const U06 = 'selenostat.u06';
@@ -583,22 +583,21 @@ for (const order of orders) {
 // --- PZL-304 ---
 
 const RINGS = [
-  ['vernier_outer', 'Outer Ring (Moon)', ['28 DEG SW', '34 DEG SW', '40 DEG SW'], '34 DEG SW'],
-  ['vernier_middle', 'Middle Ring (Chord)', ['I-III-IV', 'III-I-IV', 'IV-I-III'], 'III-I-IV'],
-  ['vernier_inner', 'Inner Ring (Arch)', ['30 BAR', '40 BAR', '50 BAR'], '40 BAR'],
+  ['vernier_outer', 'Outer Ring (Optical)', '34 DEG SW'],
+  ['vernier_middle', 'Middle Ring (Acoustic)', 'III-I-IV'],
+  ['vernier_inner', 'Inner Ring (Hydraulic)', '40 BAR'],
 ];
 const inCore = (options) => begin(U07, { flags: DONE, ...options });
 
 test('PZL-304: the lever names every ring that disagrees, and no other', () => {
   const d = inCore();
-  assert.match(walkThrough(d, U07 + '.lunar_ephemeris'), /34 DEG SW.*III-I-IV.*40 BAR/);
-  for (let mask = 0; mask < 27; mask++) {
-    const stops = RINGS.map(([, , all], i) => all[Math.floor(mask / 3 ** i) % 3]);
-    if (RINGS.every(([, , , target], i) => stops[i] === target)) continue;
+  for (let mask = 0; mask < 125; mask++) {
+    const stops = RINGS.map(([slug], i) => world.controls[S + slug].domain[Math.floor(mask / 5 ** i) % 5]);
+    if (RINGS.every(([, , target], i) => stops[i] === target)) continue;
     RINGS.forEach(([slug], i) => { d.state.controls[S + slug] = stops[i]; });
     const text = walkThrough(d, U07 + '.phaselock_lever');
-    RINGS.forEach(([, label, , target], i) => {
-      const complaint = `${label} is still off its Lunar Readout mark.`;
+    RINGS.forEach(([, label, target], i) => {
+      const complaint = `${label} is still off its line.`;
       assert.equal(text.includes(complaint), stops[i] !== target, `${stops}: ${text}`);
       assert.ok(!text.includes(target), `the lever gives nothing away: ${text}`);
     });
@@ -608,25 +607,32 @@ test('PZL-304: the lever names every ring that disagrees, and no other', () => {
   assert.ok(sounds(d).includes('ui_cancel'));
 });
 
-test('PZL-304: moving a ring off its mark takes the alignment away again', () => {
+test('PZL-304: the cracked readout has a lamp for each ring, and none of the answers', () => {
   const d = inCore();
-  const console = U07 + '.vernier_console';
-  walkThrough(d, console);
-  for (const [, label, , target] of RINGS) setVernierRing(d, label, target);
-  assert.equal(d.state.flags[S + 'vernier_aligned'], true);
-  walkThrough(d, console);
-  setVernierRing(d, 'Middle Ring (Chord)', 'IV-I-III');
-  assert.equal(d.state.flags[S + 'vernier_aligned'], undefined);
-  d.choose('(Step back)');
-  d.read();
-  assert.equal(d.state.mode, 'play');
-  assert.match(walkThrough(d, U07 + '.phaselock_lever'), /Middle Ring \(Chord\) is still off its Lunar Readout mark\./);
-  assert.equal(d.state.cityPhase, 'changed');
-  walkThrough(d, console);
-  d.choose('Inner Ring (Arch): 40 BAR');
-  d.choose('(Back to rings)');
-  assert.match(setVernierRing(d, 'Middle Ring (Chord)', 'III-I-IV'), /white-gold crosshair/);
-  assert.equal(d.state.flags[S + 'vernier_aligned'], true);
+  for (let mask = 0; mask < 8; mask++) {
+    RINGS.forEach(([slug, , target], i) => { d.state.controls[S + slug] = mask & (1 << i) ? target : world.controls[S + slug].default; });
+    const text = walkThrough(d, U07 + '.lunar_ephemeris');
+    ['OPTICAL', 'ACOUSTIC', 'HYDRAULIC'].forEach((label, i) => {
+      assert.ok(text.includes(`${label}: ${mask & (1 << i) ? 'STEADY' : 'HUNTING'}.`), text);
+    });
+    assert.doesNotMatch(text, /DEG|BAR|\d|III|IV/);
+  }
+});
+
+test('the second master lock brings one boom from the gates, whichever it is, and it is never a clock', () => {
+  for (const order of orders) {
+    const d = begin(U01, { spawn: 'from_u02', flags: BEAMS, items: [SPANNER, PIN, OIL] });
+    order.forEach((name, n) => {
+      d.events.length = 0;
+      locks[name](d);
+      assert.equal(sounds(d).filter((id) => id === 'wrongness_thrum').length, n === 1 ? 1 : 0, `${order} at ${name}`);
+      assert.equal(d.state.flags[S + 'tide_leaning'], n >= 1 ? true : undefined);
+      assert.deepEqual([d.state.mode, d.state.screen.shake], ['play', 0]);
+    });
+  }
+  const said = JSON.stringify(world.scripts[S + 'act3.check_tide']);
+  assert.match(said, /King Tide/);
+  assert.doesNotMatch(said, /minute|hour|hurry/);
 });
 
 for (const input of ['keyboard', 'pointer']) {
@@ -635,16 +641,14 @@ for (const input of ['keyboard', 'pointer']) {
     d.state.notebook.push({ id: S + 'note.dry_dock', done: false }, { id: S + 'note.core', done: false });
     assert.match(walkThrough(d, U03 + '.south_door'), /forty-foot pendulum.*off its line/);
     assert.equal(d.state.currentRoom, U07);
-    assert.match(walkThrough(d, U07 + '.vernier_console'), /Master Vernier Console/);
-    for (const [slug, label, , target] of RINGS) {
-      assert.deepEqual(d.state.script.choice.options.map(({ text }) => text), [
-        ...RINGS.map(([id, name]) => `${name}: ${value(d, id)}`),
-        '(Step back)',
-      ]);
-      const text = setVernierRing(d, label, target);
-      assert.doesNotMatch(text, /Master Vernier Console/);
-      assert.equal(value(d, slug), target);
-    }
+    openConsole(d);
+    assert.equal(d.state.script.stage.id, 'live_core');
+    const text0 = d.read().join(' ');
+    assert.match(text0, /white-gold crosshair.*Phase-Lock Lever has let go/);
+    for (const [slug, , target] of RINGS) assert.equal(value(d, slug), target);
+    assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [280, 360, 'up'], 'in front of the lever');
+    d.tick();
+    assert.equal(d.state.ui.focusTarget, U07 + '.phaselock_lever');
     assert.equal(d.state.mode, 'play');
     assert.equal(d.state.flags[S + 'vernier_aligned'], true);
 

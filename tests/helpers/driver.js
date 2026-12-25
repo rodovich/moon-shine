@@ -10,6 +10,9 @@ import { findPath, findPathToEntity } from '../../src/engine/pathfinding.js';
 import {
   UI_LAYOUT, VIEW_H, VIEW_W, choiceGrid, choiceRects, hitTestUI, inventorySlotRect, titleButtons,
 } from '../../src/engine/ui-layout.js';
+import { needsGoal, nextStageMove } from '../../tools/stage-solvers.mjs';
+import { CORE_RINGS } from '../../src/engine/live-core.js';
+import { STEP_BACK } from '../../src/engine/stage-frame.js';
 
 const LIMIT = 3000; // ticks any single action may take
 const middle = (r) => ({ x: Math.floor(r.x + r.w / 2), y: Math.floor(r.y + r.h / 2) });
@@ -159,17 +162,65 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
       else driver.clickRect(UI_LAYOUT.dialog.box);
     },
 
-    /** Read on until a choice opens or the script ends. Returns the lines read. */
+    // --- Close-ups ---
+
+    /** Make the next press towards solving the open stage, or towards `goal` in one that has several ends. */
+    playStage(goal) {
+      const next = nextStageMove(requireStage(), goal);
+      if (!next) driver.tick();
+      else if (!keyboard) driver.clickRect(next.rect);
+      else if (next.move) driver.tap(next.move.x, next.move.y);
+      else driver.press('interact');
+    },
+
+    /** At the azimuth collimator, turn the mirror to a detent one click at a time. */
+    sweep(detent) {
+      driver.read();
+      const { data } = requireStage('beacons_eye');
+      while (data.detent !== detent) driver.playStage(detent);
+    },
+
+    /** Turn the mirror to a detent and lock it. */
+    sight(detent) {
+      driver.sweep(detent);
+      const stage = requireStage('beacons_eye');
+      while (driver.state.script?.stage === stage) driver.playStage(detent);
+    },
+
+    /** At the Vernier Console, turn one ring to a stop by its name and let the needle come to rest. */
+    setRing(ring, stop) {
+      const { data } = requireStage('live_core');
+      const wanted = CORE_RINGS[ring].stops.indexOf(stop);
+      if (wanted < 0) throw new Error(`Ring ${ring} has no stop ${stop}`);
+      const goal = data.at.with(ring, wanted);
+      while (data.at[ring] !== wanted) driver.playStage(goal);
+      driver.idle(20);
+    },
+
+    /** Leave the open stage without solving it. */
+    stepBack() {
+      if (!driver.state.script?.stage) driver.read(); // to where a miss leads back to
+      requireStage();
+      if (keyboard) driver.press('cancel');
+      else driver.clickRect(STEP_BACK);
+    },
+
+    /**
+     * Read on, solving any close-up, until the script ends, a choice opens, or a close-up opens that
+     * could end in several ways. Returns the lines read.
+     */
     read() {
       const lines = [];
       let last = null;
-      for (let i = 0; driver.state.mode === 'script' && driver.state.script.choice === null; i++) {
+      const isDecision = ({ choice, stage }) => choice !== null || Boolean(stage && needsGoal(stage));
+      for (let i = 0; driver.state.mode === 'script' && !isDecision(driver.state.script); i++) {
         if (i >= LIMIT) throw new Error(`Script does not end at ${describe()}`);
-        const { dialog, wait } = driver.state.script;
+        const { dialog, wait, stage } = driver.state.script;
         const page = dialog && `${driver.state.script.stack.map((f) => f.at)} ${dialog.page}`;
         if (dialog && page !== last) lines.push(dialog.lines.join(' '));
         last = page;
-        if (wait.type === 'say' && wait.left === null) driver.confirm();
+        if (stage) driver.playStage();
+        else if (wait.type === 'say' && wait.left === null) driver.confirm();
         else driver.tick();
       }
       return lines;
@@ -204,6 +255,12 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
 
   function requireKeyboard(what) {
     if (!keyboard) throw new Error(`This driver has no keyboard: ${what}`);
+  }
+
+  function requireStage(id = null) {
+    const { stage } = driver.state.script ?? {};
+    if (!stage || (id && stage.id !== id)) throw new Error(`Expected ${id ?? 'a'} stage at ${describe()}`);
+    return stage;
   }
 
   function requireMode(mode) {

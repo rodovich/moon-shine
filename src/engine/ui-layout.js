@@ -75,6 +75,15 @@ export const UI_LAYOUT = Object.freeze({
     body: rect(56, 50, 272, 130),
     buttons: Object.freeze({ close: rect(156, 184, 72, 20) }),
   }),
+  // The azimuth collimator's eyepiece. It stays above the dialog's name tab at y = 131.
+  beaconsEye: Object.freeze({
+    eye: rect(140, 14, 104, 104), // the square round the glass; click to lock
+    spacing: 130, // columns of the panorama between detents
+    left: Object.freeze({ hit: rect(0, 0, 132, 131), wheel: Object.freeze({ x: 66, y: 66 }) }),
+    right: Object.freeze({ hit: rect(252, 0, 132, 131), wheel: Object.freeze({ x: 318, y: 66 }) }), // mute takes its own corner first
+    scale: rect(160, 118, 64, 12),
+    plaque: rect(102, 154, 180, 20),
+  }),
   endCard: Object.freeze({
     panel: rect(52, 68, 280, 80),
     button: rect(122, 120, 140, 20),
@@ -361,6 +370,8 @@ const hitButtons = (area, buttons, x, y) => {
 
 const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode === 'help';
 
+export const isMuteVisible = (state) => !state.screen.overlay || Boolean(state.script?.stage);
+
 /**
  * What the UI has at a screen point: `{ area, id?, index?, rect? }`, or null when the
  * click belongs to the world. Areas: 'hud', 'title', 'endCard', 'dialog', 'choice', 'slot',
@@ -368,7 +379,7 @@ const isMenuMode = (mode) => mode === 'inventory' || mode === 'notebook' || mode
  */
 export function hitTestUI(x, y, state, world) {
   const { hud } = UI_LAYOUT;
-  if (!state.screen.overlay && contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
+  if (isMuteVisible(state) && contains(hud.mute, x, y)) return { area: 'hud', id: 'mute', rect: hud.mute };
 
   if (state.mode === 'title') {
     const index = titleButtons(state).findIndex((b) => contains(b.rect, x, y));
@@ -376,6 +387,7 @@ export function hitTestUI(x, y, state, world) {
   }
 
   if (state.mode === 'script') {
+    if (state.script?.stage && state.script.wait?.type !== 'say') return null;
     const rects = choiceRects(state);
     const index = rects.findIndex((r) => contains(r, x, y));
     if (index >= 0) return { area: 'choice', index, rect: rects[index] };

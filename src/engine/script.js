@@ -13,6 +13,8 @@ import {
 } from './world.js';
 import { findPath, hasClearLine, walkToward } from './pathfinding.js';
 import { CARDINALS, DIRECTIONS, FACINGS } from './state.js';
+import { keysForMove } from './input.js';
+import { getStage } from './stages.js';
 import { UI_LAYOUT, choiceGrid, hitTestUI, isCreditsChoice, wrapText } from './ui-layout.js';
 
 export const WALK_SPEED = 1.5;
@@ -25,6 +27,9 @@ const ASIDE_WAIT = 40; // ticks spent there
 const STEP_TICKS = 16; // ticks of walking per footstep
 const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
+const STAGE_GUARD_TICKS = 20;
+const CUTAWAY_FADE = 10; // ticks to black, and as many back up
+const CUTAWAY_PAN = 30; // when the place to show is in the room she is in
 
 const TOAST_TICKS = 150;
 const PULSE_TICKS = 150;
@@ -90,6 +95,7 @@ export function changeRoom(ctx, to, spawnName) {
   }
   state.movers = {};
   state.camera = null;
+  state.cutaway = null;
   state.tweens = state.tweens.filter((t) => t.kind !== 'camera');
   state.insideTriggers = [];
   state.doorLatch = (room.doors ?? []).find((d) => inRect(d.rect, spawn.x, spawn.y))?.id ?? null;
@@ -403,6 +409,21 @@ const STEPS = {
     };
     return { type: 'choice' };
   },
+  stage({ state, world, intents }, step) {
+    const id = step.stage;
+    const def = getStage(id);
+    if (!def) throw new Error(`Unknown stage: ${id}`);
+    const held = intents?.moveKeys?.held ?? keysForMove(intents?.move ?? state.ui.nav);
+    state.script.stage = {
+      id, tick: 0, guardTicks: STAGE_GUARD_TICKS,
+      held: held.length ? [...held] : null,
+      data: def.init(state, world),
+    };
+    state.ui.nav = { x: 0, y: 0, ticks: 0 };
+    state.screen.overlay = `stage:${id}`;
+    state.screen.overlayTick = 0;
+    return { type: 'stage', id };
+  },
   writeControls(ctx, step) {
     const applied = writeControls(ctx.state, ctx.world, step.writeControls);
     enter(ctx, step, applied ? 'then' : 'else');
@@ -481,6 +502,24 @@ const STEPS = {
     panCamera(ctx, step.camera, step.ticks);
     return waitTicks(step);
   },
+  /**
+   * `{ cutaway: { room, x, y } }` shows a point of another room through a short fade, and
+   * `{ cutaway: null }` comes back. Only the view goes: Cheryl, her room, her camera and the music stay
+   * as they are, so nothing that happens meanwhile can leave her there. In the room she is already in
+   * it pans instead.
+   */
+  cutaway(ctx, { cutaway: to }) {
+    const { state, world } = ctx;
+    if (to) getRoom(world, to.room, state.cityPhase); // throws for an unknown room
+    state.script.touchedScreen = true;
+    if (!state.cutaway && (!to || to.room === state.currentRoom)) {
+      if (!to && !state.camera) return null; // back already, as after loading a save made meanwhile
+      panCamera(ctx, to && [to.x, to.y], CUTAWAY_PAN);
+      return { type: 'ticks', left: CUTAWAY_PAN };
+    }
+    setLevel(state, 'fade', 1, CUTAWAY_FADE);
+    return { type: 'cutaway', to: to && { room: to.room, x: to.x, y: to.y }, left: CUTAWAY_FADE, isCut: false };
+  },
   // `save: true` is a checkpoint: a save made here takes the script up again from this wait.
   wait(ctx, step) {
     if (step.save) ctx.events.push({ type: 'save' });
@@ -558,7 +597,7 @@ const STEPS = {
   },
 };
 
-const BRANCHING = new Set(['if', 'choice', 'writeControls']);
+const BRANCHING = new Set(['if', 'choice', 'stage', 'writeControls']);
 export const STEP_NAMES = Object.freeze(Object.keys(STEPS));
 
 // --- Running ----------------------------------------------------------------------------
@@ -582,7 +621,8 @@ export function startScript(ctx, id, { item = null, partner = null, tried = null
   state.ui.combineWith = null;
   if (item !== null) state.equippedItem = null;
   state.script = {
-    stack: [], wait: null, dialog: null, choice: null, anims: [], item, partner, waited: false, touchedScreen: false, savedPath,
+    stack: [], wait: null, dialog: null, choice: null, stage: null, anims: [], item, partner,
+    waited: false, touchedScreen: false, savedPath,
     ...(tried ? { tried } : {}),
   };
   pushFrame(state, world, id);
@@ -647,6 +687,7 @@ function finishScript(ctx) {
   // non-blocking cue (like an arrival sound) leaves an active door fade-in and walk undisturbed.
   if (waited !== false || touchedScreen) {
     state.camera = null;
+    state.cutaway = null;
     state.tweens = [];
     Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
   } else if (!isLeaving && savedPath) {
@@ -664,14 +705,50 @@ export function updateScript(ctx, intents, nav) {
 
   if (wait?.type === 'ticks') {
     if (--wait.left > 0) return;
+  } else if (wait?.type === 'cutaway') {
+    if (--wait.left > 0) return;
+    if (!wait.isCut) {
+      state.cutaway = wait.to;
+      setLevel(state, 'fade', 0, CUTAWAY_FADE);
+      Object.assign(wait, { isCut: true, left: CUTAWAY_FADE });
+      return;
+    }
   } else if (wait?.type === 'walk') {
     if (state.movers[wait.actor]) return;
   } else if (wait?.type === 'say') {
     if (!updateSay(ctx, intents.interact || hit?.area === 'dialog' || hit?.area === 'outside')) return;
   } else if (wait?.type === 'choice') {
     if (!updateChoice(ctx, intents, nav, hit)) return;
+  } else if (wait?.type === 'stage') {
+    if (!updateStage(ctx, intents, nav, hit)) return;
   }
   run(ctx);
+}
+
+/** Returns true when the stage has selected an outcome. */
+function updateStage(ctx, intents, nav, hit) {
+  const { state, world } = ctx;
+  const { script } = state;
+  const { stage } = script;
+  const def = getStage(stage.id);
+  const interact = stage.tick >= stage.guardTicks && intents.interact;
+  stage.tick++;
+  const result = intents.cancel && !def.handlesCancel
+    ? { outcome: 'back' }
+    : def.step(stage.data, {
+      nav, interact, cancel: intents.cancel, click: hit ? null : intents.click,
+    }, { state, world, sfx: (id) => sfx(ctx, id) });
+  if (!result) return false;
+
+  const frame = topFrame(script);
+  const step = frame.at.reduce((node, key) => node[key], world.scripts[frame.id]);
+  script.stage = null;
+  script.wait = null;
+  state.screen.overlay = null;
+  state.screen.overlayTick = 0;
+  if (step.on && Object.hasOwn(step.on, result.outcome)) enter(ctx, step, 'on', result.outcome);
+  else enter(ctx, step);
+  return true;
 }
 
 /** Returns true when the line has been read. */

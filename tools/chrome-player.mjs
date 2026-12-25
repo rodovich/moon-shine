@@ -3,6 +3,7 @@
 // a playthrough may begin from a save, as if the player had stopped there earlier.
 import { mkdir } from 'node:fs/promises';
 import { SAVE_KEY } from '../src/browser/storage.js';
+import { needsGoal, nextStageMove } from './stage-solvers.mjs';
 
 /** How often a passer-by may step in front of one target before the player gives up on it. */
 export const PASSERBY_LIMIT = 5;
@@ -109,7 +110,7 @@ export async function createPlayer({
       tick: s.tick, room: s.currentRoom, fade: s.screen.fade, camera: s.camera,
       choice: s.script?.choice?.options.map(({ text }) => text),
       choiceCursor: s.script?.choice?.cursor, titleCursor: s.ui.titleCursor,
-      scene: s.script?.stack[0]?.id,
+      scene: s.script?.stack[0]?.id, stage: s.script?.stage ?? null,
       say: s.script?.wait?.type === 'say' && s.script.wait.left === null };
   });
   const sleep = ms => page.waitForTimeout(ms);
@@ -259,14 +260,37 @@ export async function createPlayer({
     await until(answered, `interaction with ${id}`, 3000);
     return null;
   }
-  /** Read on until the script ends, a choice opens, or `stop` says so. */
+  /** Make the next press towards solving the open close-up, or towards `goal` in one that has several ends. */
+  async function playStage(open, goal) {
+    const next = nextStageMove(open, goal);
+    if (!next) await sleep(20);
+    else if (touch) await tapAt(Math.floor(next.rect.x + next.rect.w / 2), Math.floor(next.rect.y + next.rect.h / 2));
+    else await press(next.key);
+  }
+  /** Turn the azimuth mirror to a detent and lock it. */
+  async function sight(detent) {
+    const end = now() + 10000;
+    for (let s = await read(); ; s = await S()) {
+      if (s.stage?.id !== 'beacons_eye') {
+        if (s.say || s.mode !== 'script') return;
+        throw new Error(`not at the collimator: ${JSON.stringify(s.stage)}`);
+      }
+      if (now() > end) throw new Error(`the mirror never locked on detent ${detent}`);
+      await playStage(s.stage, detent);
+    }
+  }
+  /**
+   * Read on, solving any close-up, until the script ends, a choice opens, a close-up opens that could end
+   * in several ways, or `stop` says so.
+   */
   async function read(ms = 20000, stop = () => false) {
     const end = now() + ms;
     for (;;) {
       const s = await S();
-      if (s.mode !== 'script' || s.choice || stop(s)) return s;
+      if (s.mode !== 'script' || s.choice || (s.stage && needsGoal(s.stage)) || stop(s)) return s;
       if (now() > end) throw new Error('script did not end');
-      if (s.say) { if (touch) await tapRect('e.UI_LAYOUT.dialog.box'); else await press('Enter'); } else await sleep(20);
+      if (s.stage) await playStage(s.stage);
+      else if (s.say) { if (touch) await tapRect('e.UI_LAYOUT.dialog.box'); else await press('Enter'); } else await sleep(20);
     }
   }
   async function look(id, ms) {
@@ -373,7 +397,7 @@ export async function createPlayer({
   }
 
   return {
-    page, log, load, start, enter, state: S, sleep, until, read, look, use, choose, door, drop,
+    page, log, load, start, enter, state: S, sleep, until, read, look, use, choose, sight, door, drop,
     interact, press, rect, check, shot, peak, mute, fail, finish,
   };
 }

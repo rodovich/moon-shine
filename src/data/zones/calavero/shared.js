@@ -300,8 +300,12 @@ export const notes = {
     text: "Aldo Ferretti's key opens the Records Annex, at the foot of Clockmaker's Lane.",
     states: [
       {
+        when: flag('calavero.blueprint_aligned'),
+        text: "The blueprint cabinet in the Records Annex, at the foot of Clockmaker's Lane, is open, and its two sheets agree.",
+      },
+      {
         when: flag('calavero.archive_cabinet_open'),
-        text: "The blueprint cabinet in the Records Annex, at the foot of Clockmaker's Lane, is open.",
+        text: "The blueprint cabinet in the Records Annex, in Clockmaker's Lane, is open. Dr. Vane's town plan and her linen tracing in it want lining up.",
       },
       {
         // Never mentions the envelope: that the two belong together is for the player to see.

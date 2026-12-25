@@ -102,15 +102,17 @@ export const SEGMENTS = {
   'optical-belfry': {
     about: 'Beam B: up the belfry, Nina on the tube, detent 3', seed: 'optical-belfry',
     async play(player) {
-      const { until, look, choose, read, check, shot } = player;
+      const { until, look, choose, sight, read, check, shot } = player;
       await look(C + 'p2_chute');
       await choose('(Climb belfry stairs)');
       await until((q) => q.room === 'calavero.belfry' && q.mode === 'play', 'climb to the belfry');
       await visit(player, [[B + 'belfry_oculus', 'oculus'], [B + 'speaking_tube', 'speaking-tube']]);
-      let s = await pick(player, B + 'azimuth_mirror', 'Detent 2 (Mid Landward)');
-      check(!s.flags[N + 'beam_b_locked'], 'detent 2 is one click short');
+      await look(B + 'azimuth_mirror');
+      await sight(2);
+      let s = await read();
+      check(!s.flags[N + 'beam_b_locked'] && s.stage?.id === 'beacons_eye', 'detent 2 is one click short');
       await shot('detent-2');
-      await choose('Detent 3 (Harbor Horizon)');
+      await sight(3);
       s = await read();
       check(s.flags[N + 'beam_b_locked'], 'beam B locked');
       await shot('detent-3');
@@ -201,29 +203,32 @@ export const SEGMENTS = {
 
   // --- PZL-304 ---
   climax: {
-    about: 'Through the iris to the Core, the vernier rings and the lever', seed: 'climax',
+    about: 'Through the iris to the Core, the live vernier rings and the lever', seed: 'climax',
     async approach(player) {
       await pass(player, U06 + '.west_door', U05);
       await pass(player, U05 + '.north_door', U04);
       await pass(player, U04 + '.west_door', U03);
     },
     async play(player) {
-      const { state, look, interact, choose, read, until, sleep, check, shot } = player;
+      const { state, look, interact, read, until, sleep, check, shot } = player;
       check((await state()).flags[S + 'core_iris_open'], 'three green locks have opened the iris');
       await shot('iris');
       await pass(player, U03 + '.south_door', U07, S + 'u07_entered');
       await visit(player, [[U07 + '.lunar_ephemeris', 'lunar-readout']]);
       let s = await look(U07 + '.phaselock_lever');
       check(s.phase === 'changed', 'the lever waits for the rings');
-      s = await look(U07 + '.vernier_console');
-      for (const [ring, stop] of [['Outer Ring (Moon)', '34 DEG SW'], ['Middle Ring (Chord)', 'III-I-IV'], ['Inner Ring (Arch)', '40 BAR']]) {
-        const option = s.choice?.find((text) => text.startsWith(ring + ':'));
-        check(option, `the console displays the ${ring}`);
-        await choose(option);
-        await choose(stop);
-        s = await read();
-      }
-      check(s.flags[S + 'vernier_aligned'] && s.mode === 'play', 'all three rings agree and the console closes');
+      await interact(U07 + '.vernier_console');
+      s = await read(LONG, (q) => q.stage?.id === 'live_core');
+      check(s.stage?.data.locked.every((locked) => !locked), 'the console opens with every ring off its line');
+      await shot('vernier-hunting');
+      s = await read(LONG, (q) => q.stage && q.stage.data.surge !== null);
+      check(s.stage?.data.locked.filter(Boolean).length >= 2, 'the second ring to lock brings the gates');
+      await shot('vernier-surge');
+      s = await read(LONG, (q) => q.stage && q.stage.data.calm !== null);
+      check(s.stage?.data.locked.every(Boolean), 'the third calms the pendulum');
+      await shot('vernier-calm');
+      s = await read(LONG);
+      check(s.flags[S + 'vernier_aligned'] && s.mode === 'play', 'all three rings are in step and the console closes');
       await shot('vernier');
       await interact(U07 + '.phaselock_lever');
       s = await read(LONG, (q) => q.overlay === 'phaselock_orbit');

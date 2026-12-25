@@ -82,20 +82,20 @@ for (const input of INPUTS) {
     assert.match(walkThrough(d, B + 'belfry_oculus'), /SEA-MARK III/);
     assert.match(walkThrough(d, B + 'speaking_tube'), /AHOY!.*MILES inland/);
     assert.match(walkThrough(d, B + 'azimuth_mirror'), /AZIMUTH COLLIMATOR/);
-    for (const [option, value, shout] of [
-      ['Detent 2 (Mid Landward)', '2', /One more click seaward/],
-      ['Detent 4 (Far Seaward)', '4', /overshot into the bay/],
-      ['Detent 1 (Far Landward)', '1', /Two clicks seaward/],
+    for (const [detent, shout] of [
+      [2, /^Detent 2\. Warmer! One more click seaward!$/],
+      [4, /^Detent 4\. Whoa, overshot into the bay! One click back landward!$/],
+      [1, /^Detent 1\. Too far inland, First Mate! Two clicks seaward!$/],
     ]) {
-      d.choose(option);
+      d.sight(detent);
       const feedback = d.read().join(' ');
       assert.match(feedback, shout);
       assert.doesNotMatch(feedback, /AZIMUTH COLLIMATOR/);
-      assert.equal(d.state.controls['calavero.belfry_mirror'], value);
+      assert.equal(d.state.controls['calavero.belfry_mirror'], String(detent));
       assert.ok(!flag(d, 'beam_b_locked'));
-      assert.ok(d.state.script.choice.options.some(({ text }) => text === '(Step back)'));
+      assert.deepEqual([d.state.script.stage.id, d.state.script.stage.data.detent], ['beacons_eye', detent]);
     }
-    d.choose('Detent 3 (Harbor Horizon)');
+    d.sight(3);
     assert.match(d.read().join(' '), /HOLD IT! Bullseye!/);
     assert.equal(d.state.mode, 'play');
     assert.equal(d.state.controls['calavero.belfry_mirror'], '3');
@@ -205,18 +205,19 @@ for (const input of INPUTS) {
   });
 }
 
-test('both surface mirror menus can be left after a miss', () => {
+test('both surface mirrors can be left after a miss', () => {
   const belfry = start({ room: BELFRY, spawn: 'from_r04' });
   const garden = start({ flags: { [N + 'sextant_lent']: true } });
-  for (const [d, mirror, miss] of [
-    [belfry, B + 'azimuth_mirror', 'Detent 2 (Mid Landward)'],
-    [garden, C + 'zenith_mirror', '40 DEG SW'],
-  ]) {
-    pick(d, mirror, miss);
-    d.choose('(Step back)');
+  walkThrough(belfry, B + 'azimuth_mirror');
+  belfry.sight(2);
+  belfry.stepBack();
+  pick(garden, C + 'zenith_mirror', '40 DEG SW');
+  garden.choose('(Step back)');
+  for (const d of [belfry, garden]) {
     d.read();
     assert.equal(d.state.mode, 'play');
   }
+  assert.equal(belfry.state.controls['calavero.belfry_mirror'], '2');
 });
 
 test('the surface controls declare the domains of the build sheet', () => {

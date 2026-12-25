@@ -204,11 +204,11 @@ export const notes = {
     states: [
       {
         when: flag('selenostat.vernier_aligned'),
-        text: 'The three rings in U07 Selenostat Core agree with the Lunar Readout. The Phase-Lock Lever should move now.',
+        text: 'The three rings in U07 Selenostat Core are in step, and the pendulum runs true. The Phase-Lock Lever should move now.',
       },
       {
         when: flag('selenostat.u07_entered'),
-        text: 'In U07 Selenostat Core: set the three rings of the Vernier Console to match the Lunar Readout, then pull the Phase-Lock Lever.',
+        text: 'In U07 Selenostat Core the Lunar Readout is cracked. Set the three rings of the Vernier Console to the Moon, the chord and the pressure I set for the three locks, or turn each until it settles. Then pull the Phase-Lock Lever.',
       },
     ],
   },

@@ -8,6 +8,23 @@ const MOVE_KEYS = {
   ArrowRight: 'right', KeyD: 'right',
 };
 
+/** Movement for a set of physical keys, including taps between ticks. */
+export function moveForKeys(keys) {
+  const down = new Set(keys.map((code) => MOVE_KEYS[code]));
+  return {
+    x: Number(down.has('right')) - Number(down.has('left')),
+    y: Number(down.has('down')) - Number(down.has('up')),
+  };
+}
+
+/** Direction keys represented by callers that supply only a movement vector. */
+export function keysForMove({ x, y }) {
+  const keys = [];
+  if (x) keys.push(x < 0 ? 'ArrowLeft' : 'ArrowRight');
+  if (y) keys.push(y < 0 ? 'ArrowUp' : 'ArrowDown');
+  return keys;
+}
+
 const BUTTON_KEYS = {
   KeyZ: 'interact', Space: 'interact', Enter: 'interact', NumpadEnter: 'interact',
   KeyX: 'inventory', KeyI: 'inventory', Tab: 'inventory',
@@ -92,16 +109,13 @@ export function pointerLeave(input) {
 
 /** The intents for one tick. Presses and clicks are delivered once; held keys persist. */
 export function takeIntents(input) {
-  const down = new Set();
-  // A key tapped between two ticks still counts for one tick.
-  for (const code of [...Object.keys(input.held), ...Object.keys(input.tapped)]) down.add(MOVE_KEYS[code]);
+  const held = Object.keys(input.held);
+  const tapped = Object.keys(input.tapped);
   const intents = {
     ...emptyIntents(),
     ...input.pressed,
-    move: {
-      x: Number(down.has('right')) - Number(down.has('left')),
-      y: Number(down.has('down')) - Number(down.has('up')),
-    },
+    move: moveForKeys([...held, ...tapped]),
+    moveKeys: { held, tapped },
     run: input.isDouble,
     click: input.click,
     hover: input.hover,

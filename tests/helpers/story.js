@@ -257,7 +257,9 @@ export const masterLocks = {
     walkThrough(d, C + 'lens_lift');
     use(d, N + 'repaired_prism', C + 'mosaic_plinth');
     pick(d, C + 'p2_chute', '(Climb belfry stairs)');
-    pick(d, 'calavero.belfry.azimuth_mirror', 'Detent 3 (Harbor Horizon)');
+    walkThrough(d, 'calavero.belfry.azimuth_mirror');
+    d.sight(3);
+    d.read();
     walkThrough(d, 'calavero.belfry.stair_down');
     travel(d, U03);
     pick(d, U03 + '.mirror_b', 'Center');
@@ -288,23 +290,26 @@ export const masterLocks = {
   },
 };
 
+/** The rings of the Vernier Console as the lever names them, and the stop each wants. */
 export const RINGS = [
-  ['Outer Ring (Moon)', '34 DEG SW'], ['Middle Ring (Chord)', 'III-I-IV'], ['Inner Ring (Arch)', '40 BAR'],
+  ['Outer Ring (Optical)', '34 DEG SW'], ['Middle Ring (Acoustic)', 'III-I-IV'], ['Inner Ring (Hydraulic)', '40 BAR'],
 ];
 
-export function setVernierRing(d, ring, stop) {
-  const option = d.state.script?.choice?.options.find(({ text }) => text.startsWith(ring + ':'));
-  assert.ok(option, `The Vernier Console displays the ${ring}`);
-  d.choose(option.text);
-  d.choose(stop);
-  return d.read().join(' ');
+/** Walk up to the Vernier Console and read as far as its rings. */
+export function openConsole(d) {
+  d.interact(U07 + '.vernier_console');
+  while (!d.state.script?.stage) {
+    assert.equal(d.state.mode, 'script', 'the console opens');
+    if (d.state.script.wait?.type === 'say') d.confirm();
+    else d.tick();
+  }
 }
 
 /** Through the open iris, round the rings and down with the lever. Returns what is said after it. */
 export function phaseLock(d) {
   travel(d, U07);
   walkThrough(d, U07 + '.vernier_console');
-  for (const [ring, stop] of RINGS) setVernierRing(d, ring, stop);
+  assert.equal(d.state.flags['selenostat.vernier_aligned'], true);
   const text = walkThrough(d, U07 + '.phaselock_lever');
   assert.deepEqual([d.state.cityPhase, d.state.currentRoom, d.state.mode], ['saved', CITY, 'play']);
   return text;

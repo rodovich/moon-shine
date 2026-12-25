@@ -253,7 +253,7 @@ function validateRoom(room, phase) {
 const ALLOWED_OPS = [
   'say', 'choice', 'if', 'set', 'unset', 'writeControls', 'give', 'take', 'equip', 'note', 'noteDone',
   'walk', 'face', 'anim', 'npc', 'camera', 'wait', 'fade', 'shake', 'wrongness', 'overlay',
-  'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title',
+  'sfx', 'music', 'phase', 'goto', 'run', 'end', 'title', 'stage', 'cutaway',
 ];
 
 function validateSteps(steps, context) {
@@ -292,6 +292,11 @@ function validateSteps(steps, context) {
           });
         }
         break;
+      case 'stage':
+        assert.ok(typeof value === 'string' && value.trim().length > 0, at);
+        assert.ok(step.on && typeof step.on === 'object' && !Array.isArray(step.on), at);
+        for (const branch of Object.values(step.on)) validateSteps(branch, at);
+        break;
       case 'if':
         condition(value, at);
         validateSteps(step.then, at);
@@ -308,6 +313,12 @@ function validateSteps(steps, context) {
       case 'run':
         reference(scripts, value, at);
         if (step.tail !== undefined) assert.equal(typeof step.tail, 'boolean', at);
+        break;
+      case 'cutaway':
+        if (value === null) break;
+        reference(rooms, value.room, at);
+        assert.deepEqual(Object.keys(value).sort(), ['room', 'x', 'y'], at);
+        assert.ok(Number.isFinite(value.x) && Number.isFinite(value.y), at);
         break;
       case 'goto':
         reference(reference(rooms, value, at).spawns, step.spawn, at);

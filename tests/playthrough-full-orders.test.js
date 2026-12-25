@@ -9,9 +9,10 @@ import { deserialize } from '../src/engine/state.js';
 import {
   controlValue, createWorld, currentRoom, getRoom, getVisibleEntities, isDoorOpen, isInteractive,
 } from '../src/engine/world.js';
+import { notebookLines } from '../src/engine/ui-layout.js';
 import { createDriver } from './helpers/driver.js';
 import {
-  C, CITY, N, RINGS, T, U03, U05, U06, U07, masterLocks, phaseLock, pick, setVernierRing, travel, use, walkThrough,
+  C, CITY, N, RINGS, T, U03, U05, U06, U07, masterLocks, openConsole, phaseLock, pick, travel, use, walkThrough,
 } from './helpers/story.js';
 
 const world = createWorld(CONTENT);
@@ -88,15 +89,13 @@ test('the U07 lever names each ring that is still wrong, and only those', () => 
   const d = from('climax');
   travel(d, U07);
   const wrong = new Set(RINGS.map(([ring]) => ring));
-  for (const [ring, stop] of RINGS) {
+  for (const [i, [ring, stop]] of RINGS.entries()) {
     const text = walkThrough(d, U07 + '.phaselock_lever');
-    for (const [name] of RINGS) assert.equal(text.includes(name + ' is still off its Lunar Readout mark.'), wrong.has(name), text);
-    walkThrough(d, U07 + '.vernier_console');
-    setVernierRing(d, ring, stop);
-    if (d.state.mode === 'script') {
-      d.choose('(Step back)');
-      d.read();
-    }
+    for (const [name] of RINGS) assert.equal(text.includes(name + ' is still off its line.'), wrong.has(name), text);
+    openConsole(d);
+    d.setRing(i, stop);
+    if (i < 2) d.stepBack();
+    d.read();
     wrong.delete(ring);
   }
   assert.ok(d.state.flags[S + 'vernier_aligned']);
@@ -118,8 +117,13 @@ test('every Act 3 answer that can be heard can also be read', () => {
   const d = from('climax');
   travel(d, U06);
   assert.match(walkThrough(d, U06 + '.arch_gauge_board'), /Pillar A: 40 BAR\. Pillar B: 40 BAR\. Pillar C: 40 BAR/);
+  // The readout in U07 no longer says. The notebook still does, for all three.
   travel(d, U07);
-  assert.match(walkThrough(d, U07 + '.lunar_ephemeris'), /34 DEG SW.*III-I-IV.*40 BAR/);
+  assert.doesNotMatch(walkThrough(d, U07 + '.lunar_ephemeris'), /34|III|40/);
+  const notes = notebookLines(d.state, world).map(({ text }) => text).join(' ');
+  assert.match(notes, /34 DEG SW/);
+  assert.match(notes, /stand at III, I and IV/);
+  assert.match(notes, /stand at 40 BAR each/);
 });
 
 // --- What the lines say about the time of day ---
