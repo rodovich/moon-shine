@@ -241,6 +241,20 @@ function paintCheryl({ head, body, reach = body, hips = body, legs, eyes, flip =
   };
 }
 
+const CHERYL_STANDING = [...HEAD_DOWN, ...BODY_DOWN, ...LEGS_DOWN[0]];
+const SPLAYED = ['..kpppkkkkpppk..', '.kyyykk..kkyyyk.', '.kkkkk....kkkkk.'];
+const quarterTurn = (rows) => [...rows[0]].map((_, x) => rows.map((row) => row[x]).reverse().join(''));
+/** Out of the brass chute: 0 feet first, 1 to 3 head over heels by quarters, 4 sat on the floor. Feet or lowest edge at the anchor. */
+const TUMBLE = [
+  [...HEAD_DOWN, ...REACH_DOWN, ...SPLAYED], quarterTurn(CHERYL_STANDING), quarterTurn(quarterTurn(CHERYL_STANDING)),
+  quarterTurn(quarterTurn(quarterTurn(CHERYL_STANDING))), [...HEAD_DOWN, ...BODY_DOWN, ...SPLAYED],
+];
+
+function paintTumble(ctx, P, frame) {
+  const rows = TUMBLE[frame];
+  stamp(ctx, rows, CHERYL, (24 - rows[0].length) / 2, 24 - rows.length);
+}
+
 // --- M1 Terrace Props --------------------------------------------------------
 function paintTable(ctx, P, read) {
   const b = brush(ctx);
@@ -5332,6 +5346,7 @@ const BRONZE = ['#4a2c1c', '#8a5528', '#c98a3e', '#f2c873'];
 const HONEY = ['#574438', '#8a6a48', '#c09a66', '#e6c890'];
 const LAMP_GREEN = ['#2f8f57', '#6fd68a', '#e2ffe4'];
 const LAMP_AMBER = ['#7a4a1c', '#f29f38', '#ffe082'];
+const LAMP_CYAN = ['#1f7f96', '#4ed8e6', '#e6ffff'];
 const NUMERALS = ['I', 'II', 'III', 'IV'];
 
 /** A round pilot lamp with its bezel. */
@@ -5653,6 +5668,26 @@ function paintNotchPlate(ctx, P, notch) {
   drawText(ctx, text, 9 - (measureText(text) >> 1), 2, P.vermilion[3]);
 }
 
+const IRIS_FRAMES = 6;
+
+/** The Iris part way open, by frame: the petals turn as they draw back from a widening gap. */
+function paintIrisOpening(ctx, P, frame) {
+  const open = (frame + 1) / (IRIS_FRAMES + 1);
+  paintIrisDoor(ctx, P, null);
+  disc(ctx, 42, 27, 24, 14, (x, y) => {
+    const u = (x + 0.5) / 24;
+    const v = (y + 0.5) / 14;
+    const d = Math.hypot(u, v);
+    const turn = ((Math.atan2(v, u) / (Math.PI * 2) + 1 + d * 0.3 + open * 0.3) * 8) % 1;
+    const gap = open * (0.72 + 0.1 * Math.abs(turn - 0.5));
+    if (d > gap) return turn < 0.12 ? P.ink : turn < 0.35 ? P.brass[3] : turn < 0.65 ? P.brass[2] : P.brass[1];
+    if (d > gap - 0.08) return P.ink;
+    const glow = 1 - d + (dither(x + 32, y + 32) - 0.5) * 0.24;
+    return glow > 0.72 ? P.lunar[3] : glow > 0.5 ? P.lunar[2] : P.lunar[1];
+  });
+  for (let i = 0; i < 3; i++) pilot(ctx, P, 20 + i * 21, 6, 3, LAMP_CYAN);
+}
+
 /** The Iris standing open: petals drawn back into the ring, and the Core's light beyond. */
 function paintIrisOpen(ctx, P, frame) {
   paintIrisDoor(ctx, P, null);
@@ -5674,7 +5709,7 @@ function paintIrisOpen(ctx, P, frame) {
   for (let i = 0; i < 3; i++) { b(P.basalt[0], 31 + i, 31 + i * 3, 22 - i * 2, 3); b(P.basalt[3], 31 + i, 31 + i * 3, 22 - i * 2, 1); }
   b(P.ink, 34, 41, 16, 4);
   b(P.brass[3], 35, 42, 14, 2);
-  for (let i = 0; i < 3; i++) pilot(ctx, P, 20 + i * 21, 6, 3, LAMP_GREEN);
+  for (let i = 0; i < 3; i++) pilot(ctx, P, 20 + i * 21, 6, 3, LAMP_CYAN);
 }
 
 const TURBINE_FRAMES = 6;
@@ -6483,6 +6518,7 @@ const SLUICE_PIN = prop(24, 16, 12, 10, paintSluicePin, 4);
 
 export const SPRITES = {
   ...Object.fromEntries(Object.entries(POSES).map(([f, pose]) => [`cheryl_${f}`, prop(16, 24, 8, 23, paintCheryl(pose), CHERYL_FRAMES)])),
+  cheryl_tumble: prop(24, 24, 12, 23, paintTumble, TUMBLE.length),
   shadow_small: prop(16, 6, 8, 3, (ctx, P) => { disc(ctx, 8, 3, 7, 3, P.shadow); }),
   shadow_large: prop(34, 8, 17, 4, (ctx, P) => { disc(ctx, 17, 4, 17, 4, P.shadow); }),
 
@@ -7011,6 +7047,8 @@ export const SPRITES = {
   comparator_lamp_green: prop(10, 10, 5, 5, (ctx, P) => pilot(ctx, P, 5, 5, 3, LAMP_GREEN)),
   comparator_lamp_amber: prop(10, 10, 5, 5, (ctx, P) => pilot(ctx, P, 5, 5, 3, LAMP_AMBER)),
   iris_door_open: prop(84, 45, 42, 21, paintIrisOpen, 2),
+  iris_door_opening: prop(84, 45, 42, 21, paintIrisOpening, IRIS_FRAMES),
+  iris_lamp_cyan: prop(10, 10, 5, 5, (ctx, P) => pilot(ctx, P, 5, 5, 3, LAMP_CYAN)),
 
   // M4 U05 Tidal Intake Siphon
   intake_turbine: prop(176, 78, 88, 46, (ctx, P) => paintTurbine(ctx, P, 0, false)),

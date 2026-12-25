@@ -236,10 +236,20 @@ export const scripts = {
     { set: 'calavero.awning_retracted' },
     { noteDone: 'calavero.note.awning' },
     { sfx: 'puzzle_solve' },
+    // She aimed the mirror herself, so she sees the sun find it. The renderer times the light from this animation.
+    { if: { control: 'selenostat.mirror_a', equals: 'aux' }, then: [
+      { wait: 20 },
+      { anim: 'selenostat.u03.mirror_a', play: 'beam_drop', async: true },
+      { cutaway: { room: 'selenostat.u03', x: 228, y: 88 } },
+      { wait: 32 },
+      { sfx: 'weight_clunk' },
+      { run: 'selenostat.act2.check_aux_power' },
+      { wait: 50 },
+      { cutaway: null },
+    ] },
     { by: 'calavero.waiter', say: 'Nineteen summers I have waited to turn that handle, signora. Nineteen! Your coffee is free until I die.' },
-    { run: 'selenostat.act2.check_aux_power' },
     { if: { flag: 'selenostat.act2_aux_power_on' }, then: [
-      { say: 'Sunlight hits the quartz and goes straight down it like water. Far below, something heavy clicks over. That will be the mirror, and AUX POWER.' },
+      { say: 'Sunlight in at the quartz, AUX POWER at the bottom. And not one person at these tables has looked down.' },
     ], else: [
       { note: 'selenostat.note.aux_power' },
       { say: 'Sunlight hits the quartz and goes straight down it like water. There ought to be a mirror at the bottom to catch that.' },

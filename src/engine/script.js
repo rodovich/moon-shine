@@ -28,6 +28,8 @@ const STEP_TICKS = 16; // ticks of walking per footstep
 const BLIP_CHARS = 4; // characters per dialog blip
 const MAX_INSTANT_STEPS = 1000;
 const STAGE_GUARD_TICKS = 20;
+const CUTAWAY_FADE = 10; // ticks to black, and as many back up
+const CUTAWAY_PAN = 30; // when the place to show is in the room she is in
 
 const TOAST_TICKS = 150;
 const PULSE_TICKS = 150;
@@ -93,6 +95,7 @@ export function changeRoom(ctx, to, spawnName) {
   }
   state.movers = {};
   state.camera = null;
+  state.cutaway = null;
   state.tweens = state.tweens.filter((t) => t.kind !== 'camera');
   state.insideTriggers = [];
   state.doorLatch = (room.doors ?? []).find((d) => inRect(d.rect, spawn.x, spawn.y))?.id ?? null;
@@ -499,6 +502,24 @@ const STEPS = {
     panCamera(ctx, step.camera, step.ticks);
     return waitTicks(step);
   },
+  /**
+   * `{ cutaway: { room, x, y } }` shows a point of another room through a short fade, and
+   * `{ cutaway: null }` comes back. Only the view goes: Cheryl, her room, her camera and the music stay
+   * as they are, so nothing that happens meanwhile can leave her there. In the room she is already in
+   * it pans instead.
+   */
+  cutaway(ctx, { cutaway: to }) {
+    const { state, world } = ctx;
+    if (to) getRoom(world, to.room, state.cityPhase); // throws for an unknown room
+    state.script.touchedScreen = true;
+    if (!state.cutaway && (!to || to.room === state.currentRoom)) {
+      if (!to && !state.camera) return null; // back already, as after loading a save made meanwhile
+      panCamera(ctx, to && [to.x, to.y], CUTAWAY_PAN);
+      return { type: 'ticks', left: CUTAWAY_PAN };
+    }
+    setLevel(state, 'fade', 1, CUTAWAY_FADE);
+    return { type: 'cutaway', to: to && { room: to.room, x: to.x, y: to.y }, left: CUTAWAY_FADE, isCut: false };
+  },
   // `save: true` is a checkpoint: a save made here takes the script up again from this wait.
   wait(ctx, step) {
     if (step.save) ctx.events.push({ type: 'save' });
@@ -666,6 +687,7 @@ function finishScript(ctx) {
   // non-blocking cue (like an arrival sound) leaves an active door fade-in and walk undisturbed.
   if (waited !== false || touchedScreen) {
     state.camera = null;
+    state.cutaway = null;
     state.tweens = [];
     Object.assign(state.screen, { fade: 0, shake: 0, wrongness: 0, overlay: null, overlayTick: 0 });
   } else if (!isLeaving && savedPath) {
@@ -683,6 +705,14 @@ export function updateScript(ctx, intents, nav) {
 
   if (wait?.type === 'ticks') {
     if (--wait.left > 0) return;
+  } else if (wait?.type === 'cutaway') {
+    if (--wait.left > 0) return;
+    if (!wait.isCut) {
+      state.cutaway = wait.to;
+      setLevel(state, 'fade', 0, CUTAWAY_FADE);
+      Object.assign(wait, { isCut: true, left: CUTAWAY_FADE });
+      return;
+    }
   } else if (wait?.type === 'walk') {
     if (state.movers[wait.actor]) return;
   } else if (wait?.type === 'say') {

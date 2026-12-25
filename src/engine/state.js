@@ -66,6 +66,7 @@ const defaultState = () => ({
   cityPhase: 'normal',
   script: null,
   camera: null, // cutscene focus: the room point the view centres on
+  cutaway: null, // another room on screen for a moment, as { room, x, y }; Cheryl has not moved, and it is never saved
   screen: defaultScreen(),
   tweens: [], // running screen and camera effects
   movers: {}, // scripted and routine walks by actor id
@@ -108,8 +109,8 @@ export function createState(world, opts = {}) {
   return state;
 }
 
-/** Save text. Bubbles over passers-by and notices last a moment, and a held key only as long as it is held, so all are left out. */
-export function serialize({ doorHold, notices, ...state }) {
+/** Save text. Bubbles over passers-by, notices and cutaways last a moment, and a held key only as long as it is held, so all are left out. */
+export function serialize({ doorHold, notices, cutaway, ...state }) {
   const npcStates = Object.fromEntries(Object.entries(state.npcStates).map(([id, { emote, ...own }]) => [id, own]));
   return JSON.stringify({ ...state, npcStates });
 }
@@ -154,7 +155,7 @@ export function deserialize(text, world = null) {
   if (raw.version !== STATE_VERSION) return null;
 
   const base = defaultState();
-  const state = { ...base, ...raw, doorHold: null, notices: defaultNotices() };
+  const state = { ...base, ...raw, cutaway: null, doorHold: null, notices: defaultNotices() };
   if (raw.visitedRooms === undefined && typeof state.currentRoom === 'string' && state.currentRoom !== '') {
     state.visitedRooms = [state.currentRoom];
   }
@@ -205,7 +206,8 @@ function isKnownTo(s, world) {
   return Object.hasOwn(world.rooms, s.currentRoom) &&
     s.inventory.every((id) => Object.hasOwn(world.items, id)) &&
     s.notebook.every((n) => Object.hasOwn(world.notes, n.id)) &&
-    (s.script === null || s.script.stack.every((f) => Object.hasOwn(world.scripts, f.id)));
+    (s.script === null || s.script.stack.every((f) => Object.hasOwn(world.scripts, f.id))) &&
+    (s.script?.wait?.type !== 'cutaway' || !s.script.wait.to || Object.hasOwn(world.rooms, s.script.wait.to.room));
 }
 
 /** Advance the seeded generator (mulberry32) and return a number in [0, 1). */

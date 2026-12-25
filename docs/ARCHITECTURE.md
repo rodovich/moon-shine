@@ -78,6 +78,7 @@ One plain JSON object. No class instances, functions, `Map`, `Set`, `undefined` 
   cityPhase: 'normal',     // 'normal' | 'changed' | 'saved'
   script: null,            // running script, see section 7
   camera: null,            // cutscene override: { x, y }
+  cutaway: null,           // another room on screen for a moment: { room, x, y }; never saved
   screen: { fade: 0, shake: 0, wrongness: 0 },  // each 0..1
   stats: { steps: 0, talks: 0, puzzles: 0 },
 }
@@ -272,6 +273,7 @@ Dialog, object descriptions, item use and cutscenes are all **scripts**: arrays 
 | `anim`, `play` | Play a named sprite animation on an actor or room prop |
 | `npc`, `patch` | Merge into `npcStates` |
 | `camera` | Pan to `[x, y]` over `ticks`, or `null` to return to Cheryl |
+| `cutaway` | Show `{ room, x, y }` through a short fade, or `null` to come back. Only the view moves: `currentRoom`, Cheryl and the music stay put, and a save leaves it out. In the room she is in it pans instead |
 | `wait`, `fade`, `shake`, `wrongness` | Timing and screen effects |
 | `sfx`, `music` | Emit audio events |
 | `phase` | Change `cityPhase` |
