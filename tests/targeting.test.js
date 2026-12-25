@@ -6,7 +6,7 @@ import { CARDINALS, DIRECTIONS, FACINGS, createState, random } from '../src/engi
 import { nearbyTarget, step } from '../src/engine/simulation.js';
 import { reachPoints } from '../src/engine/pathfinding.js';
 import {
-  buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getVisibleEntities, inRect, isBodyFree, isInteractive, isWalker,
+  buildCollisionGrid, createWorld, currentRoom, findEntity, getFootprint, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isWalker,
   rectCenter,
 } from '../src/engine/world.js';
 
@@ -358,3 +358,106 @@ test('beside every open doorway, no held arrow slides her into one that is not s
   }
   assert.ok(poses > 200, `${poses} poses`);
 });
+
+// `mouth` is the way out of the doorway, into the room.
+const OPEN_DOORS = {
+  'calavero.p1_bakery_open': true, 'selenostat.p3_pipefitter_open': true, 'calavero.u02_bulkhead_open': true, 'selenostat.u03_door_open': true,
+};
+const PASSED = [
+  ['the Relay Hall door in Market Square', CITY, 'calavero.city.p1_cellar', [0, 1]],
+  ['P3 in the lane', CITY, 'calavero.city.p3_door', [1, 0]],
+  ['the ladder of U01', 'selenostat.u01', 'selenostat.u01.p1_ladder', [0, 1]],
+  ['the east door of U01', 'selenostat.u01', 'selenostat.u01.east_door', [-1, 0]],
+  ['the south door of U01', 'selenostat.u01', 'selenostat.u01.south_door', [0, -1]],
+];
+
+for (const [name, room, id, [mx, my]] of PASSED) {
+  test(`walking past ${name}, open, a held arrow never slides her into it`, () => {
+    const setting = () => ({ flags: { 'calavero.arrival_seen': true, 'calavero.first_descent_seen': true, 'selenostat.bottle_seen': true, ...OPEN_DOORS } });
+    const base = play(room, setting());
+    const here = currentRoom(base, world);
+    const door = here.doors.find((one) => one.id === id);
+    assert.ok(isDoorOpen(door, base, world), 'it is open');
+    const [l, t, w, h] = door.rect;
+    const side = my ? 0 : 1; // the axis along its face
+    const [lo, hi] = [door.rect[side], door.rect[side] + door.rect[side + 2]];
+    const edge = my > 0 ? t + h : my < 0 ? t : mx > 0 ? l + w : l; // where the room begins
+    /** A place `out` px into the room from the doorway and `at` along its face. */
+    const spot = (at, out) => (my ? [at, edge + my * out] : [edge + mx * out, at]);
+
+    /** Hold a direction from a spot. Returns how far she was moved sideways. */
+    const hold = (inWorld, state, [x, y], [dx, dy], ticks, run) => {
+      Object.assign(state.cheryl, { x, y });
+      const isToward = dx === -mx && dy === -my;
+      let aside = 0;
+      for (let i = 0; i < ticks && state.mode === 'play'; i++) {
+        const before = [state.cheryl.x, state.cheryl.y];
+        step(state, inWorld, { move: { x: dx, y: dy }, run });
+        const where = `from ${x},${y} going ${dx},${dy}, at ${before}`;
+        if (state.currentRoom !== room) {
+          // Only by walking straight at it, with the doorway right ahead of her.
+          assert.ok(isToward && before[side] >= lo && before[side] < hi, where);
+          break;
+        }
+        assert.ok(isToward || !inRect(door.rect, state.cheryl.x, state.cheryl.y), where);
+        aside += dx ? Math.abs(state.cheryl.y - before[1]) : Math.abs(state.cheryl.x - before[0]);
+      }
+      return aside;
+    };
+
+    // The room as it is: along the whole face in every lane near it, and up against every corner about it.
+    const grid = buildCollisionGrid(here, base, world, isWalker);
+    const along = [side ? [0, 1] : [1, 0], side ? [0, -1] : [-1, 0]];
+    let walks = 0;
+    for (let out = 1; out <= 10; out++) {
+      for (const dir of along) {
+        const from = [30, 20, 12, 4].map((back) => spot(dir[side] > 0 ? lo - back : hi + back, out)).find((at) => isBodyFree(grid, ...at));
+        // In the nearest lanes the jambs are in her way, so she starts in the mouth itself.
+        for (const run of [false, true]) {
+          hold(world, structuredClone(base), from ?? spot((lo + hi) / 2, out), dir, 40, run);
+          walks++;
+        }
+      }
+    }
+    assert.equal(walks, 40);
+    let slides = 0;
+    for (let out = 1; out <= 28; out++) {
+      for (let at = lo - 28; at <= hi + 28; at += 1) {
+        const [x, y] = spot(at, out);
+        if (!isBodyFree(grid, x, y)) continue;
+        for (const facing of CARDINALS) {
+          const [dx, dy] = DIRECTIONS[facing];
+          if (isBodyFree(grid, x + dx, y + dy)) continue;
+          // Only where 6 px to one side is past the corner, or she would not budge.
+          const clears = (d) => isBodyFree(grid, x + (dx ? 0 : d), y + (dy ? 0 : d)) && isBodyFree(grid, x + dx + (dx ? 0 : d), y + dy + (dy ? 0 : d));
+          if (![1, 2, 3, 4, 5, 6].some((d) => clears(d) || clears(-d))) continue;
+          if (hold(world, structuredClone(base), [x, y], [dx, dy], 9, false) > 0) slides++;
+        }
+      }
+    }
+    assert.ok(slides > 0, `${slides} slides round real corners`);
+
+    // And with a post set down at either end of the mouth, so that the doorway is the only way round it.
+    for (const dir of along) {
+      const content = structuredClone(CONTENT);
+      const start = dir[side] > 0 ? hi - 8 : lo;
+      const [px, py] = spot(start, my < 0 || mx < 0 ? 8 : 0);
+      const post = { id: `${room}.test_post`, x: px + 4, y: py + 4, footprint: [px, py, 8, 8], solid: true };
+      const target = content.rooms[room] ?? Object.values(content.rooms).find((one) => one.id === room);
+      target.entities.push(post);
+      const posted = createWorld(content);
+      const from = spot(dir[side] > 0 ? Math.max(start - 8, lo + 4) : Math.min(start + 16, hi - 4), 2);
+      const withPost = buildCollisionGrid(currentRoom(base, posted), base, posted, isWalker);
+      const inside = spot(from[side], -4);
+      assert.ok(isBodyFree(withPost, ...from) && isBodyFree(withPost, ...inside), 'open mouth');
+      assert.ok(isBodyFree(withPost, inside[0] + dir[0] * 8, inside[1] + dir[1] * 8), 'the way round is through the door');
+      for (const run of [false, true]) {
+        const state = structuredClone(base);
+        assert.equal(hold(posted, state, from, dir, 30, run), 0, 'not a pixel aside');
+        assert.equal(state.currentRoom, room);
+        const flush = spot(dir[side] > 0 ? start - 4 : start + 12, 2);
+        assert.deepEqual([state.cheryl.x, state.cheryl.y], flush, 'up against the post');
+      }
+    }
+  });
+}

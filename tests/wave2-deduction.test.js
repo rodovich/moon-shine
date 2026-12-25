@@ -2,6 +2,7 @@
 // worked out from two sets of clues, and Mirrors B and C of U03, aimed by where their beams are seen to land.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createPixelCanvas } from '../tools/pixel-canvas.js';
 import { CONTENT } from '../src/data/index.js';
 import { deserialize, serialize } from '../src/engine/state.js';
@@ -10,7 +11,7 @@ import * as worldModule from '../src/engine/world.js';
 import { beamLanding, beamsHome, configureRenderer, createViewState, harmonicSum, propsFor, receiverAt, render } from '../src/gfx/renderer.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
 import { createDriver } from './helpers/driver.js';
-import { CITY, U02, U03, pick, walkThrough } from './helpers/story.js';
+import { CITY, U02, U03, masterLocks, phaseLock, pick, walkThrough } from './helpers/story.js';
 
 setCanvasFactory(createPixelCanvas);
 configureRenderer({ ...worldModule, layout });
@@ -341,6 +342,34 @@ test('older saves load: a finished optical lock shows both beams home, and an un
   for (const { letter, name } of MIRRORS) pick(d, `${U03}.mirror_${letter}`, name);
   assert.equal(d.state.flags[OPTICAL], true);
 });
+
+for (const input of INPUTS) {
+  test(`an older save with B East and C West, wrong stops in its day, gets its lock from either mirror or the comparator, by ${input}`, () => {
+    const seeds = JSON.parse(readFileSync(new URL('../tools/act3-seeds.json', import.meta.url), 'utf8'));
+    for (const slug of ['mirror_b', 'mirror_c', 'phase_comparator']) {
+      const old = structuredClone(seeds['optical-mirrors']); // a played game with all three beams down, at the vault
+      Object.assign(old.controls, { [S + 'mirror_a']: 'lunar', [S + 'mirror_b']: 'right', [S + 'mirror_c']: 'left' });
+      const d = createDriver(world, { input, room: U03, spawn: 'from_u04', startMode: 'play' });
+      d.state = deserialize(JSON.stringify(old), world);
+      assert.deepEqual([d.state.cityPhase, d.state.flags[OPTICAL], ...BEAMS.map((id) => d.state.flags[id])], ['changed', undefined, true, true, true]);
+
+      const said = walkThrough(d, `${U03}.${slug}`);
+      assert.match(said, slug === 'phase_comparator' ? /B \(BEACON\): GREEN.*C \(DOME\): GREEN.*OPTICAL LOCK: GREEN\./ : /^Plaza, Beacon and Dome\. Three cyan beams meet/);
+      assert.deepEqual([d.state.mode, d.state.flags[OPTICAL]], ['play', true], slug);
+      assert.equal(d.events.filter(({ id }) => id === 'beam_lock').length, 1);
+      assert.equal(deserialize(d.save, world).flags[OPTICAL], true, 'and it is saved');
+      walkThrough(d, `${U03}.mirror_b`);
+      walkThrough(d, `${U03}.phase_comparator`);
+      assert.equal(d.events.filter(({ id }) => id === 'beam_lock').length, 1, 'once only');
+      // On to the end of the act, once each way in, shared between the two hands.
+      if ((slug === 'mirror_c') !== (input === 'pointer')) continue;
+      masterLocks.hydraulic(d);
+      assert.equal(d.state.flags[S + 'core_iris_open'], true);
+      phaseLock(d);
+      assert.equal(d.state.flags[S + 'act3_complete'], true);
+    }
+  });
+}
 
 test('an older save that only knows it has the whole chord still has every clue', () => {
   const d = start(CITY, { spawn: 'from_p1', flags: [N + 'chord_observed'] });

@@ -87,11 +87,19 @@ function gimbal(letter, { beam, home, lands, before, dark, lit }) {
     { say: value === home ? `${name} points ${text}, square at its brass receiver. All it wants now is a beam.`
       : `${name} points ${text}, into empty stone. A tarnished brass receiver sits on the floor in this bay.` },
   ] });
+  const reportOrMeet = (value, text) => ({ if: all(...OPTICAL_READY), then: [
+    { say: 'Plaza, Beacon and Dome. Three cyan beams meet in one brass drum, and all three lamps go green together.' },
+  ], else: [report(value, text)] });
   return {
     [`selenostat.u03.mirror_${letter}.use`]: [
       onlySay(not({ phase: 'changed' }), before),
       onlySay(flag(OPTICAL), `${name} has latched on ${homeName}. Its beam goes through the brass receiver and into the Phase Comparator without a flicker.`),
-      { if: control(id, home), then: [report(home, homeName), { end: true }] },
+      // Older saves can have both mirrors home already, from when these were wrong stops, and no lock yet.
+      { if: control(id, home), then: [
+        reportOrMeet(home, homeName),
+        { run: 'selenostat.act3.check_optical' },
+        { end: true },
+      ] },
       { if: flag(beam), then: [{ say: lit }], else: [{ say: dark }] },
       ...MIRROR_STOPS.filter(([value]) => value !== home).map(([value, text]) => ({ if: control(id, value), then: [report(value, text)] })),
       { run: choose },
@@ -101,11 +109,7 @@ function gimbal(letter, { beam, home, lands, before, dark, lit }) {
         ...MIRROR_STOPS.map(([value, text]) => ({ text, then: [
           { writeControls: [{ id, value }] },
           { sfx: 'mirror_turn' },
-          { if: all(...OPTICAL_READY), then: [
-            { say: 'Plaza, Beacon and Dome. Three cyan beams meet in one brass drum, and all three lamps go green together.' },
-          ], else: [
-            report(value, text),
-          ] },
+          reportOrMeet(value, text),
           { run: 'selenostat.act3.check_optical' },
           ...(value === home ? [] : [{ run: choose, tail: true }]),
         ] })),
@@ -336,6 +340,7 @@ export const act3Scripts = {
       beamLamp('A (PLAZA)', 'calavero.beam_a_locked', 'a', 'lunar'),
       beamLamp('B (BEACON)', 'calavero.beam_b_locked', 'b', 'right'),
       beamLamp('C (DOME)', 'calavero.beam_c_locked', 'c', 'left'),
+      { run: 'selenostat.act3.check_optical' }, // for the same older saves as in gimbal
       { if: flag(OPTICAL), then: [{ say: 'OPTICAL LOCK: GREEN.' }], else: [{ say: 'OPTICAL LOCK: OPEN.' }] },
     ], else: [
       { say: 'The central Selenium Phase Comparator. Three shafts bored straight through solid limestone feed this brass drum: Plaza, Beacon, and Conservatory. Clever, utterly deranged, and genuinely impressive.' },
