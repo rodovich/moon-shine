@@ -257,7 +257,9 @@ export const masterLocks = {
     walkThrough(d, C + 'lens_lift');
     use(d, N + 'repaired_prism', C + 'mosaic_plinth');
     pick(d, C + 'p2_chute', '(Climb belfry stairs)');
-    pick(d, 'calavero.belfry.azimuth_mirror', 'Detent 3 (Harbor Horizon)');
+    walkThrough(d, 'calavero.belfry.azimuth_mirror');
+    d.sight(3);
+    d.read();
     walkThrough(d, 'calavero.belfry.stair_down');
     travel(d, U03);
     pick(d, U03 + '.mirror_b', 'Center');

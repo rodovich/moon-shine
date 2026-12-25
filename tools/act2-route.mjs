@@ -43,7 +43,7 @@ export const SEGMENTS = {
     },
   },
   archive: {
-    about: 'Aldo, the stools and the cork, the archive gate and its three dials', seed: 'underground-done',
+    about: 'Aldo, the stools and the cork, the archive gate, its three dials and the two sheets', seed: 'underground-done',
     async play({ state, look, use, choose, read, check, shot }) {
       if (!(await state()).flags[N + 'aldo_named']) await use(N + 'meridian_envelope', N + 'aldo');
       await look(C + 'bar_stools');
@@ -52,8 +52,11 @@ export const SEGMENTS = {
       await look(C + 'archive_cabinet');
       await shot('dials');
       for (const digit of ['1', '8', '6']) await choose(digit);
-      const s = await read();
-      check(s.inv.includes(N + 'sunlight_covenant') && s.inv.includes(N + 'safety_exemption'), 'archive cabinet open');
+      let s = await read(20000, (q) => (q.stage?.data.alignedTicks ?? null) !== null);
+      check(s.stage?.id === 'two_sheets' && !s.inv.includes(N + 'sunlight_covenant'), 'the tracing lies true over the town plan');
+      await shot('two-sheets');
+      s = await read();
+      check(s.inv.includes(N + 'sunlight_covenant') && s.inv.includes(N + 'safety_exemption'), 'and then the paperwork');
       await shot('cabinet');
     },
   },

@@ -1,3 +1,6 @@
+import { beaconsEye } from './beacons-eye.js';
+import { twoSheets } from './two-sheets.js';
+
 const stages = new Map();
 
 /**
@@ -13,3 +16,6 @@ export function registerStage(id, def) {
 
 export const getStage = (id) => stages.get(id);
 export const hasStage = (id) => stages.has(id);
+
+registerStage('two_sheets', twoSheets);
+registerStage('beacons_eye', beaconsEye);

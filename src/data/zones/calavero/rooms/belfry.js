@@ -71,18 +71,13 @@ export default {
   },
 };
 
-/** One detent of the mirror, and what Nina shouts up the tube about it. */
-const detent = (value, text, ...steps) => ({
-  text, then: [
-    { writeControls: [{ id: 'calavero.belfry_mirror', value }] },
-    { sfx: 'mirror_turn' },
-    ...steps,
-  ],
-});
 const shouts = (say) => ({ by: NINA, say });
-const tryAgain = (value, text, feedback) => detent(value, text,
+/** A detent locked in error: Nina's verdict below the eyepiece, then back to the same detent. */
+const tryAgain = (value, feedback) => [
+  { overlay: 'beacons_eye' },
   shouts(`Detent ${value}. ${feedback}`),
-  { run: 'calavero.azimuth_mirror.choose', tail: true });
+  { run: 'calavero.azimuth_mirror.choose', tail: true },
+];
 
 export const scripts = {
   'calavero.azimuth_mirror.turn': [
@@ -95,18 +90,22 @@ export const scripts = {
     { run: 'calavero.azimuth_mirror.choose' },
   ],
   'calavero.azimuth_mirror.choose': [
-    { layout: 'bottom', choice: [
-      tryAgain('1', 'Detent 1 (Far Landward)', 'Too far inland, First Mate! Two clicks seaward!'),
-      tryAgain('2', 'Detent 2 (Mid Landward)', 'Warmer! One more click seaward!'),
-      detent('3', 'Detent 3 (Harbor Horizon)',
+    // Turning the mirror writes calavero.belfry_mirror inside the stage: see src/engine/beacons-eye.js.
+    { stage: 'beacons_eye', on: {
+      wrong1: tryAgain('1', 'Too far inland, First Mate! Two clicks seaward!'),
+      wrong2: tryAgain('2', 'Warmer! One more click seaward!'),
+      lock3: [
         { set: 'calavero.beam_b_locked' },
         { sfx: 'beam_lock' },
         { sfx: 'puzzle_solve' },
+        { overlay: 'beacons_eye' },
         { by: NINA, mood: 'grin', say: 'HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!' },
-        { run: 'calavero.act3.check_optical' }),
-      tryAgain('4', 'Detent 4 (Far Seaward)', 'Whoa, overshot into the bay! One click back landward!'),
-      { text: '(Step back)', cancel: true, then: [] },
-    ] },
+        { overlay: null },
+        { run: 'calavero.act3.check_optical' },
+      ],
+      wrong4: tryAgain('4', 'Whoa, overshot into the bay! One click back landward!'),
+      back: [],
+    } },
   ],
 
   // Nina reads the live detent back, so the tube is a second way to the answer.

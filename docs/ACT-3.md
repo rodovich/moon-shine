@@ -326,13 +326,13 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 2. **Aim Azimuth Mirror (`calavero.belfry.azimuth_mirror`):**
    - Control `calavero.belfry_mirror` starts at `'1'` (domain `['1', '2', '3', '4']`, ordered landward -> seaward).
    - If `calavero.beam_b_locked` is already true: examine-only confirmation (`"Locked on Detent 3 (Harbor Horizon). A crisp cyan shaft drops straight down Optical Shaft B."`).
-   - Otherwise opens choice:
-     * `Detent 1 (Far Landward)` -> writes `'1'`, `sfx: 'mirror_turn'`, Nina via speaking tube (`calavero.nina_named`): `"Too far inland, First Mate! Two clicks seaward!"`
-     * `Detent 2 (Mid Landward)` -> writes `'2'`, `sfx: 'mirror_turn'`, Nina: `"Warmer! One more click seaward!"`
-     * `Detent 3 (Harbor Horizon)` -> writes `'3'`, sets `calavero.beam_b_locked`, plays `beam_lock` + `puzzle_solve`, Nina: `"HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!"`, runs `selenostat.act3.check_optical`.
-     * `Detent 4 (Far Seaward)` -> writes `'4'`, `sfx: 'mirror_turn'`, Nina: `"Whoa, overshot into the bay! One click back landward!"`
-     * `(Step back)` (`cancel: true`).
-   - Visual sight-mark (`SEA-MARK III`) on `belfry_oculus` and persistent text feedback from `speaking_tube` guarantee 100% accessibility when muted.
+   - Otherwise opens the `beacons_eye` stage, a round eyepiece over the drained bay. Left/Right or the side wheels turn the mirror one detent; each turn writes the control and plays `mirror_turn` at once. Z or a tap on the glass locks the detent in view:
+     * `Detent 1 (Far Landward)`: Nina via speaking tube (`calavero.nina_named`): `"Too far inland, First Mate! Two clicks seaward!"`
+     * `Detent 2 (Mid Landward)`: Nina: `"Warmer! One more click seaward!"`
+     * `Detent 3 (Harbor Horizon)`: sets `calavero.beam_b_locked`, plays `beam_lock` + `puzzle_solve`, Nina: `"HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!"`, runs `selenostat.act3.check_optical`.
+     * `Detent 4 (Far Seaward)`: Nina: `"Whoa, overshot into the bay! One click back landward!"`
+     * A wrong detent returns to the eyepiece where it was left. Esc or `Step back` leaves it, and the mirror stays put.
+   - Visual sight-mark (`SEA-MARK III`) on `belfry_oculus`, three matching ticks on the eyepiece and persistent text feedback from `speaking_tube` guarantee 100% accessibility when muted.
 
 #### Beam C (`R06` Glass Conservatory + Signora Vera)
 1. **Borrow Botanical Sextant (`R06`):** Post-Change talk to `calavero.vera`:

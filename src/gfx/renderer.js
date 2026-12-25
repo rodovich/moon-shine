@@ -7,6 +7,8 @@ import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
 import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
 import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
+import { drawBeaconsEye } from './beacons-eye.js';
+import { drawRestingSheets, drawTwoSheets } from './two-sheets.js';
 import { drawCalaveroSkyline, drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
 
@@ -3123,6 +3125,9 @@ const OVERLAYS = {
   moonshine_payoff: drawPayoff,
   moonlit_toast: drawToast,
   credits_roll: drawCredits,
+  // The close-ups held still, above a line about them. See registerStageOverlay for the live ones.
+  beacons_eye: drawRestingEye,
+  two_sheets: drawRestingSheets,
 };
 
 const stageOverlays = new Map();
@@ -3135,11 +3140,26 @@ export function registerStageOverlay(id, drawFn) {
   stageOverlays.set(id, drawFn);
 }
 
+registerStageOverlay('two_sheets', (ctx, stage) => drawTwoSheets(ctx, stage));
+registerStageOverlay('beacons_eye', (ctx, { data }, state) => {
+  drawBeaconsEye(ctx, { ...data, tick: state.tick }, uiLayout().beaconsEye, plate);
+});
+
+/** The eyepiece as Nina's verdict finds it. */
+function drawRestingEye(ctx, tick, showHint, state) {
+  const layout = uiLayout().beaconsEye;
+  const detent = Number(state?.controls['calavero.belfry_mirror'] ?? 1);
+  const locked = Boolean(state?.flags['calavero.beam_b_locked']);
+  drawBeaconsEye(ctx, {
+    detent, pan: (detent - 1) * layout.spacing, tick: state?.tick ?? tick, locked, resting: true,
+  }, layout, plate);
+}
+
 /** Draw an interactive stage or an authored cutscene overlay. Unknown names draw nothing. */
 export function drawOverlay(ctx, name, tick, options = {}) {
   const { stage, state, world, showHint } = options;
   if (stage) stageOverlays.get(stage.id)?.(ctx, stage, state, world);
-  else if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick, showHint);
+  else if (Object.hasOwn(OVERLAYS, name)) OVERLAYS[name](ctx, tick, showHint, state);
 }
 
 // --- Frame ------------------------------------------------------------------------------

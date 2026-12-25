@@ -279,7 +279,9 @@ test('the beams advance one step at a time, and end at the mirrors of U03', () =
   assert.match(reads(d, bc), /Beam C is locked\. Beam B/);
   assert.doesNotMatch(reads(d, bc), /Vera|Conservatory/);
   pick(d, C + 'p2_chute', '(Climb belfry stairs)');
-  pick(d, 'calavero.belfry.azimuth_mirror', 'Detent 3 (Harbor Horizon)');
+  walkThrough(d, 'calavero.belfry.azimuth_mirror');
+  d.sight(3);
+  d.read();
   assert.equal(entry(d, bc).done, false);
   assert.equal(reads(d, bc), 'All three beams reach U03 Optical Prism Vault. Gimbal Mirrors B and C still need aiming.');
   walkThrough(d, 'calavero.belfry.stair_down');

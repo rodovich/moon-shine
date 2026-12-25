@@ -45,6 +45,11 @@ export const FALLBACK_LAYOUT = {
     panel: PANEL, title: rect(56, 36, 272, 10), body: rect(56, 50, 272, 130),
     buttons: { close: rect(156, 184, 72, 20) },
   },
+  beaconsEye: {
+    eye: rect(140, 14, 104, 104), spacing: 130,
+    left: { hit: rect(0, 0, 132, 131), wheel: { x: 66, y: 66 } }, right: { hit: rect(252, 0, 132, 131), wheel: { x: 318, y: 66 } },
+    scale: rect(160, 118, 64, 12), plaque: rect(102, 154, 180, 20),
+  },
   endCard: { panel: rect(52, 68, 280, 80), button: rect(122, 120, 140, 20), hit: rect(0, 0, VIEW_W, VIEW_H) },
 };
 
@@ -524,7 +529,7 @@ const CITY = 'calavero.city';
 const CITY_W = 1536;
 const CITY_H = 1152;
 
-const MAP_COLORS = {
+export const MAP_COLORS = {
   normal: { land: '#ead2a0', hatch: '#d6b680', sea: '#6fb3bb', deep: '#4b91a3', wave: '#c4e8e2', roof: '#c96a48', window: '#fdf4dc' },
   changed: { land: '#e2c09c', hatch: '#c99c7c', sea: '#8b8fa0', deep: '#6d7088', wave: '#c9c4c8', roof: '#a5525a', window: '#f0d0a8' },
   saved: { land: '#dcd3bd', hatch: '#bcb6ac', sea: '#3f5f92', deep: '#2c4474', wave: '#b8d8f0', roof: '#7c628c', window: '#f5c76b' },

@@ -75,6 +75,15 @@ export const UI_LAYOUT = Object.freeze({
     body: rect(56, 50, 272, 130),
     buttons: Object.freeze({ close: rect(156, 184, 72, 20) }),
   }),
+  // The azimuth collimator's eyepiece. It stays above the dialog's name tab at y = 131.
+  beaconsEye: Object.freeze({
+    eye: rect(140, 14, 104, 104), // the square round the glass; click to lock
+    spacing: 130, // columns of the panorama between detents
+    left: Object.freeze({ hit: rect(0, 0, 132, 131), wheel: Object.freeze({ x: 66, y: 66 }) }),
+    right: Object.freeze({ hit: rect(252, 0, 132, 131), wheel: Object.freeze({ x: 318, y: 66 }) }), // mute takes its own corner first
+    scale: rect(160, 118, 64, 12),
+    plaque: rect(102, 154, 180, 20),
+  }),
   endCard: Object.freeze({
     panel: rect(52, 68, 280, 80),
     button: rect(122, 120, 140, 20),

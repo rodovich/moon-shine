@@ -22,7 +22,11 @@ Where a lamp has two halves, either may come first. Whatever sets a half runs `s
 
 1. **Aldo** (15,31) recognizes the Meridian stamp on the brass weight, the gear tooth or the envelope. Showing it or just talking to him while carrying it both work. He gives his name and `archive_key`. This needs `first_descent_seen`. Before that he says the stamp is familiar, and no more. The oil can is lent in the same conversation if it has not been already, so recognition can never hide it.
 2. **The archive gate** (`archive_door`) takes the key. The gate goes, and `archive_cabinet` stands in the same doorway.
-3. **The cabinet** has three dials, each a choice of 0 to 9. The code is 1-8-6, stamped in the envelope. Without the envelope Cheryl does not guess. A wrong code is only reported after the third digit, costs nothing, and can be tried again. Inside are `sunlight_covenant`, `safety_exemption` and Dr. Vane's drawings.
+3. **The cabinet** has three dials, each a choice of 0 to 9. The code is 1-8-6, stamped in the envelope. Without the envelope Cheryl does not guess. A wrong code is only reported after the third digit, costs nothing, and can be tried again. The cabinet never supplies the code itself (issue 61): the envelope has to be read.
+   Inside, first, are two drawings, which open as the close-up `two_sheets` (`src/engine/two-sheets.js`): a town plan, and a linen tracing drawn from below. Arrows or the brass tabs slide the tracing, and Z or its loose corner flips it. Flipped and square on the plan, it locks, and a section of the hollow sea-arch opens under the shafts.
+   - **Stepping back** (Esc or `Step back`) solves nothing and uses nothing up. The cabinet stays open, `note.archive` stays an open lead, and looking again goes straight back to the sheets.
+   - **Aligned** sets `blueprint_aligned`. Cheryl has two lines over the drawing, tying the stools, the clocks and the humming stone to the machine in the arch. Only then, as a beat of their own, come `sunlight_covenant` and `safety_exemption`.
+   - **Afterwards** the cabinet shows the aligned sheets again whenever it is looked at.
 4. **The Tile-Polisher** (75,42) gives `photo_map` the first time they talk.
 5. **The Tourist** takes the map, trots off and is next seen at the Upper Terraces overlook (45,8). This clears the sweep of the awning crank.
 6. **Bellini** (81,36) refuses the Covenant while the bench is occupied, and the item stays in hand. Once it is clear, Section 4-B defeats him. Reaching for the crank does the same as talking to him. The Covenant is shown, never handed over.
@@ -60,6 +64,7 @@ None of this depends on the archive or on `PZL-201`.
 | --- | --- |
 | `aldo_named` | Aldo recognizing the stamp |
 | `archive_open`, `archive_cabinet_open` | The key, and the code 1-8-6 |
+| `blueprint_aligned` | The two sheets lined up |
 | `cabinet_misdialed` | A wrong digit. Cleared before the script ends |
 | `photo_map_given`, `tourist_moved` | The polisher, and the tourist taking the map |
 | `awning_retracted` | Bellini's defeat |

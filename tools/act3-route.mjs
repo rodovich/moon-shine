@@ -102,15 +102,17 @@ export const SEGMENTS = {
   'optical-belfry': {
     about: 'Beam B: up the belfry, Nina on the tube, detent 3', seed: 'optical-belfry',
     async play(player) {
-      const { until, look, choose, read, check, shot } = player;
+      const { until, look, choose, sight, read, check, shot } = player;
       await look(C + 'p2_chute');
       await choose('(Climb belfry stairs)');
       await until((q) => q.room === 'calavero.belfry' && q.mode === 'play', 'climb to the belfry');
       await visit(player, [[B + 'belfry_oculus', 'oculus'], [B + 'speaking_tube', 'speaking-tube']]);
-      let s = await pick(player, B + 'azimuth_mirror', 'Detent 2 (Mid Landward)');
-      check(!s.flags[N + 'beam_b_locked'], 'detent 2 is one click short');
+      await look(B + 'azimuth_mirror');
+      await sight(2);
+      let s = await read();
+      check(!s.flags[N + 'beam_b_locked'] && s.stage?.id === 'beacons_eye', 'detent 2 is one click short');
       await shot('detent-2');
-      await choose('Detent 3 (Harbor Horizon)');
+      await sight(3);
       s = await read();
       check(s.flags[N + 'beam_b_locked'], 'beam B locked');
       await shot('detent-3');
