@@ -166,34 +166,34 @@ const inspectPillar = (name) => [
 // --- PZL-304: the vernier rings of U07 ---
 
 const RINGS = [
-  { id: 'selenostat.vernier_outer', name: 'Outer Ring (Moon)', stops: ['28 DEG SW', '34 DEG SW', '40 DEG SW'], target: '34 DEG SW' },
-  { id: 'selenostat.vernier_middle', name: 'Middle Ring (Chord)', stops: ['I-III-IV', 'III-I-IV', 'IV-I-III'], target: 'III-I-IV' },
-  { id: 'selenostat.vernier_inner', name: 'Inner Ring (Arch)', stops: ['30 BAR', '40 BAR', '50 BAR'], target: '40 BAR' },
+  { id: 'selenostat.vernier_outer', name: 'Outer Ring (Optical)', label: 'OPTICAL', target: '34 DEG SW' },
+  { id: 'selenostat.vernier_middle', name: 'Middle Ring (Acoustic)', label: 'ACOUSTIC', target: 'III-I-IV' },
+  { id: 'selenostat.vernier_inner', name: 'Inner Ring (Hydraulic)', label: 'HYDRAULIC', target: '40 BAR' },
 ];
 
 const VERNIER_ALIGNED = 'selenostat.vernier_aligned';
-const VERNIER_MENU = 'selenostat.u07.vernier_console.menu';
-const backToRings = { run: VERNIER_MENU, tail: true };
-const ringMenu = ({ id, name, stops }) => stops.map((current) => ({
-  text: `${name}: ${current}`,
-  when: control(id, current),
-  then: [
-    { layout: 'bottom', choice: [
-      ...stops.map((stop) => ({ text: stop, then: [
-        { writeControls: [{ id, value: stop }] },
-        { sfx: 'mirror_turn' },
-        { run: 'selenostat.act3.check_vernier' },
-        { if: not(flag(VERNIER_ALIGNED)), then: [backToRings] },
-      ] })),
-      { text: '(Back to rings)', cancel: true, then: [backToRings] },
-    ] },
-  ],
-}));
 
-/** Which rings are wrong, but not what would be right: that is for the Lunar Readout and the notebook. */
+/** Which rings are wrong, but not what would be right: that is for the rings themselves and the notebook. */
 const ringComplaints = RINGS.map(({ id, name, target }) => ({ if: not(control(id, target)), then: [
-  { say: `${name} is still off its Lunar Readout mark.` },
+  { say: `${name} is still off its line.` },
 ] }));
+
+/** The lamps on the cracked readout, on one line. Lines are static text, so there is one for each way they can stand. */
+const lampReport = (rings = RINGS, said = []) => {
+  if (rings.length === 0) return [{ say: said.join(' ') }];
+  const [{ id, label, target }, ...rest] = rings;
+  return [{
+    if: control(id, target),
+    then: lampReport(rest, [...said, `${label}: STEADY.`]),
+    else: lampReport(rest, [...said, `${label}: HUNTING.`]),
+  }];
+};
+
+// --- The King Tide, as the locks go green ---
+
+const TIDE_LEANING = 'selenostat.tide_leaning';
+const TWO_LOCKS = { any: [all(flag(OPTICAL), flag(ACOUSTIC)), all(flag(OPTICAL), flag(HYDRAULIC)), all(flag(ACOUSTIC), flag(HYDRAULIC))] };
+const ALL_LOCKS = all(flag(OPTICAL), flag(ACOUSTIC), flag(HYDRAULIC));
 
 export const act3Scripts = {
   // --- Shared checks ---
@@ -206,6 +206,7 @@ export const act3Scripts = {
       { sfx: 'beam_lock' },
       { sfx: 'puzzle_solve' },
       { run: 'selenostat.act3.check_iris' },
+      { run: 'selenostat.act3.check_tide' },
     ] },
   ],
   'selenostat.act3.check_acoustic': [
@@ -222,6 +223,7 @@ export const act3Scripts = {
       { sfx: 'puzzle_solve' },
       { say: 'Three, one, four. The angry red arcs between the forks flatten out into slow cyan waves, and the whole gallery breathes out.' },
       { run: 'selenostat.act3.check_iris' },
+      { run: 'selenostat.act3.check_tide' },
     ] },
   ],
   'selenostat.act3.check_hydraulic': [
@@ -247,6 +249,7 @@ export const act3Scripts = {
         { say: '...Right, Doctor. Not a word.' },
       ] },
       { run: 'selenostat.act3.check_iris' },
+      { run: 'selenostat.act3.check_tide' },
     ] },
   ],
   'selenostat.act3.check_iris': [
@@ -260,14 +263,24 @@ export const act3Scripts = {
       { say: 'Far across the vault, three master locks snap green in unison, and a massive bronze iris grinds open. The Selenostat Core awaits.' },
     ] },
   ],
+  // The second lock of the three, whichever it is. The sea has noticed. Nothing here is a clock.
+  'selenostat.act3.check_tide': [
+    { if: all(TWO_LOCKS, not(ALL_LOCKS), not(flag(TIDE_LEANING))), then: [
+      { set: TIDE_LEANING },
+      { wait: 20 },
+      { sfx: 'wrongness_thrum' },
+      { shake: 0.2, ticks: 30 },
+      { say: 'A boom, a long way out. The King Tide has put its shoulder to the outer gates. One lock to go.' },
+    ] },
+  ],
   // The flag follows the rings both ways, so the lever always agrees with what they show.
   'selenostat.act3.check_vernier': [
     { if: all(...RINGS.map(({ id, target }) => control(id, target))), then: [
       { if: not(flag(VERNIER_ALIGNED)), then: [
         { set: VERNIER_ALIGNED },
-        { sfx: 'beam_lock' },
-        { sfx: 'puzzle_solve' },
-        { say: 'All three rings agree with the Lunar Readout. The three cyan beams fuse into one white-gold crosshair on the pendulum bob.' },
+        { sfx: 'lever_latch' },
+        { walk: 'cheryl', to: [280, 360], dir: 'up' },
+        { say: 'Three beams, one white-gold crosshair on the bob. And the Phase-Lock Lever has let go of its catch.' },
       ] },
     ], else: [
       { unset: VERNIER_ALIGNED },
@@ -443,18 +456,21 @@ export const act3Scripts = {
     { camera: null, ticks: 30 },
   ],
   'selenostat.u07.lunar_ephemeris.read': [
-    { say: 'LUNAR READOUT. OPTICAL: 34 DEG SW. ACOUSTIC: III-I-IV. HYDRAULIC: 40 BAR.' },
-    { say: 'Three live readings, one from each lock. The Vernier Console wants them set by hand. Of course it does.' },
-  ],
-  'selenostat.u07.vernier_console.use': [
-    { say: 'Master Vernier Console. Three brass rings, one inside the other, each to be set to match the Lunar Readout.' },
-    { run: VERNIER_MENU },
-  ],
-  [VERNIER_MENU]: [
-    { layout: 'bottom', choice: [
-      ...RINGS.flatMap(ringMenu),
-      { text: '(Step back)', cancel: true, then: [] },
+    { say: 'LUNAR READOUT. The glass is cracked right across, and the figures have gone to fog. Only the three lamps still work.' },
+    ...lampReport(),
+    { if: not(flag(VERNIER_ALIGNED)), then: [
+      { say: 'Three locks, and I set every one of them myself tonight. It will be in my notebook. Or I could just watch what the pendulum thinks.' },
     ] },
+  ],
+  // Turning a ring writes its control inside the stage: see src/engine/live-core.js.
+  'selenostat.u07.vernier_console.use': [
+    { if: not(flag(VERNIER_ALIGNED)), then: [
+      { say: 'MASTER VERNIER CONSOLE, MERIDIAN 1866. Three brass rings round the live pendulum, and none of them on speaking terms.' },
+    ] },
+    { stage: 'live_core', on: {
+      done: [{ run: 'selenostat.act3.check_vernier' }],
+      back: [],
+    } },
   ],
   'selenostat.u07.phaselock_lever.pull': [
     { if: flag(VERNIER_ALIGNED), then: [
@@ -462,7 +478,7 @@ export const act3Scripts = {
       { end: true },
     ] },
     { sfx: 'ui_cancel' },
-    { say: 'The Master Phase-Lock Lever will not move while the Vernier Console disagrees with the Lunar Readout.' },
+    { say: 'The Master Phase-Lock Lever will not move while the pendulum is off its line.' },
     ...ringComplaints,
   ],
   'selenostat.u07.epilogue_lift.look': [

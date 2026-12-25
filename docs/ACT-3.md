@@ -293,8 +293,8 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 | Slug | Prompt name | Verb | Tile / Footprint | Solid | Reach | Sprite | Role |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `foucault_pendulum` | - | - | `17-18, 12` `[288, 208]` | no | none | `foucault_pendulum` | `high: true`. Colossal 40-ft bronze Foucault-Tidal Pendulum + converging triple cyan beams |
-| `lunar_ephemeris` | `Lunar Readout` | `Read` | `(17, 7)` `[280, 120]` | yes | `(17,8) (17,6) (16,7) (18,7)` | `lunar_ephemeris` | Glowing cyan projection of the 3 live locked system readings (`34 DEG SW`, `III-I-IV`, `40 BAR`) |
-| `vernier_console` | `Vernier Console` | `Adjust` | `17-18, 17` `[272, 272, 32, 16]` (`x: 288, y: 280`) | yes | `(17,18) (18,18) (17,16) (18,16) (16,17) (19,17)` | `vernier_console` | `PZL-304`. 3 concentric Vernier rings (`Outer`, `Middle`, `Inner`) |
+| `lunar_ephemeris` | `Lunar Readout` | `Read` | `(17, 7)` `[280, 120]` | yes | `(17,8) (17,6) (16,7) (18,7)` | `lunar_ephemeris` | Cracked, fogged projection: three labels (`OPTICAL`, `ACOUSTIC`, `HYDRAULIC`) with a live lamp each (amber hunting, cyan steady). Never prints the answers |
+| `vernier_console` | `Vernier Console` | `Tune` | `17-18, 17` `[272, 272, 32, 16]` (`x: 288, y: 280`) | yes | `(17,18) (18,18) (17,16) (18,16) (16,17) (19,17)` | `vernier_console` | `PZL-304`. Opens the `live_core` stage: 3 concentric rings round the live pendulum |
 | `phaselock_lever` | `Phase-Lock Lever` | `Pull` | `(17, 21)` `[280, 344]` | yes | `(17,22) (17,20) (16,21) (18,21)` | `phaselock_lever` | `PZL-304`. Names any disagreeing ring if blocked; runs `selenostat.act3.climax` when `selenostat.vernier_aligned` |
 | `epilogue_lift` | `Maintenance Lift` | `Examine` | `24-25, 22` `[384, 352, 32, 16]` (`x: 400, y: 360`) | yes | `(24,21) (25,21) (23,22) (26,22) (24,23) (25,23)` | `epilogue_lift` | Pneumatic brass elevator cage to `R02` Market Square (boarded during Climax) |
 | `west_pier_plaque` | `Optical Bus` | `Read` | `(9, 13)` `[152, 216]` | yes | `(9,14) (9,12) (8,13) (10,13)` | `shaft_plaque` | Confirms triple converging cyan shafts from `U03` |
@@ -445,15 +445,15 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
      * Announces: `"Far across the vault, three master locks snap green in unison, and a massive bronze iris grinds open. The Selenostat Core awaits."`
 2. **Master Phase-Lock Console (`selenostat.u07.vernier_console`):**
    - Declared controls in `src/data/zones/selenostat/controls.js`:
-     * `selenostat.vernier_outer`: default `'28 DEG SW'`, domain `['28 DEG SW', '34 DEG SW', '40 DEG SW']` (Target: **`'34 DEG SW'`**)
-     * `selenostat.vernier_middle`: default `'I-III-IV'`, domain `['I-III-IV', 'III-I-IV', 'IV-I-III']` (Target: **`'III-I-IV'`**)
-     * `selenostat.vernier_inner`: default `'30 BAR'`, domain `['30 BAR', '40 BAR', '50 BAR']` (Target: **`'40 BAR'`**)
-   - Interacting offers `Outer Ring (Optical)`, `Middle Ring (Acoustic)`, `Inner Ring (Hydraulic)`, and `(Step back)` (`cancel: true`). Each ring opens its 3 labeled detents, writes via `writeControls`, plays `mirror_turn`, and runs `selenostat.act3.check_vernier`.
+     * `selenostat.vernier_outer`: default `'46 DEG SW'`, domain `['22 DEG SW', '28 DEG SW', '34 DEG SW', '40 DEG SW', '46 DEG SW']` (Target: **`'34 DEG SW'`**)
+     * `selenostat.vernier_middle`: default `'I-III-IV'`, domain `['I-III-IV', 'I-IV-III', 'IV-I-III', 'III-I-IV', 'III-IV-I']` (Target: **`'III-I-IV'`**)
+     * `selenostat.vernier_inner`: default `'60 BAR'`, domain `['30 BAR', '40 BAR', '50 BAR', '60 BAR', '70 BAR']` (Target: **`'40 BAR'`**)
+   - Interacting opens the `live_core` stage (`src/engine/live-core.js`). Up / Down, a tab or the ring itself picks a ring; Left / Right or the two wheels turn it, writing its control at once. A sunbeam, a triple wave and a spirit level show how far off each ring is. Esc or `Step back` keeps every ring where it is.
+   - The second ring to lock sets `selenostat.core_surge_felt` and brings one short sea-gate shudder (no timer). All three locked calms the pendulum, closes the stage, runs `selenostat.act3.check_vernier` and walks Cheryl to the lever. After that the stage only opens for looking at.
    - **`selenostat.act3.check_vernier`**:
-     * If all three match (`34 DEG SW`, `III-I-IV`, `40 BAR`): sets `selenostat.vernier_aligned`, plays `beam_lock` + `puzzle_solve`, fuses the triple cyan beams into a white-gold crosshair over the pendulum bob.
-     * If a player changes a ring away before pulling the lever: unsets `selenostat.vernier_aligned` so the live check always agrees with the selected rings!
+     * If all three match (`34 DEG SW`, `III-I-IV`, `40 BAR`): sets `selenostat.vernier_aligned`, plays `lever_latch`, fuses the triple cyan beams into a white-gold crosshair over the pendulum bob.
 3. **Pulling the Master Phase-Lock Lever (`selenostat.u07.phaselock_lever`):**
-   - If `not selenostat.vernier_aligned`: plays `ui_cancel` and explicitly names EVERY disagreeing ring (`Outer Ring` / `Middle Ring` / `Inner Ring`) compared against the live Lunar Readout (`34 DEG SW`, `III-I-IV`, `40 BAR`).
+   - If `not selenostat.vernier_aligned`: plays `ui_cancel` and explicitly names EVERY disagreeing ring (`Outer Ring` / `Middle Ring` / `Inner Ring`), without saying what would be right.
    - If `selenostat.vernier_aligned`: runs **`selenostat.act3.climax`**:
      1. Cheryl's climax monologue (`CHARACTERS.md` #7): `"Three beams, three baffles, forty bar, and one very tired tourist. Hold together, Calavero."`
      2. `sfx: 'lever_latch'`, `wait: 14`, `sfx: 'phaselock_surge'`, `camera: [288, 208], ticks: 40`, `shake: 0.35, ticks: 36, async: true`, `overlay: 'phaselock_orbit'`, `wait: 160` — the 40-ft Foucault-Tidal Pendulum snaps into a silent, majestic silver-cyan ellipse as the three moonbeams converge!
@@ -590,14 +590,14 @@ Defined in `src/data/zones/calavero/shared.js`:
 | `selenostat.pillar_a` | `selenostat/controls.js` | `70` | `{ min: 0, max: 120 }` | U06 West Pressure Pillar (`40`) |
 | `selenostat.pillar_b` | `selenostat/controls.js` | `10` | `{ min: 0, max: 120 }` | U06 Center Pressure Pillar (`40`) |
 | `selenostat.pillar_c` | `selenostat/controls.js` | `40` | `{ min: 0, max: 120 }` | U06 East Pressure Pillar (`40`) |
-| `selenostat.vernier_outer` | `selenostat/controls.js` | `'28 DEG SW'` | `['28 DEG SW', '34 DEG SW', '40 DEG SW']` | U07 Outer Vernier Ring (`'34 DEG SW'`) |
-| `selenostat.vernier_middle` | `selenostat/controls.js` | `'I-III-IV'` | `['I-III-IV', 'III-I-IV', 'IV-I-III']` | U07 Middle Vernier Ring (`'III-I-IV'`) |
-| `selenostat.vernier_inner` | `selenostat/controls.js` | `'30 BAR'` | `['30 BAR', '40 BAR', '50 BAR']` | U07 Inner Vernier Ring (`'40 BAR'`) |
+| `selenostat.vernier_outer` | `selenostat/controls.js` | `'46 DEG SW'` | `['22 DEG SW', '28 DEG SW', '34 DEG SW', '40 DEG SW', '46 DEG SW']` | U07 Outer Vernier Ring (`'34 DEG SW'`) |
+| `selenostat.vernier_middle` | `selenostat/controls.js` | `'I-III-IV'` | `['I-III-IV', 'I-IV-III', 'IV-I-III', 'III-I-IV', 'III-IV-I']` | U07 Middle Vernier Ring (`'III-I-IV'`) |
+| `selenostat.vernier_inner` | `selenostat/controls.js` | `'60 BAR'` | `['30 BAR', '40 BAR', '50 BAR', '60 BAR', '70 BAR']` | U07 Inner Vernier Ring (`'40 BAR'`) |
 
 ### 5.3 New Act 3 & Epilogue flags
 
 - **Surface (`calavero.`):** `cracked_prism_taken`, `prism_repaired`, `beam_a_locked`, `beam_b_locked`, `sextant_lent`, `beam_c_locked`, `chord_observed`, `bellini_outsmarted`, `spanner_taken`, `sluice_pin_taken`
-- **Underground (`selenostat.`):** `act3_optical_locked`, `act3_acoustic_locked`, `sluice_gear_oiled`, `sluice_pin_fitted`, `sluice_gear_freed`, `u06_entered`, `pillars_equalized`, `act3_hydraulic_locked`, `vane_log_4_read`, `core_iris_open`, `u07_entered`, `vernier_aligned`, `act3_complete`
+- **Underground (`selenostat.`):** `act3_optical_locked`, `act3_acoustic_locked`, `sluice_gear_oiled`, `sluice_pin_fitted`, `sluice_gear_freed`, `u06_entered`, `pillars_equalized`, `act3_hydraulic_locked`, `vane_log_4_read`, `core_iris_open`, `u07_entered`, `tide_leaning` (second master lock), `core_surge_felt`, `vernier_aligned`, `act3_complete`
 - **Terrace (`terrace.`):** `epilogue_moonshine_claimed`
 
 ### 5.4 New Notebook entries
@@ -730,7 +730,7 @@ Every builder owns a strictly disjoint set of files so all four branches can be 
 | **No dead ends in `PZL-301` (Optical)** | Beam A, B, and C each latch independently when solved and never consume `botanical_sextant`. `belfry` exits safely back to `R04` (`from_belfry`) at any time. `U03` is always reachable via `P4` (auto-opened by Change), `U01`, or `U04` even if optional hatches were left shut. |
 | **No dead ends in `PZL-302` (Acoustic)** | `safety_exemption` is never consumed when shown to Bellini; `dropped_spanner` remains at walkable public tile `(56, 39)` until collected; `tuning_spanner` is never consumed. Baffles can be adjusted unlimited times until `III / I / IV` latches. Visual Roman-numeral ripple rings + Notebook sketch guarantee muted parity. |
 | **No dead ends in `PZL-303` (Hydraulic)** | `U05` is reachable from BOTH `R08` (`P6`) and `U04` (`u05_door`). `oil_can` is persistent; `sluice_pin` is only taken when fitted to `intake_gear`, which accepts oil and pin in either order. In `U06`, every valve preserves `A + B + C = 120`, out-of-range moves reject atomically with no state corruption, and `reset_chain` unconditionally restores the solvable start `(70, 10, 40)` until `(40, 40, 40)` latches. |
-| **No dead ends in `PZL-304` (Core & Epilogue)** | All 3 master locks latch permanently, so `U03 <-> U07` Iris Door never re-locks. Vernier rings can be adjusted unlimited times; blocked lever names every disagreeing ring. Climax executes `phase: 'saved'`, `goto: 'calavero.city', spawn: 'from_epilogue'`, and script-end autosave atomically in one script. `from_epilogue` `(46, 36)` sits on the connected `R02-R01-R00` component with `terrace_door` open, guaranteeing arrival at `R00` Cold-Box and Credits. Re-interacting with `R00` Cold-Box after `epilogue_moonshine_claimed` cleanly replays the finale & credits. |
+| **No dead ends in `PZL-304` (Core & Epilogue)** | All 3 master locks latch permanently, so `U03 <-> U07` Iris Door never re-locks. Vernier rings can be adjusted unlimited times until all three are in step, and then stay so; blocked lever names every disagreeing ring. Climax executes `phase: 'saved'`, `goto: 'calavero.city', spawn: 'from_epilogue'`, and script-end autosave atomically in one script. `from_epilogue` `(46, 36)` sits on the connected `R02-R01-R00` component with `terrace_door` open, guaranteeing arrival at `R00` Cold-Box and Credits. Re-interacting with `R00` Cold-Box after `epilogue_moonshine_claimed` cleanly replays the finale & credits. |
 
 ### 10.2 Milestone 4 acceptance tests
 

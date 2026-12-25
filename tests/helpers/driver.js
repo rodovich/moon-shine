@@ -11,6 +11,7 @@ import {
   UI_LAYOUT, VIEW_H, VIEW_W, choiceGrid, choiceRects, hitTestUI, inventorySlotRect, titleButtons,
 } from '../../src/engine/ui-layout.js';
 import { needsGoal, nextStageMove } from '../../tools/stage-solvers.mjs';
+import { CORE_RINGS } from '../../src/engine/live-core.js';
 import { STEP_BACK } from '../../src/engine/stage-frame.js';
 
 const LIMIT = 3000; // ticks any single action may take
@@ -184,6 +185,16 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
       driver.sweep(detent);
       const stage = requireStage('beacons_eye');
       while (driver.state.script?.stage === stage) driver.playStage(detent);
+    },
+
+    /** At the Vernier Console, turn one ring to a stop by its name and let the needle come to rest. */
+    setRing(ring, stop) {
+      const { data } = requireStage('live_core');
+      const wanted = CORE_RINGS[ring].stops.indexOf(stop);
+      if (wanted < 0) throw new Error(`Ring ${ring} has no stop ${stop}`);
+      const goal = data.at.with(ring, wanted);
+      while (data.at[ring] !== wanted) driver.playStage(goal);
+      driver.idle(20);
     },
 
     /** Leave the open stage without solving it. */

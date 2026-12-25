@@ -8,6 +8,8 @@ import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foli
 import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawBeaconsEye } from './beacons-eye.js';
+import { CORE_RINGS } from '../engine/live-core.js';
+import { drawLiveCore } from './live-core.js';
 import { drawRestingSheets, drawTwoSheets } from './two-sheets.js';
 import { drawCalaveroSkyline, drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
@@ -500,11 +502,8 @@ const START_BAR = [70, 10, 40];
 const barOf = (state, i) => control(state, `selenostat.pillar_${PILLARS[i]}`, START_BAR[i]);
 const letterOf = (entity) => slugOf(entity.id).split('_').pop();
 
-const VERNIER_RINGS = [
-  ['selenostat.vernier_outer', ['28 DEG SW', '34 DEG SW', '40 DEG SW']],
-  ['selenostat.vernier_middle', ['I-III-IV', 'III-I-IV', 'IV-I-III']],
-  ['selenostat.vernier_inner', ['30 BAR', '40 BAR', '50 BAR']],
-];
+/** How many stops the live console's ring `i` is from its mark, with a sign. */
+const ringOffset = (state, { id, stops, start, target }) => stops.indexOf(control(state, id, stops[start])) - target;
 
 /** Act 3 art by sprite name, for any entity that uses it. */
 const SPRITE_PROPS = {
@@ -582,18 +581,17 @@ const SPRITE_PROPS = {
         ? [{ name: 'core_crosshair', frame: [0, 1, 2, 1][Math.floor(state.tick / 9) % 4], x: x + dx, y: y + dy - 18, high: true }] : []),
     ];
   },
-  lunar_ephemeris: ({ entity, tick }) => [
+  lunar_ephemeris: ({ entity, state, tick }) => [
     { name: 'lunar_ephemeris', shadow: 'large' },
-    { name: 'ephemeris_readout', x: entity.x + READOUT.x, y: entity.y + READOUT.y, frame: Math.floor(tick / 40) % 4 },
+    { name: 'ephemeris_readout', x: entity.x + READOUT.x, y: entity.y + READOUT.y, frame: CORE_RINGS.reduce((mask, ring, i) => mask + (ringOffset(state, ring) === 0 ? 1 << i : 0), Math.floor(tick / 22) % 2 ? 8 : 0) },
   ],
   vernier_console: ({ entity, state }) => {
     const aligned = flagged(state, 'selenostat.vernier_aligned');
     return [
       { name: 'vernier_console', shadow: 'large' },
-      // Each ring's pointer stands left of, under or right of the index at the crown.
-      ...VERNIER_RINGS.map(([id, stops], i) => {
-        const at = Math.max(0, stops.indexOf(control(state, id, stops[0])));
-        const a = -Math.PI / 2 + (at - 1) * 0.95;
+      // Each ring's pointer stands under the index at the crown, or as many stops to one side as it is off.
+      ...CORE_RINGS.map((ring, i) => {
+        const a = -Math.PI / 2 + ringOffset(state, ring) * 0.6;
         const [rx, ry] = VERNIER.rings[i];
         return { name: 'vernier_pointer', frame: aligned ? 2 : 0, x: Math.round(entity.x + Math.cos(a) * rx), y: Math.round(entity.y + VERNIER.y + Math.sin(a) * ry) };
       }),
@@ -3144,6 +3142,8 @@ registerStageOverlay('two_sheets', (ctx, stage) => drawTwoSheets(ctx, stage));
 registerStageOverlay('beacons_eye', (ctx, { data }, state) => {
   drawBeaconsEye(ctx, { ...data, tick: state.tick }, uiLayout().beaconsEye, plate);
 });
+
+registerStageOverlay('live_core', (ctx, { data }, state) => drawLiveCore(ctx, data, state.tick, plate));
 
 /** The eyepiece as Nina's verdict finds it. */
 function drawRestingEye(ctx, tick, showHint, state) {

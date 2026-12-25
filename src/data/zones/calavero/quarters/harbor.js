@@ -222,6 +222,9 @@ export const scripts = {
       { by: 'calavero.fisherman', say: "Got my tackle-box, didn't I? Though the sea could have waited five more minutes so I could grab my left boot." },
       offerBoot,
     ),
+    { if: { all: [{ phase: 'changed' }, { flag: 'selenostat.tide_leaning' }] }, then: [
+      { by: 'calavero.fisherman', say: "See that trickle by the outer wall? Salt! And the whole wall's humming. Bream love a tune. Things are looking up!" },
+    ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.boot_returned' }] }, then: [
       { note: 'calavero.note.seabed' },
       { by: 'calavero.fisherman', say: 'Two boots and a tackle-box! Best Tuesday of my LIFE, and I am walking in a straight line for it!' },

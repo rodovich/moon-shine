@@ -1,0 +1,312 @@
+// "The Live Core": the Vernier Console as a stage (PZL-304), and the King Tide that answers it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTENT } from '../src/data/index.js';
+import { createInput, keyDown, keyUp, takeIntents } from '../src/engine/input.js';
+import {
+  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE,
+} from '../src/engine/live-core.js';
+import { step } from '../src/engine/simulation.js';
+import { STEP_BACK } from '../src/engine/stage-frame.js';
+import { deserialize, serialize } from '../src/engine/state.js';
+import * as layout from '../src/engine/ui-layout.js';
+import * as worldModule from '../src/engine/world.js';
+import { measureText } from '../src/gfx/font.js';
+import { CAPTION, bobAt, captionFor } from '../src/gfx/live-core.js';
+import { configureRenderer, render } from '../src/gfx/renderer.js';
+import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
+import { createPixelCanvas } from '../tools/pixel-canvas.js';
+import { createDriver } from './helpers/driver.js';
+import { U07, openConsole, walkThrough } from './helpers/story.js';
+
+setCanvasFactory(createPixelCanvas);
+configureRenderer({ ...worldModule, layout });
+
+const world = worldModule.createWorld(CONTENT);
+const ALIGNED = 'selenostat.vernier_aligned';
+const TARGETS = CORE_RINGS.map(({ stops, target }) => stops[target]);
+const LOCK_SFX = CORE_RINGS.map(({ lockSfx }) => lockSfx);
+
+function inCore(input, controls = {}) {
+  const d = createDriver(world, { room: U07, input, startMode: 'play' });
+  d.state.cityPhase = 'changed';
+  for (const slug of ['act3_optical_locked', 'act3_acoustic_locked', 'act3_hydraulic_locked', 'core_iris_open', 'u07_entered']) {
+    d.state.flags[`selenostat.${slug}`] = true;
+  }
+  Object.assign(d.state.controls, controls);
+  return d;
+}
+function atTheRings(input, controls) {
+  const d = inCore(input, controls);
+  openConsole(d);
+  assert.equal(d.state.script.stage.id, 'live_core');
+  d.idle(25); // past the guard on the way in
+  return d;
+}
+const data = (d) => d.state.script.stage.data;
+const values = (d) => CORE_RINGS.map(({ id }) => worldModule.controlValue(d.state, world, id));
+const count = (d, id) => d.events.filter((event) => event.type === 'sfx' && event.id === id).length;
+
+test('the rings have the same stops and defaults as their controls', () => {
+  for (const { id, stops, start, target } of CORE_RINGS) {
+    assert.deepEqual(world.controls[id], { ...world.controls[id], default: stops[start], domain: stops });
+    assert.equal(stops.length, 5);
+    assert.notEqual(start, target);
+  }
+  assert.deepEqual(TARGETS, ['34 DEG SW', 'III-I-IV', '40 BAR']);
+});
+
+for (const input of ['keyboard', 'pointer']) {
+  test(`by ${input} alone: three rings, one surge on the second, and out to the lever`, () => {
+    const d = atTheRings(input);
+    assert.deepEqual([data(d).locked, data(d).tide, data(d).calm], [[false, false, false], TIDE.rest, null]);
+
+    d.setRing(0, TARGETS[0]);
+    assert.deepEqual(data(d).locked, [true, false, false]);
+    assert.deepEqual([count(d, LOCK_SFX[0]), count(d, 'wrongness_thrum'), data(d).surge], [1, 0, null]);
+    assert.equal(data(d).tide, TIDE.rest, 'one ring does not stir the sea');
+
+    d.setRing(1, TARGETS[1]);
+    assert.deepEqual(data(d).locked, [true, true, false]);
+    assert.deepEqual([count(d, LOCK_SFX[1]), count(d, 'wrongness_thrum')], [1, 1]);
+    assert.ok(data(d).surge !== null && data(d).tide > TIDE.rest);
+    assert.match(captionFor(data(d)), /sea-gates shudder/);
+    d.idle(SURGE_TICKS);
+    assert.equal(data(d).surge, null, 'it is brief');
+    assert.ok(data(d).tide >= TIDE.high, 'and the water stays up');
+    d.idle(2000);
+    assert.deepEqual([data(d).calm, d.state.mode], [null, 'script'], 'no clock runs out');
+
+    d.setRing(2, TARGETS[2]);
+    assert.ok(data(d).calm !== null);
+    assert.deepEqual([count(d, LOCK_SFX[2]), count(d, 'puzzle_solve'), count(d, 'wrongness_thrum')], [1, 1, 1]);
+    assert.equal(d.state.flags[ALIGNED], undefined, 'not until the stage is done');
+    const lines = d.read().join(' ');
+    assert.match(lines, /Phase-Lock Lever has let go/);
+    assert.equal(d.state.flags[ALIGNED], true);
+    assert.deepEqual(values(d), TARGETS);
+    d.tick();
+    assert.deepEqual([d.state.mode, d.state.screen.overlay, d.state.ui.focusTarget], ['play', null, U07 + '.phaselock_lever']);
+  });
+
+  test(`stepping back by ${input} keeps every ring where it was, and the sea is not heard twice`, () => {
+    const d = atTheRings(input);
+    d.setRing(1, 'III-I-IV');
+    d.setRing(2, '40 BAR');
+    d.setRing(0, '22 DEG SW');
+    d.stepBack();
+    d.read();
+    const kept = ['22 DEG SW', 'III-I-IV', '40 BAR'];
+    assert.deepEqual([d.state.mode, d.state.screen.overlay, d.state.flags[ALIGNED]], ['play', null, undefined]);
+    assert.deepEqual(values(d), kept);
+    const saved = deserialize(d.save, world);
+    assert.deepEqual(CORE_RINGS.map(({ id }) => saved.controls[id]), kept, 'saved');
+    assert.equal(saved.flags[SURGE_FLAG], true);
+
+    openConsole(d);
+    d.idle(25);
+    assert.deepEqual([data(d).at, data(d).locked, data(d).selected, data(d).tide], [[0, 3, 1], [false, true, true], 0, TIDE.high]);
+    d.setRing(1, 'IV-I-III');
+    d.setRing(1, 'III-I-IV');
+    assert.equal(count(d, 'wrongness_thrum'), 1);
+    d.read();
+    assert.equal(d.state.flags[ALIGNED], true);
+  });
+}
+
+test('the whole dial answers taps: rings and tabs to pick, wheels to turn, the window to check', () => {
+  const d = atTheRings('pointer');
+  for (const i of [2, 1, 0]) {
+    const [inner, outer] = BANDS[i];
+    const r = (inner + outer) / 2;
+    for (const angle of [0.3, 2, 4]) {
+      d.clickRect(RING_TABS[(i + 1) % 3]);
+      d.click(Math.round(DIAL.x + Math.cos(angle) * r), Math.round(DIAL.y + Math.sin(angle) * r));
+      assert.equal(data(d).selected, i);
+    }
+    d.clickRect(RING_TABS[i]);
+    assert.equal(data(d).selected, i);
+  }
+  d.clickRect(TURN_LEFT);
+  assert.equal(values(d)[0], '40 DEG SW');
+  d.clickRect(TURN_RIGHT);
+  assert.equal(values(d)[0], '46 DEG SW');
+  d.clickRect(CORE_WINDOW);
+  assert.match(captionFor(data(d)), /OPTICAL is still off its line/);
+  assert.equal(count(d, 'ui_cancel'), 1);
+  d.clickRect(layout.UI_LAYOUT.hud.mute);
+  assert.deepEqual([data(d).selected, values(d)[0]], [0, '46 DEG SW'], 'mute turns nothing');
+});
+
+test('keys stop at both ends, and Z too soon only points at a ring that is off', () => {
+  const d = atTheRings('keyboard');
+  d.tap(0, -1);
+  assert.equal(data(d).selected, 0);
+  for (let i = 0; i < 4; i++) d.tap(0, 1);
+  assert.equal(data(d).selected, 2);
+  for (let i = 0; i < 6; i++) d.tap(-1, 0);
+  assert.equal(values(d)[2], '30 BAR');
+  assert.equal(count(d, 'mirror_turn'), 3);
+  d.setRing(2, '40 BAR');
+  d.press('interact');
+  assert.equal(data(d).selected, 0, 'from a ring that is true to one that is not');
+  assert.deepEqual([d.state.mode, data(d).calm], ['script', null]);
+});
+
+test('a ring swept past its mark does not lock on the way', () => {
+  const d = atTheRings('keyboard', { 'selenostat.vernier_outer': '34 DEG SW' });
+  const { target } = CORE_RINGS[2];
+  d.setRing(2, '60 BAR');
+  d.events.length = 0;
+  while (data(d).selected !== 2) d.tap(0, 1);
+  for (let i = 0; i < 3; i++) d.tap(-1, 0);
+  d.idle(30);
+  assert.equal(data(d).at[2], target - 1);
+  assert.deepEqual([count(d, LOCK_SFX[2]), count(d, 'wrongness_thrum')], [0, 0]);
+});
+
+test('the third ring waits for the gates, then calms the pendulum, and goes on by itself or by a press', () => {
+  const almost = { 'selenostat.vernier_outer': '34 DEG SW', 'selenostat.vernier_middle': 'I-III-IV' };
+  for (const how of ['alone', 'press', 'cancel']) {
+    const d = atTheRings('keyboard', almost);
+    d.setRing(1, 'III-I-IV');
+    d.setRing(2, '40 BAR');
+    assert.ok(data(d).locked.every(Boolean) && data(d).calm === null && data(d).surge !== null, 'still shaking');
+    d.until(() => data(d).calm !== null, undefined, 'calm');
+    if (how === 'press') {
+      d.press('interact');
+      assert.ok(d.state.script.stage, 'a press too soon cuts nothing short');
+      d.idle(CALM_GUARD);
+      d.press('interact');
+    } else if (how === 'cancel') d.press('cancel');
+    else {
+      d.idle(CALM_HOLD - 1);
+      assert.ok(d.state.script.stage);
+      d.tick();
+    }
+    assert.equal(d.state.script.stage, null, how);
+    d.read();
+    assert.equal(d.state.flags[ALIGNED], true, how);
+  }
+});
+
+test('once calm it can be looked at again, and nothing can be put out of step', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const d = atTheRings(input);
+    d.read();
+    openConsole(d);
+    assert.deepEqual([data(d).review, data(d).calm !== null], [true, true]);
+    d.idle(400);
+    if (input === 'keyboard') d.tap(1, 0);
+    assert.deepEqual(values(d), TARGETS);
+    d.stepBack();
+    d.read();
+    assert.deepEqual([d.state.mode, d.state.flags[ALIGNED]], ['play', true]);
+    assert.match(walkThrough(d, U07 + '.lunar_ephemeris'), /OPTICAL: STEADY\. ACOUSTIC: STEADY\. HYDRAULIC: STEADY\./);
+  }
+});
+
+test('keys held on the way in neither turn a ring nor check it', () => {
+  const d = inCore('keyboard');
+  d.interact(U07 + '.vernier_console');
+  const input = createInput();
+  const frame = () => step(d.state, world, takeIntents(input));
+  keyDown(input, { code: 'ArrowLeft' });
+  for (let i = 0; !d.state.script.stage; i++) {
+    assert.ok(i < 60, 'the stage opens');
+    keyDown(input, { code: 'KeyZ' });
+    frame();
+    keyUp(input, 'KeyZ');
+  }
+  for (let i = 0; i < 60; i++) frame();
+  assert.equal(values(d)[0], '46 DEG SW');
+  keyUp(input, 'ArrowLeft');
+  keyDown(input, { code: 'ArrowLeft' });
+  frame();
+  assert.equal(values(d)[0], '40 DEG SW', 'a fresh press turns it');
+});
+
+test('every target is big enough to tap, on screen, and clear of the others and of mute', () => {
+  const dial = { x: DIAL.x - BANDS[0][1], y: DIAL.y - BANDS[0][1], w: BANDS[0][1] * 2, h: BANDS[0][1] * 2 };
+  const targets = [STEP_BACK, TURN_LEFT, TURN_RIGHT, ...RING_TABS, dial, layout.UI_LAYOUT.hud.mute];
+  for (const { x, y, w, h } of targets) {
+    assert.ok(w >= 22 && h >= 22 && x >= 0 && y >= 0 && x + w <= VIEW_W && y + h <= VIEW_H);
+  }
+  const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  targets.forEach((a, i) => targets.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), JSON.stringify([a, b]))));
+});
+
+test('every caption is printable ASCII and fits its plate', () => {
+  const base = { at: [0, 0, 0], selected: 0, nudge: 0, surge: null, calm: null };
+  const captions = [captionFor({ ...base, surge: 1 }), captionFor({ ...base, calm: 1 })];
+  CORE_RINGS.forEach(({ stops }, selected) => {
+    captions.push(captionFor({ ...base, selected, nudge: 1 }));
+    stops.forEach((_, stop) => captions.push(captionFor({ ...base, selected, at: [stop, stop, stop] })));
+  });
+  for (const text of captions) {
+    assert.doesNotMatch(text, /[^\x20-\x7e]/);
+    assert.ok(measureText(text) <= CAPTION.w - 8, text);
+  }
+});
+
+test('the pendulum keeps inside its window at any wobble, and orbits smoothly once it is calm', () => {
+  for (let tick = 0; tick < 2000; tick++) {
+    for (const wobble of [0, 0.3, 0.6, 1]) assert.ok(Math.hypot(...bobAt(tick, wobble)) < 23, `${tick} ${wobble}`);
+    const [[ax, ay], [bx, by]] = [bobAt(tick, 0), bobAt(tick + 1, 0)];
+    assert.ok(Math.hypot(ax - bx, ay - by) < 2.5, `calm at ${tick}`);
+  }
+});
+
+test('hunting, surging and calm each draw their own picture, opaque, the same every time, and leave the state alone', () => {
+  const d = atTheRings('keyboard');
+  const { ctx } = createSurface(VIEW_W, VIEW_H);
+  const draw = () => {
+    const before = serialize(d.state);
+    render(ctx, d.state, world);
+    assert.equal(serialize(d.state), before);
+    return Buffer.from(ctx.getImageData(0, 0, VIEW_W, VIEW_H).data);
+  };
+  const near = (px, [x, y], reach) => {
+    let cyan = 0, amber = 0;
+    for (let yy = y - reach; yy <= y + reach; yy++) {
+      for (let xx = x - reach; xx <= x + reach; xx++) {
+        const i = (yy * VIEW_W + xx) * 4;
+        if (px[i + 2] > px[i] + 40 && px[i + 1] > 90) cyan++;
+        if (px[i] > px[i + 2] + 80) amber++;
+      }
+    }
+    return { cyan, amber };
+  };
+  const crown = [DIAL.x, DIAL.y - 40]; // of the spirit level
+  const pictures = [draw()];
+  assert.ok(pictures[0].equals(draw()), 'the same tick is the same picture');
+  assert.equal(near(pictures[0], crown, 3).cyan, 0);
+  d.setRing(0, TARGETS[0]);
+  d.setRing(1, TARGETS[1]);
+  pictures.push(draw());
+  assert.ok(data(d).surge !== null);
+  d.idle(SURGE_TICKS);
+  d.setRing(2, TARGETS[2]);
+  d.idle(60);
+  assert.ok(data(d).calm !== null);
+  pictures.push(draw());
+  assert.ok(near(pictures[2], crown, 3).cyan > 20, 'the bubble is cyan at the crown');
+  assert.equal(new Set(pictures.map((p) => p.toString('base64'))).size, 3);
+  for (const picture of pictures) for (let i = 3; i < picture.length; i += 4) if (picture[i] !== 255) assert.fail('a hole');
+});
+
+test('the fisherman and Aldo notice the gates once the tide is leaning on them, and not before', () => {
+  for (const [who, words] of [['calavero.fisherman', /trickle by the outer wall/], ['calavero.aldo', /a forty-third/]]) {
+    for (const leaning of [false, true]) {
+      const d = createDriver(world, { room: 'calavero.city', spawn: 'from_p3', startMode: 'play' });
+      d.state.cityPhase = 'changed';
+      for (const flag of ['calavero.arrival_seen', 'calavero.changed_reveal_seen', 'calavero.first_descent_seen']) d.state.flags[flag] = true;
+      if (leaning) d.state.flags['selenostat.tide_leaning'] = true;
+      const { reach: [[x, y]] } = worldModule.findEntity(d.state, world, who);
+      Object.assign(d.state.cheryl, { x, y });
+      const text = walkThrough(d, who);
+      assert.equal(words.test(text), leaning, text);
+      assert.doesNotMatch(text, /minutes left|hurry/);
+    }
+  }
+});

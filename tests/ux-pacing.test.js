@@ -182,10 +182,10 @@ test('Issue #67: a tap on the prompt just after a dialog walks away, and a later
   assert.equal(keyed.mode, 'script');
 });
 
-/** Read to the end of whatever is open, stepping back from any choice. */
+/** Read to the end of whatever is open, stepping back from any choice or close-up. */
 function finish(state) {
   for (let i = 0; state.mode === 'script' && i < 3000; i++) {
-    const canCancel = state.script.choice?.options.some(({ cancel }) => cancel);
+    const canCancel = state.script.stage || state.script.choice?.options.some(({ cancel }) => cancel);
     step(state, world, i % 2 ? {} : canCancel ? { cancel: true } : { interact: true });
   }
   assert.equal(state.mode, 'play');

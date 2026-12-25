@@ -16,8 +16,8 @@ export const controls = {
   'selenostat.pillar_a': { default: 70, domain: BAR },
   'selenostat.pillar_b': { default: 10, domain: BAR },
   'selenostat.pillar_c': { default: 40, domain: BAR },
-  // PZL-304. The Lunar Readout gives 34 DEG SW, III-I-IV and 40 BAR.
-  'selenostat.vernier_outer': { default: '28 DEG SW', domain: ['28 DEG SW', '34 DEG SW', '40 DEG SW'] },
-  'selenostat.vernier_middle': { default: 'I-III-IV', domain: ['I-III-IV', 'III-I-IV', 'IV-I-III'] },
-  'selenostat.vernier_inner': { default: '30 BAR', domain: ['30 BAR', '40 BAR', '50 BAR'] },
+  // PZL-304. The rings answer to 34 DEG SW, III-I-IV and 40 BAR: the same stops as CORE_RINGS in engine/live-core.js.
+  'selenostat.vernier_outer': { default: '46 DEG SW', domain: ['22 DEG SW', '28 DEG SW', '34 DEG SW', '40 DEG SW', '46 DEG SW'] },
+  'selenostat.vernier_middle': { default: 'I-III-IV', domain: ['I-III-IV', 'I-IV-III', 'IV-I-III', 'III-I-IV', 'III-IV-I'] },
+  'selenostat.vernier_inner': { default: '60 BAR', domain: ['30 BAR', '40 BAR', '50 BAR', '60 BAR', '70 BAR'] },
 };

@@ -6154,7 +6154,10 @@ function paintEphemeris(ctx, P) {
   disc(ctx, 33, 42, 7, 2, P.lunar[3]);
 }
 
-/** Three readings in cyan, hanging in the air. */
+/**
+ * The readout's glass, cracked and gone to fog: three names, a lamp for each, and no figures. Bits 0 to 2
+ * of `frame` are the lamps that are steady, outer ring first, and bit 3 is the flicker of the rest.
+ */
 function paintReadout(ctx, P, frame) {
   const b = brush(ctx);
   b('#0a1a28', 1, 1, 64, 35);
@@ -6164,12 +6167,34 @@ function paintReadout(ctx, P, frame) {
   b(P.lunar[1], 0, 0, 1, 37);
   b(P.lunar[1], 65, 0, 1, 37);
   for (const [x, y] of [[0, 0], [63, 0], [0, 34], [63, 34]]) b(P.lunar[3], x, y, 3, 3);
-  ['34 DEG SW', 'III-I-IV', '40 BAR'].forEach((text, i) => {
+  // Fog, thickest along the break.
+  for (let y = 1; y < 36; y++) {
+    for (let x = 1; x < 65; x++) {
+      const near = 1 - Math.min(1, Math.abs(x - 48 + y * 0.8) / 26);
+      if (dither(x, y) < 0.08 + near * 0.3) b('#2c5566', x, y);
+    }
+  }
+  ['OPTICAL', 'ACOUSTIC', 'HYDRAULIC'].forEach((text, i) => {
     const y = 4 + i * 11;
-    drawText(ctx, text, 11, y, frame && i === frame - 1 ? '#ffffff' : P.lunar[3]);
-    b(P.lunar[2], 4, y + 2, 4, 3);
-    b('#ffffff', 5, y + 3, 1, 1);
+    const steady = Boolean(frame & (1 << i));
+    drawText(ctx, text, 11, y, steady ? P.lunar[3] : '#6fb4c4');
+    b(P.ink, 3, y + 1, 6, 5);
+    b(steady ? P.lunar[2] : frame & 8 ? P.vermilion[2] : P.vermilion[1], 4, y + 2, 4, 3);
+    b(steady ? '#ffffff' : P.vermilion[3], 5, y + 3, 1, 1);
   });
+  // The crack, corner to corner, with two splinters off it.
+  const crack = (points) => points.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = points[i];
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let k = 0; k <= n; k++) {
+      const [x, y] = [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n];
+      b('#04101a', x + 1, y);
+      b('#e8fbff', x, y);
+    }
+  });
+  crack([[52, 1], [46, 9], [49, 13], [38, 21], [40, 25], [26, 35]]);
+  crack([[49, 13], [58, 16], [64, 23]]);
+  crack([[38, 21], [27, 22], [20, 14]]);
 }
 
 /** The master console: three graduated rings on a raked brass face. Pointers are drawn live. */
@@ -7077,7 +7102,7 @@ export const SPRITES = {
     disc(ctx, 22, 8, 15, 5, 'rgba(2,4,10,0.45)');
   }),
   lunar_ephemeris: prop(102, 50, 88, 41, paintEphemeris),
-  ephemeris_readout: prop(READOUT.w, READOUT.h, 0, 0, paintReadout, 4),
+  ephemeris_readout: prop(READOUT.w, READOUT.h, 0, 0, paintReadout, 16),
   vernier_console: prop(56, 47, 28, 38, paintVernier),
   vernier_pointer: prop(5, 5, 2, 2, (ctx, P, f) => {
     const b = brush(ctx);

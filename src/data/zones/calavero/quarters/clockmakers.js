@@ -119,6 +119,9 @@ export const scripts = {
       { by: 'calavero.aldo_named', say: "Look at the wall, signora. All forty-two clocks just chimed on the exact second. I knew my gears weren't wrong." },
       { by: 'calavero.aldo_named', say: "Great-grandfather's stone finally settled." },
     ),
+    { if: { all: [{ phase: 'changed' }, { flag: 'selenostat.tide_leaning' }] }, then: [
+      { by: 'calavero.aldo_named', say: 'Forty-two clocks, signora, and tonight a forty-third. Very low, out by the sea wall. It is not one of mine.' },
+    ] },
     { if: { all: [{ phase: 'changed' }, { item: 'calavero.cracked_prism' }] }, then: [
       { by: 'calavero.aldo_named', say: 'Anything broken up in the square, signora? I still have his lathe.' },
       offerItem('calavero.cracked_prism', '(Offer cracked prism)', 'calavero.aldo.repair_prism'),

@@ -1,4 +1,5 @@
 import { beaconsEye } from './beacons-eye.js';
+import { liveCore } from './live-core.js';
 import { twoSheets } from './two-sheets.js';
 
 const stages = new Map();
@@ -19,3 +20,4 @@ export const hasStage = (id) => stages.has(id);
 
 registerStage('two_sheets', twoSheets);
 registerStage('beacons_eye', beaconsEye);
+registerStage('live_core', liveCore);

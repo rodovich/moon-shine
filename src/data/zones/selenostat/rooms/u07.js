@@ -57,7 +57,7 @@ export default {
       interact: 'selenostat.u07.lunar_ephemeris.read',
     },
     {
-      id: 'selenostat.u07.vernier_console', name: 'Vernier Console', verb: 'Adjust',
+      id: 'selenostat.u07.vernier_console', name: 'Vernier Console', verb: 'Tune',
       x: 288, y: 280, footprint: [272, 272, 32, 16], solid: true,
       reach: [[280, 296], [296, 296], [280, 264], [296, 264], [264, 280], [312, 280]],
       sprite: 'vernier_console',
