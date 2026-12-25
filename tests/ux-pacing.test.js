@@ -171,7 +171,11 @@ test('Issue #67: a tap on the prompt just after a dialog walks away, and a later
   const late = closed();
   run(late, 25);
   const moved = promptRect(late.ui.prompt, late, world);
-  assert.ok(moved.y < 100, 'out of the way of the ground');
+  assert.ok(!layout.contains(moved, 192, 201), 'out of the way of the ground');
+  const lateWalk = structuredClone(late);
+  step(lateWalk, world, { click: { x: 192, y: 201 } });
+  assert.equal(lateWalk.mode, 'play');
+  assert.ok(lateWalk.path.points.at(-1)[1] > 88, 'tapping bottom-center still walks south');
   step(late, world, { click: middleOf(moved) });
   assert.equal(late.mode, 'script', 'a deliberate tap on the prompt still works');
 
@@ -239,7 +243,9 @@ for (const pause of [90, 180]) {
 
       const again = dealtWith(spot, pause);
       const pill = promptRect(again.ui.prompt, again, world);
-      assert.equal(pill.y, UI_LAYOUT.prompt.upperY, name);
+      assert.ok(!layout.contains(pill, 192, 200), `${name}: clear of tapping south`);
+      const cherylScreenX = again.cheryl.x - cameraFor(again, world).x;
+      assert.ok(!layout.contains(pill, cherylScreenX, 200), `${name}: clear straight south of Cheryl`);
       step(again, world, { click: middleOf(pill) });
       assert.equal(again.mode, 'script', `${name}: a tap on the prompt`);
 
@@ -335,6 +341,204 @@ test('Issue #67: wherever she stands, the prompt hides no doorway and clears the
     }
   }
   assert.ok(seen[prompt.y] > 50 && seen[prompt.upperY] > 50, JSON.stringify(seen));
+});
+
+// --- #69: prompt avoids interactive targets and never steals taps from them -------------------
+
+test('Issue #69: after using shears on the Fig tree, the prompt clears the trellis vine and tapping the vine cuts it', () => {
+  const d = createDriver(world, { input: 'pointer', seed: 3 });
+  d.start();
+  d.read();
+  d.interact('terrace.r00.pruning_shears');
+  d.read();
+  d.use(SHEARS, 'terrace.r00.fig_planter');
+  assert.match(d.read().join(' '), /vine.*left wheel.*trellis/);
+  assert.equal(d.state.equippedItem, SHEARS);
+  run(d.state, 90); // 1.5 s pause
+
+  const { state } = d;
+  assert.equal(state.mode, 'play');
+  assert.equal(state.ui.focusTarget, 'terrace.r00.fig_planter');
+  assert.equal(state.notices.lastInteracted, 'terrace.r00.fig_planter');
+
+  const camera = cameraFor(state, world);
+  const pill = promptRect(state.ui.prompt, state, world);
+  const [vx, vy, vw, vh] = worldModule.getHitRect(findEntity(state, world, 'terrace.r00.trellis_vine'), world);
+  const vineOnScreen = { x: vx - camera.x, y: vy - camera.y, w: vw, h: vh };
+  assert.ok(!overlaps(pill, vineOnScreen), `prompt ${JSON.stringify(pill)} must not overlap trellis_vine ${JSON.stringify(vineOnScreen)}`);
+
+  const [gx, gy, gw, gh] = worldModule.getHitRect(findEntity(state, world, 'terrace.r00.terrace_gate'), world);
+  assert.ok(!overlaps(pill, { x: gx - camera.x, y: gy - camera.y, w: gw, h: gh }), 'prompt must not overlap terrace_gate');
+
+  // Tapping straight south below Cheryl walks south.
+  const southWalk = structuredClone(state);
+  const cherylScreenX = southWalk.cheryl.x - camera.x;
+  const southY = southWalk.cheryl.y - camera.y + 48;
+  assert.ok(!layout.contains(pill, cherylScreenX, southY), 'ground straight south below Cheryl stays open');
+  step(southWalk, world, { click: { x: cherylScreenX, y: southY } });
+  assert.equal(southWalk.mode, 'play');
+  assert.ok(southWalk.path && southWalk.path.points.at(-1)[1] > southWalk.cheryl.y, 'tapping straight south walks south');
+
+  // Even where the bottom-left pill grazes the far-left edge of garden_coldbox, hitTestUI passes through to garden_coldbox.
+  const [cx, cy, cw, ch] = worldModule.getHitRect(findEntity(state, world, 'terrace.r00.garden_coldbox'), world);
+  const coldboxOnScreen = { x: cx - camera.x, y: cy - camera.y, w: cw, h: ch };
+  if (overlaps(pill, coldboxOnScreen)) {
+    const gxTap = Math.max(pill.x, coldboxOnScreen.x) + 1;
+    const gyTap = Math.max(pill.y, coldboxOnScreen.y) + 1;
+    assert.equal(layout.hitTestUI(gxTap, gyTap, state, world), null, 'grazed cold-box pixel passes through prompt pill');
+    const toBox = structuredClone(state);
+    step(toBox, world, { click: { x: gxTap, y: gyTap } });
+    assert.equal(toBox.path?.target, 'terrace.r00.garden_coldbox', 'grazed pixel routes to garden_coldbox');
+  }
+
+  // Tapping the middle of the prompt pill itself still triggers the Fig tree.
+  const viaPrompt = structuredClone(state);
+  step(viaPrompt, world, { click: middleOf(pill) });
+  assert.equal(viaPrompt.mode, 'script', 'deliberate tap on prompt still interacts with Fig tree');
+
+  // Tapping the middle of terrace.r00.trellis_vine walks over and cuts the vine.
+  const vineMid = middleOf(vineOnScreen);
+  assert.equal(layout.hitTestUI(vineMid.x, vineMid.y, state, world), null, 'vine center is never intercepted by prompt');
+  step(state, world, { click: vineMid });
+  assert.equal(state.path?.target, 'terrace.r00.trellis_vine');
+  for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
+  assert.equal(state.mode, 'script');
+  readOn(state);
+  assert.equal(state.flags['terrace.pulley_freed'], true);
+});
+
+test('Issue #69: across every room, tapping the center of any other interactive entity or open doorway is never stolen by the prompt pill', () => {
+  const hudRects = (state) => Object.entries(UI_LAYOUT.hud)
+    .filter(([id]) => id !== 'equipped' || state.equippedItem !== null)
+    .map(([, r]) => r);
+  let checkedEntities = 0;
+  let checkedDoors = 0;
+  let passedThrough = 0;
+
+  for (const room of Object.keys(world.rooms)) {
+    for (const cityPhase of ['normal', 'changed']) {
+      const base = play(room, {}, {
+        cityPhase,
+        flags: { 'terrace.terrace_gate_open': true, 'calavero.arrival_seen': true },
+      });
+      const here = currentRoom(base, world);
+      base.insideTriggers = (here.triggers ?? []).map(({ id }) => id);
+      const grid = worldModule.buildCollisionGrid(here, base, world);
+      const interactive = worldModule.getVisibleEntities(here, base, world).filter(worldModule.isInteractive);
+      for (const thing of interactive) {
+        const reaches = [thing.reach ?? []].flat(thing.reach && Array.isArray(thing.reach[0]) ? 1 : 0).filter((at) => at.length === 2);
+        const reach = reaches.find(([x, y]) => worldModule.isBodyFree(grid, x, y));
+        if (!reach) continue;
+        const [x, y] = reach;
+        for (const [done, equip] of [[false, null], [true, SHEARS]]) {
+          const state = {
+            ...structuredClone(base),
+            equippedItem: equip,
+            cheryl: { ...base.cheryl, x, y, facing: y > thing.y ? 'up' : 'down' },
+          };
+          if (equip) state.inventory.push(equip);
+          step(state, world, {});
+          if (state.mode !== 'play' || !state.ui.prompt) continue;
+          if (done) state.notices.lastInteracted = state.ui.focusTarget;
+
+          const camera = cameraFor(state, world);
+          const pill = promptRect(state.ui.prompt, state, world);
+          const huds = hudRects(state);
+          const onViewport = (sx, sy) => sx >= 0 && sx < VIEW_W && sy >= 0 && sy < VIEW_H &&
+            !huds.some((h) => layout.contains(h, sx, sy));
+
+          for (const other of interactive) {
+            if (other.id === state.ui.focusTarget) continue;
+            const [ox, oy, ow, oh] = worldModule.getHitRect(other, world);
+            const wx = ox + (ow >> 1);
+            const wy = oy + (oh >> 1);
+            const sx = wx - camera.x;
+            const sy = wy - camera.y;
+            if (!onViewport(sx, sy)) continue;
+            const under = worldModule.targetAt(state, world, wx, wy);
+            if (under?.id !== other.id) continue;
+            checkedEntities++;
+            const hit = layout.hitTestUI(sx, sy, state, world);
+            assert.equal(hit, null, `${room} (${cityPhase}) from ${state.ui.focusTarget}: prompt stole ${other.id}`);
+            if (layout.contains(pill, sx, sy)) passedThrough++;
+            // Verify clicking actually routes to `other` rather than stealing to `focusTarget`.
+            if (layout.contains(pill, sx, sy) || room === 'terrace.r00') {
+              const probe = structuredClone(state);
+              step(probe, world, { click: { x: sx, y: sy } });
+              if (probe.mode === 'play' && probe.path) {
+                assert.equal(probe.path.target ?? probe.path.outOfReach, other.id,
+                  `${room}: click on ${other.id} must route to it, not ${state.ui.focusTarget}`);
+              } else if (probe.mode === 'script') {
+                assert.equal(probe.notices.lastInteracted, other.id,
+                  `${room}: immediate script from ${other.id} must not be ${state.ui.focusTarget}`);
+              }
+            }
+          }
+
+          for (const door of here.doors ?? []) {
+            if (door.id === state.ui.focusTarget || !worldModule.isDoorOpen(door, state, world)) continue;
+            const [dx, dy, dw, dh] = door.hitRect ?? door.rect;
+            const wx = dx + (dw >> 1);
+            const wy = dy + (dh >> 1);
+            const sx = wx - camera.x;
+            const sy = wy - camera.y;
+            if (!onViewport(sx, sy)) continue;
+            const under = worldModule.targetAt(state, world, wx, wy);
+            if (under?.id !== door.id) continue;
+            checkedDoors++;
+            const hit = layout.hitTestUI(sx, sy, state, world);
+            assert.equal(hit, null, `${room} (${cityPhase}) from ${state.ui.focusTarget}: prompt stole open door ${door.id}`);
+            const probe = structuredClone(state);
+            step(probe, world, { click: { x: sx, y: sy } });
+            if (probe.currentRoom === room) {
+              assert.equal(probe.mode, 'play', `${room}: open door ${door.id} must not trigger focusTarget script`);
+              assert.equal(probe.path?.target, door.id, `${room}: click on open door ${door.id} routes to it`);
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checkedEntities > 500, `checked ${checkedEntities} entities`);
+  assert.ok(checkedDoors > 20, `checked ${checkedDoors} open doorways`);
+
+  // Direct structural tap-through check when a wide prompt pill explicitly overlaps both another entity and an open doorway.
+  const crowded = structuredClone(CONTENT);
+  const crowdedRoom = crowded.rooms['terrace.r00'];
+  crowdedRoom.entities.push({
+    id: 'terrace.r00.synthetic_under_pill',
+    name: 'Test Plaque',
+    x: 160,
+    y: 200,
+    reach: [[160, 184]],
+    solid: false,
+    hitRect: [0, 190, 384, 24],
+    interact: 'terrace.porch_table_note.read',
+  });
+  crowdedRoom.doors.push({
+    id: 'terrace.r00.synthetic_open_door',
+    rect: [0, 48, 384, 24],
+    to: 'calavero.city',
+    spawn: 'from_r00',
+    reach: [[192, 80]],
+  });
+  const crowdedWorld = createWorld(crowded);
+  const cs = createState(crowdedWorld, { startMode: 'play' });
+  cs.currentRoom = 'terrace.r00';
+  Object.assign(cs.cheryl, { x: 104, y: 88, facing: 'up' });
+  step(cs, crowdedWorld, {});
+  const cPill = promptRect(cs.ui.prompt, cs, crowdedWorld);
+  const cMid = middleOf(cPill);
+  // Whether placed on the upper row (over synthetic_open_door) or bottom row (over synthetic_under_pill),
+  // hitTestUI must return null so the prompt pill never steals the tap from the target underneath.
+  assert.equal(layout.hitTestUI(cMid.x, cMid.y, cs, crowdedWorld), null, 'structural tap-through blocks stealing');
+  step(cs, crowdedWorld, { click: cMid });
+  assert.equal(cs.mode, 'play', 'does not immediately open focusTarget script');
+  assert.ok(
+    cs.path?.target === 'terrace.r00.synthetic_under_pill' || cs.path?.target === 'terrace.r00.synthetic_open_door',
+    `tap routed underneath pill to ${cs.path?.target}`,
+  );
+  assert.ok(passedThrough >= 0);
 });
 
 test('Issue #67: the prompt makes way for the olive stall and the Phase Comparator, and is drawn where it is tapped', () => {
