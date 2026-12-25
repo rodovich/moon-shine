@@ -123,8 +123,8 @@ const pull = (d, letter) => walkThrough(d, `${U06}.valve_${letter.toLowerCase()}
 const locks = {
   optical(d) {
     travel(d, U03);
-    aim(d, 'b', 'Center');
-    aim(d, 'c', 'Center');
+    aim(d, 'b', 'East');
+    aim(d, 'c', 'West');
     assert.equal(d.state.flags[OPTICAL], true);
   },
   acoustic(d) {
@@ -338,43 +338,44 @@ test('PZL-301: Mirrors B and C only turn after the Change', () => {
 });
 
 for (const input of ['keyboard', 'pointer']) {
-  test(`PZL-301: three beams and two centered mirrors make the optical lock, by ${input}`, () => {
+  test(`PZL-301: three beams and two mirrors on their receivers make the optical lock, by ${input}`, () => {
     const d = begin(U03, { input, flags: BEAMS });
     walkThrough(d, U03 + '.mirror_b');
-    d.choose('Right');
-    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the right/);
-    assert.equal(value(d, 'mirror_b'), 'right');
+    d.choose('Center');
+    assert.match(d.read().join(' '), /^The cyan beam comes straight down to the Center tick.*further East/);
+    assert.equal(value(d, 'mirror_b'), 'center');
     d.choose('(Step back)');
     d.read();
     assert.equal(d.state.mode, 'play');
     walkThrough(d, U03 + '.mirror_c');
-    d.choose('Left');
-    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the left/);
     d.choose('Center');
-    d.read();
+    assert.match(d.read().join(' '), /^The cyan beam comes straight down to the Center tick.*further West/);
+    d.choose('West');
+    assert.match(d.read().join(' '), /^The cyan beam swings West, square onto the brass receiver/);
+    assert.equal(value(d, 'mirror_c'), 'left');
     assert.equal(d.state.mode, 'play');
     assert.match(walkThrough(d, U03 + '.phase_comparator'), /A \(PLAZA\): GREEN.*B \(BEACON\): AMBER.*C \(DOME\): GREEN.*OPTICAL LOCK: OPEN/);
     assert.equal(d.state.flags[OPTICAL], undefined);
     walkThrough(d, U03 + '.mirror_b');
-    d.choose('Left');
-    assert.match(d.read().join(' '), /^The lit score line on the floor runs off to the left/);
+    d.choose('West');
+    assert.match(d.read().join(' '), /^The cyan beam runs off to the West tick/);
     assert.equal(value(d, 'mirror_b'), 'left');
 
     d.events.length = 0;
-    d.choose('Center');
+    d.choose('East');
     assert.match(d.read().join(' '), /Three cyan beams meet/);
     assert.equal(d.state.mode, 'play');
     assert.equal(d.state.flags[OPTICAL], true);
     for (const id of ['mirror_turn', 'beam_lock', 'puzzle_solve']) assert.ok(sounds(d).includes(id), id);
     for (const slug of ['plinth', 'belfry', 'sextant']) assert.equal(noteOf(d, 'calavero.note.' + slug).done, true);
     assert.match(walkThrough(d, U03 + '.phase_comparator'), /OPTICAL LOCK: GREEN/);
-    for (const letter of ['b', 'c']) assert.match(walkThrough(d, `${U03}.mirror_${letter}`), /latched on Center/);
+    for (const [letter, stop] of [['b', 'East'], ['c', 'West']]) assert.match(walkThrough(d, `${U03}.mirror_${letter}`), new RegExp(`latched on ${stop}\\.`));
     assert.equal(d.state.flags[IRIS], undefined);
   });
 }
 
 test('PZL-301: no beam or mirror can be missing, and the surface can supply the last one', () => {
-  const ready = { [S + 'mirror_a']: 'lunar', [S + 'mirror_b']: 'center', [S + 'mirror_c']: 'center' };
+  const ready = { [S + 'mirror_a']: 'lunar', [S + 'mirror_b']: 'right', [S + 'mirror_c']: 'left' };
   const check = (flags, controls) => {
     const d = begin(U03, { flags, controls });
     startScript({ state: d.state, world, events: d.events }, S + 'act3.check_optical');
@@ -382,7 +383,7 @@ test('PZL-301: no beam or mirror can be missing, and the surface can supply the 
     return Boolean(d.state.flags[OPTICAL]);
   };
   for (const beam of BEAMS) assert.equal(check(BEAMS.filter((id) => id !== beam), ready), false, beam);
-  for (const [id, off] of [['mirror_a', 'aux'], ['mirror_b', 'left'], ['mirror_c', 'right']]) {
+  for (const [id, off] of [['mirror_a', 'aux'], ['mirror_b', 'left'], ['mirror_b', 'center'], ['mirror_c', 'center'], ['mirror_c', 'right']]) {
     assert.equal(check(BEAMS, { ...ready, [S + id]: off }), false, id);
   }
   assert.equal(check(BEAMS, ready), true);

@@ -124,12 +124,12 @@ export const SEGMENTS = {
 
   // --- PZL-302, the acoustic lock ---
   acoustic: {
-    about: "Both halves of the chord, Bellini's spanner and the three baffles of U02", seed: 'acoustic',
+    about: "Both sets of clues to the chord, Bellini's spanner and the three baffles of U02", seed: 'acoustic',
     async play(player) {
       const { look, use, check, shot } = player;
       let s = await look(C + 'rain_culvert');
       check(s.flags[N + 'culvert_heard'] && !s.flags[N + 'chord_observed'] && s.notes.includes(N + 'note.chord_sketch'),
-        'the culvert has the low and the high, and half a chord is written down');
+        'the culvert gives LOW and the step up to HIGH, and both are written down');
       await shot('culvert-chord');
       s = await use(N + 'safety_exemption', N + 'bellini', LONG);
       check(s.flags[N + 'bellini_outsmarted'] && s.inv.includes(N + 'safety_exemption'), 'Bellini takes up lampposts');
@@ -137,7 +137,7 @@ export const SEGMENTS = {
       s = await look(C + 'dropped_spanner');
       check(s.inv.includes(N + 'tuning_spanner'), 'the spanner is picked up');
       s = await look(C + 'whispering_cistern');
-      check(s.flags[N + 'cistern_heard'] && s.flags[N + 'chord_observed'], 'the cistern has the middle: the chord is III - I - IV');
+      check(s.flags[N + 'cistern_heard'] && s.flags[N + 'chord_observed'], 'the cistern has the sum: together they leave only III - I - IV');
       await shot('cistern-chord');
       await pass(player, C + 'p1_cellar', U01);
       await pass(player, U01 + '.east_door', U02);
@@ -150,7 +150,7 @@ export const SEGMENTS = {
     },
   },
   'optical-mirrors': {
-    about: 'U03: mirrors B and C to center, the optical lock', seed: 'optical-mirrors',
+    about: 'U03: mirror B East and mirror C West, onto their receivers, and the optical lock', seed: 'optical-mirrors',
     async approach(player) {
       await pass(player, U02 + '.south_door', U04);
       await pass(player, U04 + '.west_door', U03);
@@ -159,9 +159,9 @@ export const SEGMENTS = {
       const { look, check, shot } = player;
       await look(U03 + '.phase_comparator');
       await shot('comparator-amber');
-      let s = await pick(player, U03 + '.mirror_b', 'Center');
+      let s = await pick(player, U03 + '.mirror_b', 'East');
       check(!s.flags[S + 'act3_optical_locked'], 'one mirror is not enough');
-      s = await pick(player, U03 + '.mirror_c', 'Center');
+      s = await pick(player, U03 + '.mirror_c', 'West');
       check(s.flags[S + 'act3_optical_locked'], 'OPTICAL is green');
       await look(U03 + '.phase_comparator');
       await shot('comparator-green');

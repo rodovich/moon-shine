@@ -20,19 +20,19 @@ const world = worldModule.createWorld(CONTENT);
 const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((name) => `selenostat.act3_${name}_locked`);
 const BEAMS = ['a', 'b', 'c'].map((letter) => `calavero.beam_${letter}_locked`);
 const on = (flags) => Object.fromEntries(flags.map((flag) => [flag, true]));
-const CENTRED = { 'selenostat.mirror_a': 'lunar', 'selenostat.mirror_b': 'center', 'selenostat.mirror_c': 'center' };
+const AIMED = { 'selenostat.mirror_a': 'lunar', 'selenostat.mirror_b': 'right', 'selenostat.mirror_c': 'left' };
 const LEVEL = { 'selenostat.pillar_a': 40, 'selenostat.pillar_b': 40, 'selenostat.pillar_c': 40 };
 
 /** Each scene: where she is, the script that runs, and the frame that proves it. */
 const SCENES = {
   iris: {
     caption: 'A. Third lock set in U06: cut to the Iris Door in U03', every: 10,
-    room: 'selenostat.u06', at: [256, 200], phase: 'changed', flags: [...LOCKS, ...BEAMS], controls: { ...CENTRED, ...LEVEL },
+    room: 'selenostat.u06', at: [256, 200], phase: 'changed', flags: [...LOCKS, ...BEAMS], controls: { ...AIMED, ...LEVEL },
     run: 'selenostat.act3.check_iris', proof: (s) => s.tick - s.npcStates['selenostat.u03.iris_door_open']?.animTick === 40,
   },
   'iris-u03': {
     caption: 'Third lock set in U03 itself: a pan', every: 10,
-    room: 'selenostat.u03', at: [408, 232], phase: 'changed', flags: [...LOCKS, ...BEAMS], controls: CENTRED,
+    room: 'selenostat.u03', at: [408, 232], phase: 'changed', flags: [...LOCKS, ...BEAMS], controls: AIMED,
     run: 'selenostat.act3.check_iris', proof: () => false,
   },
   aux: {

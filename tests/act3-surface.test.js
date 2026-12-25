@@ -237,8 +237,10 @@ test('the surface controls declare the domains of the build sheet', () => {
 
 // --- PZL-302 and PZL-303 ---------------------------------------------------------------
 
-const CULVERT = { slug: 'rain_culvert', cue: 'chord_culvert', half: /LOW note \(III\).*HIGH \(IV\)/, lead: /Upper Terraces hums LOW III and HIGH IV.*somewhere else in town/, other: /\bMID\b|cistern/i };
-const CISTERN = { slug: 'whispering_cistern', cue: 'chord_cistern', half: /MID \(I\)/, lead: /Market Square hums MID I\b.*somewhere else in town/, other: /\bLOW\b|\bHIGH\b|III|IV|culvert/ };
+const CULVERT = { slug: 'rain_culvert', cue: 'chord_culvert', half: /LOW voice sits on notch III\b.*HIGH one rings exactly one notch above/, lead: /Upper Terraces: LOW is III, and HIGH is one notch above LOW.*else in town/, other: /\bMID\b|cistern|VIII/i };
+const CISTERN = { slug: 'whispering_cistern', cue: 'chord_cistern', half: /THREE VOICES SUM TO VIII\. NO TWO ALIKE\./, lead: /Market Square: three voices sum to VIII, no two alike.*somewhere else in town/, other: /\bLOW\b|\bHIGH\b|\bIII\b|\bIV\b|culvert/ };
+/** The two notches that are for her to work out. */
+const ANSWER = /\bIV\b|MID (is |= )?I\b|\bnotch I\b/;
 
 for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
   test(`the ${first.slug} gives its own part of the chord, and the ${second.slug} the rest, after the Change only`, () => {
@@ -269,25 +271,26 @@ for (const [first, second] of [[CULVERT, CISTERN], [CISTERN, CULVERT]]) {
 
     const rest = walkThrough(d, C + second.slug);
     assert.match(rest, second.half);
-    assert.match(rest, /LOW III, MID I, HIGH IV/);
+    assert.doesNotMatch(half + rest, ANSWER);
     assert.ok(flag(d, 'chord_observed') && !note(d, 'chord_sketch').done);
     assert.deepEqual(chords().slice(2), ['chord_triad'], 'the whole chord, once she has both halves');
     walkThrough(d, C + first.slug);
     assert.equal(chords().at(-1), 'chord_triad', 'and from either landmark after that');
-    assert.match(sketch(d), /LOW III and HIGH IV from the culvert.*MID I from the cistern/);
+    assert.match(sketch(d), /culvert.*LOW is III.*HIGH is one notch above LOW.*cistern.*sum to VIII, no two alike/);
     d.state.inventory.push(N + 'tuning_spanner');
-    assert.match(sketch(d), /spanner.*LOW III, MID I, HIGH IV/);
+    assert.match(sketch(d), /spanner.*LOW is III.*HIGH is one notch above LOW.*sum to VIII, no two alike/);
+    assert.doesNotMatch(sketch(d), ANSWER);
   });
 }
 
-test('the culvert and the cistern share no sentence, and an older save keeps its whole chord', () => {
+test('the culvert and the cistern share no sentence, and an older save keeps every clue', () => {
   const sentences = (text) => text.split(/(?<=[.:]) /);
   const [culvert, cistern] = [CULVERT, CISTERN].map(({ slug }) => sentences(walkThrough(start(), C + slug)));
   assert.deepEqual(culvert.filter((sentence) => cistern.includes(sentence)), []);
   // Either landmark used to give all of it, and set only this flag.
   const old = start({ flags: { [N + 'chord_observed']: true } });
-  assert.match(noteText(world.notes[N + 'note.chord_sketch'], old.state, world), /LOW III and HIGH IV.*MID I/);
-  assert.match(walkThrough(old, C + 'rain_culvert'), /LOW III, MID I, HIGH IV/);
+  assert.match(noteText(world.notes[N + 'note.chord_sketch'], old.state, world), /LOW is III.*one notch above LOW.*sum to VIII/);
+  assert.match(walkThrough(old, C + 'rain_culvert'), /notch III.*sum on that valve plate/);
 });
 
 for (const input of INPUTS) {

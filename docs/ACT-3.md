@@ -48,8 +48,8 @@ Act 3 begins immediately after `PZL-204` flips `state.cityPhase` to `'changed'`.
 
 | Master Lock | Puzzle | Flag Set | Prerequisite |
 | --- | --- | --- | --- |
-| **OPTICAL** | `PZL-301` | `selenostat.act3_optical_locked` | Beam A (Aldo repairs prism -> Plinth) + Beam B (Belfry + Nina -> Detent 3) + Beam C (Vera sextant -> `34 DEG SW`) + U03 Mirrors B & C centered |
-| **ACOUSTIC** | `PZL-302` | `selenostat.act3_acoustic_locked` | Observe surface chord (`III - I - IV`) + show `calavero.safety_exemption` to Bellini -> pick up `calavero.tuning_spanner` -> U02 Baffles set `III / I / IV` |
+| **OPTICAL** | `PZL-301` | `selenostat.act3_optical_locked` | Beam A (Aldo repairs prism -> Plinth) + Beam B (Belfry + Nina -> Detent 3) + Beam C (Vera sextant -> `34 DEG SW`) + U03 Mirror B East & Mirror C West, onto their brass receivers |
+| **ACOUSTIC** | `PZL-302` | `selenostat.act3_acoustic_locked` | Deduce surface chord (`III - I - IV`) from the culvert and cistern clues + show `calavero.safety_exemption` to Bellini -> pick up `calavero.tuning_spanner` -> U02 Baffles set `III / I / IV` |
 | **HYDRAULIC** | `PZL-303` | `selenostat.act3_hydraulic_locked` | Pick up `calavero.sluice_pin` on R08 -> oil + pin + turn `U05` intake gear -> enter `U06` -> equalize Pressure Pillars `70/10/40 -> 40/40/40` (`L, L, R`) |
 | **CLIMAX** | `PZL-304` | `selenostat.act3_complete`, `cityPhase = 'saved'` | All 3 locks open `U03` Iris Door -> enter `U07` -> set Vernier Console (`34 DEG SW`, `III-I-IV`, `40 BAR`) -> pull `Master Phase-Lock Lever` |
 
@@ -351,10 +351,11 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 - Controls in `src/data/zones/selenostat/controls.js`:
   * `selenostat.mirror_b`: default `'left'`, domain `['left', 'center', 'right']`
   * `selenostat.mirror_c`: default `'right'`, domain `['left', 'center', 'right']`
-- Post-Change interacting with `mirror_b` or `mirror_c` opens choice `Left`, `Center`, `Right`, `(Leave it)` (`cancel: true`), writes control, plays `mirror_turn`, highlights the floor score line toward the Phase Comparator, and calls `selenostat.act3.check_optical`.
-- Once `selenostat.act3_optical_locked` is true, Mirrors B and C latch cleanly.
+- The floor south of each mirror has three engraved ticks, W, C and E, and a brass receiver prism on one of them: **East for Mirror B, West for Mirror C**. Post-Change interacting with `mirror_b` or `mirror_c` opens choice `West`, `Center`, `East`, `(Step back)` (`cancel: true`, `layout: 'bottom'`), which write `left`, `center` and `right`, plays `mirror_turn`, and calls `selenostat.act3.check_optical`.
+- The drawn beam always lands on the tick named by the stop. From its receiver it runs on along a score line into the Phase Comparator.
+- Once `selenostat.act3_optical_locked` is true, Mirrors B and C latch cleanly, and are drawn on their receivers even in an older save that has both at `'center'`. An older save without the lock only has to turn them again.
 - **`selenostat.act3.check_optical`** (called after every Beam A/B/C lock AND every Mirror B/C turn):
-  - Checks: `calavero.beam_a_locked` AND `calavero.beam_b_locked` AND `calavero.beam_c_locked` AND `selenostat.mirror_a === 'lunar'` AND `selenostat.mirror_b === 'center'` AND `selenostat.mirror_c === 'center'` AND `not selenostat.act3_optical_locked`.
+  - Checks: `calavero.beam_a_locked` AND `calavero.beam_b_locked` AND `calavero.beam_c_locked` AND `selenostat.mirror_a === 'lunar'` AND `selenostat.mirror_b === 'right'` AND `selenostat.mirror_c === 'left'` AND `not selenostat.act3_optical_locked`.
   - Sets `selenostat.act3_optical_locked`, ticks off `calavero.note.plinth`, `calavero.note.belfry`, `calavero.note.sextant`, plays `beam_lock` + `puzzle_solve`, and calls `selenostat.act3.check_iris`!
 - **`selenostat.u03.phase_comparator.look`** in `changed` phase reports the live individual status of `A (PLAZA)`, `B (BEACON)`, `C (DOME)`, and `OPTICAL LOCK`.
 
@@ -364,9 +365,9 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
 
 1. **Observe the Post-Change Chord (`R01` Rain Culvert AND `R02` Whispering Cistern, in either order):**
    - Examining `calavero.city.rain_culvert` or `calavero.city.whispering_cistern` in `changed` phase:
-     * Each landmark sounds only its own part: the culvert plays `chord_culvert` (LOW `III`, a silent beat, HIGH `IV`) and the cistern `chord_cistern` (MID `I` alone). Once both have been heard, either plays `chord_triad` (all three tones). Meanwhile the renderer continuously pulses visual numbered concentric ripple rings (`LOW: III`, `MID: I`, `HIGH: IV`) around both landmarks so deaf/muted players read the exact triad visually!
-     * Sets `calavero.culvert_heard` or `calavero.cistern_heard`, and `calavero.chord_observed = true` once both are set. Adds `calavero.note.chord_sketch` (`"Surface harmonic chord: LOW = III, MID = I, HIGH = IV. Set the three bronze baffles in U02 to III - I - IV."`).
-     * The narration gives the same part in words, and the full set (`LOW III, MID I, HIGH IV`) once both have been heard.
+     * Each landmark sounds only its own part: the culvert plays `chord_culvert` (LOW `III`, a silent beat, HIGH `IV`) and the cistern `chord_cistern` (MID `I` alone). Once both have been heard, either plays `chord_triad` (all three tones). Meanwhile the renderer pulses ripple rings and keeps signs up over both landmarks, so the clues need no sound: `LOW III` and `HIGH = LOW + 1` at the culvert, `SUM = VIII` at the cistern.
+     * Sets `calavero.culvert_heard` or `calavero.cistern_heard`, and `calavero.chord_observed = true` once both are set. Adds `calavero.note.chord_sketch`, which records each clue as it is heard and gives the answer only once the forks have locked.
+     * The narration gives the same clues in words. The culvert: LOW is on III, and HIGH is one notch above it. The cistern's valve plate: `THREE VOICES SUM TO VIII. NO TWO ALIKE.` Nothing states `MID I` or `HIGH IV` before the lock: `III + MID + IV = VIII` is for the player to do.
 2. **Out-Bureaucrat Inspector Bellini (`R02` Market Square):**
    - Present `calavero.safety_exemption` (1866 Safety Exemption Stamp from `R05` Archive) to `calavero.bellini` at `(57, 38)` in `changed` phase (`calavero.bellini.exemption` in `quarters/plaza.js`):
      * If `calavero.bellini_outsmarted` is already true: Bellini clears his throat and inspects the lamppost even more intently (`end: true, success: false`).
@@ -392,6 +393,7 @@ Every ground grid below has been checked row-by-row for exact width, clean walka
      * Checks `baffle_low === 'III'` AND `baffle_mid === 'I'` AND `baffle_high === 'IV'` AND `not selenostat.act3_acoustic_locked`.
      * Sets `selenostat.act3_acoustic_locked`, ticks off `calavero.note.chord` and `calavero.note.chord_sketch`, plays `chord_resolve` + `puzzle_solve`, announces the red arcs flattening into serene cyan waves, and calls `selenostat.act3.check_iris`!
      * Once locked, all three baffles latch safely.
+   - From the Change on, a gauge over the gallery shows the live **Harmonic Sum** (`SUM: VI / VIII`) and the trace of the three voices: ragged and red until the lock, then one slow cyan wave. The right sum in the wrong order stays red.
 
 ---
 
@@ -583,8 +585,8 @@ Defined in `src/data/zones/calavero/shared.js`:
 | --- | --- | --- | --- | --- |
 | `calavero.belfry_mirror` | `calavero/controls.js` | `'1'` | `['1', '2', '3', '4']` | Belfry Azimuth Mirror (`'3'` = Harbor Horizon) |
 | `calavero.conservatory_mirror` | `calavero/controls.js` | `'28 DEG SW'` | `['28 DEG SW', '34 DEG SW', '40 DEG SW']` | Conservatory Zenith Mirror (`'34 DEG SW'`) |
-| `selenostat.mirror_b` | `selenostat/controls.js` | `'left'` | `['left', 'center', 'right']` | U03 Gimbal Mirror B (`'center'`) |
-| `selenostat.mirror_c` | `selenostat/controls.js` | `'right'` | `['left', 'center', 'right']` | U03 Gimbal Mirror C (`'center'`) |
+| `selenostat.mirror_b` | `selenostat/controls.js` | `'left'` | `['left', 'center', 'right']` | U03 Gimbal Mirror B (`'right'`, East) |
+| `selenostat.mirror_c` | `selenostat/controls.js` | `'right'` | `['left', 'center', 'right']` | U03 Gimbal Mirror C (`'left'`, West) |
 | `selenostat.baffle_low` | `selenostat/controls.js` | `'I'` | `['I', 'II', 'III', 'IV']` | U02 Bass Baffle (`'III'`) |
 | `selenostat.baffle_mid` | `selenostat/controls.js` | `'II'` | `['I', 'II', 'III', 'IV']` | U02 Tenor Baffle (`'I'`) |
 | `selenostat.baffle_high` | `selenostat/controls.js` | `'III'` | `['I', 'II', 'III', 'IV']` | U02 Treble Baffle (`'IV'`) |
@@ -606,7 +608,7 @@ Defined in `src/data/zones/calavero/shared.js`:
 | Note ID | File | Text | Added | Done |
 | --- | --- | --- | --- | --- |
 | `calavero.note.sextant` | `calavero/shared.js` | `"Signora Vera's lunar declination for tonight: six degrees shy of forty, south-west. Use her brass sextant on the Conservatory zenith mirror."` | Vera post-Change | `calavero.beam_c_locked` |
-| `calavero.note.chord_sketch` | `calavero/shared.js` | `"Surface chord from culvert and cistern: LOW = III, MID = I, HIGH = IV. Tune the three bronze baffles in U02."` | Culvert or Cistern post-Change | `selenostat.act3_acoustic_locked` |
+| `calavero.note.chord_sketch` | `calavero/shared.js` | `"The culvert on the Upper Terraces: LOW is III, HIGH is one notch above LOW. The cistern in Market Square: all three sum to VIII, no two alike. ..."` | Culvert or Cistern post-Change | `selenostat.act3_acoustic_locked` |
 | `calavero.note.epilogue` | `calavero/shared.js` | `"Calavero is holding steady under the moon. Walk home to No. 4 Terrace and check the garden cold-box."` | `PZL-304` Climax | `terrace.epilogue_moonshine_claimed` |
 | `selenostat.note.sluice` | `selenostat/notes.js` | `"The U05 tidal intake turbine is salt-seized and missing its bronze pin. Oil it, fit the pin from the sea-bed, and open U06."` | `R08` pin or `U05` gear | `selenostat.act3_hydraulic_locked` |
 | `selenostat.note.core` | `selenostat/notes.js` | `"All three master locks are green. Enter the Selenostat Core (U07) through U03's bronze Iris Door and pull the Phase-Lock Lever."` | `selenostat.act3.check_iris` | `selenostat.act3_complete` |

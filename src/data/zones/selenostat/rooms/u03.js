@@ -2,7 +2,8 @@
 import { trackOr } from '../../../track-or.js';
 import { SELENOSTAT_LEGEND } from '../tileset.js';
 
-/** Mirrors B and C turn from the Change until the optical lock latches them. */
+/** Mirrors B and C turn from the Change until the optical lock latches them. Each sweeps three ticks on the
+ * floor south of it, West, Center and East; the renderer draws them, with B's brass receiver East and C's West. */
 const TURNABLE = [{
   when: { all: [{ phase: 'changed' }, { not: { flag: 'selenostat.act3_optical_locked' } }] }, verb: 'Rotate',
 }];

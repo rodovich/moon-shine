@@ -97,7 +97,8 @@ export default {
       x: 488, y: 104, reach: [[488, 120]], solid: true, sprite: 'chute_mouth',
       interact: 'selenostat.chute_mouth.look',
     },
-    // The forks stand at notches I, II and III of their tracks until PZL-302 tunes them.
+    // The forks stand at notches I, II and III of their tracks until PZL-302 tunes them. After the Change the
+    // renderer hangs the Harmonic Sum gauge over the middle track, in view from every fork.
     baffle('low', 'Bass baffle', 40, 'I'),
     baffle('mid', 'Tenor baffle', 168, 'II'),
     baffle('high', 'Treble baffle', 296, 'III'),

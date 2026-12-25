@@ -257,7 +257,7 @@ const PROPS = {
   'calavero.city.rain_culvert': ({ entity, state, tick }) => {
     const beat = tick % PULSE;
     const frame = beat < 150 && state.cityPhase !== 'saved' ? (Math.floor(beat / 14) % 2) + 1 : 0;
-    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -16, beats: [0, 2] })];
+    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -36, beats: [0, 2] })];
   },
   'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
   'calavero.city.whispering_cistern': (at) => {
@@ -395,8 +395,8 @@ const PROPS = {
     const name = stop === 'off' ? 'gimbal_mirror_a' : `gimbal_mirror_a_${stop}${relayBeam(state) ? '_lit' : ''}`;
     return [{ name, shadow: 'large' }];
   },
-  'selenostat.u03.mirror_b': (at) => vaultMirror('b', 'left')(at),
-  'selenostat.u03.mirror_c': (at) => vaultMirror('c', 'right')(at),
+  'selenostat.u03.mirror_b': (at) => vaultMirror(1)(at),
+  'selenostat.u03.mirror_c': (at) => vaultMirror(2)(at),
   'selenostat.u03.aux_power_relay': ({ state, tick }) => (
     relayLive(state)
       ? [{ name: 'aux_power_relay_live', frame: Math.floor(tick / 14) % 2, shadow: 'large' }]
@@ -455,8 +455,8 @@ export function beamsHome(state) {
   if (flagged(state, 'selenostat.act3_optical_locked')) return [true, true, true];
   return [
     flagged(state, 'calavero.beam_a_locked') && mirrorA(state) === 'lunar',
-    flagged(state, 'calavero.beam_b_locked') && control(state, 'selenostat.mirror_b', 'left') === 'center',
-    flagged(state, 'calavero.beam_c_locked') && control(state, 'selenostat.mirror_c', 'right') === 'center',
+    flagged(state, 'calavero.beam_b_locked') && swingOf(state, 1) === RECEIVERS[1].home,
+    flagged(state, 'calavero.beam_c_locked') && swingOf(state, 2) === RECEIVERS[2].home,
   ];
 }
 
@@ -472,10 +472,29 @@ function irisOpen(state) {
   return anim === 'iris_opening' ? clamp(age / IRIS_TICKS, 0, 1) : 1;
 }
 
+/** The stops of Mirrors B and C: West, Center and East on the floor, in the order of the sprite's frames. */
 const SWING = ['left', 'center', 'right'];
-const vaultMirror = (side, rest) => ({ state }) => [{
-  name: cityChanged(state) ? `gimbal_mirror_${side}_moonlit` : `gimbal_mirror_${side}`,
-  frame: Math.max(0, SWING.indexOf(control(state, `selenostat.mirror_${side}`, rest))), shadow: 'large',
+const TICK_Y = 244; // the row of ticks south of each mirror, clear of the choice bar from any side
+const TICK_REACH = 44; // from the Center tick out to West and East
+/** Mirrors B and C by beam: where each stands, its stop to begin with, the stop with its receiver, and its port on the comparator. */
+const RECEIVERS = {
+  1: { side: 'b', x: 408, rest: 0, home: 2, port: [293, 212] },
+  2: { side: 'c', x: 136, rest: 2, home: 0, port: [251, 212] },
+};
+/** The stop that Mirror B (1) or C (2) is at. The lock holds it on its receiver, whatever an older save says. */
+function swingOf(state, i) {
+  const { side, rest, home } = RECEIVERS[i];
+  if (flagged(state, 'selenostat.act3_optical_locked')) return home;
+  return Math.max(0, SWING.indexOf(control(state, `selenostat.mirror_${side}`, SWING[rest])));
+}
+/** Where the beam of Mirror B (1) or C (2) comes down: always on the tick that its stop is named for. */
+export const beamLanding = (state, i) => [RECEIVERS[i].x + (swingOf(state, i) - 1) * TICK_REACH, TICK_Y];
+/** The brass receiver of Mirror B (1) or C (2). */
+export const receiverAt = (i) => [RECEIVERS[i].x + (RECEIVERS[i].home - 1) * TICK_REACH, TICK_Y];
+
+const vaultMirror = (i) => ({ state }) => [{
+  name: `gimbal_mirror_${RECEIVERS[i].side}${cityChanged(state) ? '_moonlit' : ''}`,
+  frame: cityChanged(state) ? swingOf(state, i) : 0, shadow: 'large',
 }];
 
 const NOTCHES = ['I', 'II', 'III', 'IV'];
@@ -492,14 +511,83 @@ const baffle = (which, west, rest, beat) => ({ entity, state, tick }) => {
   ];
 };
 
+const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const CHORD_SUM = 8;
+const FORKS = [['low', 'I'], ['mid', 'II'], ['high', 'III']];
+const GAUGE = { x: 212, y: 70, w: 92, h: 29, frames: 8 }; // in view beside every fork, and clear of the HUD
+/** What the Harmonic Sum gauge of U02 shows. Only the true chord calms it: the right sum in the wrong order still beats. */
+export function harmonicSum(state) {
+  const sum = FORKS.reduce((n, [which, rest]) => n + NOTCHES.indexOf(control(state, `selenostat.baffle_${which}`, rest)) + 1, 0);
+  const locked = flagged(state, 'selenostat.act3_acoustic_locked');
+  const shown = locked ? CHORD_SUM : sum;
+  return { sum: shown, locked, text: `SUM: ${ROMAN[shown]} / ${ROMAN[CHORD_SUM]}` };
+}
+
+function paintHarmonicSum(ctx, { sum, locked, text }, frame) {
+  const { w, h, frames } = GAUGE;
+  const b = brush(ctx);
+  const [edge, face, ink] = locked ? ['#c4fbff', '#144a5c', '#ffffff'] : ['#b88a3e', '#1c1428', '#ffd98a'];
+  b('#0d0a18', 0, 0, w, h);
+  b(edge, 1, 1, w - 2, h - 2);
+  b('#0d0a18', 2, 2, w - 4, h - 4);
+  b(face, 3, 3, w - 6, 11);
+  drawText(ctx, text, Math.round((w - measureText(text)) / 2), 5, ink);
+  // The trace of the three voices together: ragged red beating, or one slow cyan wave.
+  const mid = 20;
+  const swing = 2 + Math.min(3, Math.abs(sum - CHORD_SUM));
+  let last = null;
+  for (let x = 4; x < w - 4; x++) {
+    const y = mid + Math.round(locked ? Math.sin((x / 28 - frame / frames) * Math.PI * 2) * 4
+      : (hash(x >> 1, frame, 907) * 2 - 1) * swing * (0.45 + 0.55 * Math.abs(Math.sin(x / 9 + frame))));
+    const from = last === null ? y : last;
+    b(locked ? '#4ed8e6' : '#e64630', x, Math.min(from, y), 1, Math.abs(y - from) + 1);
+    if (locked) b('#c4fbff', x, y);
+    last = y;
+  }
+}
+
+/** The Harmonic Sum gauge, hung over the forks from the Change on and lit cyan by the lock. */
+function drawHarmonicSum(ctx, room, state, cam) {
+  if (room.id !== 'selenostat.u02' || state.cityPhase !== 'changed') return;
+  const { x, y, w, h, frames } = GAUGE;
+  const [left, top] = [x - (w >> 1) - cam.x, y - cam.y];
+  if (!onScreen(left, top, w, h)) return;
+  const reading = harmonicSum(state);
+  const frame = Math.floor(state.tick / (reading.locked ? 9 : 5)) % frames;
+  ctx.save();
+  if (reading.locked) drawGlow(ctx, cam, MOON, x, y + (h >> 1), 62, 30, 0.8);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(plate(`sum ${reading.sum} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
+  ctx.restore();
+}
+
 const CHORD_BEAT = 44;
 const CHORD_CYCLE = CHORD_BEAT * 3 + 36;
 /** The cutscenes that show the Change. A sign over the street there would answer a riddle nobody has asked yet. */
 const showsChange = (state) => Boolean(state.script?.stack?.some(({ id }) => id === REVEAL || id === CITY_CHANGE));
 
+/** What the signs say, by beat. LOW is given outright; the other two are rules, and HIGH IV and MID I are for her to work out. */
+const CHORD_SIGNS = ['LOW III', 'SUM = VIII', 'HIGH = LOW + 1'];
+const SIGN_H = 15;
+const signWidth = (text) => measureText(text) + 10;
+
+function drawChordSign(ctx, { sign, frame, lit, x, y, w }, cam) {
+  const [edge, face, ink] = lit
+    ? (frame === 1 ? ['#ffd98a', '#7a4a1c', '#fff6d0'] : ['#c4fbff', '#144a5c', '#ffffff'])
+    : ['#b88a3e', '#1c1428', '#e6dcf4'];
+  ctx.drawImage(plate(`sign ${sign} ${lit}`, w, SIGN_H, (c) => {
+    const b = brush(c);
+    b('#0d0a18', 1, 0, w - 2, SIGN_H);
+    b('#0d0a18', 0, 1, w, SIGN_H - 2);
+    b(edge, 1, 1, w - 2, SIGN_H - 2);
+    b(face, 2, 2, w - 4, SIGN_H - 4);
+    drawText(c, sign, 5, 4, ink);
+  }), x - (w >> 1) - cam.x, y - SIGN_H - cam.y);
+}
+
 /**
- * One place's share of the surface chord made visible: rings on the ground and a plaque for each of
- * its `beats` (0 LOW III, 1 MID I, 2 HIGH IV), lit when the town sounds it. The plaques stay up between
+ * One place's share of the surface chord made visible: rings on the ground and a sign for each of
+ * its `beats` (0 LOW, 1 MID, 2 HIGH), lit when the town sounds it. The signs stay up between
  * beats, so a still picture is enough, and are drawn over the steam that the vents blow across them.
  */
 function chordCue(entity, state, { dy, top, beats }) {
@@ -510,9 +598,10 @@ function chordCue(entity, state, { dy, top, beats }) {
   const rings = !beats.includes(beat) ? [] : [0, 14].filter((late) => age >= late && age - late < 32)
     .map((late) => ({ name: 'chord_ring', frame: Math.floor((age - late) / 4), y: entity.y + dy, floor: true }));
   if (showsChange(state)) return rings;
+  // One above another, HIGH over LOW, and all of them over the arrow that marks the landmark.
   return [...rings, ...beats.map((i, n) => ({
-    name: i === beat ? 'chord_tag_lit' : 'chord_tag', frame: i,
-    x: entity.x + n * 28 - (beats.length - 1) * 14, y: entity.y + top - (i === beat ? 3 : 0), high: true, above: true,
+    name: 'chord_sign', lit: i === beat, frame: i, sign: CHORD_SIGNS[i], w: signWidth(CHORD_SIGNS[i]), h: SIGN_H,
+    y: entity.y + top - n * (SIGN_H + 1), high: true, above: true,
   }))];
 }
 
@@ -1189,6 +1278,7 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
 
   const visible = (p) => {
     if (p.span) return onScreen(p.span.x - cam.x, p.span.y - cam.y, p.span.w, p.span.h);
+    if (p.sign) return onScreen(p.x - (p.w >> 1) - cam.x, p.y - p.h - cam.y, p.w, p.h);
     const s = SPRITES[p.name];
     return onScreen(p.x - s.ax - cam.x, p.y - s.ay - cam.y, s.w, s.h);
   };
@@ -1463,6 +1553,56 @@ const WELL_C = [136, 202, 9];
 const RELAY = [184, 104];
 const HUB = [272, 184]; // the comparator's quartz spire
 
+/** The ticks that Mirrors B and C sweep, laid in brass: a plain bar at two of them and the prism receiver at the third. */
+function paintReceiver(ctx, i, lit) {
+  const { home } = RECEIVERS[i];
+  const b = brush(ctx);
+  const [dark, brass, bright] = ['#4d3518', '#b88a3e', '#e8c568'];
+  for (const stop of [0, 1, 2]) {
+    const x = 16 + stop * TICK_REACH;
+    if (stop === home) {
+      disc(ctx, x, 11, 15, 10, '#0d0a18');
+      disc(ctx, x, 11, 14, 9, brass);
+      disc(ctx, x, 11, 12, 7, dark);
+      disc(ctx, x, 11, 11, 6, lit ? '#144a5c' : '#1c1428');
+      for (let k = 0; k < 6; k++) b(lit ? '#c4fbff' : bright, x - k, 6 + k, k * 2 + 1, 1); // the prism
+      b(lit ? '#4ed8e6' : brass, x - 5, 12, 11, 2);
+    } else {
+      b('#0d0a18', x - 7, 9, 14, 5);
+      b(brass, x - 6, 10, 12, 3);
+      b(bright, x - 6, 10, 12, 1);
+    }
+    const letter = 'WCE'[stop];
+    const left = x - (measureText(letter) >> 1);
+    drawText(ctx, letter, left + 1, 24, '#0d0a18');
+    drawText(ctx, letter, left, 23, stop === home && lit ? '#c4fbff' : bright);
+  }
+}
+
+/** Set in the floor of U03 from the first, under everyone's feet: ticks, receivers, and a score line from each to the comparator. */
+function drawReceivers(ctx, state, cam) {
+  const home = beamsHome(state);
+  for (const i of [1, 2]) {
+    const lit = home[i];
+    const [rx, ry] = receiverAt(i);
+    const [px, py] = RECEIVERS[i].port;
+    const [w, h] = [Math.abs(rx - px), ry - py];
+    const score = plate(`score ${i} ${lit}`, w, h + 2, (c) => {
+      const b = brush(c);
+      for (let k = 0; k < w; k++) {
+        const y = Math.round(h * (rx > px ? k : w - k) / w);
+        b(lit ? '#c4fbff' : '#b88a3e', k, y, 1, 1);
+        b(lit ? '#4ed8e6' : '#4d3518', k, y + 1, 1, 1);
+      }
+    });
+    const [sx, sy] = [Math.min(rx, px) - cam.x, py - cam.y];
+    if (onScreen(sx, sy, w, h + 2)) ctx.drawImage(score, sx, sy);
+    const ticks = plate(`ticks ${i} ${lit}`, TICK_REACH * 2 + 32, 33, (c) => paintReceiver(c, i, lit));
+    const [tx, ty] = [RECEIVERS[i].x - TICK_REACH - 16 - cam.x, TICK_Y - 11 - cam.y];
+    if (onScreen(tx, ty, ticks.width, ticks.height)) ctx.drawImage(ticks, tx, ty);
+  }
+}
+
 /** Light in the Prism Vault: daylight down Shaft A before the Change, moonlight in all three after. */
 function drawVaultLight(ctx, room, state, cam) {
   const { tick } = state;
@@ -1473,20 +1613,19 @@ function drawVaultLight(ctx, room, state, cam) {
     drawGlow(ctx, cam, tint, x, y + 20, half * 3, half + 4, alpha * 0.7);
   };
   if (cityChanged(state)) {
-    // Each shaft brightens as its own beam is locked on the surface, then runs to the comparator.
+    // Each shaft brightens as its own beam is locked on the surface.
     const home = beamsHome(state);
     const locked = ['a', 'b', 'c'].map((k, i) => home[i] || flagged(state, `calavero.beam_${k}_locked`));
     [[WELL_A, 106], [WELL_B, 118], [WELL_C, 118]].forEach(([at, h], i) => well(at, MOON, h, locked[i] ? 0.8 : 0.4));
-    const aim = [
-      home[0] ? HUB : null,
-      home[1] ? HUB : [330, control(state, 'selenostat.mirror_b', 'left') === 'right' ? 262 : 146],
-      home[2] ? HUB : [214, control(state, 'selenostat.mirror_c', 'right') === 'left' ? 262 : 146],
-    ];
-    [WELL_A, WELL_B, WELL_C].forEach(([x, y], i) => {
-      if (!locked[i] || !aim[i]) return;
-      drawRay(ctx, cam, MOON, x, y, ...aim[i], (home[i] ? 0.95 : 0.55) + breathe);
-      if (!home[i]) drawGlow(ctx, cam, MOON, ...aim[i], 16, 10, 0.6 + breathe);
-    });
+    if (home[0]) drawRay(ctx, cam, MOON, WELL_A[0], WELL_A[1], ...HUB, 0.95 + breathe);
+    // B and C go to whichever tick they are turned to. From a receiver the light runs on along its score line.
+    for (const [i, [x, y]] of [[1, WELL_B], [2, WELL_C]]) {
+      if (!locked[i]) continue;
+      const landing = beamLanding(state, i);
+      drawRay(ctx, cam, MOON, x, y, ...landing, (home[i] ? 0.95 : 0.8) + breathe);
+      drawGlow(ctx, cam, MOON, ...landing, 20, 13, (home[i] ? 0.9 : 0.6) + breathe);
+      if (home[i]) drawRay(ctx, cam, MOON, ...landing, ...RECEIVERS[i].port, 0.95 + breathe);
+    }
     const n = home.filter(Boolean).length;
     if (n) drawGlow(ctx, cam, MOON, ...HUB, 20 + n * 8, 18 + n * 7, 0.5 + n * 0.15 + breathe);
     const iris = entityAt(room, 'iris_door');
@@ -3285,9 +3424,10 @@ function drawWorld(ctx, state, world, cam, view) {
   if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
   drawBeacons(ctx, sprites, room, state, cam);
+  if (room.id === 'selenostat.u03') drawReceivers(ctx, state, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
-  const drawHigh = (list) => { for (const p of list) drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
+  const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
   drawHigh(high.filter((p) => !p.above));
   if (onTerrace) {
     if (calm) drawButterflies(ctx, sprites, cam, state.tick);
@@ -3306,6 +3446,7 @@ function drawWorld(ctx, state, world, cam, view) {
   if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHigh(high.filter((p) => p.above));
+  drawHarmonicSum(ctx, room, state, cam);
   drawHighlight(ctx, room, state, world, cam);
 }
 
