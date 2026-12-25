@@ -149,7 +149,7 @@ test('a wrong item on scenery is refused in words, and stays in hand', () => {
 
 test('nothing in hand gets between Cheryl and the chord, or the cork', () => {
   const item = 'terrace.pruning_shears';
-  for (const [slug, part] of [['rain_culvert', /LOW note \(III\).*HIGH \(IV\)/], ['whispering_cistern', /MID \(I\)/]]) {
+  for (const [slug, part] of [['rain_culvert', /LOW voice sits on notch III.*one notch above/], ['whispering_cistern', /THREE VOICES SUM TO VIII/]]) {
     const d = start({ items: [item], phase: 'changed' });
     assert.match(use(d, item, C + slug), part);
     assert.equal(entry(d, N + 'note.chord').done, true);

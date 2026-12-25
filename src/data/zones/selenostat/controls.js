@@ -5,10 +5,10 @@ const BAR = { min: 0, max: 120 };
 export const controls = {
   // U03 Gimbal Mirror A: 'off' (unaligned), 'aux' (Act 2 auxiliary power), 'lunar' (post-Change comparator track).
   'selenostat.mirror_a': { default: 'off', domain: ['off', 'aux', 'lunar'] },
-  // PZL-301. Both belong at 'center'.
+  // PZL-301. West, Center and East, as drawn on the floor. B's receiver is at 'right' (East) and C's at 'left' (West).
   'selenostat.mirror_b': { default: 'left', domain: ['left', 'center', 'right'] },
   'selenostat.mirror_c': { default: 'right', domain: ['left', 'center', 'right'] },
-  // PZL-302. The surface chord is III, I, IV.
+  // PZL-302. The surface clues (LOW III, HIGH = LOW + 1, sum VIII, no two alike) leave only III, I, IV.
   'selenostat.baffle_low': { default: 'I', domain: NOTCHES },
   'selenostat.baffle_mid': { default: 'II', domain: NOTCHES },
   'selenostat.baffle_high': { default: 'III', domain: NOTCHES },

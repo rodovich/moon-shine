@@ -111,8 +111,8 @@ test('every Act 3 answer that can be heard can also be read', () => {
   assert.match(walkThrough(belfry, 'calavero.belfry.speaking_tube'), /Two clicks seaward/);
 
   const town = from('acoustic');
-  assert.match(walkThrough(town, C + 'rain_culvert'), /LOW note \(III\).*HIGH \(IV\)/);
-  assert.match(walkThrough(town, C + 'whispering_cistern'), /MID \(I\).*LOW III, MID I, HIGH IV/);
+  assert.match(walkThrough(town, C + 'rain_culvert'), /LOW voice sits on notch III.*HIGH one rings exactly one notch above/);
+  assert.match(walkThrough(town, C + 'whispering_cistern'), /THREE VOICES SUM TO VIII\. NO TWO ALIKE/);
 
   const d = from('climax');
   travel(d, U06);

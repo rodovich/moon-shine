@@ -170,7 +170,7 @@ const BEAM_B = flag('calavero.beam_b_locked');
 const BEAM_C = flag('calavero.beam_c_locked');
 const ALL_BEAMS = [flag('calavero.beam_a_locked'), BEAM_B, BEAM_C];
 
-/** Both halves of the surface chord. In older saves either landmark gave the whole of it, and set only this. */
+/** Both sets of clues to the surface chord. In older saves either landmark gave the whole of it, and set only this. */
 const CHORD_WHOLE = flag('calavero.chord_observed');
 
 /** She has heard that the tourist wants a better view, and has not met the tile-polisher's map yet. */
@@ -416,11 +416,11 @@ export const notes = {
         text: 'All three beams meet in the Phase Comparator in U03 Optical Prism Vault.',
       },
       {
-        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_b', equals: 'center' }),
+        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_b', equals: 'right' }),
         text: 'All three beams reach U03 Optical Prism Vault. Gimbal Mirror C still needs aiming.',
       },
       {
-        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_c', equals: 'center' }),
+        when: all(...ALL_BEAMS, { control: 'selenostat.mirror_c', equals: 'left' }),
         text: 'All three beams reach U03 Optical Prism Vault. Gimbal Mirror B still needs aiming.',
       },
       {
@@ -472,8 +472,8 @@ export const notes = {
     ],
   },
   'calavero.note.chord_sketch': {
-    // The whole chord. While she has heard only half of it, one of the last two states stands in.
-    text: 'The whole chord: LOW III and HIGH IV from the culvert on the Upper Terraces, MID I from the cistern in Market Square. The three bronze forks in U02 Acoustic Dampener Gallery would want to hear it.',
+    // Every clue, but never the answer until the forks have it. With only one place heard, one of the last two states stands in.
+    text: 'The culvert on the Upper Terraces: LOW is III, HIGH is one notch above LOW. The cistern in Market Square: all three sum to VIII, no two alike. The bronze forks in U02 Acoustic Dampener Gallery would want to hear it.',
     states: [
       {
         when: flag('selenostat.act3_acoustic_locked'),
@@ -481,15 +481,15 @@ export const notes = {
       },
       {
         when: all({ item: 'calavero.tuning_spanner' }, CHORD_WHOLE),
-        text: 'I have the spanner for the three bronze forks in U02 Acoustic Dampener Gallery. The town hums LOW III, MID I, HIGH IV.',
+        text: 'I have the spanner for the three bronze forks in U02 Acoustic Dampener Gallery. LOW is III, and HIGH is one notch above LOW. All three sum to VIII, no two alike.',
       },
       {
         when: all(flag('calavero.culvert_heard'), { not: CHORD_WHOLE }),
-        text: 'The culvert on the Upper Terraces hums LOW III and HIGH IV, with a gap in the middle. The missing part is still humming, somewhere else in town.',
+        text: 'The culvert on the Upper Terraces: LOW is III, and HIGH is one notch above LOW. There is a gap in the middle. Something else in town must be humming the rest.',
       },
       {
         when: all(flag('calavero.cistern_heard'), { not: CHORD_WHOLE }),
-        text: 'The cistern in Market Square hums MID I, with room above and below it. The other parts are still humming, somewhere else in town.',
+        text: 'The valve plate by the cistern in Market Square: three voices sum to VIII, no two alike. I have only heard the middle one. The others are still humming, somewhere else in town.',
       },
     ],
   },
@@ -658,18 +658,20 @@ export const scripts = {
     { run: 'selenostat.u05.siphon_log.read' },
   ],
 
-  // The post-Change chord (PZL-302). The culvert has its low and high notes and the cistern its
-  // middle one, in either order. Neither ever ends the script that called it.
+  // The post-Change chord (PZL-302), as clues that only settle it together: LOW and the step up to
+  // HIGH at the culvert, the sum at the cistern, in either order. Nobody says the answer before the
+  // forks do. Neither ever ends the script that called it.
   'calavero.chord.culvert': [
     { set: 'calavero.culvert_heard' },
     { if: flag('calavero.cistern_heard'), then: [{ set: 'calavero.chord_observed' }] },
     { if: CHORD_WHOLE, then: [{ sfx: 'chord_triad' }], else: [{ sfx: 'chord_culvert' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
+    { say: 'The LOW voice sits on notch III and will not budge. The HIGH one rings exactly one notch above it.' },
     { if: CHORD_WHOLE, then: [
-      { say: 'Three beats to the LOW note (III), four to the HIGH (IV), and a gap between them just the size of what the cistern was humming. I write down the set: LOW III, MID I, HIGH IV.' },
+      { say: "And the gap between them is just the size of the cistern's hum. With the sum on that valve plate, I can work out the rest." },
     ], else: [
-      { say: 'Three beats to the LOW note (III), four to the HIGH (IV), and a gap between them one voice wide. Somebody else in town must have the middle.' },
+      { say: 'Between them there is a gap, one voice wide. Somebody else in town must have the middle.' },
     ] },
   ],
   'calavero.chord.cistern': [
@@ -678,10 +680,11 @@ export const scripts = {
     { if: CHORD_WHOLE, then: [{ sfx: 'chord_triad' }], else: [{ sfx: 'chord_cistern' }] },
     { noteDone: 'calavero.note.chord' },
     { note: 'calavero.note.chord_sketch' },
+    { say: 'One soft, solitary hum, neither bass nor treble. And beside the basin, a drowned Meridian valve plate: "THREE VOICES SUM TO VIII. NO TWO ALIKE."' },
     { if: CHORD_WHOLE, then: [
-      { say: 'One slow beat at a time: MID (I). It would drop straight into the hole in the middle of the culvert\'s tune. So that is all of it: LOW III, MID I, HIGH IV.' },
+      { say: 'Two of those voices are up at the culvert. The third is just arithmetic.' },
     ], else: [
-      { say: 'One slow beat at a time: MID (I). It sounds like the filling of a sandwich. The bread must be humming somewhere else in town.' },
+      { say: 'It sounds like the filling of a sandwich. The bread must be humming somewhere else in town.' },
     ] },
   ],
 

@@ -165,7 +165,7 @@ test('the renderer draws the other room between bars, without Cheryl, and does n
 
 // --- The Iris Door --------------------------------------------------------------------
 
-const TURNED = { [S + 'mirror_a']: 'lunar', [S + 'mirror_b']: 'center', [S + 'mirror_c']: 'center' };
+const TURNED = { [S + 'mirror_a']: 'lunar', [S + 'mirror_b']: 'right', [S + 'mirror_c']: 'left' };
 const without = (i) => LOCKS.filter((_, at) => at !== i);
 /** The last lock from each place it can be set, up to the player's final input. */
 const LAST_LOCKS = {
@@ -213,7 +213,7 @@ test('the Iris Door is panned to when the last mirror is turned in U03 itself', 
   for (const input of ['keyboard', 'pointer']) {
     const d = start(U03, { input, flags: [...without(0), ...BEAMS], controls: { ...TURNED, [S + 'mirror_b']: 'left' } });
     d.interact(U03 + '.mirror_b');
-    d.choose('Center');
+    d.choose('East');
     let held = 0;
     watch(d, (state) => {
       assert.equal(state.cutaway, null);

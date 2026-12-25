@@ -286,9 +286,9 @@ test('the beams advance one step at a time, and end at the mirrors of U03', () =
   assert.equal(reads(d, bc), 'All three beams reach U03 Optical Prism Vault. Gimbal Mirrors B and C still need aiming.');
   walkThrough(d, 'calavero.belfry.stair_down');
   travel(d, U03);
-  pick(d, U03 + '.mirror_b', 'Center');
+  pick(d, U03 + '.mirror_b', 'East');
   assert.match(reads(d, bc), /Gimbal Mirror C still needs aiming/);
-  pick(d, U03 + '.mirror_c', 'Center');
+  pick(d, U03 + '.mirror_c', 'West');
   assert.equal(entry(d, bc).done, true);
 });
 

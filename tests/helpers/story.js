@@ -262,8 +262,8 @@ export const masterLocks = {
     d.read();
     walkThrough(d, 'calavero.belfry.stair_down');
     travel(d, U03);
-    pick(d, U03 + '.mirror_b', 'Center');
-    pick(d, U03 + '.mirror_c', 'Center');
+    pick(d, U03 + '.mirror_b', 'East');
+    pick(d, U03 + '.mirror_c', 'West');
     assert.equal(d.state.flags['selenostat.act3_optical_locked'], true);
   },
   acoustic(d) {

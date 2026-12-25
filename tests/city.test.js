@@ -652,6 +652,7 @@ function hiddenBehind(roomId, phase, flags, ids) {
   };
   const covers = (prop, x, y) => {
     if (prop.span) return inked(prop.span.canvas, x - prop.span.x, y - prop.span.y);
+    if (prop.sign) return x >= prop.x - (prop.w >> 1) && x < prop.x - (prop.w >> 1) + prop.w && y >= prop.y - prop.h && y < prop.y;
     const { left, top, w, h, frames } = boxOf(prop);
     if (x < left || y < top || x >= left + w || y >= top + h) return false;
     const cell = atlas.cells[prop.name][prop.frame % frames];

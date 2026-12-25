@@ -188,7 +188,7 @@ function main() {
   const LEVEL = { 'selenostat.pillar_a': 40, 'selenostat.pillar_b': 40, 'selenostat.pillar_c': 40 };
   const TRUE_RINGS = { 'selenostat.vernier_outer': '34 DEG SW', 'selenostat.vernier_middle': 'III-I-IV', 'selenostat.vernier_inner': '40 BAR' };
   const TUNED = { 'selenostat.baffle_low': 'III', 'selenostat.baffle_mid': 'I', 'selenostat.baffle_high': 'IV' };
-  const CENTRED = { 'selenostat.mirror_b': 'center', 'selenostat.mirror_c': 'center' };
+  const AIMED = { 'selenostat.mirror_b': 'right', 'selenostat.mirror_c': 'left' };
 
   const VIEWS = {
     phaselock_orbit: [3, overlay('phaselock_orbit', 118)],
@@ -213,8 +213,8 @@ function main() {
     'chord-culvert': [3, screen('calavero.city', { at: [792, 184, 'up'], tick: 370 })],
     'u02-tuned': [3, screen('selenostat.u02', { at: [232, 184, 'up'], flags: LOCKED, controls: TUNED })],
     'u02-raw': [3, screen('selenostat.u02', { at: [232, 184, 'up'] })],
-    'u03-beams': [2, whole('selenostat.u03', { at: [232, 312], flags: LOCKED, controls: CENTRED })],
-    'u03-partial': [2, whole('selenostat.u03', { at: [232, 312], flags: flagsOf(ACT3.slice(0, 3)), controls: { 'selenostat.mirror_c': 'center' } })],
+    'u03-beams': [2, whole('selenostat.u03', { at: [232, 312], flags: LOCKED, controls: AIMED })],
+    'u03-partial': [2, whole('selenostat.u03', { at: [232, 312], flags: flagsOf(ACT3.slice(0, 3)), controls: { 'selenostat.mirror_c': 'left' } })],
     u05: [2, whole('selenostat.u05', { at: [264, 280, 'up'] })],
     'u05-freed': [2, whole('selenostat.u05', { at: [264, 280, 'up'], flags: LOCKED })],
     u06: [2, whole('selenostat.u06', { at: [200, 200, 'up'], tick: 312 })],

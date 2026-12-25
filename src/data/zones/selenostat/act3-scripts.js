@@ -68,40 +68,43 @@ function baffle(slug, name) {
 
 const OPTICAL_READY = [
   flag('calavero.beam_a_locked'), flag('calavero.beam_b_locked'), flag('calavero.beam_c_locked'),
-  control('selenostat.mirror_a', 'lunar'), control('selenostat.mirror_b', 'center'), control('selenostat.mirror_c', 'center'),
+  control('selenostat.mirror_a', 'lunar'), control('selenostat.mirror_b', 'right'), control('selenostat.mirror_c', 'left'),
 ];
 
-const MIRROR_STOPS = [
-  ['left', 'Left', 'The lit score line on the floor runs off to the left of the Phase Comparator.'],
-  ['center', 'Center', 'The lit score line on the floor runs straight into the Phase Comparator.'],
-  ['right', 'Right', 'The lit score line on the floor runs off to the right of the Phase Comparator.'],
-];
+// Each stop is named for the way its beam is drawn across the floor.
+const MIRROR_STOPS = [['left', 'West'], ['center', 'Center'], ['right', 'East']];
 
-function gimbal(letter, { beam, before, dark, lit }) {
+/** `home` is the stop whose tick carries this mirror's brass receiver, and `lands` says where the beam falls at each. */
+function gimbal(letter, { beam, home, lands, before, dark, lit }) {
   const id = `selenostat.mirror_${letter}`;
   const name = `Gimbal Mirror ${letter.toUpperCase()}`;
   const choose = `selenostat.u03.mirror_${letter}.choose`;
+  const [, homeName] = MIRROR_STOPS.find(([value]) => value === home);
+  const report = (value, text) => ({ if: flag(beam), then: [{ say: lands[value] }], else: [
+    { say: value === home ? `${name} points ${text}, square at its brass receiver. All it wants now is a beam.`
+      : `${name} points ${text}. The brass receiver on the floor is over at the ${homeName} tick.` },
+  ] });
   return {
     [`selenostat.u03.mirror_${letter}.use`]: [
       onlySay(not({ phase: 'changed' }), before),
-      onlySay(flag(OPTICAL), `${name} has latched on Center. Its beam goes into the Phase Comparator without a flicker.`),
-      onlySay(control(id, 'center'), `${name} is set to Center. Its score line runs straight into the Phase Comparator.`),
+      onlySay(flag(OPTICAL), `${name} has latched on ${homeName}. Its beam goes through the brass receiver and into the Phase Comparator without a flicker.`),
+      { if: control(id, home), then: [report(home, homeName), { end: true }] },
       { if: flag(beam), then: [{ say: lit }], else: [{ say: dark }] },
-      ...MIRROR_STOPS.map(([value, , line]) => ({ if: control(id, value), then: [{ say: line }] })),
+      ...MIRROR_STOPS.filter(([value]) => value !== home).map(([value, text]) => ({ if: control(id, value), then: [report(value, text)] })),
       { run: choose },
     ],
     [choose]: [
       { layout: 'bottom', choice: [
-        ...MIRROR_STOPS.map(([value, text, line]) => ({ text, then: [
+        ...MIRROR_STOPS.map(([value, text]) => ({ text, then: [
           { writeControls: [{ id, value }] },
           { sfx: 'mirror_turn' },
           { if: all(...OPTICAL_READY), then: [
             { say: 'Plaza, Beacon and Dome. Three cyan beams meet in one brass drum, and all three lamps go green together.' },
           ], else: [
-            { say: line },
+            report(value, text),
           ] },
           { run: 'selenostat.act3.check_optical' },
-          ...(value === 'center' ? [] : [{ run: choose, tail: true }]),
+          ...(value === home ? [] : [{ run: choose, tail: true }]),
         ] })),
         { text: '(Step back)', cancel: true, then: [] },
       ] },
@@ -113,7 +116,7 @@ function gimbal(letter, { beam, before, dark, lit }) {
 const beamLamp = (label, beam, mirror, target) => ({
   if: flag(beam),
   then: [{ if: control(`selenostat.mirror_${mirror}`, target), then: [
-    { say: `${label}: GREEN. Beam locked, dead center.` },
+    { say: `${label}: GREEN. Beam locked, dead on.` },
   ], else: [
     { say: `${label}: AMBER. The beam is coming down, but Mirror ${mirror.toUpperCase()} is sending it wide.` },
   ] }],
@@ -302,12 +305,24 @@ export const act3Scripts = {
   // --- U03 ---
   ...gimbal('b', {
     beam: 'calavero.beam_b_locked',
+    home: 'right',
+    lands: {
+      left: 'The cyan beam runs off to the West tick. The brass receiver is clear over on the East side.',
+      center: 'The cyan beam comes straight down to the Center tick, one short of the brass receiver. That is further East.',
+      right: 'The cyan beam swings East, square onto the brass receiver, and runs on from there into the Phase Comparator.',
+    },
     before: 'Gimbal Mirror B, beneath Shaft B (Sea-Beacon Bell-Tower). Locked out until the upper belfry shutter opens.',
     dark: 'Gimbal Mirror B, under the Sea-Beacon Bell-Tower. Its brass stops have come free, but only faint twilight falls from the belfry.',
     lit: 'Gimbal Mirror B, under the Sea-Beacon Bell-Tower. A crisp cyan beam drops straight down from the belfry.',
   }),
   ...gimbal('c', {
     beam: 'calavero.beam_c_locked',
+    home: 'left',
+    lands: {
+      left: 'The cyan beam swings West, square onto the brass receiver, and runs on from there into the Phase Comparator.',
+      center: 'The cyan beam comes straight down to the Center tick, one short of the brass receiver. That is further West.',
+      right: 'The cyan beam runs off to the East tick. The brass receiver is clear over on the West side.',
+    },
     before: 'Gimbal Mirror C, beneath Shaft C (Glass Conservatory). Faint green light filters down from Signora Vera and her lemon trees.',
     dark: 'Gimbal Mirror C, under the Glass Conservatory. Its brass stops have come free, but only a pale shimmer falls from the dome.',
     lit: 'Gimbal Mirror C, under the Glass Conservatory. A crisp cyan beam drops straight down from the dome.',
@@ -316,8 +331,8 @@ export const act3Scripts = {
     { if: { phase: 'changed' }, then: [
       { say: 'Selenium Phase Comparator. One tracking lamp for each optical well, and a fourth for the lot.' },
       beamLamp('A (PLAZA)', 'calavero.beam_a_locked', 'a', 'lunar'),
-      beamLamp('B (BEACON)', 'calavero.beam_b_locked', 'b', 'center'),
-      beamLamp('C (DOME)', 'calavero.beam_c_locked', 'c', 'center'),
+      beamLamp('B (BEACON)', 'calavero.beam_b_locked', 'b', 'right'),
+      beamLamp('C (DOME)', 'calavero.beam_c_locked', 'c', 'left'),
       { if: flag(OPTICAL), then: [{ say: 'OPTICAL LOCK: GREEN.' }], else: [{ say: 'OPTICAL LOCK: OPEN.' }] },
     ], else: [
       { say: 'The central Selenium Phase Comparator. Three shafts bored straight through solid limestone feed this brass drum: Plaza, Beacon, and Conservatory. Clever, utterly deranged, and genuinely impressive.' },

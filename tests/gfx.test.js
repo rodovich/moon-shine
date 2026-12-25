@@ -805,7 +805,8 @@ test('nobody and nothing in Calavero draws a crate, in any phase, whatever Act 2
       const visible = getVisibleEntities(room, state, REAL);
       assert.ok(visible.length > 60);
       for (const entity of visible) {
-        for (const p of propsFor(entity, state)) assert.ok(SPRITES[p.name] && p.name !== 'icon_unknown', `${entity.id} draws ${p.name}`);
+        // The chord signs are lettered by the renderer, and are no sprite.
+        for (const p of propsFor(entity, state).filter(({ sign }) => !sign)) assert.ok(SPRITES[p.name] && p.name !== 'icon_unknown', `${entity.id} draws ${p.name}`);
       }
     }
   }

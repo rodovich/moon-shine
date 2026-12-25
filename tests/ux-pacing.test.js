@@ -708,7 +708,7 @@ test('Issue #60: the Tile-Polisher is low, wide and in colors that no other town
 test('Issue #63: no chord sign gives the answer away while the harbor drains', () => {
   const state = play(CITY, { x: 680, y: 440 }, { cityPhase: 'changed' });
   const signs = () => ['rain_culvert', 'whispering_cistern'].flatMap((slug) => propsFor(findEntity(state, world, `${CITY}.${slug}`), state))
-    .filter(({ name }) => name.startsWith('chord_tag'));
+    .filter(({ sign }) => sign);
   let ticks = 0;
   step(state, world, {});
   for (; state.mode === 'script' && ticks < 3000; ticks++) {

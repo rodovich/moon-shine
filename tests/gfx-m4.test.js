@@ -141,22 +141,21 @@ test('the zenith mirror tilts to its three stops, then stands in a beam', () => 
   assert.ok(differing(frame('calavero.city', at), frame('calavero.city', { ...at, flags: on('calavero.beam_c_locked') })) > 1000);
 });
 
-test('the surface chord can be read with the sound off: LOW III and HIGH IV at the culvert, MID I at the cistern', () => {
-  for (const [slug, beats, order] of [['rain_culvert', [0, 2], /0202/], ['whispering_cistern', [1], /^1$/]]) {
+test('the surface chord can be read with the sound off: LOW III and the step to HIGH at the culvert, the sum at the cistern', () => {
+  for (const [slug, signs, order] of [['rain_culvert', ['LOW III', 'HIGH = LOW + 1'], /0202/], ['whispering_cistern', ['SUM = VIII'], /^1$/]]) {
     const entity = { id: `calavero.city.${slug}`, sprite: slug, x: 300, y: 300 };
     for (const phase of ['normal', 'saved']) assert.ok(!names(entity, { phase }).some((n) => n.startsWith('chord')), `${slug} ${phase}`);
     const lit = [];
     for (let tick = 0; tick < 400; tick++) {
       const all = props(entity, { tick });
-      const tags = all.filter((p) => p.name.startsWith('chord_tag'));
-      assert.deepEqual(tags.map((p) => p.frame), beats, 'its own plaques, and no others, are always up');
-      const now = tags.find((p) => p.name === 'chord_tag_lit')?.frame;
+      const tags = all.filter((p) => p.sign);
+      assert.deepEqual(tags.map((p) => p.sign), signs, 'its own signs, and no others, are always up');
+      const now = tags.find((p) => p.lit)?.frame;
       if (now !== undefined && now !== lit.at(-1)) lit.push(now);
-      if (now === undefined) assert.ok(!all.some((p) => p.name === 'chord_ring'), 'no ring without its plaque');
+      if (now === undefined) assert.ok(!all.some((p) => p.name === 'chord_ring'), 'no ring without its sign');
     }
     assert.match(lit.join(''), order, `${slug} plays in order`);
   }
-  assert.equal(new Set([0, 1, 2].map((f) => cell('chord_tag', f))).size, 3);
 });
 
 test('each baffle slides over the notch its control names, and calms when the chord locks', () => {
@@ -192,7 +191,7 @@ test('the comparator counts the beams home, and the iris opens', () => {
     return [all.filter((n) => n === 'comparator_lamp_green').length, all.length];
   };
   const locked = on('calavero.beam_a_locked', 'calavero.beam_b_locked', 'calavero.beam_c_locked');
-  const both = { 'selenostat.mirror_a': 'lunar', 'selenostat.mirror_b': 'center', 'selenostat.mirror_c': 'center' };
+  const both = { 'selenostat.mirror_a': 'lunar', 'selenostat.mirror_b': 'right', 'selenostat.mirror_c': 'left' };
   assert.equal(lamps({})[0], 0);
   assert.equal(lamps({ flags: locked, controls: { ...both, 'selenostat.mirror_b': 'left' } })[0], 2);
   assert.equal(lamps({ flags: locked, controls: both })[0], 3);
