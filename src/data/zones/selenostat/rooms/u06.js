@@ -43,6 +43,7 @@ const valve = (...args) => {
 export default {
   id: 'selenostat.u06',
   name: 'Limestone Arch Vault',
+  saveLayout: 'solid-gauge-sign',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.deep_arch', 'music.selenostat_changed'),

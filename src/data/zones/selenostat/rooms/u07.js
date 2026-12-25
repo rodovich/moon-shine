@@ -5,6 +5,7 @@ import { SELENOSTAT_LEGEND } from '../tileset.js';
 export default {
   id: 'selenostat.u07',
   name: 'The Selenostat Core',
+  saveLayout: 'solid-console',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.core', 'music.selenostat_changed'),

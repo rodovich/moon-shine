@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPixelCanvas } from '../tools/pixel-canvas.js';
 import { CONTENT } from '../src/data/index.js';
-import { createState } from '../src/engine/state.js';
-import { step } from '../src/engine/simulation.js';
+import { createState, deserialize, serialize } from '../src/engine/state.js';
+import { ambientAt, step } from '../src/engine/simulation.js';
 import * as worldModule from '../src/engine/world.js';
 import * as layout from '../src/engine/ui-layout.js';
 import { createSurface, setCanvasFactory, VIEW_H, VIEW_W } from '../src/gfx/surface.js';
@@ -138,5 +138,127 @@ test('from the north, nobody stands on the bars of the Annex gate or in the door
     Object.assign(state.cheryl, { x: 160, y: 560 });
     for (let i = 0; i < 60; i++) step(state, world, { move: { x: 0, y: 1 } });
     assert.deepEqual([state.cheryl.x, state.cheryl.y], [160, 588]);
+  }
+});
+
+// --- Saves from b927624, made where something solid has since grown or moved -------------------------
+
+const LEGACY_LAYOUTS = { [CITY]: 'walled-stairs' }; // U06 and U07 had none
+const SOLVED = ['optical', 'acoustic', 'hydraulic'].map((name) => `selenostat.act3_${name}_locked`);
+const TOWN = ['calavero.arrival_seen', 'calavero.changed_reveal_seen', 'calavero.first_descent_seen'];
+
+/** The same place as a b927624 save has it, loaded into this build. */
+function loadLegacy(room, setup) {
+  const old = JSON.parse(serialize(play(room, setup)));
+  old.roomLayouts = { ...LEGACY_LAYOUTS };
+  const state = deserialize(JSON.stringify(old), world);
+  assert.ok(state);
+  return state;
+}
+
+/** She is on open ground, near where she was, and both hands can take her away from there. */
+function assertFree(state, [x, y], where) {
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  const { cheryl } = state;
+  assert.ok(isBodyFree(grid, cheryl.x, cheryl.y), `${where}: on open ground at ${cheryl.x},${cheryl.y}`);
+  assert.ok(Math.hypot(cheryl.x - x, cheryl.y - y) <= 48, `${where}: not far off, at ${cheryl.x},${cheryl.y}`);
+
+  let ways = 0;
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    if (!isBodyFree(grid, cheryl.x + dx * 8, cheryl.y + dy * 8)) continue;
+    const walked = structuredClone(state);
+    for (let i = 0; i < 10; i++) step(walked, world, { move: { x: dx, y: dy } });
+    assert.ok((walked.cheryl.x - cheryl.x) * dx + (walked.cheryl.y - cheryl.y) * dy >= 6, `${where}: by key ${dx},${dy}`);
+    ways++;
+  }
+  assert.ok(ways >= 1, `${where}: a way out by key`);
+
+  // Tap open ground on every side, where nothing else would take the tap, and see her get there.
+  const camera = cameraFor(state, world);
+  let reached = 0;
+  for (const [dx, dy] of [[0, 48], [0, -48], [48, 0], [-48, 0], [0, 24], [0, -24], [24, 0], [-24, 0]]) {
+    const to = [cheryl.x + dx, cheryl.y + dy];
+    const click = { x: to[0] - camera.x, y: to[1] - camera.y };
+    if (!isBodyFree(grid, ...to) || targetAt(state, world, ...to) || ambientAt(state, world, ...to)) continue;
+    const walked = structuredClone(state);
+    walked.ui.inputMode = 'pointer';
+    if (layout.hitTestUI(click.x, click.y, walked, world)) continue;
+    step(walked, world, { click });
+    for (let i = 0; i < 300 && walked.path; i++) step(walked, world, {});
+    if (walked.mode === 'play' && Math.hypot(walked.cheryl.x - to[0], walked.cheryl.y - to[1]) <= 8) reached++;
+  }
+  assert.ok(reached >= 2, `${where}: ${reached} taps on the ground answered`);
+}
+
+/** Every place on a 4 px grid where a body is clear of the `old` solid rects but not of what is there now. */
+function* swallowed(state, [x, y, w, h], old) {
+  const grid = buildCollisionGrid(currentRoom(state, world), state, world);
+  const touches = (px, py, [ox, oy, ow, oh]) => px + 4 > ox && px - 4 < ox + ow && py + 4 > oy && py - 4 < oy + oh;
+  for (let py = y - 3; py < y + h + 4; py += 4) {
+    for (let px = x - 3; px < x + w + 4; px += 4) {
+      if (!isBodyFree(grid, px, py) && !old.some((r) => touches(px, py, r))) yield [px, py];
+    }
+  }
+}
+
+test('an older save made at the back or sides of the Vernier Console loads clear of it, before and after it is solved', () => {
+  for (const flags of [[], ['selenostat.vernier_aligned'], ['selenostat.vernier_aligned', 'selenostat.act3_complete']]) {
+    for (const cityPhase of flags.length === 2 ? ['saved'] : ['changed']) {
+      const setup = { cityPhase, flags: [...TOWN, ...SOLVED, 'selenostat.u07_entered', ...flags] };
+      const spots = [[280, 264], [272.5, 263], [296, 264], [264, 280], [312, 280]];
+      for (const [x, y] of [...spots, ...swallowed(play(U07, setup), [256, 256, 64, 32], [[272, 272, 32, 16]])]) {
+        assert.ok(!isBodyFree(buildCollisionGrid(world.rooms[U07], play(U07, setup), world), x, y), 'inside it now');
+        const state = loadLegacy(U07, { ...setup, x, y, facing: 'down' });
+        assert.equal(state.roomLayouts[U07], world.rooms[U07].saveLayout);
+        assertFree(state, [x, y], `U07 ${x},${y} ${flags}`);
+      }
+    }
+  }
+});
+
+test('an older save made behind or beside the 40 BAR sign loads clear of it', () => {
+  for (const flags of [[], ['selenostat.act3_hydraulic_locked']]) {
+    const setup = { flags: [...TOWN, 'selenostat.u06_entered', ...flags] };
+    let count = 0;
+    for (const [x, y] of swallowed(play(U06, setup), [144, 144, 48, 32], [[160, 160, 16, 16]])) {
+      assertFree(loadLegacy(U06, { ...setup, x, y, facing: 'down' }), [x, y], `U06 ${x},${y}`);
+      count++;
+    }
+    assert.ok(count > 50, `${count} places`);
+  }
+});
+
+test('an older save made at the back of the Annex gate, or where the Dog-Walker now stands, loads clear of them', () => {
+  for (const [name, area, old, flagSets] of [
+    ['gate', [144, 592, 32, 16], [[144, 608, 32, 16]], [[], ['calavero.archive_open']]],
+    ['Dog-Walker', [1248, 224, 16, 16], [[1264, 224, 16, 16]], [[], ['calavero.felt_mat_placed']]],
+  ]) {
+    for (const flags of flagSets) {
+      for (const cityPhase of ['normal', 'changed', 'saved']) {
+        const setup = { cityPhase, flags: [...TOWN, ...flags] };
+        const now = play(CITY, setup);
+        const dog = findEntity(now, world, 'calavero.dog_walker');
+        if (name === 'Dog-Walker' && (dog?.x !== 1256 || dog.y !== 232)) continue;
+        let count = 0;
+        for (const [x, y] of swallowed(now, area, old)) {
+          // Not the walls round about, which were there already.
+          if (x - 4 < area[0] || x + 4 > area[0] + area[2] || y + 4 > area[1] + area[3]) continue;
+          assertFree(loadLegacy(CITY, { ...setup, x, y, facing: 'down' }), [x, y], `${name} ${x},${y} ${cityPhase} ${flags}`);
+          count++;
+        }
+        assert.ok(count >= 4, `${name}, ${cityPhase}: ${count} places`);
+      }
+    }
+  }
+});
+
+test('an older save made on open ground in those rooms loads just where it was, and so does a new one', () => {
+  for (const [room, x, y] of [[U07, 280, 300], [U06, 168, 188], [CITY, 160, 580], [CITY, 1284, 208]]) {
+    const setup = { flags: [...TOWN, 'selenostat.u06_entered', 'selenostat.u07_entered'], x, y, facing: 'left' };
+    for (const state of [loadLegacy(room, setup), deserialize(serialize(play(room, setup)), world)]) {
+      assert.deepEqual([state.currentRoom, state.cheryl.x, state.cheryl.y, state.cheryl.facing], [room, x, y, 'left']);
+      step(state, world, {});
+      assert.deepEqual([state.currentRoom, state.mode], [room, 'play']);
+    }
   }
 });

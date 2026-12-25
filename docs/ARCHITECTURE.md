@@ -223,7 +223,7 @@ export default {
 ```
 
 - Tile definitions set solidity as `solid: true | false`, or as four quadrants `'1100'` (top-left, top-right, bottom-left, bottom-right). `stairs: true` marks a flight of steps.
-- City stairs run between walls and turn only on flat landings, as `tests/city.test.js` checks. Change `saveLayout` whenever walls move.
+- City stairs run between walls and turn only on flat landings, as `tests/city.test.js` checks. Change a room's `saveLayout`, or give it one, whenever walls or solid footprints grow or move, so that a save made where they now stand loads on open ground (the city, `U06` and `U07` have one).
 - Tall objects are entities, not fringe tiles, so that they sort by `y` against actors. Use `overhead` for arches, awnings and bridges she walks under.
 - `variants[cityPhase]` replaces top-level fields when the phase changes. If only one entity differs, use `when` on that entity instead.
 - Milestone 2 defines two optional room fields in [ACT-1](ACT-1.md#34-music-zones-and-district-banners). `musicZones` picks the first zone containing Cheryl and retains that zone across gaps in the same room. `musicFor(state, world)` falls back to the resolved room's default track if that zone is absent. `districts` supplies the named areas for the renderer's district banners.
