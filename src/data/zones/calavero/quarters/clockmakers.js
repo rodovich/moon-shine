@@ -17,7 +17,7 @@ export const entities = [
   {
     id: 'calavero.city.lens_lift', name: 'Lens Lift', verb: 'Ride', sprite: 'lens_lift',
     // Against the wall at the back of the workshop, beside the stairs, with the open lane in front of it.
-    ...at(15, 28), hitRect: [234, 414, 28, 42], reach: [tile(15, 29)], solid: true,
+    ...at(15, 28), footprint: [232, 448, 32, 16], hitRect: [234, 414, 28, 42], reach: [tile(15, 29)], solid: true,
     when: { all: [{ phase: 'changed' }, { flag: 'calavero.prism_repaired' }] },
     interact: 'calavero.lens_lift.ride', useAny: 'calavero.lens_lift.ride',
   },

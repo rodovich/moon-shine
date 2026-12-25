@@ -213,3 +213,18 @@ test('Issue #70: passers-by get no brackets and no prompt from any side', () => 
   }
   assert.ok(poses > 500, `${poses} poses`);
 });
+
+test('Issue #70: walking straight up to the Lens Lift acquires focus across its full brass front', () => {
+  const state = play(CITY, {
+    cityPhase: 'changed',
+    flags: { 'calavero.arrival_seen': true, 'calavero.changed_reveal_seen': true, 'calavero.prism_repaired': true },
+  });
+  for (let x = 236; x <= 260; x += 4) {
+    state.cheryl.x = x;
+    state.cheryl.y = 476;
+    state.cheryl.facing = 'up';
+    for (let i = 0; i < 40; i++) step(state, world, { move: { x: 0, y: -1 } });
+    assert.equal(state.cheryl.y, 468, `stops flush against lift at x=${x}`);
+    assert.equal(state.ui.focusTarget, 'calavero.city.lens_lift', `offers Ride Lens Lift at x=${x}`);
+  }
+});
