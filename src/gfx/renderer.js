@@ -185,6 +185,8 @@ const PROPS = {
   pruning_shears: () => [{ name: 'shears_on_lip', lift: 1 }],
   watering_can: () => [{ name: 'watering_can', shadow: 'small' }],
   neighbor: ({ state, tick }) => {
+    // On the saved night she has something better to look at.
+    if (state.cityPhase === 'saved') return [{ name: 'neighbor_wall_night', frame: [0, 1, 0, 2, 0, 3, 1][Math.floor(tick / 11) % 7] }];
     // Nosy: she watches Cheryl wherever she goes, and waves every few seconds.
     const beat = tick % 280;
     if (state.mode === 'play' && beat < 64) return [{ name: 'neighbor_wall', frame: 3 + (Math.floor(beat / 8) % 2) }];
@@ -863,6 +865,11 @@ const BUTTERFLIES = [
   { name: 'butterfly_white', x: 306, y: 74, rx: 26, ry: 9, turn: 58, at: 0 },
   { name: 'butterfly_yellow', x: 350, y: 90, rx: 22, ry: 8, turn: 47, at: 130 },
   { name: 'butterfly_blue', x: 268, y: 62, rx: 18, ry: 11, turn: 66, at: 260 },
+];
+/** After dark, two moths have the lamp by the front door instead. */
+const MOTHS = [
+  { name: 'moth_pale', x: 61, y: 43, rx: 12, ry: 6, turn: 17, at: 0 },
+  { name: 'moth_pale', x: 57, y: 50, rx: 9, ry: 7, turn: 13, at: 97 },
 ];
 const CHIMNEY = { x: 169, y: 5, puffs: 5, every: 44 };
 
@@ -1852,7 +1859,8 @@ function drawTerraceNight(ctx, cam, tick) {
   const flicker = Math.sin(tick / 13) * 0.05;
   for (const [x, y, rx, ry, a] of TERRACE_LAMPS) drawGlow(ctx, cam, LAMPLIGHT, x, y, rx, ry, a + flicker);
 }
-const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5]];
+// The last is the neighbor's candle, over the garden wall.
+const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5], [251, 9, 24, 20, 0.6]];
 
 /** Brief, gentle cold steam wisps rising from Hatch #0 on the saved night until opened. */
 function drawColdboxSteam(ctx, room, tick, cam) {
@@ -3627,8 +3635,9 @@ function drawWorld(ctx, state, world, cam, view) {
   const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
   drawHigh(high.filter((p) => !p.above));
   if (onTerrace) {
-    if (calm) drawButterflies(ctx, sprites, cam, state.tick);
-    drawSmoke(ctx, sprites, cam, state.tick);
+    const isNight = state.cityPhase === 'saved';
+    if (calm) drawButterflies(ctx, sprites, cam, state.tick, isNight ? MOTHS : BUTTERFLIES);
+    if (!isNight) drawSmoke(ctx, sprites, cam, state.tick); // the stove has been out for hours
     if (state.cityPhase === 'saved' && !state.flags['terrace.epilogue_moonshine_claimed'] && animOf(state, 'terrace.r00.garden_coldbox').anim !== 'hatch_rise') {
       drawColdboxSteam(ctx, room, state.tick, cam);
     }
