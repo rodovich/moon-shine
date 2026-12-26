@@ -4630,21 +4630,6 @@ function paintShirtFront(px, facing, ty) {
   px('#4c1824', 7, ty + 3, 2, 1);
 }
 
-/** Aldo's pouch of small tools, slung low on one hip only. */
-function paintToolPouch(px, facing, ty) {
-  const [k, hide, lit] = [TRADE_INK, '#c8703a', '#f2a860'];
-  const x = facing === 'up' ? 0 : 10;
-  px(k, facing === 'up' ? 2 : 3, ty + 5, 11, 1);
-  // Tweezers and a brass key.
-  px(k, x, ty + 1, 6, 4);
-  px('#eef3ec', x + 1, ty + 2, 1, 3);
-  px('#e8c568', x + 3, ty + 2, 2, 3);
-  px(k, x, ty + 4, 6, 6);
-  px(hide, x + 1, ty + 5, 4, 4);
-  px(lit, x + 1, ty + 5, 4, 1);
-  px('#fff0c0', x + 2, ty + 7, 1, 1);
-}
-
 /**
  * Modular 16x24 SNES character painter with 4 directional facings (right mirrors left)
  * and 4 frames (0 stand, 1 stepA, 2 stepB, 3 bespoke idle gesture!).
@@ -4745,7 +4730,7 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   if (cfg.shirtFront) paintShirtFront(px, facing, ty);
 
   // Head & Face (y = 2..12)
-  const hy = 2 + yOff + (idle && cfg.nod ? 1 : 0);
+  const hy = 2 + yOff;
   px(k, 3 + lean, hy + 1, 10, 10);
   px(k, 4 + lean, hy, 8, 11);
   if (facing === 'up') {
@@ -4764,7 +4749,6 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px(cfg.asleep ? sk0 : k, 5 + lean, hy + 6, 1, cfg.asleep ? 1 : 2);
     if (cfg.mustache === 'thin') px(h0, 3 + lean, hy + 9, 4, 1);
     else if (cfg.mustache) px(h0, 3 + lean, hy + 8, 4, 2);
-    if (cfg.glasses) px('#e8c568', 4 + lean, hy + 6, 3, 2);
   } else {
     // Facing down
     px(sk1, 4, hy + 4, 8, 6);
@@ -4782,12 +4766,6 @@ function paintHumanoid(ctx, cfg, dir, frame) {
       if (cfg.wideAwake) for (const x of [4, 9]) { px('#fffdf2', x, hy + 6, 3, 2); px(h1, x, hy + 5, 3, 1); }
       px(k, 5, hy + 6, 1, 2);
       px(k, 10, hy + 6, 1, 2);
-    }
-    if (cfg.glasses) {
-      px('#e8c568', 4, hy + 6, 3, 2);
-      px('#e8c568', 9, hy + 6, 3, 2);
-      px(k, 5, hy + 6, 1, 1);
-      px(k, 10, hy + 6, 1, 1);
     }
     if (cfg.mustache === 'thin') {
       px(h0, 6, hy + 9, 4, 1);
@@ -4812,21 +4790,12 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px('#d0d8e0', 3, hy - 2, 1, 1);
     px('#7b8594', 11, hy - 2 + (idle ? -1 : 0), 3, 3);
     px('#d0d8e0', 12, hy - 2 + (idle ? -1 : 0), 1, 1);
-  } else if (cfg.hat === 'baker') {
-    px(k, 3, hy - 2, 10, 5);
-    px('#fffdf2', 4, hy - 1, 8, 3);
-    px('#dfc394', 4, hy + 1, 8, 1);
   } else if (cfg.hat === 'cap') {
     const capCol = cfg.capColor ?? '#2e4466';
     px(k, 3 + lean, hy - 1, 10, 4);
     px(capCol, 4 + lean, hy, 8, 2);
     px('#e8c568', 7 + lean, hy, 2, 1);
     px(k, 2 + lean, hy + 2, 12, 1);
-  } else if (cfg.hat === 'knit') {
-    px(k, 3, hy - 1, 10, 5);
-    px('#c94e38', 4, hy, 8, 3);
-    px('#e6825a', 5, hy, 4, 2);
-    px('#f4e4c1', 4, hy + 2, 8, 1);
   } else if (cfg.hat === 'kerchief') {
     px(k, 3, hy, 10, 5);
     px('#d94130', 4, hy + 1, 8, 3);
@@ -4836,22 +4805,6 @@ function paintHumanoid(ctx, cfg, dir, frame) {
     px('#e6a84c', 3, hy, 10, 3);
     px('#f6dc8a', 4, hy, 6, 1);
     if (idle) px('#9bd9d2', 12, hy + 5, 1, 2); // water drip off cap!
-  } else if (cfg.hat === 'loupe') {
-    // Aldo's jeweler's loupe, flipped up over one eye on its leather band and standing clear of his hair.
-    px(k, 3, hy + 2, 10, 3);
-    px('#74492e', 4, hy + 3, 8, 1);
-    if (facing === 'up') {
-      px('#e8c568', 7, hy + 2, 2, 3); // the buckle, and the rim of the glass past his ear
-      px(k, 12, hy - 1, 4, 6);
-      px('#e8c568', 12, hy, 3, 4);
-      px('#fff0c0', 13, hy, 1, 2);
-    } else {
-      const lx = facing === 'left' ? 1 : 2;
-      px(k, lx, hy - 1, 6, 6);
-      px('#e8c568', lx + 1, hy, 4, 4);
-      px(idle ? '#fffdf2' : '#7fe0e0', lx + 2, hy + 1, 2, 2);
-      px('#fffdf2', lx + 1, hy, idle ? 2 : 1, 1);
-    }
   } else if (cfg.hat === 'botanist') {
     px(k, 1, hy, 14, 3);
     px('#dfc394', 2, hy + 1, 12, 2);
@@ -4869,23 +4822,11 @@ function paintHumanoid(ctx, cfg, dir, frame) {
   }
 
   // Signature handheld props!
-  if (cfg.prop === 'clipboard') {
-    px(k, 10, ty + 2, 5, 6);
-    px('#c8965c', 11, ty + 3, 3, 4);
-    px('#fffdf2', 11, ty + 4, 3, 2);
-  } else if (cfg.prop === 'antenna') {
-    // Nina's tin-can & copper listening wand!
-    px(k, 12, ty - 2, 3, 10);
-    px('#d98a55', 13, ty - 1, 1, 8);
-    px('#9aa4a8', 11, ty + 4, 4, 3);
-    if (idle) px('#4ed8e6', 12, ty - 3, 3, 1);
-  } else if (cfg.prop === 'scoop') {
+  if (cfg.prop === 'scoop') {
     px(k, 12, ty - 1 + (idle ? -1 : 0), 3, 7);
     px('#c8965c', 13, ty + (idle ? -1 : 0), 1, 5);
   } else if (cfg.prop === 'satchel') {
     paintMailbag(px, facing, ty);
-  } else if (cfg.prop === 'pouch') {
-    paintToolPouch(px, facing, ty);
   } else if (cfg.prop === 'fan') {
     const fx = idle ? 12 : 11;
     px(k, fx, ty + 1, 4, 5);
@@ -5134,28 +5075,615 @@ function paintCat(ctx, key, dir, frame) {
   }
 }
 
+// --- The five principals -------------------------------------------------------
+// Tommaso, Bellini, Vera, Aldo and Nina are drawn pixel by pixel like Cheryl, in the colors of their portraits,
+// so that each has a build and an outline of their own. Rows run head, then body, then legs, and fill the
+// 16x24 cell. `legs` holds stand, stepA and stepB. `extra` adds what they carry, and what they do when idle.
+
+/** `frame`: 0 stand, 1 stepA, 2 stepB, 3 idle. The body sinks a pixel on a step, as Cheryl's does. */
+function paintPrincipal(ctx, { key, poses, extra }, dir, frame) {
+  const flip = dir === 'right';
+  const facing = flip ? 'left' : dir;
+  const { head, body, legs, idle = body } = poses[facing];
+  const step = frame === 1 || frame === 2;
+  const sink = step ? 1 : 0;
+  const nod = frame === 3 ? 1 : 0;
+  const b = brush(ctx);
+  const px = (color, x, y, w = 1, h = 1) => b(color, flip ? 16 - x - w : x, y, w, h);
+  stamp(ctx, legs[step ? frame : 0], key, 0, 20, flip);
+  stamp(ctx, nod ? idle : body, key, 0, 20 - body.length + sink, flip);
+  stamp(ctx, head, key, 0, 20 - body.length - head.length + sink + nod, flip);
+  extra?.(px, facing, frame, sink);
+}
+
+// The widest body in town, inside its biggest apron. w/W/d apron and toque, b/B linen, r kerchief.
+const TOMMASO = {
+  key: {
+    k: '#261e24', w: '#fffdf2', W: '#d8cbb4', b: '#dfc394', B: '#b99468', r: '#d94130',
+    H: '#36221c', h: '#58382e', L: '#f6cda0', s: '#e6ab82', S: '#c98662', q: '#e88a78', p: '#554e5e',
+  },
+  poses: {
+    down: {
+      head: [
+        '.....kkkkkkkk...',
+        '....kwwwwwwwWk..',
+        '...kwwwwwwwwWWk.',
+        '...kwwwwWwwWWWk.',
+        '....kwWwwWwWWk..',
+        '...kwwwwwwwwWk..',
+        '...khLLLLLLsHk..',
+        '..ksLkLLLLkssSk.',
+        '..ksLkLLLLksSSk.',
+        '..kLqqLsssqqsSk.',
+        '...khhHhhHhHHk..',
+        '...kHssrrssSHk..',
+      ],
+      body: [
+        '..kkbrrrrrrrBkk.',
+        '.kbbbwwrrwwbBBk.',
+        'kbbbwwwwwwwwBBBk',
+        'kbbwwwwwwwwwWBBk',
+        'kbbwwwwwwwwwWBBk',
+        'kLskWWWWWWWWksSk',
+        '.kkwwwwwwwwwWkk.',
+        '..kwwwwwwwwwWk..',
+      ],
+      idle: [
+        '..kkbrrrrrrrBkk.',
+        '.kbbbwwrrwwbBBk.',
+        'kbbbwwwwwwwwBBBk',
+        'kbBkkwwwwwwkkBBk',
+        'kbbbLskwwkLsBBBk',
+        '.kkkLskWWkLskkk.',
+        '..kwkkwwwwkkWk..',
+        '..kwwwwwwwwwWk..',
+      ],
+      legs: [
+        ['..kwwwwwwwwWWk..', '...kkkkkkkkkk...', '...kHHHkkHHHk...', '...kkkkkkkkkk...'],
+        ['..kwwwwwwwwWWk..', '...kpppkkkkkk...', '...kHHHkkHHk....', '...kkkkk.kk.....'],
+        ['..kwwwwwwwwWWk..', '...kkkkkkpppk...', '....kHHkkHHHk...', '.....kk.kkkkk...'],
+      ],
+    },
+    up: {
+      head: [
+        '...kkkkkkkk.....',
+        '..kwwwwwwwWk....',
+        '.kwwwwwwwwWWk...',
+        '.kwwwWwwWwWWk...',
+        '..kwwWwWwWWk....',
+        '..kwwwwwwwwWk...',
+        '..khhhhhhhhHk...',
+        '..kshhhhhhhHSk..',
+        '..kshhhhhhHHSk..',
+        '...khhhhhHHHk...',
+        '...kHhhhHHHHk...',
+        '....kssssSSk....',
+      ],
+      body: [
+        '..kkrrrrrrrrkk..',
+        '.kbwbbrrrbbbWBk.',
+        'kbbbwbbbbbbWBBBk',
+        'kbbbbwbbbbWbBBBk',
+        'kbbbbbwWWWbbBBBk',
+        'kLskwwwkkwwwksSk',
+        '.kkwWkwkkwkwWkk.',
+        '..kbbkwkkWkbBk..',
+      ],
+      legs: [
+        ['..kwbbkkkkbBWk..', '...kkkkkkkkkk...', '...kHHHkkHHHk...', '...kkkkkkkkkk...'],
+        ['..kwbbkkkkbBWk..', '...kpppkkkkkk...', '...kHHHkkHHk....', '...kkkkk.kk.....'],
+        ['..kwbbkkkkbBWk..', '...kkkkkkpppk...', '....kHHkkHHHk...', '.....kk.kkkkk...'],
+      ],
+    },
+    left: {
+      head: [
+        '.....kkkkkkkk...',
+        '....kwwwwwwwWk..',
+        '...kwwwwwwwwWWk.',
+        '...kwwWwwWwWWWk.',
+        '....kwwWwWwWWk..',
+        '....kwwwwwwwWk..',
+        '....kLLLhhhhHk..',
+        '...kLLLLLshhHk..',
+        '..kLLkLLLsLsHk..',
+        '..kssLLqLsssHk..',
+        '...khhhhHLssk...',
+        '....kHrsssSk....',
+      ],
+      body: [
+        '...kkrrrrrBkk...',
+        '..kwwwrrbbbBBk..',
+        '.kwwwwwbbbbbBBk.',
+        'kwwwwwkbbbbbBBk.',
+        'kwwwwwkbbbbBBBk.',
+        'kwwwwwkbbbbBkwk.',
+        'kwwwwwWkLskkwkk.',
+        '.kwwwwWkkkBBkwk.',
+      ],
+      legs: [
+        ['.kwwwwwwWppppk..', '..kkkkkkkkkkk...', '...kHHHHkHHk....', '...kkkkkkkk.....'],
+        ['.kwwwwwwWppppk..', '..kkkkkkkppppk..', '..kHHHk..kkHHk..', '..kkkkk...kkkk..'],
+        ['.kwwwwwwWppppk..', '..kkkkkkkkkkk...', '....kkHHHkHk....', '....kkkkkkkk....'],
+      ],
+    },
+  },
+  extra(px, facing, frame) {
+    // Two claps, and out comes the flour.
+    if (frame === 3 && facing === 'down') for (const [x, y] of [[7, 14], [5, 13], [10, 13]]) px('#fffdf2', x, y);
+  },
+};
+
+// The narrowest, and the straightest. t/T/o coat, c/C cap, y brass, w paper, b board.
+const BELLINI = {
+  key: {
+    k: '#261e24', c: '#6b5a45', C: '#9e8660', y: '#e8c568', H: '#383042', L: '#f6cda0', s: '#e6ab82', S: '#c98662',
+    T: '#d4b282', t: '#a88658', o: '#785d3c', r: '#7a1f1b', w: '#fffdf2', b: '#b88a3e',
+  },
+  poses: {
+    down: {
+      head: [
+        '....kkkkkkkk....',
+        '...kCCCyycCck...',
+        '..kCCCywwycCck..',
+        '..kCCcyyyyccck..',
+        '...kbbbyybbbk...',
+        '...kkkkkkkkkk...',
+        '....kHLLLsHk....',
+        '...ksHHLLHHSk...',
+        '...ksLkLskSSk...',
+        '....kLLssSSk....',
+        '....kLskkSSk....',
+        '....kwsssSwk....',
+      ],
+      body: [
+        '...kkwwrrwwkk...',
+        '..kyTtwrrwtyok..',
+        '..kTttkyykttok..',
+        '..kTtkkyykkkok..',
+        '..kTtkwwwwbkok..',
+        '..kTLkooowbkLk..',
+        '..kTskwwwwbkSk..',
+        '..kkkkoowwbkkk..',
+      ],
+      idle: [
+        '...kkwwrrwwkk...',
+        '..kyTtwkkwtyok..',
+        '..kTttkyykkkok..',
+        '..kTLkwwwwbkok..',
+        '..kTskooowbkLk..',
+        '..kTtkwwwwbkSk..',
+        '..kTtkoowwbkok..',
+        '..kkkkkkkkkkkk..',
+      ],
+      legs: [
+        ['...kttkkkkook...', '...ktokkkkook...', '...kookkkkook...', '...kkkkkkkkkk...'],
+        ['...kttkkkkook...', '...ktok..kook...', '...kook..kkk....', '...kkkk.........'],
+        ['...kttkkkkook...', '...ktok..kook...', '....kkk..kook...', '.........kkkk...'],
+      ],
+    },
+    up: {
+      head: [
+        '....kkkkkkkk....',
+        '...kCCCCcccck...',
+        '..kCCCCCccccck..',
+        '..kCCCccccccck..',
+        '...kbbbbbbbbk...',
+        '...kcccccccck...',
+        '....kHHHHHHk....',
+        '...ksHHHHHHSk...',
+        '...ksHHHHHHSk...',
+        '....kHHHHHHk....',
+        '....kksssSkk....',
+        '....kwwwwwwk....',
+      ],
+      body: [
+        '...kkwwwwwwkk...',
+        '..kyTttttttyok..',
+        '..kTttttttttok..',
+        '..kTtttkttttok..',
+        '..kTtttkttttok..',
+        '..kTtybbbbytok..',
+        '..kLstttkttSSk..',
+        '..kkkttokttkkk..',
+      ],
+      legs: [
+        ['...kttokkkook...', '...ktokkkkook...', '...kookkkkook...', '...kkkkkkkkkk...'],
+        ['...kttokkkook...', '...ktok..kook...', '...kook..kkk....', '...kkkk.........'],
+        ['...kttokkkook...', '...ktok..kook...', '....kkk..kook...', '.........kkkk...'],
+      ],
+    },
+    left: {
+      head: [
+        '....kkkkkkkk....',
+        '...kyCCCCcccck..',
+        '..kywCCCccccck..',
+        '..kyyCcccccck...',
+        '...kybbbbbbbk...',
+        '.kkkkkkkkkkkk...',
+        '....kLLLsHHHk...',
+        '....kHHLssHHk...',
+        '....kkLsLSHHk...',
+        '...kLLLssSHk....',
+        '....kkLssSk.....',
+        '....kwwsswk.....',
+      ],
+      body: [
+        '....krwwwwkk....',
+        '....ktTTyottk...',
+        '.kkkkkTTttoook..',
+        '.kwwbkTTttoook..',
+        '.kwobkkTttoook..',
+        '.kwwbkskkttook..',
+        '.kwobkssTTtook..',
+        '.kwwbkkkkttook..',
+      ],
+      idle: [
+        '....krwwwwkk....',
+        '.kkkktTTyottk...',
+        '.kwwbkTTttoook..',
+        '.kwobkTTttoook..',
+        '.kwwbkskkttook..',
+        '.kwobkssTTtook..',
+        '.kwwbkkkkttook..',
+        '.kkkkkttttoook..',
+      ],
+      legs: [
+        ['.kkkkkttttook...', '.....kttook.....', '....kkoook......', '....kkkkkk......'],
+        ['.kkkkkttttook...', '....kttkkook....', '...kook..kook...', '...kkkk..kkkk...'],
+        ['.kkkkkttttook...', '.....kttook.....', '.....kkokok.....', '.....kkkkkk.....'],
+      ],
+    },
+  },
+};
+
+// A bell of green skirt under a cream shawl, and a round hat on the back of her head. e/E straw, G/g/d smock, y lemon.
+const VERA = {
+  key: {
+    k: '#261e24', E: '#f4e4c1', e: '#c8a870', i: '#e6e0da', h: '#b0aaa8', L: '#f6cda0', s: '#e6ab82', S: '#c98662',
+    w: '#fffbe8', W: '#dfc394', G: '#6f9954', g: '#3f6338', d: '#2b4629', y: '#f2d020', a: '#b88a3e',
+  },
+  poses: {
+    down: {
+      head: [
+        '.....kkkkkk.....',
+        '...kkEEEEEEkk...',
+        '..kEEeeeeeeEEk..',
+        '..kEeiiihhheEk..',
+        '..kEiiiiihhhek..',
+        '..kEiiLLLLhhek..',
+        '...kiLLLLLshk...',
+        '...kiakLLkahk...',
+        '...kSLLLssaSk...',
+        '....kLLSSsSk....',
+        '....kkkSSkkk....',
+      ],
+      body: [
+        '..kkwwLssSwWkk..',
+        '.kwGwGwwswwwWWk.',
+        '.kwwyywwwwwwWWk.',
+        '.kwGyyGwaawWWWk.',
+        '.kkLkwwwwWWkskk.',
+        '...kkkwwWkkkk...',
+        '...kGGkkkGggk...',
+        '..kGGGGgGGggdk..',
+        '..kGGGGgGGggdk..',
+      ],
+      legs: [
+        ['.kGGGGGgGGGggdk.', '.kGGGgGGGGgggdk.', 'kGGGGgGGGGgggddk', 'kkkkkkkkkkkkkkkk'],
+        ['.kGGGGGgGGGggdk.', 'kGGGgGGGGgggddk.', 'kGGGgGGGGgggddk.', 'kkkkkkkkkkkkkk..'],
+        ['.kGGGGGgGGGggdk.', '.kGGGgGGGGgggddk', '.kGGGgGGGGgggddk', '..kkkkkkkkkkkkkk'],
+      ],
+    },
+    up: {
+      head: [
+        '.....kkkkkk.....',
+        '...kkEEEEEEkk...',
+        '..kEEEeeeeEEEk..',
+        '.kEEeEEEEeeEEek.',
+        '.kEeEEEEEeeeEek.',
+        '.kEeGGGgggggEek.',
+        '.kEEeeeeeeeEeek.',
+        '..kEEEEEEEeeek..',
+        '..kkkkkkkkkkkk..',
+        '...kiihiihhhk...',
+        '...kihiiihhhk...',
+        '...kkhiihhhkk...',
+      ],
+      body: [
+        '..kkwwkhhkWWkk..',
+        '.kwwwwwkkwWWWWk.',
+        '.kwwwwwwwwwWWWk.',
+        '.kwwWwwwwwWWWWk.',
+        '.kkwwWwwwWWWWkk.',
+        '..kkkwwwWWWkkk..',
+        '...kGkkWWkggk...',
+        '..kGGGGkkGggdk..',
+      ],
+      legs: [
+        ['.kGGGGGgGGGggdk.', '.kGGGgGGGGgggdk.', 'kGGGGgGGGGgggddk', 'kkkkkkkkkkkkkkkk'],
+        ['.kGGGGGgGGGggdk.', 'kGGGgGGGGgggddk.', 'kGGGgGGGGgggddk.', 'kkkkkkkkkkkkkk..'],
+        ['.kGGGGGgGGGggdk.', '.kGGGgGGGGgggddk', '.kGGGgGGGGgggddk', '..kkkkkkkkkkkkkk'],
+      ],
+    },
+    left: {
+      head: [
+        '......kkkkk.....',
+        '....kkEEEEEkk...',
+        '....kEeeeeEEEk..',
+        '....kiihhheEEEk.',
+        '...kiiihhhheEEk.',
+        '...kLLLihhheEEk.',
+        '...kLLLLihhhEek.',
+        '..kLkaLaaihhek..',
+        '..kLLLLsShhkk...',
+        '...kSLssSkihhk..',
+        '...kLLssk.khhk..',
+        '....kkLsSk.kk...',
+      ],
+      body: [
+        '....kwLsswWk....',
+        '...kwwwsswWWk...',
+        '..kwGywwwwWWWk..',
+        '..kwyywwwwwWWk..',
+        '..kkGwwwwwWWWk..',
+        '..kLskwwwWWWk...',
+        '...kkkkWWWgkk...',
+        '...kGGGkkgggdk..',
+      ],
+      legs: [
+        ['..kGGGGgGGgggdk.', '..kGGGgGGGgggdk.', '.kGGGGgGGGggggdk', '.kkkkkkkkkkkkkkk'],
+        ['..kGGGGgGGgggdk.', '.kGGGgGGGGgggdk.', 'kGGGGgGGGggggdk.', 'kkkkkkkkkkkkkkk.'],
+        ['..kGGGGgGGgggdk.', '..kGGGgGGGgggddk', '..kGGGgGGGggggdk', '..kkkkkkkkkkkkkk'],
+      ],
+    },
+  },
+  extra(px, facing, frame) {
+    // Idle, she turns her glasses to the light.
+    if (frame === 3 && facing === 'down') { px('#fffbe8', 5, 8); px('#fffbe8', 10, 8); }
+    if (frame === 3 && facing === 'left') px('#fffbe8', 4, 8);
+  },
+};
+
+// Stooped, so his back is as high as his chin. t/T/o coat, a apron straps, y brass, c glass.
+const ALDO = {
+  key: {
+    k: '#261e24', i: '#f0ece8', h: '#c4beba', H: '#8c8686', L: '#f6cda0', s: '#e6ab82', y: '#e8c568', c: '#9bd9d2',
+    T: '#9f6c40', t: '#74492e', o: '#4a2f22', a: '#f2a860', p: '#36323e', w: '#fff0c0',
+  },
+  poses: {
+    down: {
+      head: [
+        '................',
+        '......kkkkkk....',
+        '..kkkkLLLssskk..',
+        '.kwyykkLLssssk..',
+        'kwycyykttttttk..',
+        'kyccyykLLLsssk..',
+        '.kyyykhLLLshHk..',
+        '..kkkhhLLhhHHk..',
+        '..khykyLLykyHk..',
+        '..kiisLLsssHHk..',
+        '..kiihhhhhhHHk..',
+        '..kiiihsshhhHk..',
+      ],
+      body: [
+        '..kiiihhhhhHHk..',
+        '.kTkiihhhhHHkok.',
+        '.kTtkiihhHHktok.',
+        '.kTtkkihhHkktok.',
+        '.kTtttkkkkttook.',
+        '.kTkttttttttkok.',
+        '.kLkttttttttksk.',
+        '..kktttttttokk..',
+      ],
+      legs: [
+        ['...kttttttook...', '...kppkkkppk....', '...kooskkoook...', '...kkkkkkkkkk...'],
+        ['...kttttttook...', '...kppk.kkkk....', '...koookoook....', '...kkkkkkkk.....'],
+        ['...kttttttook...', '...kkkkkkppk....', '....koookoook...', '.....kkkkkkkk...'],
+      ],
+    },
+    up: {
+      head: [
+        '................',
+        '....kkkkkk......',
+        '..kksLLssskkkk..',
+        '..ksLLLsskywyyk.',
+        '..ktttttttyccyyk',
+        '..kLLLssskyccyyk',
+        '..khLLssshkyyyk.',
+        '..kihhhhhhHkkk..',
+        '..kiihhhhhHHk...',
+        '...khihhhhHk....',
+        '..kkaTThhttakk..',
+        '..kTTattttatok..',
+      ],
+      body: [
+        '.kTTtattttattok.',
+        '.kTTttattatttok.',
+        '.kTttttaattttok.',
+        '.kTttttaatttook.',
+        '.kTttttaatttook.',
+        '.kTkttttttttkok.',
+        '.kLkaaaaaaaaksk.',
+        '..kkttttttttkk..',
+      ],
+      legs: [
+        ['...kttttttook...', '....kppkkkppk...', '...koookkoook...', '...kkkkkkkkkk...'],
+        ['...kttttttook...', '...kppk.kkkk....', '...koookoook....', '...kkkkkkkk.....'],
+        ['...kttttttook...', '...kkkkkkppk....', '....koookoook...', '.....kkkkkkkk...'],
+      ],
+    },
+    left: {
+      head: [
+        '................',
+        '....kkkkkk......',
+        '.kkkkLLLssskk...',
+        'kwyykkLLssssk...',
+        'kycyyktttttttk..',
+        'kyccykLLsssshk..',
+        '.kyykLLLsshhHk..',
+        '..kLLLLLssHhHk..',
+        '.kLyykyyyyshHk..',
+        '.kLiLLsshhhHkkk.',
+        'kiiiihhhhhHkTTok',
+        'kiiiihhhhHkTttok',
+      ],
+      body: [
+        'kiiihhhhHkTttttk',
+        '.kiihhhHkTttttok',
+        '.kkihhHkTtttttok',
+        '..kkkkkTttttttok',
+        '..kttkTttttttook',
+        '..kttkTttttttok.',
+        '..kttkkssktttok.',
+        '...kttkkkttook..',
+      ],
+      legs: [
+        ['...kttttttook...', '....kkppppk.....', '...koookook.....', '...kkkkkkkk.....'],
+        ['...kttttttook...', '...kppkkkppk....', '..koook..koook..', '..kkkkk..kkkkk..'],
+        ['...kttttttook...', '.....kpppk......', '....koookok.....', '....kkkkkkk.....'],
+      ],
+    },
+  },
+  extra(px, facing, frame, sink) {
+    // The pouch of small tools on one hip: tweezers, a brass key, and a flap.
+    const x = facing === 'up' ? 0 : 10;
+    const y = 15 + sink;
+    px('#261e24', x, y, 6, 8);
+    px('#f0ece8', x + 1, y + 1, 1, 2);
+    px('#e8c568', x + 3, y + 1, 2, 2);
+    px('#c8703a', x + 1, y + 3, 4, 4);
+    px('#f2a860', x + 1, y + 3, 4, 1);
+    px('#fff0c0', x + 2, y + 5);
+    if (frame === 3 && facing !== 'up') px('#fff0c0', 2, 5, 2, 2); // the lens catches the light
+  },
+};
+
+// Eleven years old and mostly hair. r/R cap, w wool, t/T/o jersey.
+const NINA = {
+  key: {
+    k: '#261e24', R: '#c94e38', r: '#e67e56', w: '#f4e4c1', H: '#3b241c', h: '#663e2e', L: '#f6cda0', s: '#e6ab82',
+    q: '#e88a78', t: '#286f82', T: '#4ea8a8', o: '#183d56',
+  },
+  poses: {
+    down: {
+      head: [
+        '................',
+        '................',
+        '....kkkkkk......',
+        '..kkrrrrRRkk....',
+        '..krrrrRRRRRk...',
+        '.kwwRwwRwwRwwk..',
+        '.kkwwwwwwwwwkk..',
+        'khhkhLLLLshkhhk.',
+        'khHhLLLLLsshHhk.',
+        'kHhhLkLLLkshhHk.',
+        '.khHqkLLskqHhk..',
+        'khhhksLssskhhhk.',
+        'kHhHkkssskkhHhk.',
+      ],
+      body: [
+        '.kkkkTTtTtkkkk..',
+        '..kTTTtTtTtok...',
+        '.kwwwwwwwwwwwk..',
+        '.kTTtTtTtTtook..',
+        '.kwwwwwwwwwwkk..',
+        '.kLskTtTttok....',
+        '..kkwwwwwwwk....',
+      ],
+      legs: [
+        ['...kook.kook....', '...kssk.kssk....', '...kHHk.kHHk....', '...kkkk.kkkk....'],
+        ['...kook.kook....', '...kssk.kHHk....', '...kHHk.kkkk....', '...kkkk.........'],
+        ['...kook.kook....', '...kHHk.kssk....', '...kkkk.kHHk....', '........kkkk....'],
+      ],
+    },
+    up: {
+      head: [
+        '................',
+        '................',
+        '......kkkkkk....',
+        '....kkrrrRRRkk..',
+        '...krrrrRRRRRk..',
+        '..kwwRwwRwwRwwk.',
+        '..kkwwwwwwwwwkk.',
+        '.khhkhhHhhHhkhhk',
+        '.khHhhhhHhhhhHhk',
+        '.kHhhHhhhhHhhhHk',
+        '..khhhhHhhhhHhk.',
+        '.khhHhhhhHhhhhhk',
+        '.kHhkhHhhhHkhHhk',
+      ],
+      body: [
+        '..kkkkhhHhkkkk..',
+        '...kTTtTtTtok...',
+        '..kwwwwwwwwwwwk.',
+        '..kTTtTtTtTtook.',
+        '..kkwwwwwwwwwwk.',
+        '....kTtTttoksLk.',
+        '....kwwwwwwwkk..',
+      ],
+      legs: [
+        ['....kook.kook...', '....kssk.kssk...', '....kHHk.kHHk...', '....kkkk.kkkk...'],
+        ['....kook.kook...', '....kssk.kHHk...', '....kHHk.kkkk...', '....kkkk........'],
+        ['....kook.kook...', '....kHHk.kssk...', '....kkkk.kHHk...', '.........kkkk...'],
+      ],
+    },
+    left: {
+      head: [
+        '................',
+        '................',
+        '......kkkkkk....',
+        '....kkrrrRRRkk..',
+        '...krrrrRRRRRRk.',
+        '...kwwRwwRwwRwk.',
+        '...kwwwwwwwwwkk.',
+        '....kLLhhHhhHhhk',
+        '...kLLLLshhhhHhk',
+        '...kLkLLsshHhhHk',
+        '..kLLLqLsskhhhk.',
+        '...ksLLsskhhHhhk',
+        '....kksssshHhhHk',
+      ],
+      body: [
+        '....kkTTtTkkkkk.',
+        '...kTTtTtTtok...',
+        '...kwwwwwwwwwk..',
+        '...kTTtTtTtook..',
+        '...kkkwwwwwwwk..',
+        '...kLsktTttok...',
+        '....kkwwwwwwk...',
+      ],
+      legs: [
+        ['.....kooook.....', '.....kssssk.....', '....kHHHHk......', '....kkkkkk......'],
+        ['....kookkook....', '...kssk.kssk....', '..kHHk...kHHk...', '..kkkk...kkkk...'],
+        ['.....kooook.....', '.....kskssk.....', '....kHHkHHk.....', '....kkkkkkk.....'],
+      ],
+    },
+  },
+  extra(px, facing, frame, sink) {
+    // A whittled stick with a tin can on it, held out at a slant. Idle, it swings upright and finds something.
+    const [k, wood, tin, spark] = ['#261e24', '#d98a55', '#9aa4a8', '#4ed8e6'];
+    const hears = frame === 3;
+    // From the hand to the tip, in the direction she carries it.
+    const [hx, hy, dir] = facing === 'down' ? [8, 18, 1] : [6, 18, -1];
+    const reach = 6;
+    const dots = Array.from({ length: 11 }, (_, i) => [hx + dir * Math.round((i * (hears ? reach - 2 : reach)) / 10), hy + 1 + sink - i]);
+    const [tx, ty] = dots[10];
+    for (const [x, y] of dots) px(k, x - 1, y, 3, 1);
+    px(k, tx - 1, ty - 3, 3, 3);
+    for (const [x, y] of dots) px(wood, x, y);
+    const [cx, cy] = dots[7];
+    px(k, cx - 1, cy - 2, 3, 4);
+    px(tin, cx - 1, cy - 1, 2, 2);
+    px(spark, tx, ty - 2, 1, 2);
+    if (hears) { px(spark, tx - 1, ty - 2, 3, 1); px(spark, tx, ty - 3); }
+    px('#f6cda0', hx, hy - 1 + sink, 2, 2);
+  },
+};
+
+const PRINCIPALS = { npc_tommaso: TOMMASO, npc_bellini: BELLINI, npc_vera: VERA, npc_aldo: ALDO, npc_nina: NINA };
+
 const NPC_CONFIGS = {
-  // 5 Named Supporting Characters
-  npc_tommaso: {
-    hair: ['#3a2620', '#5c3c30', '#7a5244'], top: ['#d8cbb4', '#f4e4c1', '#fffdf2'],
-    accent: ['#fffdf2', '#e8dcc0'], apron: true, mustache: true, hat: 'baker', pants: ['#3b3642', '#554e5e'],
-  },
-  npc_bellini: {
-    hair: ['#241e26', '#403846', '#62586b'], top: ['#9e7d50', '#c9a673', '#e6c896'],
-    pants: ['#785d3c', '#9e7d50'], hat: 'cap', capColor: '#5c4b3a', prop: 'clipboard',
-  },
-  npc_vera: {
-    hair: ['#8d868c', '#c2bcb8', '#ece6dc'], top: ['#3f6338', '#6f9954', '#a9c46c'],
-    accent: ['#dfc394', '#f4e4c1'], apron: true, skirt: true, glasses: true, hat: 'botanist', pants: ['#2b4629', '#3f6338'],
-  },
-  npc_aldo: {
-    hair: ['#9c9494', '#cfc8c4', '#f4f0ec'], top: ['#5e3a24', '#8a5938', '#b87d52'],
-    accent: ['#4a2f22', '#74492e'], apron: true, glasses: true, beard: 'trim', hat: 'loupe', prop: 'pouch', pants: ['#36323e', '#524b5c'],
-  },
-  npc_nina: {
-    child: true, hair: ['#3f2620', '#6b4232', '#946248'], top: ['#183d56', '#286f82', '#4ea8a8'],
-    accent: ['#f4e4c1', '#dfc394'], stripes: true, hat: 'knit', prop: 'antenna', pants: ['#3a3c52', '#565872'],
-  },
   // 12 Unnamed Quirky Locals
   npc_widow: {
     hair: ['#6e6870', '#a6a0a8', '#dcd6dc'], top: ['#2c2234', '#463852', '#645274'],
@@ -5246,6 +5774,12 @@ const CARDINAL_DIRS = ['down', 'up', 'left', 'right'];
 
 function buildActorSprites() {
   const out = {};
+  for (const [name, look] of Object.entries(PRINCIPALS)) {
+    for (const dir of CARDINAL_DIRS) {
+      out[`${name}_${dir}`] = prop(16, 24, 8, 23, (ctx, P, f) => paintPrincipal(ctx, look, dir, f), 4);
+    }
+    out[name] = out[`${name}_down`];
+  }
   for (const [name, cfg] of Object.entries(NPC_CONFIGS)) {
     for (const dir of CARDINAL_DIRS) {
       out[`${name}_${dir}`] = prop(16, 24, 8, 23, (ctx, P, f) => paintHumanoid(ctx, cfg, dir, f), 4);

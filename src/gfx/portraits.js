@@ -238,9 +238,9 @@ function paintCastPortrait(ctx, cfg) {
   const [c0, c1, c2] = cfg.coat;
   const [s0, s1] = cfg.shirt ?? ['#dfc394', '#fffdf2'];
   const cx = 24 + (cfg.tilt ?? 0);
-  const cy = cfg.child ? 24 : 21;
-  const faceW = cfg.round ? 12 : cfg.narrow ? 9 : 10;
-  const jawH = cfg.child ? 11 : 13;
+  const cy = 21;
+  const faceW = cfg.round ? 12 : 10;
+  const jawH = 13;
 
   backdrop(ctx, cfg.bg[0], [cfg.bg[1], cfg.bg[2]]);
 
@@ -261,7 +261,7 @@ function paintCastPortrait(ctx, cfg) {
   b(sk[1], cx - 5, cy + jawH - 2, 10, 9);
   b(sk[0], cx - 5, cy + jawH - 2, 10, 2);
   for (let y = 36; y < 48; y++) {
-    const spread = Math.min(22, (cfg.child ? 7 : 9) + Math.round(Math.sqrt(y - 35) * 4.2));
+    const spread = Math.min(22, 9 + Math.round(Math.sqrt(y - 35) * 4.2));
     b(ink, cx - spread - 1, y, spread * 2 + 2);
     b(c1, cx - spread, y, spread * 2);
     b(c2, cx - spread, y, 4);
@@ -270,7 +270,7 @@ function paintCastPortrait(ctx, cfg) {
   // Shirt collar / striped sweater / apron / bowtie (clipped cleanly to shoulders!)
   if (cfg.stripes) {
     for (let y = 37; y < 48; y += 3) {
-      const spread = Math.min(21, (cfg.child ? 7 : 9) + Math.round(Math.sqrt(y - 35) * 4.2));
+      const spread = Math.min(21, 9 + Math.round(Math.sqrt(y - 35) * 4.2));
       b(s1, cx - spread + 1, y, spread * 2 - 2, 1);
       b(s0, cx + Math.round(spread * 0.45), y, Math.max(1, Math.round(spread * 0.55) - 1), 1);
     }
@@ -287,29 +287,12 @@ function paintCastPortrait(ctx, cfg) {
     b('#d94130', cx - 4, 40, 8, 3);
     b('#f6a08a', cx - 3, 40, 2, 1);
   }
-  if (cfg.tie) {
-    b(ink, cx - 2, 39, 4, 9);
-    b(cfg.tie, cx - 1, 40, 2, 8);
-  }
-  if (cfg.apronStraps) {
-    b(ink, cx - 11, 36, 4, 12);
-    b('#fffdf2', cx - 10, 36, 2, 12);
-    b(ink, cx + 7, 36, 4, 12);
-    b('#fffdf2', cx + 8, 36, 2, 12);
-  }
   if (cfg.satchelStrap) {
     for (let i = 0; i < 12; i++) {
       b(ink, 10 + i, 36 + i, 5, 3);
       b('#74492e', 11 + i, 37 + i, 3, 2);
       b('#c8965c', 11 + i, 37 + i, 1, 1);
     }
-  }
-  if (cfg.loupeNeck) {
-    b('#7a5828', cx - 3, 38, 1, 5);
-    b('#7a5828', cx + 3, 38, 1, 5);
-    disc(ctx, cx, 44, 3, 3, ink);
-    disc(ctx, cx, 44, 2, 2, '#e8c568');
-    b('#c4fbff', cx - 1, 43, 2, 1);
   }
 
   // Sculpted Face
@@ -367,21 +350,10 @@ function paintCastPortrait(ctx, cfg) {
     }
   }
 
-  // Rosy cheeks, freckles, flour smudge, soil smudge, sunburn nose, sweat!
+  // Rosy cheeks, sunburn nose, sweat!
   if (cfg.rosy) {
     b('#e88a78', cx - 7, cy + 4, 3, 2);
     b('#e88a78', cx + 4, cy + 4, 3, 2);
-  }
-  if (cfg.freckles) {
-    for (const [fx, fy] of [[-6, 4], [-4, 5], [4, 4], [6, 5]]) b(sk[0], cx + fx, cy + fy);
-  }
-  if (cfg.flour) {
-    b('#fffdf2', cx - 7, cy + 3, 3, 2);
-    b('#f4e4c1', cx + 5, cy + 5, 2, 2);
-  }
-  if (cfg.soil) {
-    b('#5e3a24', cx + 4, cy + 4, 3, 2);
-    b('#74492e', cx + 5, cy + 4, 1, 1);
   }
   if (cfg.sweat) {
     b('#9bd9d2', cx - 7, cy - 4, 2, 3);
@@ -410,16 +382,6 @@ function paintCastPortrait(ctx, cfg) {
     b(h0, cx - 7, browY - 2, 2, 1);
     b(h0, cx + 2, browY - 3, 4, 1);
     b(h0, cx + 5, browY - 2, 2, 1);
-  } else if (cfg.brow === 'innocent') {
-    b(h0, cx - 6, browY - 3, 4, 1);
-    b(h0, cx - 7, browY - 2, 1, 1);
-    b(h0, cx + 2, browY - 4, 4, 1);
-    b(h0, cx + 6, browY - 3, 1, 1);
-  } else if (cfg.brow === 'soft') {
-    b(h0, cx - 6, browY - 2, 4, 1);
-    b(h1, cx - 7, browY - 1, 2, 1);
-    b(h0, cx + 2, browY - 2, 4, 1);
-    b(h1, cx + 5, browY - 1, 2, 1);
   } else if (cfg.brow === 'relaxed') {
     b(h0, cx - 6, browY - 2, 4, 1);
     b(h0, cx - 7, browY - 1, 1, 1);
@@ -446,22 +408,6 @@ function paintCastPortrait(ctx, cfg) {
       b(ink, ex, eyeY - 1, 5, 1);
       b('#fffaf0', ex, eyeY, 5, 3);
       b(ink, ex + 3, eyeY, 2, 2);
-    } else if (cfg.eyes === 'sideways') {
-      // Eyes slid all the way sideways and slightly up, pointedly studying a lamppost.
-      b(ink, ex, eyeY - 1, 5, 1);
-      b('#fffaf0', ex, eyeY, 5, 3);
-      b(eyeCol, ex + 3, eyeY, 2, 2);
-      b(ink, ex + 4, eyeY, 1, 2);
-      b('#fffaf0', ex + 3, eyeY);
-      b(sk[1], ex, eyeY + 3, 5, 1);
-    } else if (cfg.eyes === 'marvel') {
-      // Wide-open, glittering wonder (for basketball-sized sourdough).
-      b(ink, ex, eyeY - 2, 5, 1);
-      b('#fffaf0', ex, eyeY - 1, 5, 5);
-      b(eyeCol, ex + 1, eyeY, 3, 3);
-      b(ink, ex + 2, eyeY + 1, 1, 2);
-      b('#ffffff', ex + 1, eyeY, 1, 1);
-      b('#ffffff', ex + 3, eyeY + 2, 1, 1);
     } else if (cfg.eyes === 'soft') {
       // Warm, nostalgic eyes with a gentle lower-lid smile crinkle.
       b(ink, ex + 1, eyeY - 1, 3, 1);
@@ -471,21 +417,6 @@ function paintCastPortrait(ctx, cfg) {
       b('#fffaf0', ex + 1, eyeY);
       b(sk[1], ex, eyeY + 2, 5, 1);
       b(sk[3], ex + 1, eyeY + 3, 3, 1);
-    } else if (cfg.eyes === 'happy_squint') {
-      // Joyful upturned ^ ^ beaming eyes!
-      b(ink, ex + 1, eyeY - 1, 3, 1);
-      b(ink, ex, eyeY, 2, 1);
-      b(ink, ex + 3, eyeY, 2, 1);
-      b(sk[3], ex + 1, eyeY + 1, 3, 1);
-      b('#e88a78', ex, eyeY + 2, 5, 1);
-    } else if (cfg.eyes === 'sparkle') {
-      // Wide delighted eyes gleaming behind spectacles.
-      b(ink, ex, eyeY - 1, 5, 1);
-      b('#fffaf0', ex, eyeY, 5, 3);
-      b('#3f7468', ex + 1, eyeY, 3, 3);
-      b(ink, ex + 2, eyeY + 1, 1, 2);
-      b('#ffffff', ex + 1, eyeY, 2, 1);
-      b('#fffbe8', ex + 3, eyeY + 2, 1, 1);
     } else if (cfg.eyes === 'warm') {
       // Calm, centered, happy bright eyes.
       b(ink, ex, eyeY - 1, 5, 1);
@@ -504,18 +435,6 @@ function paintCastPortrait(ctx, cfg) {
     }
   }
 
-  // Spectacles
-  if (cfg.glasses) {
-    for (const gx of [cx - 7, cx + 1]) {
-      b('#b88a3e', gx, eyeY - 2, 7, 1);
-      b('#b88a3e', gx, eyeY + 3, 7, 1);
-      b('#b88a3e', gx, eyeY - 1, 1, 4);
-      b('#b88a3e', gx + 6, eyeY - 1, 1, 4);
-      b('#fffbe8', gx + 1, eyeY - 1, 1, 1);
-    }
-    b('#b88a3e', cx, eyeY, 1, 1);
-  }
-
   // Nose
   b(sk[1], cx + 1, cy + 1, 1, 4);
   b(sk[4], cx - 1, cy + 3, 1, 2);
@@ -532,47 +451,17 @@ function paintCastPortrait(ctx, cfg) {
   if (cfg.mouth === 'grin') {
     b(ink, cx - 4, mouthY, 8, 3);
     b('#fffdf2', cx - 3, mouthY + 1, 6, 1);
-  } else if (cfg.mouth === 'big_grin') {
-    // Huge triumphant open grin!
-    b(ink, cx - 5, mouthY - 1, 10, 5);
-    b('#fffdf2', cx - 4, mouthY, 8, 1);
-    b('#c8443e', cx - 4, mouthY + 1, 8, 2);
-    b('#f08278', cx - 2, mouthY + 2, 4, 1);
-    b(ink, cx - 6, mouthY - 1, 1, 2);
-    b(ink, cx + 5, mouthY - 1, 1, 2);
-  } else if (cfg.mouth === 'big_smile') {
-    // Warm radiant open smile (Vera delighted by the fog).
-    b(ink, cx - 4, mouthY - 1, 8, 4);
-    b('#fffdf2', cx - 3, mouthY, 6, 1);
-    b('#b8443c', cx - 3, mouthY + 1, 6, 1);
-    b(ink, cx - 5, mouthY - 1, 1, 1);
-    b(ink, cx + 4, mouthY - 1, 1, 1);
-  } else if (cfg.mouth === 'warm_smile') {
-    // Gentle fond smile peeking through a beard.
-    b(ink, cx - 3, mouthY + 1, 6, 1);
-    b('#fffdf2', cx - 2, mouthY, 4, 1);
-    b(ink, cx - 4, mouthY, 1, 1);
-    b(ink, cx + 3, mouthY, 1, 1);
   } else if (cfg.mouth === 'happy_smile') {
     // Warm, open relieved grin with upturned corners.
     b(ink, cx - 4, mouthY, 8, 3);
     b('#fffdf2', cx - 3, mouthY + 1, 6, 1);
     b(ink, cx - 5, mouthY - 1, 1, 2);
     b(ink, cx + 4, mouthY - 1, 1, 2);
-  } else if (cfg.mouth === 'awe') {
-    // Open marveling O-mouth.
-    b(ink, cx - 3, mouthY, 6, 5);
-    b('#7a1f1b', cx - 2, mouthY + 1, 4, 3);
-    b('#c8443e', cx - 1, mouthY + 3, 2, 1);
   } else if (cfg.mouth === 'oh') {
     // Alert startled small open mouth.
     b(ink, cx - 2, mouthY, 5, 4);
     b('#7a1f1b', cx - 1, mouthY + 1, 3, 2);
     b('#fffdf2', cx - 1, mouthY + 1, 3, 1);
-  } else if (cfg.mouth === 'whistle') {
-    // Tiny pursed innocent 'ahem' whistling mouth.
-    b(ink, cx - 1, mouthY, 3, 3);
-    b('#8e3f3a', cx, mouthY + 1, 1, 1);
   } else if (cfg.mouth === 'shout') {
     b(ink, cx - 4, mouthY - 1, 8, 5);
     b('#7a1f1b', cx - 3, mouthY, 6, 3);
@@ -604,20 +493,7 @@ function paintCastPortrait(ctx, cfg) {
   }
 
   // Signature Hats & Foreground Props!
-  if (cfg.hat === 'toque') {
-    disc(ctx, cx, 7, 13, 6, ink);
-    disc(ctx, cx, 6, 12, 5, '#fffdf2');
-    disc(ctx, cx + 2, 7, 10, 4, '#f4e4c1');
-    b(ink, cx - 10, 10, 20, 4);
-    b('#fffdf2', cx - 9, 11, 18, 2);
-  } else if (cfg.hat === 'inspector_cap') {
-    b(ink, cx - 12, 5, 24, 8);
-    b('#6b5a45', cx - 11, 6, 22, 5);
-    b('#9e8660', cx - 10, 6, 14, 3);
-    b('#e8c568', cx - 2, 7, 4, 3);
-    b(ink, cx - 13, 12, 26, 3);
-    b('#3a3228', cx - 12, 13, 24, 1);
-  } else if (cfg.hat === 'postal_cap') {
+  if (cfg.hat === 'postal_cap') {
     b(ink, cx - 12, 5, 24, 8);
     b('#1d3252', cx - 11, 6, 22, 5);
     b('#3a5c8a', cx - 10, 6, 14, 3);
@@ -651,42 +527,6 @@ function paintCastPortrait(ctx, cfg) {
       b('#d4dce4', px + 2, 2, 2, 2);
       b('#e6a84c', px + 6, 4, 2, 1);
     }
-  } else if (cfg.hat === 'sunhat_botanist') {
-    b(ink, 3, 9, 42, 5);
-    b('#dfc394', 4, 10, 40, 3);
-    b('#f4e4c1', 5, 10, 26, 1);
-    b(ink, 12, 4, 24, 6);
-    b('#c8a870', 13, 5, 22, 4);
-    b('#3f6338', 12, 8, 24, 2);
-    b('#6f9954', 30, 5, 5, 4);
-    b('#a9c46c', 31, 4, 3, 2);
-  } else if (cfg.hat === 'loupe_forehead') {
-    b(ink, cx - 11, 11, 22, 5);
-    b('#7a5828', cx - 10, 12, 20, 3);
-    disc(ctx, cx - 4, 12, 4, 4, ink);
-    disc(ctx, cx - 4, 12, 3, 3, '#e8c568');
-    disc(ctx, cx - 4, 12, 2, 2, '#9bd9d2');
-    b('#ffffff', cx - 5, 11, 1, 1);
-  } else if (cfg.hat === 'loupe_flipped_up') {
-    // Same leather band, with the brass loupe/visor flipped UP onto his crown so his brows and eyes open!
-    b(ink, cx - 11, 11, 22, 4);
-    b('#7a5828', cx - 10, 12, 20, 2);
-    // Brass hinge & flipped-up visor lens perched above the strap
-    b(ink, cx - 8, 5, 10, 7);
-    b('#b88a3e', cx - 7, 6, 8, 5);
-    b('#e8c568', cx - 7, 6, 8, 2);
-    b('#9bd9d2', cx - 6, 8, 5, 2);
-    b('#ffffff', cx - 6, 8, 2, 1);
-    b('#4d3518', cx - 5, 11, 4, 2);
-  } else if (cfg.hat === 'knit_cap') {
-    disc(ctx, cx, 11, 13, 8, ink);
-    disc(ctx, cx, 11, 12, 7, '#c94e38');
-    disc(ctx, cx - 2, 9, 9, 5, '#e67e56');
-    b(ink, cx - 13, 13, 26, 4);
-    b('#f4e4c1', cx - 12, 14, 24, 2);
-    b('#a84228', cx - 10, 14, 4, 2);
-    b('#a84228', cx - 2, 14, 4, 2);
-    b('#a84228', cx + 6, 14, 4, 2);
   } else if (cfg.hat === 'kerchief') {
     disc(ctx, cx, 13, 14, 9, ink);
     disc(ctx, cx, 13, 13, 8, '#a84228');
@@ -775,27 +615,6 @@ function paintCastPortrait(ctx, cfg) {
     b(sk[3], 17, 39, 9, 2);
     for (const x of [20, 23, 26]) b(sk[1], x, 41, 1, 3);
     b(sk[1], 28, 40, 4, 4);
-  } else if (cfg.prop === 'clipboard') {
-    b(ink, 35, 31, 12, 17);
-    b('#b88a3e', 36, 32, 10, 15);
-    b('#fffdf2', 37, 35, 8, 11);
-    b('#7a5828', 39, 32, 4, 2);
-  } else if (cfg.prop === 'antenna') {
-    b(ink, 37, 6, 3, 32);
-    b('#d98a55', 38, 7, 1, 30);
-    disc(ctx, 38, 6, 3, 3, '#4ed8e6');
-    b('#ffffff', 37, 5, 2, 2);
-  } else if (cfg.prop === 'antenna_glow') {
-    b(ink, 37, 6, 3, 32);
-    b('#d98a55', 38, 7, 1, 30);
-    // Active signal spark around the coil tip!
-    b('#ffe082', 33, 6, 2, 1);
-    b('#ffe082', 42, 6, 2, 1);
-    b('#ffe082', 38, 1, 1, 2);
-    b('#ffe082', 38, 10, 1, 2);
-    disc(ctx, 38, 6, 4, 4, '#4ed8e6');
-    disc(ctx, 38, 6, 2, 2, '#c4fbff');
-    b('#ffffff', 37, 5, 2, 2);
   } else if (cfg.prop === 'menu_fan') {
     b(ink, 35, 28, 12, 18);
     b('#fffdf2', 36, 29, 10, 16);
@@ -879,43 +698,531 @@ function paintVane(ctx) {
   }
 }
 
+// --- The five principals -------------------------------------------------------
+// Tommaso, Bellini, Vera, Aldo and Nina are each drawn by hand, like Cheryl: their own build, posture and
+// turn of the head. `mood` is null, or the one other expression each of them has.
+
+/** One [y, left, right] span per row, eased between the `keys` of an outline. */
+function contour(keys) {
+  const rows = [];
+  for (let i = 1; i < keys.length; i++) {
+    const [y0, l0, r0] = keys[i - 1];
+    const [y1, l1, r1] = keys[i];
+    for (let y = y0; y < y1; y++) {
+      const t = (y - y0) / (y1 - y0);
+      rows.push([y, Math.round(l0 + (l1 - l0) * t), Math.round(r0 + (r1 - r0) * t)]);
+    }
+  }
+  rows.push(keys.at(-1));
+  return rows;
+}
+
+/** Fill an outline and ink its edge. `paint(x, y, t)` picks a colour; t runs 0 to 1 across the row. */
+function mass(ctx, keys, paint) {
+  const b = brush(ctx);
+  const rows = contour(keys);
+  for (const [y, l, r] of rows) {
+    b(INK, l - 1, y, r - l + 2);
+    b(INK, l, y - 1, r - l, 3);
+  }
+  for (const [y, l, r] of rows) for (let x = l; x < r; x++) b(paint(x, y, (x - l + 0.5) / (r - l)), x, y);
+}
+
+/** Skin lit from the upper left. `brow` rows and above are brightest, `chin` rows and below fall into shade. */
+const flesh = (brow, chin, lit = 0.34, dark = 0.8) => (x, y, t) => {
+  let k = t < lit ? 3 : t < dark ? 2 : 1;
+  if (y <= brow && t < 0.66) k = 3;
+  if (y >= chin && t > 0.36) k = 1;
+  return SKIN[k];
+};
+
+/** Cloth from a [dark, mid, light] ramp, with a lit left edge and a shaded right one. */
+const cloth = ([c0, c1, c2], lit = 0.16, dark = 0.72) => (x, y, t) => (t < lit ? c2 : t < dark ? c1 : c0);
+
+/** Hair in locks combed out from (ox, oy). */
+const combed = ([h0, h1, h2], ox, oy, locks = 8) => (x, y, t) => {
+  const n = hash(Math.floor(Math.atan2(y - oy, x - ox) * locks), 5);
+  const light = 0.75 - t + (n - 0.5) * 0.7;
+  return light > 0.42 ? h2 : light > -0.05 ? h1 : h0;
+};
+
+/** An eye `w` wide with its lash line at y. `look` is where the iris sits, or a shut or widened shape. */
+function eye(b, x, y, w, look, iris) {
+  if (look === 'beam') {
+    // Shut tight by the grin under it.
+    b(INK, x + 1, y, w - 2, 1);
+    b(INK, x, y + 1);
+    b(INK, x + w - 1, y + 1);
+    b(SKIN[3], x + 1, y + 1, w - 2, 1);
+    return;
+  }
+  const wide = look === 'wide';
+  const h = wide ? 4 : look === 'soft' || look === 'stern' ? 2 : 3;
+  const top = wide ? y - 1 : y;
+  const ix = x + (look === 'aside' ? w - 2 : w >> 1) - 1;
+  b(INK, x, top, w, 1);
+  b('#fffaf0', x, top + 1, w, h);
+  b(iris, ix, top + 1, 3, look === 'aside' ? 2 : Math.min(h, 3));
+  b(INK, ix + 1, top + 1 + (wide ? 1 : 0), 1, 2);
+  b('#ffffff', ix, top + 1);
+  if (wide) b('#ffffff', ix + 2, top + 3);
+  b(SKIN[1], x, top + 1 + h, w, 1);
+}
+
+const TOMMASO = { hair: ['#36221c', '#58382e', '#7c5244'], linen: ['#b99468', '#dfc394', '#f4e4c1'], white: ['#d8cbb4', '#f4e4c1', '#fffdf2'] };
+
+/** Broad and round, chin up, beaming over a moustache; his toque has started to lean. */
+function paintTommaso(ctx, mood) {
+  const b = brush(ctx);
+  const loaves = mood === 'loaves';
+  const { hair, linen, white } = TOMMASO;
+  backdrop(ctx, '#6b4228', ['#9c633a', '#c98a52']);
+
+  // Shoulders that fill the frame, and the bib of a very large apron.
+  mass(ctx, [[32, 13, 35], [34, 6, 42], [37, 2, 46], [41, 0, 48], [47, 0, 48]], cloth(linen, 0.14, 0.78));
+  for (const [x, y, h] of [[4, 41, 5], [6, 44, 4], [42, 40, 5], [40, 44, 4]]) b(linen[0], x, y, 1, h);
+  mass(ctx, [[37, 13, 17], [47, 11, 15]], () => white[2]);
+  mass(ctx, [[37, 32, 36], [47, 33, 37]], () => white[1]);
+  mass(ctx, [[42, 12, 37], [47, 10, 39]], cloth(white, 0.62, 0.86));
+  b(white[0], 13, 44, 23, 1);
+
+  // Neck and second chin, with a red kerchief knotted under them.
+  mass(ctx, [[31, 16, 33], [36, 15, 34]], (x, y, t) => SKIN[t < 0.3 ? 2 : t < 0.7 ? 1 : 0]);
+  mass(ctx, [[36, 13, 36], [38, 14, 35], [40, 20, 29]], cloth(['#8e2a22', '#d94130', '#f6a08a'], 0.12, 0.74));
+  mass(ctx, [[39, 22, 27], [43, 21, 24]], cloth(['#8e2a22', '#d94130', '#f6a08a'], 0.2, 0.7));
+
+  // Ears, then a face as wide as it is high.
+  mass(ctx, [[19, 8, 12], [23, 8, 12], [25, 10, 12]], () => SKIN[2]);
+  mass(ctx, [[19, 36, 40], [23, 36, 40], [25, 36, 38]], () => SKIN[1]);
+  mass(ctx, [[12, 14, 34], [16, 12, 36], [22, 11, 37], [27, 11, 37], [30, 14, 34], [33, 19, 29]], flesh(16, 31));
+  mass(ctx, [[12, 11, 14], [18, 11, 13]], () => hair[1]);
+  mass(ctx, [[12, 34, 37], [18, 35, 37]], () => hair[0]);
+  b(SKIN[4], 17, 15, 6, 1);
+  // Round cheeks, pink from the oven.
+  for (const [x, w] of [[12, 6], [30, 6]]) { b('#e88a78', x, 24, w, 2); b('#f8b2a0', x + 1, 23, w - 3, 1); }
+  b('#fffdf2', 13, 26, 3, 1);
+  b('#fffdf2', 12, 25, 2, 1);
+  b('#fffdf2', 33, 22, 2, 1);
+
+  const browY = loaves ? 14 : 16;
+  for (const x of [15, 26]) { b(hair[0], x + 1, browY, 5, 1); b(hair[0], x + (x < 20 ? 0 : 5), browY + 1, 2, 1); }
+  for (const x of [16, 27]) eye(b, x, 19, 5, loaves ? 'wide' : 'soft', '#2e4c56');
+  if (!loaves) for (const [x, y] of [[14, 20], [14, 22], [33, 20], [33, 22]]) b(SKIN[1], x, y);
+
+  // Chin up, so the nose is short and round and shows its underside.
+  mass(ctx, [[22, 22, 26], [24, 21, 28]], (x, y, t) => SKIN[t < 0.5 ? 4 : t < 0.8 ? 2 : 1]);
+  b(SKIN[2], 22, 21, 4, 2);
+  b(SKIN[0], 22, 25, 5, 1);
+
+  if (loaves) {
+    mass(ctx, [[29, 22, 27], [32, 22, 27]], () => '#7a1f1b');
+    b('#c8443e', 23, 32, 3, 1);
+  } else {
+    mass(ctx, [[29, 19, 30], [31, 21, 28]], () => '#c8443e');
+    b('#fffdf2', 19, 29, 11, 1);
+  }
+  // Handlebars that curl up into the cheeks.
+  mass(ctx, [[26, 18, 31], [28, 16, 33]], combed(hair, 24, 22, 5));
+  b(INK, 23, 28, 3, 1);
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? 13 : 34;
+    b(INK, x - 1, 24, 4, 4);
+    b(hair[1], x, 25, 2, 2);
+    b(hair[side < 0 ? 2 : 0], x + (side < 0 ? 0 : 1), 24);
+  }
+
+  // The toque: a tall band, and a cloud on top of it sliding to one side.
+  const puffs = [[22, 6, 7, 4], [37, 7, 6, 5], [30, 4, 9, 4]];
+  for (const [x, y, rx, ry] of puffs) disc(ctx, x, y + 1, rx + 1, ry + 1, INK);
+  for (const [x, y, rx, ry] of puffs) disc(ctx, x, y + 1, rx, ry, (u, v) => (u + v * 1.5 > rx * 0.7 ? white[0] : u + v > rx * 0.1 ? white[1] : white[2]));
+  mass(ctx, [[7, 17, 39], [12, 12, 35]], cloth(white, 0.55, 0.82));
+  for (const x of [18, 23, 28, 33]) { b(white[0], x, 8, 1, 2); b(white[0], x - 1, 10, 1, 2); }
+  b(INK, 13, 13, 22, 1);
+  // Flour, still coming off it.
+  for (const [x, y] of [[8, 9], [6, 14], [41, 15], [43, 21], [5, 22], [39, 12]]) b('#f4e4c1', x, y);
+  for (const [x, y] of [[9, 15], [42, 26]]) b('#fffdf2', x, y, 2, 1);
+}
+
+const BELLINI = { hair: ['#1f1a24', '#383042', '#564c64'], coat: ['#785d3c', '#a88658', '#d4b282'], cap: ['#3a3228', '#6b5a45', '#9e8660'] };
+
+/** Narrow and bolt upright, chin tucked into a high collar, looking out from under his peak and over his clipboard. */
+function paintBellini(ctx, mood) {
+  const b = brush(ctx);
+  const dodging = mood === 'lamppost';
+  const { hair, coat, cap } = BELLINI;
+  backdrop(ctx, '#3c3448', ['#5c5268', '#82768c']);
+
+  mass(ctx, [[34, 15, 33], [36, 10, 38], [39, 8, 40], [47, 7, 41]], cloth(coat, 0.13, 0.74));
+  // Epaulettes, buttoned down.
+  for (const [x, c] of [[9, 2], [33, 1]]) {
+    b(INK, x, 36, 7, 4);
+    b(coat[c], x + 1, 37, 5, 2);
+    b('#e8c568', x + (x < 20 ? 1 : 4), 37, 2, 1);
+  }
+
+  mass(ctx, [[18, 13, 16], [23, 13, 16]], () => SKIN[2]);
+  mass(ctx, [[18, 32, 35], [23, 32, 35]], () => SKIN[1]);
+  // A long face, hollow under the cheekbones.
+  mass(ctx, [[12, 16, 32], [20, 15, 33], [25, 16, 32], [29, 18, 30], [33, 20, 28]], flesh(0, 31, 0.3, 0.72));
+  b(SKIN[1], 16, 25, 1, 3);
+  b(SKIN[1], 17, 26, 2, 3);
+  b(SKIN[0], 29, 25, 2, 4);
+  mass(ctx, [[12, 14, 16], [20, 15, 16]], () => hair[1]);
+  mass(ctx, [[12, 32, 34], [20, 32, 33]], () => hair[0]);
+
+  // The brows do most of the talking.
+  if (dodging) {
+    b(hair[0], 17, 17, 5, 1);
+    b(hair[0], 26, 16, 5, 1);
+    b(hair[0], 16, 18);
+    b(hair[0], 31, 17);
+  } else {
+    b(hair[0], 16, 18, 4, 2);
+    b(hair[0], 19, 19, 4, 2);
+    b(hair[0], 25, 19, 4, 2);
+    b(hair[0], 28, 18, 4, 2);
+    b(SKIN[0], 24, 18, 1, 3);
+  }
+  for (const x of [17, 26]) eye(b, x, 21, 5, dodging ? 'aside' : 'stern', '#2e4c56');
+  // Long straight nose.
+  b(SKIN[4], 23, 21, 1, 7);
+  b(SKIN[1], 24, 21, 1, 7);
+  b(SKIN[3], 22, 26, 2, 2);
+  b(SKIN[0], 22, 28, 4, 1);
+  if (dodging) {
+    b(INK, 24, 30, 3, 3);
+    b('#8e3f3a', 25, 31);
+    b(SKIN[1], 21, 30, 1, 2);
+  } else {
+    b(INK, 21, 31, 7, 1);
+    b(INK, 20, 32);
+    b(INK, 28, 32);
+    b(SKIN[1], 22, 32, 5, 1);
+  }
+
+  // A stiff white collar up to the jaw on each side, and the municipal tie.
+  mass(ctx, [[30, 14, 18], [33, 14, 21], [37, 16, 24]], (x, y, t) => (t < 0.7 ? '#fffdf2' : '#dfc394'));
+  mass(ctx, [[30, 30, 34], [33, 27, 34], [37, 24, 32]], (x, y, t) => (t < 0.4 ? '#fffdf2' : '#dfc394'));
+  mass(ctx, [[35, 22, 26], [37, 23, 25], [47, 21, 27]], cloth(['#4c1410', '#7a1f1b', '#b8443c'], 0.3, 0.75));
+
+  // A tall cap with a brass badge, set dead level, and its peak well down.
+  mass(ctx, [[2, 16, 32], [4, 12, 36], [7, 12, 36], [10, 14, 34]], cloth(cap, 0.42, 0.8));
+  b(cap[2], 15, 3, 11, 1);
+  mass(ctx, [[11, 14, 34], [12, 14, 34]], () => '#b88a3e');
+  mass(ctx, [[14, 12, 36], [16, 14, 34]], (x, y) => (y === 14 ? cap[1] : cap[0]));
+  mass(ctx, [[4, 22, 26], [7, 21, 27], [10, 23, 25]], (x, y, t) => (t < 0.4 ? '#fff0c0' : t < 0.75 ? '#e8c568' : '#b88a3e'));
+  b('#7a1f1b', 23, 7, 2, 2);
+
+  // The clipboard, hugged flat to his chest.
+  mass(ctx, [[36, 22, 43], [47, 22, 43]], (x) => (x > 40 ? '#8a6430' : '#b88a3e'));
+  b(INK, 24, 38, 17, 10);
+  b('#fffdf2', 25, 39, 15, 9);
+  b('#dfc394', 38, 39, 2, 9);
+  for (const [y, w] of [[41, 11], [43, 8], [45, 10], [47, 6]]) b('#927457', 26, y, w, 1);
+  b('#d94130', 35, 43, 3, 3);
+  mass(ctx, [[35, 29, 36], [37, 28, 37]], (x, y) => (y === 35 ? '#fff0c0' : '#e8c568'));
+  // Both hands on it.
+  for (const y of [40, 43]) { b(INK, 19, y - 1, 6, 4); b(SKIN[3], 20, y, 4, 2); b(SKIN[1], 20, y + 1, 4, 1); }
+  b(INK, 41, 40, 5, 6);
+  b(SKIN[2], 42, 41, 3, 4);
+  b(SKIN[1], 42, 43, 3, 1);
+}
+
+const VERA = { hair: ['#7a7478', '#b0aaa8', '#e6e0da'], smock: ['#2b4629', '#3f6338', '#6f9954'], straw: ['#a8844c', '#c8a870', '#dfc394'] };
+
+/** Three-quarters to the light, all cheekbone, with her sunhat pushed off her silver hair and a lemon on her lapel. */
+function paintVera(ctx, mood) {
+  const b = brush(ctx);
+  const fog = mood === 'fog';
+  const { hair, smock, straw } = VERA;
+  backdrop(ctx, '#224634', ['#366b4c', '#589468']);
+
+  // The hat sits on the back of her head, so its brim stands up behind her, tipped to one side.
+  const brim = (x, y) => (Math.hypot(x / 20, y / 13) > 0.9 ? '#f4e4c1' : Math.floor(Math.hypot(x, y * 1.5) / 2) % 2 ? straw[1] : straw[x + y > 6 ? 0 : 2]);
+  for (let x = -20; x < 21; x++) {
+    const half = Math.round(12 * Math.sqrt(1 - (x / 21) ** 2));
+    const y = 15 - Math.round(x * 0.16);
+    b(INK, 21 + x, y - half - 1, 1, half * 2 + 2);
+    for (let v = -half; v < half; v++) b(brim(x, v), 21 + x, y + v);
+  }
+  b(INK, 0, 17, 1, 3);
+
+  // Loose bun low at the nape.
+  mass(ctx, [[21, 7, 13], [24, 4, 14], [28, 5, 14], [31, 8, 13]], combed(hair, 13, 20, 7));
+  b(hair[0], 7, 26, 5, 1);
+
+  // Long neck, then the cream shawl over her smock.
+  mass(ctx, [[29, 18, 28], [38, 17, 28]], (x, y, t) => SKIN[y < 34 ? (t < 0.25 ? 1 : 0) : t < 0.3 ? 3 : t < 0.7 ? 2 : 1]);
+  mass(ctx, [[37, 14, 32], [40, 8, 38], [47, 4, 43]], cloth(smock, 0.1, 0.7));
+  b('#b88a3e', 19, 38, 1, 4);
+  b('#b88a3e', 27, 38, 1, 4);
+  b('#b88a3e', 20, 42, 1, 2);
+  b('#b88a3e', 26, 42, 1, 2);
+  disc(ctx, 23, 45, 4, 4, INK);
+  disc(ctx, 23, 45, 3, 3, '#e8c568');
+  disc(ctx, 23, 45, 2, 2, '#9bd9d2');
+  b('#ffffff', 22, 44);
+  mass(ctx, [[36, 14, 18], [39, 7, 18], [43, 3, 16], [47, 1, 13]], (x, y, t) => (t < 0.55 ? CREAM[3] : t < 0.85 ? CREAM[2] : CREAM[1]));
+  mass(ctx, [[36, 28, 32], [39, 29, 39], [43, 31, 43], [47, 34, 45]], (x, y, t) => (t < 0.35 ? CREAM[3] : t < 0.72 ? CREAM[2] : CREAM[1]));
+  for (let y = 39; y < 48; y += 2) { b(CREAM[0], 17 - ((y - 38) >> 1), y); b(CREAM[0], 29 + ((y - 38) >> 1), y); }
+
+  // Hair swept back off the brow.
+  mass(ctx, [[7, 18, 30], [10, 13, 34], [15, 11, 36], [21, 11, 35], [26, 13, 24]], combed(hair, 34, 12, 9));
+
+  // Three-quarter face: the far cheekbone breaks the outline on the right, and the jaw comes to a fine point.
+  mass(ctx, [[12, 22, 34], [15, 18, 35], [20, 17, 36], [23, 17, 37], [26, 19, 35], [30, 22, 33], [33, 25, 31]], flesh(15, 32, 0.42, 0.82));
+  b(SKIN[4], 24, 14, 6, 1);
+  b(SKIN[4], 19, 23, 4, 1);
+  b('#f0a890', 19, 24, 4, 1);
+  b('#f0a890', 33, 24, 3, 1);
+  for (let i = 0; i < 4; i++) b(SKIN[1], 19 + i, 26 + i, 2, 1);
+  mass(ctx, [[19, 13, 16], [24, 14, 16]], () => SKIN[2]);
+  b('#e8c568', 14, 26, 2, 1);
+  b('#f2d020', 14, 27, 2, 2);
+  // A few strands that would not go back.
+  for (const [x, y, h] of [[17, 14, 4], [18, 12, 3], [16, 17, 6], [35, 13, 3]]) b(hair[2], x, y, 1, h);
+
+  const browY = fog ? 15 : 17;
+  b(hair[0], 20, browY, 5, 1);
+  b(hair[0], 19, browY + 1);
+  b(hair[0], 30, browY - (fog ? 0 : 1), 4, 1);
+  eye(b, 20, 19, 5, fog ? 'wide' : 'open', '#3f7468');
+  eye(b, 30, 19, 4, fog ? 'wide' : 'open', '#3f7468');
+  // Fine gold spectacles; the far lens is foreshortened, and the arm runs to her ear.
+  for (const [x, w] of [[19, 7], [29, 6]]) {
+    b('#b88a3e', x + 1, 23, w - 2, 1);
+    b('#e8c568', x, 19, 1, 4);
+    b('#b88a3e', x + w - 1, 19, 1, 4);
+  }
+  b('#e8c568', 26, 20, 3, 1);
+  b('#b88a3e', 16, 20, 3, 1);
+
+  // Nose in three-quarter view.
+  b(SKIN[4], 27, 21, 1, 5);
+  b(SKIN[1], 28, 21, 1, 3);
+  b(SKIN[3], 28, 24, 2, 2);
+  b(SKIN[0], 27, 26, 3, 1);
+  if (fog) {
+    mass(ctx, [[28, 24, 31], [30, 26, 30]], () => '#b8443c');
+    b('#fffdf2', 24, 28, 7, 1);
+  } else {
+    b('#8e3f3a', 25, 29, 6, 1);
+    b('#c4665a', 26, 30, 4, 1);
+    b(INK, 24, 28);
+    b(INK, 31, 28);
+  }
+  // Potting soil, on the cheek she wiped.
+  b('#74492e', 20, 25, 3, 1);
+  b('#5e3a24', 21, 26, 1, 1);
+
+  // Leaves in the hat band, and a fresh lemon sprig pinned to the shawl.
+  const leaf = (x, y, flip) => {
+    b(INK, x - 1, y - 1, 6, 4);
+    b('#a9c46c', x, y, 4, 1);
+    b('#6f9954', x + (flip ? -1 : 1), y + 1, 4, 1);
+  };
+  leaf(4, 38, false);
+  leaf(13, 41, true);
+  leaf(4, 45, false);
+  disc(ctx, 10, 42, 4, 4, INK);
+  disc(ctx, 10, 42, 3, 3, (x, y) => (x + y < -2 ? '#fff7b8' : x + y < 2 ? '#f2d020' : '#c89018'));
+  b('#c89018', 10, 45);
+  b('#fffdf2', 14, 38, 2, 2);
+  b('#f2d020', 15, 39);
+}
+
+const ALDO = { hair: ['#8c8686', '#c4beba', '#f0ece8'], coat: ['#4a2f22', '#74492e', '#9f6c40'] };
+
+/** Head bowed as if over a movement, round-backed and warm, all beard, with the loupe standing on his brow. */
+function paintAldo(ctx, mood) {
+  const b = brush(ctx);
+  const stamp1866 = mood === 'stamp';
+  const { hair, coat } = ALDO;
+  backdrop(ctx, '#4a3222', ['#704e36', '#9a6e4c']);
+
+  // His back rises behind his neck; the shoulders slope away from it.
+  mass(ctx, [[26, 18, 36], [29, 12, 40], [33, 7, 43], [38, 3, 46], [47, 1, 47]], cloth(coat, 0.13, 0.72));
+  for (const [x, y, h] of [[7, 38, 9], [39, 37, 10], [9, 43, 5]]) b(coat[0], x, y, 1, h);
+  // Leather apron and its strap.
+  mass(ctx, [[40, 12, 36], [47, 10, 38]], cloth(['#8a4a24', '#c8703a', '#f2a860'], 0.08, 0.8));
+  b('#f2a860', 13, 41, 22, 1);
+  for (let x = 13; x < 36; x += 3) b('#8a4a24', x, 43);
+  mass(ctx, [[31, 11, 14], [40, 11, 14]], () => '#c8703a');
+  mass(ctx, [[31, 35, 38], [40, 35, 38]], () => '#8a4a24');
+
+  // Bowed, so there is a great deal of forehead and everything else is low.
+  mass(ctx, [[22, 10, 14], [27, 11, 14]], () => SKIN[2]);
+  mass(ctx, [[22, 34, 38], [27, 34, 37]], () => SKIN[1]);
+  mass(ctx, [[7, 19, 30], [9, 15, 33], [13, 13, 35], [21, 12, 36], [28, 13, 35], [33, 16, 32]], flesh(15, 40));
+  b(SKIN[4], 18, 9, 7, 1);
+  // Silver tufts over the ears.
+  mass(ctx, [[14, 11, 14], [18, 9, 14], [22, 10, 13]], combed(hair, 15, 12, 6));
+  mass(ctx, [[14, 34, 37], [18, 34, 39], [22, 35, 38]], combed(hair, 33, 12, 6));
+
+  // Beard first, then the moustache over it. It is combed, but only just.
+  mass(ctx, [[25, 12, 15], [28, 12, 36], [32, 11, 37], [36, 13, 35], [40, 17, 31], [43, 21, 27]], (x, y, t) => {
+    if (y < 29 && x > 14 && x < 34) return SKIN[2];
+    const wave = Math.floor(x + Math.sin(y / 2.2) * 1.4 + (y - 28) * (x < 24 ? -0.25 : 0.25));
+    const n = hash(wave, 3);
+    return t < 0.42 ? hair[n > 0.35 ? 2 : 1] : t < 0.76 ? hair[n > 0.6 ? 2 : n > 0.2 ? 1 : 0] : hair[n > 0.55 ? 1 : 0];
+  });
+  b(INK, 33, 27, 1, 2);
+  b(hair[0], 34, 25, 2, 4);
+  b(hair[1], 13, 25, 2, 4);
+
+  b('#e88a78', 15, 27, 3, 1);
+  b('#e88a78', 30, 27, 3, 1);
+  // Bushy brows and eyes looking down, or lifted when he knows the mark.
+  const browY = stamp1866 ? 18 : 20;
+  for (const [inner, outer] of [[18, 14], [27, 31]]) {
+    b(hair[0], inner, browY + 1, 4, 1);
+    b(hair[2], inner, browY, 4, 1);
+    b(hair[0], outer, browY + 2, 4, 1);
+    b(hair[2], outer, browY + 1, 4, 1);
+  }
+  for (const x of [16, 27]) {
+    if (stamp1866) eye(b, x, 22, 5, 'open', '#2e4c56');
+    else {
+      b(SKIN[1], x, 22, 5, 1);
+      b(INK, x, 24, 5, 1);
+      b('#fffaf0', x, 25, 5, 1);
+      b('#2e4c56', x + 1, 25, 3, 1);
+      b(INK, x + 2, 25);
+    }
+  }
+  // Round spectacles, slid down.
+  for (const x of [15, 26]) {
+    b('#e8c568', x + 1, 27, 5, 1);
+    b('#e8c568', x, 23, 1, 4);
+    b('#b88a3e', x + 6, 23, 1, 4);
+    b('#fffbe8', x + 1, 26);
+  }
+  b('#e8c568', 22, 24, 4, 1);
+  // Nose.
+  mass(ctx, [[27, 23, 26], [29, 22, 27]], (x, y, t) => SKIN[t < 0.4 ? 4 : t < 0.75 ? 2 : 1]);
+  b(SKIN[2], 23, 25, 3, 2);
+
+  // Two wings of moustache, parted under the nose and drooping into the beard.
+  const wing = [[21, 4], [18, 7], [15, 8], [14, 6], [13, 4]];
+  wing.forEach(([x, w], i) => {
+    b(hair[0], x + 1, 30 + i, w, 1);
+    b(hair[0], 48 - x - w, 30 + i, w, 1);
+  });
+  wing.forEach(([x, w], i) => {
+    b('#fffdf8', x, 29 + i, w, 1);
+    b(hair[1], 49 - x - w, 29 + i, w, 1);
+  });
+  if (stamp1866) {
+    b('#fffdf2', 20, 35, 8, 1);
+    b('#8e3f3a', 21, 36, 6, 1);
+    b(INK, 19, 34);
+    b(INK, 28, 34);
+  } else {
+    b('#8e3f3a', 21, 35, 6, 1);
+    b(INK, 20, 34);
+    b(INK, 27, 34);
+  }
+
+  // The band, and the loupe on its hinge: over one brow at work, thrown up on his crown when he looks at you.
+  mass(ctx, [[14, 12, 36], [16, 12, 36]], (x, y) => (y === 14 ? '#b07a44' : '#74492e'));
+  const [lx, ly] = stamp1866 ? [17, 7] : [18, 14];
+  b(INK, lx + 5, ly - 1, 5, 4);
+  b('#b88a3e', lx + 5, ly, 4, 2);
+  disc(ctx, lx, ly, 7, 7, INK);
+  disc(ctx, lx, ly, 6, 6, (x, y) => (x + y < -2 ? '#fff0c0' : x + y < 5 ? '#e8c568' : '#b88a3e'));
+  disc(ctx, lx, ly, 4, 4, INK);
+  disc(ctx, lx, ly, 3, 3, (x, y) => (x + y > 1 ? '#4ea8a8' : '#9bd9d2'));
+  b('#ffffff', lx - 2, ly - 2, 2, 2);
+}
+
+const NINA = { hair: ['#3b241c', '#663e2e', '#945e44'], knit: ['#183d56', '#286f82', '#4ea8a8'], cap: ['#a84228', '#c94e38', '#e67e56'] };
+
+/** Leaning in from one side with her listening wand, curls escaping everywhere. */
+function paintNina(ctx, mood) {
+  const grin = mood === 'grin';
+  const { hair, knit, cap } = NINA;
+  backdrop(ctx, '#244c68', ['#3a7294', '#5ca0be']);
+
+  // Drawn upright on its own sheet, and then slid over row by row so that all of her leans.
+  const sheet = createSurface(64, 48);
+  const { ctx: c } = sheet;
+  const b = brush(c);
+  const curl = (x, y, r, tone = 1) => {
+    disc(c, x, y, r + 1, r + 1, INK);
+    disc(c, x, y, r, r, (u, v) => (u + v < -r * 0.5 ? hair[2] : u + v < r * 0.7 ? hair[1] : hair[0]));
+    b(hair[tone ? 0 : 2], x - 1, y, 2, 1);
+    b(hair[0], x, y - 1);
+  };
+  for (const [x, y, r] of [[15, 33, 4], [47, 33, 4], [11, 28, 5], [51, 28, 4], [12, 21, 5], [51, 21, 5], [18, 36, 3], [44, 36, 3]]) curl(x, y, r);
+
+  // A big hand-me-down fisherman's jersey, in cables and stripes.
+  mass(c, [[36, 25, 40], [38, 18, 46], [41, 13, 51], [47, 9, 56]], (x, y, t) => {
+    const purl = (x + (y % 2)) % 3 === 0;
+    if ((y - 36) % 4 >= 2) return t > 0.74 ? '#b99468' : purl ? '#dfc394' : '#f4e4c1';
+    return t > 0.74 ? knit[0] : purl ? knit[1] : t < 0.2 ? knit[2] : knit[(y % 4) === 0 ? 2 : 1];
+  });
+  mass(c, [[33, 25, 40], [37, 23, 42]], (x, y, t) => (x % 2 ? knit[t > 0.7 ? 0 : 1] : knit[t > 0.7 ? 1 : 2]));
+
+  mass(c, [[14, 22, 42], [19, 20, 44], [25, 20, 44], [29, 22, 42], [32, 26, 38], [34, 29, 35]], flesh(18, 33));
+  b(SKIN[4], 24, 18, 5, 1);
+  for (const x of [21, 38]) { b('#e88a78', x, 26, 5, 2); b('#f8b2a0', x + 1, 25, 3, 1); }
+  for (const [x, y] of [[23, 25], [26, 26], [22, 27], [38, 25], [41, 26], [40, 28]]) b(SKIN[0], x, y);
+
+  const browY = grin ? 17 : 18;
+  b(hair[0], 23, browY + 1, 5, 1);
+  b(hair[0], 24, browY, 3, 1);
+  b(hair[0], 36, browY - 1, 4, 1);
+  b(hair[0], 40, browY, 2, 1);
+  for (const x of [23, 35]) eye(b, x, 22, 6, grin ? 'beam' : 'wide', '#6b4a2e');
+  b(SKIN[4], 31, 24, 1, 2);
+  b(SKIN[1], 32, 25, 1, 1);
+  b(SKIN[0], 30, 26, 3, 1);
+  if (grin) {
+    mass(c, [[28, 25, 39], [30, 26, 38], [32, 29, 35]], (x, y) => (y === 28 ? '#fffdf2' : y < 31 ? '#c8443e' : '#f08278'));
+    b(INK, 31, 28); // a gap where one is coming in
+  } else {
+    // Lopsided: she knows something.
+    b(INK, 27, 29, 8, 1);
+    b(INK, 34, 28, 3, 1);
+    b('#fffdf2', 29, 30, 6, 1);
+    b(INK, 28, 30);
+    b(INK, 29, 31, 6, 1);
+    b(INK, 35, 29, 1, 2);
+  }
+
+  // Curls over the brow and out from under both sides of the cap.
+  for (const [x, y, r] of [[17, 15, 4], [47, 15, 4], [23, 15, 3], [41, 15, 3], [29, 14, 2]]) curl(x, y, r, 0);
+  // The cap, ribbed and pulled on in a hurry.
+  mass(c, [[1, 27, 39], [3, 22, 43], [6, 19, 45], [9, 18, 46]], (x, y, t) => (x % 4 === 0 && y > 2 ? cap[0] : t < 0.46 ? cap[2] : t < 0.82 ? cap[1] : cap[0]));
+  mass(c, [[10, 17, 47], [13, 16, 48]], (x, y, t) => (x % 4 === 0 ? cap[0] : t > 0.8 ? '#dfc394' : y === 10 ? '#fffbe8' : '#f4e4c1'));
+
+  const lean = (y) => Math.round((y - 24) * 0.27) - 10;
+  for (let y = 0; y < 48; y++) ctx.drawImage(sheet.canvas, 0, y, 64, 1, lean(y), y, 64, 1);
+
+  // The listening wand, a whittled stick with a tin can wired on, held out at her own angle.
+  const w = brush(ctx);
+  const at = (i) => [36 + Math.round(i * 0.34), 46 - i];
+  for (let i = 0; i < 34; i++) { const [x, y] = at(i); w(INK, x - 1, y - 1, 4, 3); }
+  for (let i = 0; i < 34; i++) { const [x, y] = at(i); w('#d98a55', x, y, 2, 1); w(i % 7 === 3 ? '#8a5530' : '#f0b078', x, y); }
+  w(INK, 39, 22, 9, 8);
+  w('#9aa4a8', 40, 23, 7, 6);
+  w('#eef3ec', 41, 23, 2, 6);
+  w('#5a636c', 45, 23, 2, 6);
+  w('#5a636c', 40, 25, 7, 1);
+  // Fingers round the handle.
+  w(INK, 35, 36, 8, 7);
+  w(SKIN[2], 36, 37, 6, 5);
+  w(SKIN[3], 36, 37, 3, 5);
+  w(SKIN[1], 36, 39, 6, 1);
+  w(SKIN[1], 36, 41, 6, 1);
+  const [tx, ty] = [44, 11];
+  disc(ctx, tx, ty, grin ? 4 : 3, grin ? 4 : 3, INK);
+  disc(ctx, tx, ty, grin ? 3 : 2, grin ? 3 : 2, '#4ed8e6');
+  w('#ffffff', tx - 1, ty - 1, grin ? 2 : 1, grin ? 2 : 1);
+  if (grin) for (const [x, y, sw, sh] of [[43, 4, 1, 2], [38, 11, 2, 1], [39, 6, 1, 1], [40, 7, 1, 1], [47, 6, 1, 1]]) w('#ffe082', x, y, sw, sh);
+}
+
 const CAST_CONFIGS = {
-  tommaso: {
-    bg: ['#6b4228', '#9c633a', '#c98a52'],
-    hair: ['#36221c', '#58382e', '#7c5244'],
-    coat: ['#d8cbb4', '#f4e4c1', '#fffdf2'],
-    apronStraps: true, round: true, rosy: true, flour: true,
-    mustache: 'handlebar', mouth: 'grin', hat: 'toque',
-  },
-  bellini: {
-    bg: ['#3c3448', '#5c5268', '#82768c'],
-    hair: ['#1f1a24', '#383042', '#564c64'],
-    coat: ['#785d3c', '#a88658', '#d4b282'],
-    tie: '#7a1f1b', narrow: true, brow: 'severe', mouth: 'frown',
-    hat: 'inspector_cap', prop: 'clipboard',
-  },
-  vera: {
-    bg: ['#224634', '#366b4c', '#589468'],
-    hair: ['#7a7478', '#b0aaa8', '#e6e0da'],
-    coat: ['#2b4629', '#3f6338', '#6f9954'],
-    backHair: true, bun: true, glasses: true, soil: true,
-    mouth: 'smirk', hat: 'sunhat_botanist', loupeNeck: true,
-  },
-  aldo: {
-    bg: ['#4a3222', '#704e36', '#9a6e4c'],
-    hair: ['#8c8686', '#c4beba', '#f0ece8'],
-    coat: ['#4a2f22', '#74492e', '#9f6c40'],
-    glasses: true, beard: true, brow: 'worried', mouth: 'smirk',
-    hat: 'loupe_forehead',
-  },
-  nina: {
-    bg: ['#244c68', '#3a7294', '#5ca0be'],
-    hair: ['#3b241c', '#663e2e', '#945e44'],
-    coat: ['#183d56', '#286f82', '#4ea8a8'],
-    shirt: ['#dfc394', '#f4e4c1'], stripes: true, child: true,
-    backHair: true, rosy: true, freckles: true, mouth: 'grin',
-    hat: 'knit_cap', prop: 'antenna',
-  },
   widow: {
     bg: ['#5c4232', '#8c6648', '#bc9264'],
     hair: ['#6e6870', '#a6a0a8', '#dcd6dc'],
@@ -1012,28 +1319,6 @@ const CAST_MOODS = {
     eyes: 'wide', brow: 'raised', mouth: 'oh',
     hat: 'captain_cap_back', prop: null,
   },
-  bellini_lamppost: {
-    ...CAST_CONFIGS.bellini,
-    eyes: 'sideways', brow: 'innocent', mouth: 'whistle',
-  },
-  tommaso_loaves: {
-    ...CAST_CONFIGS.tommaso,
-    eyes: 'marvel', brow: 'raised', mouth: 'awe',
-  },
-  aldo_stamp: {
-    ...CAST_CONFIGS.aldo,
-    eyes: 'soft', brow: 'soft', mouth: 'warm_smile',
-    hat: 'loupe_flipped_up',
-  },
-  nina_grin: {
-    ...CAST_CONFIGS.nina,
-    eyes: 'happy_squint', brow: 'raised', mouth: 'big_grin',
-    prop: 'antenna_glow',
-  },
-  vera_fog: {
-    ...CAST_CONFIGS.vera,
-    eyes: 'sparkle', brow: 'raised', mouth: 'big_smile', rosy: true,
-  },
   postman_relaxed: {
     ...CAST_CONFIGS.postman,
     tilt: 0, eyes: 'warm', brow: 'relaxed', mouth: 'happy_smile', rosy: true,
@@ -1050,11 +1335,22 @@ const CAST_MOODS = {
   },
 };
 
+const PRINCIPALS = {
+  tommaso: [paintTommaso, 'loaves'],
+  bellini: [paintBellini, 'lamppost'],
+  vera: [paintVera, 'fog'],
+  aldo: [paintAldo, 'stamp'],
+  nina: [paintNina, 'grin'],
+};
+
 const PAINTERS = {
   cheryl: (ctx, blink) => paintCheryl(ctx, 'amused', blink),
   cheryl_neutral: (ctx, blink) => paintCheryl(ctx, 'neutral', blink),
   cheryl_startled: (ctx, blink) => paintCheryl(ctx, 'startled', blink),
   margo: (ctx) => paintMargo(ctx),
+  ...Object.fromEntries(Object.entries(PRINCIPALS).flatMap(([id, [paint, mood]]) => [
+    [id, (ctx) => paint(ctx, null)], [`${id}_${mood}`, (ctx) => paint(ctx, mood)],
+  ])),
   ...Object.fromEntries(Object.entries(CAST_CONFIGS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
   ...Object.fromEntries(Object.entries(CAST_MOODS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
   vane: (ctx) => paintVane(ctx),
