@@ -13,7 +13,6 @@ Runtime room `terrace.r00`, module `src/data/zones/terrace/rooms/r00.js`, music 
 | 2-12, 1-3 | Cottage front and roof, solid. Kitchen sill faces the porch at row 4. |
 | 2-12, 4-7 | Porch flagstones, walkable. No height change for collision. |
 | 17-24, 3-6 | Garden paving with fig planter and trellis props. The trellis canopy goes overhead. The foot of each trellis post is solid. |
-| 15-21, 9-10, then 21, 11-12 | Copper pipe on paving, walkable. Runs from the bird bath's east side to the cold-box and can be followed on screen. |
 | 20-21, 14-18 | Broad limestone steps and inset threshold, walkable to the gate. |
 
 Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) facing up. Keep the central court and approach points clear of set dressing. The table lists object anchor and explicit reach tiles. Solid props block their anchor tile (both tiles where given as a range) and sort by their feet. Pickups and small visible components rest on something solid and have no collision of their own. Register all slugs below under `terrace.r00`. Inventory rewards use `terrace.<item slug>`.
@@ -26,9 +25,10 @@ Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) fac
 | `trellis_vine` | (18,4) | (17,4) | Snag in the fig vine, reachable from the west. Snipped by the shears, in hand or in the satchel. |
 | `laundry_pulley` | (24,5) | (24,6) | Solid brass post with the wire. Pull it, once it is freed, to bring the basket down. |
 | `hanging_basket` | (22,4) | (22,5) | Woven basket on the wire with Cheryl's glass glinting in it. Out of reach. |
-| `terrace_tap` | (26,8) | (25,8) | Tap on a solid stone stand with visible drips. Fill Cheryl's glass here. |
-| `catch_basin` | (14,9) | (13,9) | Margo's bird bath. Decorative, until its water runs uphill in the climax. |
+| `terrace_tap` | (26,8) | (25,8) | Tap on a solid stone stand with visible drips. Fills Cheryl's glass, in hand or in the satchel. |
+| `catch_basin` | (14,9) | (13,9) | Margo's bird bath, plain stone with nothing leading to it. With Cheryl's empty glass in the satchel or in hand, she says to use the tap. |
 | `garden_coldbox` | (21-22,13) | (21,12) | Solid stone box with a brass-rimmed glass lid and the green '74 bottle in view under it. No lock. |
+| `brass_pipe` | (23,13) | (24,13) | The heavy 1866 pipe, out of the side of the cold-box and into the bedrock. Solid. |
 | `terrace_gate` | (20-21,19) | (20,18) | Chained shut initially. After opening, M1 ends on the reveal card. M2 replaces the card with the R01 exit. |
 
 The glass and the letter share art and a table, and have distinct pointer regions on it. Adjacent ground must remain clickable.
@@ -42,7 +42,7 @@ All flags below are owned by `terrace` and start absent. Remember each initial p
 | First opening of the cold-box | The bottle sinks out of reach as the lid rises: "I have been avoided by experts. That was very good." Set `coldbox_ducked`. The neighbor, unasked, hears the clunk: every Sunday up to March, two glasses on the porch, and never a girl. Cheryl only raises an eyebrow. This happens once and cannot be skipped, whatever she is holding. |
 | Read letter or take glass | Set `margo_note_read` and `got_margo_glass`, give `margo_glass`, add the lead about the high wire. |
 | Pull jammed pulley | The basket shivers and stays put. Say that a vine has wedged itself into the far wheel. |
-| Cut vine | By the shears on the vine or on the fig tree, or by interacting with the vine while carrying them. Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
+| Cut vine | By the shears on the vine or on the fig tree, or by interacting with either while carrying them. Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
 | Pull freed pulley | Without the letter, a luggage tag says LETTER FIRST. PORCH TABLE. With it, slide the basket down the wire, grant `cheryl_glass` once and complete the lead. |
 | Use Cheryl's glass at tap | Set `cheryl_glass_full`. The item shows as full from then on. |
 | Later openings of the cold-box | Open the balance (below). |
@@ -77,14 +77,14 @@ Run one modal script (`terrace.act0.climax`) once the bottle is level. Clear que
 | Ticks | Picture and state |
 | --- | --- |
 | 0-59 | Pan to the box with Cheryl in frame. Show the green bottle and "MOONSHINE '74" label close up, and her hand coming in through the notch to close on its neck. |
-| 60-119 | Begin the tremor. Animate the bird bath's water running uphill along the pipe and ferrous fittings snapping, with a low shake and brief sound if audio is available. |
+| 60-119 | Begin the tremor. Animate the bird bath's water climbing out of the bowl, with rings going out through the paving, with a low shake and brief sound if audio is available. |
 | 120-299 | Bottle and small glass drop together, side by side and close at first, with a folded paper taped under the bottle and Cheryl's empty hand reaching after them. `cheryl_glass` is taken, and Margo's glass goes back on her letter. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
 | 300-341 | Iron shutter slams over the shaft and the Wrongness clears. The shut box stays in view. |
 | 342, until Z or tap | "It just took the bottle. And my glass. Straight down into the rock." |
 | 342-385 | The jolt runs down the steps to the gate, which rattles as it arrives. No dialog from here until 502. |
 | 386-421 | The chain bursts, links and padlock fly, and the gate swings open. |
 | 422-501 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
-| 502, until Z or tap | "That jolt shook the rusted chain right off the terrace gate." Then "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
+| 502, until Z or tap | "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
 | After the last line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
 
 Visual cues carry every beat. Use the canvas effects in Architecture. Autosave only stable states, so a reload during the cutscene restores the previous playable checkpoint.

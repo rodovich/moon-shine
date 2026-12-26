@@ -8,7 +8,7 @@ import {
 import { facingToward, findPath, findPathToEntity, reachPoints, reachableNear, walkToward } from './pathfinding.js';
 import {
   WALK_SPEED, announce, changeRoom, isAttending, markStanding, markWalking, setLevel, sfx, startScript, startWalk, stepAside, syncMusic,
-  updateMovers, updateScript, updateTweens,
+  dropSpentToasts, updateMovers, updateScript, updateTweens,
 } from './script.js';
 import {
   END_CARD, UI_LAYOUT, hasCalaveroMap, hitTestUI, inventoryButtons, maxNoteScroll, noteTabOf, titleButtons, visibleToast,
@@ -99,9 +99,10 @@ function updateInputMode({ ui }, intents) {
 
 /** Toasts and lit buttons run down only while they can be seen, so none is spent behind a script, a picture or a menu. */
 function updateNotices(state) {
+  dropSpentToasts(state);
   const { toasts, pulse } = state.notices;
   const toast = visibleToast(state);
-  if (toast && --toast.left <= 0) toasts.shift();
+  if (toast && --toast.left <= 0) toasts.splice(toasts.indexOf(toast), 1);
   if (state.mode !== 'play' || state.screen.overlay !== null) return;
   for (const id of Object.keys(pulse)) if (--pulse[id] <= 0) delete pulse[id];
 }
@@ -235,6 +236,7 @@ function openMenu(ctx, mode) {
   if (state.mode === 'play' || state.mode === 'title') ui.returnMode = state.mode;
   state.mode = mode;
   delete state.notices.pulse[{ inventory: 'bag', notebook: 'notebook' }[mode]]; // it has been noticed
+  if (mode === 'notebook') state.notices.toasts = state.notices.toasts.filter(({ item }) => item); // as has the map in it
   state.path = null;
   markStanding(state.cheryl);
   ui.combineWith = null;

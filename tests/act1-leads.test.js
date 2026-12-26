@@ -31,7 +31,7 @@ const reads = (d, id) => {
 
 test('the terrace hints that the cold-box is no porch cooler, and keeps the bottle and the shaft to itself', () => {
   const d = createDriver(world, { startMode: 'play' });
-  assert.match(walkThrough(d, T + 'copper_pipe'), /stamped 1866.*Far too serious for a porch cooler/);
+  assert.match(walkThrough(d, T + 'brass_pipe'), /stamped 1866.*Far too serious for a porch cooler/);
   walkThrough(d, T + 'neighbor');
   d.choose('(Wave politely)');
   d.read();
@@ -52,7 +52,9 @@ test('the terrace hints that the cold-box is no porch cooler, and keeps the bott
 test('Calavero opens with one lead that follows the brass pipe, and the plaza lens sharpens it', () => {
   const d = createDriver(world);
   finishTerrace(d);
-  enterCity(d);
+  d.interact(T + 'city_door');
+  d.idle();
+  assert.deepEqual(d.read(), ["The brass pipe under Margo's box was stamped 1866 and headed downhill -- with my bottle and my glass. Market Square first, then the harbor."]);
   const pipe = N + 'note.pipe';
   assert.equal(entry(d, pipe).done, false);
   assert.equal(d.state.notebook.at(-1).id, pipe, 'it heads the list');

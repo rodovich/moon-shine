@@ -50,7 +50,7 @@
 
 Using the right item from the hand works everywhere, on the first try. What happens **without** it in hand depends only on where Cheryl is and what she is facing:
 
-- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the glass in hand and use it. The exceptions are the vine, which she snips if she has the shears, and the cold-box's balance, with a tray of its own to choose from.
+- **A. No. 4 Terrace teaches the Satchel.** An item is taken in hand and used, with three exceptions that come of watching people play: she snips the vine (or the fig it grows from) if she has the shears, she fills her glass at the tap if she has it, and the cold-box's balance has a tray of its own to choose from.
 - **B. From Act 1 on, a lock, slot, machine or tool job takes what plainly belongs to it.** Examining it with the part in the satchel either puts it in (Annex gate, pier bell, plinth, zenith mirror, U02 baffles, U04 console and trim pan, U05 gear) or asks first with a gesture (`(Unlock the cellar)`, `(Snip the branch)`, `(Cut the vines)`, `(Oil the crank)`). The last pull or turn is always hers.
 - **C. People, and props that are a puzzle to match, explain themselves first.** The first meeting only states the need. From then on, talking or examining offers what she carries as a silent gesture, with wrong ideas beside the right one (`offerItem` in `calavero/shared.js`). The flagstone, the terriers and the Dog-Walker count as one meeting, and so do the stools and the Tavern-Keeper. People she already knows (Aldo with the tooth or prism, Bellini at the barricade, the Fisherman with his boot) offer as soon as they have had their say.
 
@@ -72,7 +72,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Multi-Step Solution:**
   1. Open the Garden Cold-Box: the bottle sinks (`coldbox_ducked = true`), and the neighbor remarks on the two glasses Margo poured every Sunday.
   2. Read Margo's letter, or take the glass standing on it: either does both (`margo_note_read`, `got_margo_glass`).
-  3. Pick up `pruning_shears` and snip the vine (`pulley_freed = true`): use them on it or on the fig tree, or just interact with the vine.
+  3. Pick up `pruning_shears` and snip the vine (`pulley_freed = true`): use them on it or on the fig tree, or just interact with either.
   4. Pull the Brass Laundry Pulley → the basket slides down with `cheryl_glass`. Before the letter is read, a luggage tag sends her back to it.
 - **Clues / Signposting:** The letter says *"one glass for you, one for me. Your glass is up the wire, out of the gulls' reach. I kept it in use."* The jammed pulley blames the vine.
 - **Flags Checked / Set:** The pulley checks `pulley_freed` and `got_margo_glass`. Steps 1 to 3 work in any order.
@@ -81,7 +81,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Trigger / Goal:** Balance the bottle so that its neck comes level with the one notch in the brass guard.
 - **Locations / NPCs / Items:** `R00` only · `margo_glass`, `cheryl_glass`, `pruning_shears`.
 - **Multi-Step Solution:**
-  1. Fill `cheryl_glass` at the Terrace Tap (`cheryl_glass_full = true`).
+  1. Fill `cheryl_glass` at the Terrace Tap, in hand or not (`cheryl_glass_full = true`). The bird bath only sends her there.
   2. Set it in the saucer, by using it on the cold-box or from the tray in the close-up.
 - **Clues / Signposting:** The arm is visible: too heavy overshoots and jams, too light stops an inch short. The saucer has a ring worn in it the size of a child's glass. *"An inch short. It wants something in it."*
 - **Foreshadowing:** The saucer is stamped BALLAST -- MERIDIAN 1866, and the frame MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH. `PZL-203` is the same balance at full size.

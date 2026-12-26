@@ -217,7 +217,8 @@ export function toastRect(text) {
  * is in the middle of saying nor is lost behind a picture or a menu.
  */
 export function visibleToast(state) {
-  const [toast] = state.notices?.toasts ?? [];
+  // Never for something that she has parted with since.
+  const toast = state.notices?.toasts.find(({ item }) => !item || state.inventory.includes(item));
   return toast && state.mode === 'play' && !state.screen.overlay ? toast : null;
 }
 

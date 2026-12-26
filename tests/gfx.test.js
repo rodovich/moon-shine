@@ -170,20 +170,15 @@ test('tile names from room data resolve to their art', () => {
   const expected = {
     limestone_paving: 'paving', limestone_wall: 'wall', sea_parapet: 'parapet', cottage_roof: 'cottage',
     cottage_front: 'cottage', kitchen_sill: 'cottage', porch_flagstones: 'porch', garden_paving: 'garden',
-    copper_pipe_h: 'pipe', copper_pipe_elbow: 'pipe', limestone_steps: 'steps', gate_threshold: 'gate', fig_trellis: 'trellis',
+    limestone_steps: 'steps', gate_threshold: 'gate', fig_trellis: 'trellis',
   };
   for (const [name, kind] of Object.entries(expected)) assert.equal(tileKind(name), kind, name);
 });
 
-test('the pipe is one continuous run from the basin to the cold-box', () => {
-  const { live, cols } = bakeRoom(ROOM);
-  const mask = (c, r) => live[r * cols + c] - 16;
-  for (let c = 15; c <= 20; c++) {
-    assert.equal(mask(c, 9), 10, `column ${c} runs east to west`);
-    assert.equal(mask(c, 10), -16, 'the second row of the band stays clear');
-  }
-  assert.equal(mask(21, 9), 12, 'the elbow joins west and south');
-  for (const r of [10, 11, 12]) assert.equal(mask(21, r), 5, `row ${r} runs north to south`);
+test('nothing in the paving leads anywhere: the courtyard is bare between the bird bath and the box', () => {
+  const plain = CONTENT.rooms['terrace.r00'];
+  for (let r = 8; r <= 13; r++) assert.match(plain.ground[r].slice(1, 27), /^\.+$/, `row ${r}`);
+  assert.deepEqual(propsFor(plain.entities.find((e) => e.id === id('brass_pipe')), makeState()).map((p) => p.name), ['brass_pipe']);
 });
 
 test('props show each state of the puzzle', () => {

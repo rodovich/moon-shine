@@ -1064,55 +1064,6 @@ function paintStepsEW(ctx, P, edge) {
   }
 }
 
-const N = 1, E = 2, S = 4, W = 8;
-/** Copper pipe for a neighbour mask. A single-ended run carries on straight. */
-function paintPipe(ctx, x, y, P, mask) {
-  const b = brush(ctx, x, y);
-  const [c0, c1, c2, c3] = P.copper;
-  const horizontal = (x0, x1) => {
-    b(P.shadow, x0, 11, x1 - x0, 2);
-    b(P.ink, x0, 5, x1 - x0, 6);
-    b(c2, x0, 6, x1 - x0, 1);
-    b(c3, x0, 7, x1 - x0, 1);
-    b(c1, x0, 8, x1 - x0, 1);
-    b(c0, x0, 9, x1 - x0, 1);
-  };
-  const vertical = (y0, y1) => {
-    b(P.shadow, 11, y0, 2, y1 - y0);
-    b(P.ink, 5, y0, 6, y1 - y0);
-    b(c2, 6, y0, 1, y1 - y0);
-    b(c3, 7, y0, 1, y1 - y0);
-    b(c1, 8, y0, 1, y1 - y0);
-    b(c0, 9, y0, 1, y1 - y0);
-  };
-  const collar = (cx, cy, w, h) => {
-    b(P.ink, cx - 1, cy - 1, w + 2, h + 2);
-    b(P.brass[2], cx, cy, w, h);
-    b(P.brass[3], cx, cy, w > h ? w : 1, w > h ? 1 : h);
-    b(P.brass[1], w > h ? cx : cx + w - 1, w > h ? cy + h - 1 : cy, w > h ? w : 1, w > h ? 1 : h);
-  };
-  if (mask & (E | W)) horizontal(mask & W ? 0 : 6, mask & E ? 16 : 10);
-  if (mask & (N | S)) vertical(mask & N ? 0 : 6, mask & S ? 16 : 10);
-  const straight = mask === (E | W) || mask === (N | S);
-  if (!straight) {
-    disc(ctx, x + 8, y + 8, 5, 5, P.ink);
-    disc(ctx, x + 8, y + 8, 4, 4, P.brass[1]);
-    disc(ctx, x + 8, y + 8, 3, 3, P.brass[2]);
-    b(P.brass[3], 6, 5, 3, 1);
-    b(P.brass[3], 5, 6, 1, 2);
-  } else if (mask & E) collar(6, 5, 2, 6);
-  else collar(5, 6, 6, 2);
-}
-
-function paintPipeEnd(ctx, x, y, P) {
-  paintPipe(ctx, x, y, P, W);
-  const b = brush(ctx, x, y);
-  b(P.ink, 9, 3, 5, 10);
-  b(P.brass[2], 10, 4, 3, 8);
-  b(P.brass[3], 10, 4, 1, 8);
-  b(P.brass[1], 12, 5, 1, 7);
-}
-
 function paintBeam(ctx, x, y, P) {
   const b = brush(ctx, x, y);
   b(P.ink, 0, 4, 16, 8);
@@ -1164,9 +1115,7 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('pier_piling', 464, 64, 16, 16, (c) => paintPierPiling(c, P));
   for (let f = 0; f < 4; f++) put(`outfall${f}`, 400 + f * 16, 84, 16, 16, (c) => paintOutfall(c, P, f));
 
-  // Row 2 (y = 128..159): pipes, trellis
-  for (let mask = 1; mask < 16; mask++) put(`pipe${mask}`, (mask - 1) * 16, 128, 16, 16, (c) => paintPipe(c, 0, 0, P, mask));
-  put('pipe_end', 240, 128, 16, 16, (c) => paintPipeEnd(c, 0, 0, P));
+  // Row 2 (y = 128..159): trellis
   put('trellis_beam', 256, 128, 16, 16, (c) => paintBeam(c, 0, 0, P));
   for (let v = 0; v < 4; v++) put(`trellis_leaves${v}`, 272 + v * 24, 128, 24, 20, (c) => foliage(c, 1, 1, 22, 18, P, v + 3));
 
@@ -3615,7 +3564,7 @@ const EXACT_KINDS = {
 };
 
 const KINDS = [
-  ['pipe', /pipe/], ['cottage', /cottage|house|roof|sill|stucco/], ['parapet', /parapet|sea_?wall/],
+  ['cottage', /cottage|house|roof|sill|stucco/], ['parapet', /parapet|sea_?wall/],
   ['water', /water|sea|bay/], ['gate', /gate/], ['steps', /step|stair|threshold/],
   ['trellis', /trellis|canopy|vine|leaves|beam/], ['garden', /garden/], ['porch', /porch|flagstone/],
   ['wall', /wall/], ['void', /void|empty|none/],
@@ -3672,25 +3621,6 @@ function regions(at, kind) {
   return found;
 }
 
-/** A two-row band of pipe is one run: keep its upper row and any descender. */
-function isPipe(at, c, r) {
-  const p = (x, y) => at(x, y) === 'pipe';
-  if (!p(c, r)) return false;
-  const doubled = p(c, r - 1) && ((p(c - 1, r) && p(c - 1, r - 1)) || (p(c + 1, r) && p(c + 1, r - 1)));
-  return !doubled || p(c, r + 1);
-}
-
-function pipeMask(at, c, r) {
-  let mask = 0;
-  if (isPipe(at, c, r - 1)) mask |= N;
-  if (isPipe(at, c + 1, r)) mask |= E;
-  if (isPipe(at, c, r + 1)) mask |= S;
-  if (isPipe(at, c - 1, r)) mask |= W;
-  if (mask === N || mask === S) return N | S;
-  if (mask === E || mask === W) return E | W;
-  return mask || (E | W);
-}
-
 /** Dappled shade under a canopy: soft leaf-shaped holes of sun. */
 function drawDapple(ctx, x, y, w, h, P) {
   ctx.fillStyle = P.shadow;
@@ -3737,7 +3667,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   const ground = createSurface(width, height);
   const { ctx } = ground;
   // Live byte per tile:
-  // 1 water, 2 west parapet, 3 east parapet, 4 outfall water, 5 iron grating, 6 deep shaft, 7 brine, 16+mask pipe.
+  // 1 water, 2 west parapet, 3 east parapet, 4 outfall water, 5 iron grating, 6 deep shaft, 7 brine.
   const live = new Uint8Array(at.cols * at.rows);
   const variant = (c, r, n) => Math.floor(hash(c, r, 17) * n);
   const inCity = room.id === 'calavero.city';
@@ -3858,7 +3788,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   forEachCell(at, (k, c, r) => {
     if (k !== 'garden' && k !== 'porch') return;
     const b = brush(ctx, c * TILE, r * TILE);
-    const open = (kk) => kk === 'paving' || kk === 'pipe' || kk === 'steps';
+    const open = (kk) => kk === 'paving' || kk === 'steps';
     const [e0, e1, e2, e3] = k === 'garden' ? P.roof : [P.stone[0], P.stone[1], P.stone[2], P.stone[3]];
     if (open(at(c, r + 1))) {
       b(P.ink, 0, 11, 16, 5);
@@ -3949,14 +3879,6 @@ export function bakeRoom(room, P = PALETTES.surface) {
     if (room.id === 'selenostat.u01') bakeRelayTubes(ctx, P);
   }
 
-  // R00 Copper Pipes
-  forEachCell(at, (k, c, r) => {
-    if (!isPipe(at, c, r)) return;
-    const mask = pipeMask(at, c, r);
-    live[r * at.cols + c] = 16 + mask;
-    cell(ctx, atlas, `pipe${mask}`, c * TILE, r * TILE);
-  });
-
   // R00 Cottage
   for (const { c0, r0, c1, r1 } of regions(at, 'cottage')) {
     const x = c0 * TILE;
@@ -3995,9 +3917,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
 
 function bakeSimple(ctx, atlas, at) {
   forEachCell(at, (k, c, r) => {
-    if (k === 'pipe') {
-      if (isPipe(at, c, r)) cell(ctx, atlas, `pipe${pipeMask(at, c, r)}`, c * TILE, r * TILE);
-    } else if (k === 'garden' || k === 'porch') macroTile(ctx, atlas, k, c, r, c * TILE, r * TILE);
+    if (k === 'garden' || k === 'porch') macroTile(ctx, atlas, k, c, r, c * TILE, r * TILE);
   });
 }
 

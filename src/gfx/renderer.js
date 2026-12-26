@@ -892,7 +892,7 @@ const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
 // Art fixed to the face of a wall. It sorts from the back of that wall, because
 // anyone who can overlap it is standing in front, or up on the terrace above.
 const ON_WALLS = new Set(['archive_door', 'archive_cabinet', 'drain_arch', 'sluice_arch', 'rain_culvert', 'tower_plaque']);
-const SCENERY = new Set(['sea_parapet', 'cottage_door', 'copper_pipe']);
+const SCENERY = new Set(['sea_parapet', 'cottage_door']);
 
 const slugOf = (id) => String(id).split('.').pop();
 
@@ -971,7 +971,7 @@ function copyLayer(ctx, layer, cam, width, height) {
 
 const LIVE_KINDS = { 1: 'water', 2: 'parapet', 3: 'parapet_east', 4: 'outfall', 5: 'grating', 6: 'shaft', 7: 'brine' };
 
-function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
+function drawLiveCells(ctx, baked, tiles, cam, state) {
   const c0 = Math.max(0, Math.floor(cam.x / TILE));
   const r0 = Math.max(0, Math.floor(cam.y / TILE));
   const c1 = Math.min(baked.cols - 1, Math.floor((cam.x + VIEW_W - 1) / TILE));
@@ -982,8 +982,7 @@ function drawLiveCells(ctx, baked, tiles, cam, state, uphill) {
       if (!v) continue;
       const x = c * TILE - cam.x;
       const y = r * TILE - cam.y;
-      if (v < 16) drawWaterCell(ctx, tiles, LIVE_KINDS[v] ?? 'water', c, r, x, y, state.tick);
-      else if (uphill) drawCreep(ctx, v - 16, x, y, state.tick);
+      drawWaterCell(ctx, tiles, LIVE_KINDS[v] ?? 'water', c, r, x, y, state.tick);
     }
   }
 }
@@ -1086,20 +1085,22 @@ function drawCitySmoke(ctx, sprites, cam, tick, chimneys) {
 }
 
 /** Water that has escaped the basin and is climbing along the pipe. */
-function drawCreep(ctx, mask, x, y, tick) {
+/** The tremor going out through the paving from the bird bath, in rings, while its water climbs. */
+function drawTremorRings(ctx, room, cam, tick) {
+  const bath = entityAt(room, 'catch_basin');
+  if (!bath) return;
+  const [cx, cy] = [bath.x - cam.x, bath.y + 6 - cam.y];
   const [, mid, lit, foam] = RAMPS.sea;
-  const b = brush(ctx, x, y);
-  const across = mask & 10;
-  const shift = Math.floor(tick / 2) % 8;
-  for (let i = 0; i < 16; i++) {
-    const wave = (i + 16 - shift) % 8;
-    const h = wave < 4 ? 3 : 2;
-    if (across) {
-      b(mid, i, 5 - h, 1, h);
-      b(wave === 1 ? foam : lit, i, 5 - h, 1, 1);
-    } else {
-      b(mid, 11, i, h, 1);
-      b(wave === 1 ? foam : lit, 10 + h, i, 1, 1);
+  const b = brush(ctx);
+  for (let i = 0; i < 3; i++) {
+    const r = 18 + ((Math.floor(tick * 0.8) + i * 26) % 78);
+    const color = r < 44 ? foam : r < 70 ? lit : mid;
+    const n = Math.round(r * 2.6);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const [x, y] = [Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.55)];
+      b(mid, x, y + 1, 3, 1);
+      b(color, x, y, 3, 1);
     }
   }
 }
@@ -3893,7 +3894,8 @@ function drawWorld(ctx, state, world, cam, view) {
   ctx.fillStyle = P.ink;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   copyLayer(ctx, baked.ground, cam, baked.width, baked.height);
-  drawLiveCells(ctx, baked, getTileAtlas(P), cam, state, uphill);
+  drawLiveCells(ctx, baked, getTileAtlas(P), cam, state);
+  if (uphill) drawTremorRings(ctx, room, cam, state.tick);
   const drain = drainOf(state, world);
   if (baked.shore) drawShore(ctx, baked.shore, cam, state.tick, drain);
   const onTerrace = room.id === 'terrace.r00';

@@ -55,7 +55,7 @@ for (const input of INPUTS) {
       /the cottage is yours.*one glass for you, one for me.*Your glass is up the wire.*I kept it in use/,
       /I was eight, got a lecture, and evidently she kept the evidence/,
       /exact size of a child's glass\. Every Sunday/,
-      /It just took the bottle\. And my glass\. Straight down into the rock\. That jolt shook the rusted chain right off the terrace gate\. \.\.\.Right\. So much for a quiet afternoon/,
+      /It just took the bottle\. And my glass\. Straight down into the rock\. \.\.\.Right\. So much for a quiet afternoon/,
     ]) assert.match(story, fact);
     assert.deepEqual(d.state.inventory, [I + 'pruning_shears']);
     assert.equal(d.state.flags[I + 'terrace_gate_open'], true);

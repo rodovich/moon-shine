@@ -32,15 +32,39 @@ const CUTAWAY_FADE = 10; // ticks to black, and as many back up
 const CUTAWAY_PAN = 30; // when the place to show is in the room she is in
 
 const TOAST_TICKS = 150;
+const TOAST_READ_TICKS = 45; // enough to have read one
 const PULSE_TICKS = 150;
 const TAP_GRACE = 25; // after a script, long enough for the tap that follows the one that closed it
 
 export const sfx = (ctx, id) => ctx.events.push({ type: 'sfx', id });
 
-/** Say something in passing, without stopping play, and point out the HUD button it is about. */
-export function announce({ notices }, text, button) {
-  notices.toasts.push({ text, left: TOAST_TICKS });
+/**
+ * Say something in passing, without stopping play, and point out the HUD button it is about. A pickup names its
+ * `item`. It takes the place of any from before this script, and goes ahead of whatever else is waiting, so that
+ * it is seen while it is news. Things picked up together take turns.
+ */
+export function announce({ notices }, text, button, item = null) {
+  const toast = { text, left: TOAST_TICKS, ...(item && { item }) };
+  if (item) {
+    notices.toasts = notices.toasts.filter((old) => !old.item || !old.isOld);
+    const waiting = notices.toasts.findIndex((old) => !old.item);
+    notices.toasts.splice(waiting < 0 ? notices.toasts.length : waiting, 0, toast);
+  } else notices.toasts.push(toast);
   notices.pulse[button] = PULSE_TICKS;
+}
+
+/** Forget the news of anything she no longer has, and the lit satchel with it if there was no other. */
+export function dropSpentToasts({ notices, inventory }) {
+  const left = notices.toasts.filter(({ item }) => !item || inventory.includes(item));
+  if (left.length === notices.toasts.length) return;
+  notices.toasts = left;
+  if (!left.some(({ item }) => item)) delete notices.pulse.bag;
+}
+
+/** Something else is happening: a pickup she has had time to read of is over, and the rest are old news. */
+function agePickups({ notices }) {
+  notices.toasts = notices.toasts.filter(({ item, left }) => !item || left > TOAST_TICKS - TOAST_READ_TICKS);
+  for (const toast of notices.toasts) if (toast.item) toast.isOld = true;
 }
 
 export function syncMusic({ state, world, events }, before = musicFor(state, world)) {
@@ -466,11 +490,14 @@ const STEPS = {
     if (state.inventory.includes(step.give)) return;
     state.inventory.push(step.give);
     events.push({ type: 'give', id: step.give });
-    announce(state, `Got: ${name}`, 'bag');
+    announce(state, `Got: ${name}`, 'bag', step.give);
   },
   take({ state }, step) {
     state.inventory = state.inventory.filter((id) => id !== step.take);
     if (state.equippedItem === step.take) state.equippedItem = null;
+    dropSpentToasts(state);
+    // Nor is the satchel lit for it, if she had already read that she had it.
+    if (!state.notices.toasts.some(({ item }) => item)) delete state.notices.pulse.bag;
     state.ui.invCursor = Math.min(state.ui.invCursor, Math.max(0, state.inventory.length - 1));
   },
   /**
@@ -616,6 +643,7 @@ function pushFrame(state, world, id) {
 export function startScript(ctx, id, { item = null, partner = null, tried = null } = {}) {
   const { state, world } = ctx;
   const savedPath = state.path;
+  agePickups(state);
   state.mode = 'script';
   state.path = null;
   state.ui.combineWith = null;

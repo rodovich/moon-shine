@@ -535,77 +535,88 @@ function paintTap(ctx, P, frame) {
   if (frame === 3) { b(P.sea[3], 6, 27, 6, 1); b(GLINT, 5, 26); b(GLINT, 12, 26); }
 }
 
+/** A stone bowl on a stone foot, with water in it, and generally somebody small. */
 function paintBasin(ctx, P, state, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  b(P.ink, 0, 9, 30, 21);
-  b(P.ink, 1, 8, 28, 23);
-  b(s3, 1, 9, 28, 14);
-  b(s2, 1, 21, 28, 2);
-  b(s1, 1, 23, 28, 1);
-  b(P.ink, 4, 11, 22, 10);
-  b(s0, 5, 12, 20, 8);
-  b(s1, 5, 12, 20, 4);
-  b('#5a4230', 5, 12, 20, 1);
-  b(s1, 7, 17, 16, 2);
+  b(P.ink, 6, 25, 18, 6);
+  b(s2, 7, 26, 16, 4);
+  b(s3, 7, 26, 16, 1);
+  b(s1, 7, 29, 16, 1);
+  b(P.ink, 10, 15, 10, 11);
+  b(s2, 11, 15, 8, 11);
+  b(s3, 12, 16, 2, 10);
+  b(s1, 16, 16, 3, 10);
+  b(s0, 11, 25, 8, 1);
+  disc(ctx, 15, 14, 14, 6, P.ink);
+  disc(ctx, 15, 14, 13, 5, s1);
+  b(s2, 6, 16, 9, 1);
+  disc(ctx, 15, 11, 15, 7, P.ink);
+  disc(ctx, 15, 11, 14, 6, s3);
+  disc(ctx, 15, 12, 12, 4, s1);
+  disc(ctx, 15, 11, 12, 4, P.ink);
+  disc(ctx, 15, 11, 11, 3, P.sea[1]);
+  disc(ctx, 15, 12, 9, 2, P.sea[2]);
+  b(s1, 3, 12, 2, 1); // a chip, and some moss
+  b(P.leaf[1], 5, 16, 3, 1);
+  b(P.leaf[2], 21, 17, 3, 1);
   if (state === 'filled') {
-    b(P.sea[0], 5, 13, 20, 7);
-    b(P.sea[1], 5, 14, 20, 6);
-    b(P.sea[2], 6, 15, 18, 4);
-    // Rings spread from the float and fade at the rim.
     const r = 2 + frame * 2;
-    const ring = frame === 3 ? P.sea[1] : P.sea[3];
-    for (const s of [-1, 1]) {
-      b(ring, 14 + s * r - (s > 0 ? 1 : 0), 16, 1, 2);
-      b(ring, 14 + s * (r - 1) - (s > 0 ? 2 : 0), 18, 2, 1);
-    }
-    b(ring, 15 - r, 19, r * 2 - 2, 1);
-    b(GLINT, [20, 21, 7, 8][frame], [15, 15, 17, 17][frame], 2, 1);
-  } else {
-    b(P.sea[0], 5, 13, 20, 7);
-    b(P.sea[1], 5, 14, 20, 6);
-    b(P.sea[2], 6, 15, 18, 3);
-    b(P.sea[3], 8 + frame * 3, 15, 5, 1);
-    b(P.sea[3], 15 - frame * 2, 17, 4, 1);
-    b(GLINT, 9 + frame * 3, 15, 2, 1);
+    const ring = frame === 3 ? P.sea[2] : P.sea[3];
+    for (const s of [-1, 1]) b(ring, 14 + s * r - (s > 0 ? 0 : 1), 10, 1, 3);
+    b(ring, 15 - (r >> 1), 9, r, 1);
+    b(ring, 15 - (r >> 1), 13, r, 1);
+    b(GLINT, [20, 21, 8, 9][frame], [10, 10, 12, 12][frame], 2, 1);
+    // A sparrow on the rim, thinking about it.
+    const dip = frame === 2 ? 1 : 0;
+    b(P.ink, 21, 2 + dip, 6, 6);
+    b(P.ink, 26, 4, 4, 3);
+    b('#8a5a3a', 22, 3 + dip, 4, 4);
+    b('#b98a5c', 22, 5 + dip, 3, 2);
+    b('#5a3a28', 25, 5, 4, 1);
+    b('#f4e4c1', 22, 4 + dip, 1, 1);
+    b('#e8a13c', 20, 4 + dip, 1, 1);
+    return;
   }
-  b('#d94130', 5, 13, 5, 1);
-  b('#d94130', 20, 13, 5, 1);
-  b(P.brass[3], 10, 12, 1, 3);
-  b(s2, 1, 24, 28, 5);
-  b(s1, 1, 27, 28, 3);
-  b(s0, 8, 24, 1, 6);
-  b(s0, 22, 24, 1, 6);
-  b(P.ink, 11, 23, 9, 8);
-  b(P.iron[2], 12, 24, 7, 6);
-  b(P.iron[3], 12, 24, 6, 1);
-  b('#0f0b12', 12, 24, 7, 6);
-  b('#4d4856', 13, 25, 5, 4);
-  b('#a39daa', 13, 25, 3, 1);
-  b('#6d6775', 13, 26, 1, 2);
-  b(P.ink, 25, 1, 5, 13);
-  b(P.brass[2], 26, 2, 3, 11);
-  b(P.brass[3], 26, 2, 1, 11);
-  const ball = [14, 13];
-  for (let i = 0; i <= 12; i++) {
-    const x = 26 - i;
-    const y = Math.round(5 + i * 0.7);
-    b(P.ink, x, y - 1, 1, 3);
-    b(P.brass[3], x, y);
+  // Up it goes, with nothing pulling it.
+  for (let i = 0; i < 11; i++) {
+    const w = i < 3 ? 9 - i * 2 : i > 8 ? 2 : 4;
+    const x = 15 - (w >> 1) + Math.round(Math.sin(i / 2 + frame * 2.4) * Math.min(2, i / 3));
+    b(P.ink, x - 1, 11 - i, w + 2, 1);
+    b(P.sea[2], x, 11 - i, w, 1);
+    b(P.sea[3], x, 11 - i, Math.max(1, w >> 1), 1);
   }
-  disc(ctx, ball[0], ball[1], 4, 4, P.ink);
-  disc(ctx, ball[0], ball[1], 3, 3, P.copper[1]);
-  b(P.copper[2], ball[0] - 2, ball[1] - 2, 3, 2);
-  b(P.copper[3], ball[0] - 2, ball[1] - 2, 2, 1);
-  if (state === 'uphill') {
-    for (let i = 0; i < 9; i++) {
-      const x = 4 + Math.round(Math.sin(i / 2 + frame * 1.5) * 1.5);
-      b(P.ink, x - 1, 14 - i, 5, 1);
-      b(P.sea[2], x, 14 - i, 3, 1);
-      b(P.sea[3], x, 14 - i, 1, 1);
-    }
-    b(GLINT, 5, 4, 2, 2);
+  for (const [x, y] of [[7, 4], [22, 3], [10, 1]]) b(frame ? GLINT : P.sea[3], x, y + frame, 2, 2);
+}
+
+/** Two hands wide, polished by nobody, and going down a great deal farther than a porch needs. */
+function paintBrassPipe(ctx, P) {
+  const b = brush(ctx);
+  const [c0, c1, c2, c3] = P.brass;
+  // Out of the box, round, and down.
+  b(P.ink, 0, 3, 12, 11);
+  b(P.ink, 3, 3, 10, 24);
+  b(c2, 0, 4, 11, 9);
+  b(c3, 0, 5, 8, 2);
+  b(c1, 0, 11, 5, 2);
+  b(c1, 4, 13, 8, 12);
+  b(c2, 4, 13, 6, 12);
+  b(c3, 5, 8, 2, 17);
+  b(c0, 11, 6, 1, 19);
+  for (const y of [14, 20]) { // collars
+    b(P.ink, 2, y - 1, 12, 5);
+    b(c2, 3, y, 10, 3);
+    b(c3, 3, y, 10, 1);
+    b(c1, 11, y + 1, 2, 2);
   }
+  // A bolted flange, where it goes into the rock.
+  disc(ctx, 8, 27, 8, 4, P.ink);
+  disc(ctx, 8, 27, 7, 3, c1);
+  disc(ctx, 8, 26, 7, 3, c2);
+  b(P.ink, 3, 24, 10, 3);
+  b(c2, 4, 23, 8, 3);
+  b(c3, 5, 23, 2, 3);
+  for (const x of [2, 13]) b(c3, x, 26, 1, 1);
 }
 
 /** Shoulders, neck and cap of an upright bottle, seen down through the top of the box. */
@@ -7437,6 +7448,7 @@ export const SPRITES = {
   terrace_tap: prop(20, 34, 10, 26, paintTap, 4),
   ...Object.fromEntries(['filled', 'uphill'].map((s) => (
     [`basin_${s}`, prop(30, 38, 15, 23, (ctx, P, f) => paintBasin(ctx, P, s, f), s === 'filled' ? 4 : 2)]))),
+  brass_pipe: prop(16, 32, 8, 26, paintBrassPipe),
   ...Object.fromEntries(['glass', 'open', 'shutter'].map((s) => (
     [`coldbox_${s}`, prop(40, 30, 20, 22, (ctx, P, f) => paintColdbox(ctx, P, s, f), s === 'glass' ? 6 : 2)]))),
   coldbox_hatch_rise: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, f, true), HATCH.frames),

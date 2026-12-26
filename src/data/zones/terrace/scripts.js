@@ -117,6 +117,14 @@ export const scripts = {
     { sfx: 'pickup' },
     { say: "A 'C' scratched in the foot with a nail. I was eight, got a lecture, and evidently she kept the evidence." },
   ],
+  // With her glass on her and nothing in it, there is only one thing to do at a tap.
+  'terrace.terrace_tap.try': [
+    { if: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] }, then: [
+      { run: 'terrace.terrace_tap.pour' },
+    ], else: [
+      { run: 'terrace.terrace_tap.look' },
+    ] },
+  ],
   'terrace.terrace_tap.look': [
     { if: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] }, then: [
       { say: 'A working tap. The drip has polished a little dish in the stone, just the size of the foot of my glass.' },
@@ -129,8 +137,11 @@ export const scripts = {
       { say: 'It is already full to the brim. No sense testing the overflow.' },
       { end: true, success: false },
     ] },
-    { set: 'terrace.cheryl_glass_full' },
     { equip: 'terrace.cheryl_glass' },
+    { run: 'terrace.terrace_tap.pour' },
+  ],
+  'terrace.terrace_tap.pour': [
+    { set: 'terrace.cheryl_glass_full' },
     { sfx: 'water_fill' },
     { say: 'Full to the brim. It weighs a good deal more than it did when I was eight, or possibly less.' },
   ],
@@ -138,10 +149,21 @@ export const scripts = {
     { say: "Margo's glass is heavy enough dry. She liked one that could hold its own in an argument." },
     { end: true, success: false },
   ],
+  'terrace.catch_basin.try': [
+    { if: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] }, then: [
+      { run: 'terrace.catch_basin.dip' },
+    ], else: [
+      { run: 'terrace.catch_basin.look' },
+    ] },
+  ],
   'terrace.catch_basin.look': [
-    { say: 'Margo\'s bird bath, brimming, with a brass float in it. The gull regards it as a private spa.' },
+    { say: "Margo's bird bath, brimming and as warm as soup. The gull regards it as a private spa." },
   ],
   'terrace.catch_basin.dip': [
+    { if: { flag: 'terrace.cheryl_glass_full' }, then: [
+      { run: 'terrace.catch_basin.look' },
+      { end: true, success: false },
+    ] },
     { say: 'Not out of that. The gull has been in it. There is a perfectly good tap by the east wall.' },
     { end: true, success: false },
   ],
@@ -198,9 +220,15 @@ export const scripts = {
   'terrace.cottage_door.look': [
     { say: 'The door swells at the bottom. Margo pencilled PLANE IT IN AUGUST on the jamb. She left the year open.' },
   ],
-  'terrace.copper_pipe.look': [
-    { say: 'Copper from the bird bath to the cold-box, with a neat elbow at the turn. Someone cared how this was put together.' },
-    { say: 'Under the box it meets a much older one, heavy brass, stamped 1866, that dives straight into the hillside. Far too serious for a porch cooler.' },
+  'terrace.brass_pipe.look': [
+    { say: 'Heavy brass, stamped 1866, out of the side of the cold-box and straight down into the hillside. Far too serious for a porch cooler.' },
+  ],
+  'terrace.fig_planter.snip': [
+    { if: { all: [{ item: 'terrace.pruning_shears' }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
+      { run: 'terrace.trellis_vine.cut' },
+    ], else: [
+      { run: 'terrace.fig_planter.look' },
+    ] },
   ],
   'terrace.fig_planter.look': [
     { say: 'A fig tree in a pot big enough to bathe a spaniel. The roots are already negotiating for the terrace.' },
@@ -438,7 +466,6 @@ export const scripts = {
     { wait: 24 },
     { set: 'terrace.terrace_gate_open' },
     { wait: 80 },
-    { say: 'That jolt shook the rusted chain right off the terrace gate.' },
     { say: '...Right. So much for a quiet afternoon.' },
     { camera: null },
     { overlay: null },

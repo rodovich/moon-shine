@@ -439,7 +439,7 @@ test('the Act 0 climax keeps its time: the loss, her line, the jolt, the chain, 
       assert.equal(step.ticks, undefined, 'she can take as long as she likes');
       lines.push([tick, step.say]);
     }
-    if (step.camera === null) assert.equal(lines.length, 3, 'the camera stays for the lines');
+    if (step.camera === null) assert.equal(lines.length, 2, 'the camera stays for the lines');
     assert.ok(!Object.hasOwn(step, 'goto'), 'The shaft is a view inside R00');
     tick += step.async ? 0 : step.wait ?? step.ticks ?? 0;
   }
@@ -447,7 +447,6 @@ test('the Act 0 climax keeps its time: the loss, her line, the jolt, the chain, 
   assert.deepEqual([at.jolt, at.chain_snap, at['terrace.terrace_gate_open'], at['terrace.act0_complete']], [342, 386, 422, 502]);
   assert.deepEqual(lines, [
     [342, 'It just took the bottle. And my glass. Straight down into the rock.'],
-    [502, 'That jolt shook the rusted chain right off the terrace gate.'],
     [502, '...Right. So much for a quiet afternoon.'],
   ]);
 });

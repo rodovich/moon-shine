@@ -12,7 +12,6 @@ function groundChar(c, r) {
   if (inside(c, r, [2, 1, 12, 3])) return 'C';
   if (inside(c, r, [2, 4, 12, 7])) return 'p';
   if (inside(c, r, [17, 3, 24, 6])) return 'g';
-  if (inside(c, r, [15, 9, 21, 10]) || inside(c, r, [21, 11, 21, 12])) return '=';
   if (inside(c, r, [20, 14, 21, 18])) return 's';
   return '.';
 }
@@ -22,7 +21,7 @@ const grid = (fn) => Array.from({ length: ROWS }, (_, r) => Array.from({ length:
 const ENTITIES = [
   ['porch_table_note', 6, 4], ['pruning_shears', 18, 5],
   ['trellis_vine', 18, 4], ['laundry_pulley', 24, 5], ['terrace_tap', 26, 8], ['catch_basin', 14, 9],
-  ['garden_coldbox', 21.5, 13], ['terrace_gate', 20.5, 19], ['fig_planter', 18, 5],
+  ['garden_coldbox', 21.5, 13], ['brass_pipe', 23, 13], ['terrace_gate', 20.5, 19], ['fig_planter', 18, 5],
 ];
 
 const PICKUPS = { pruning_shears: 'terrace.got_shears' };
@@ -33,7 +32,7 @@ export const ROOM = {
   tileset: 'city',
   legend: {
     '.': 'paving', '#': 'wall', P: 'parapet', C: 'cottage_wall', p: 'porch', g: 'garden',
-    '=': 'pipe', s: 'steps', G: 'gate', t: 'trellis_leaves',
+    s: 'steps', G: 'gate', t: 'trellis_leaves',
   },
   ground: grid(groundChar),
   overhead: grid((c, r) => (inside(c, r, [17, 3, 23, 4]) ? 't' : ' ')),

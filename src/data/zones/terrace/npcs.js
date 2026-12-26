@@ -16,7 +16,7 @@ export const npcs = {
     // Stops keep clear of every reach point, so that the cat never takes the prompt from a puzzle.
     routine: [
       { face: 'down' }, { wait: 150 }, // the mosaic
-      { to: [264, 176], speed: 0.5 }, { face: 'up' }, { wait: 170 }, // the copper pipe
+      { to: [264, 176], speed: 0.5 }, { face: 'up' }, { wait: 170 }, // a warm bit of paving
       { to: [312, 208], speed: 0.5 }, { face: 'right' }, { wait: 140 }, // the cold-box
       { to: [264, 248], speed: 0.5 }, { face: 'down' }, { wait: 130 },
       { to: [96, 184], speed: 0.5 }, { wait: 110 },

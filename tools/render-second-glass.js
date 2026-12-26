@@ -87,8 +87,15 @@ shoot('4c  Her glass, empty: an inch short');
 d.read(({ id }) => id === 'cold_box');
 d.stepBack();
 d.read();
-use(d, 'terrace.cheryl_glass', T + 'terrace_tap');
-d.press('cancel'); // put the glass away, to see the tray
+d.interact(T + 'catch_basin'); // empty-handed
+say(/perfectly good tap/);
+shoot('3c  Bird bath, with the glass in the satchel');
+d.read();
+d.walkTo([408, 136]);
+d.tap(1, 0);
+d.idle(2);
+shoot('3d  The tap offers to fill it');
+walkThrough(d, T + 'terrace_tap');
 d.interact(T + 'garden_coldbox');
 d.idle(3);
 shoot('4d  Opening again: a few ticks, and no tray yet');
@@ -120,10 +127,12 @@ shoot('6d  The gate swings');
 gateAt('chain_snap', 70);
 if (d.state.script.dialog) throw new Error('something is said over the gate');
 shoot('6e  Open, and held');
-say(/That jolt/);
-shoot('6f  Cause and effect');
 say(/quiet afternoon/);
-shoot('6g  So much for that');
+shoot('6f  So much for that');
+d.read();
+d.interact(T + 'city_door');
+say(/headed downhill/);
+shoot('7a  Calavero: one line');
 
 const COLS = 3, PAD = 6, HEAD = 12;
 const rows = Math.ceil(shots.length / COLS);

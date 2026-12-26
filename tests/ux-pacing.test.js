@@ -176,6 +176,113 @@ test('Issues #65 and #67: the toast and the lit button are drawn, and a tap goes
   assert.equal(layout.hitTestUI(r.x + 5, r.y + 5, state, world), null);
 });
 
+const gave = (id) => `Got: ${world.items[id].name}`;
+const GLASS = 'terrace.cheryl_glass';
+
+test('a pickup that is used up at once never says that she has it', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { input, startMode: 'play' });
+    for (const flag of ['pulley_freed', 'got_margo_glass', 'coldbox_ducked', 'got_shears']) d.state.flags[T + flag] = true;
+    d.state.inventory.push(SHEARS);
+    const seen = [];
+    const { tick } = d;
+    d.tick = (intents) => {
+      const events = tick(intents);
+      const toast = visibleToast(d.state);
+      if (toast) {
+        assert.ok(d.state.inventory.includes(toast.item), `${toast.text}, and she has not`);
+        if (toast.text !== seen.at(-1)) seen.push(toast.text);
+      }
+      return events;
+    };
+    // As fast as anybody could: off the wire, under the tap, into the box, and gone.
+    for (const slug of ['laundry_pulley', 'terrace_tap', 'garden_coldbox']) {
+      d.interact(`${T}r00.${slug}`);
+      d.read();
+    }
+    assert.ok(d.state.flags[T + 'act0_complete'] && !d.state.inventory.includes(GLASS));
+    assert.deepEqual([d.state.notices.toasts, visibleToast(d.state), d.state.notices.pulse], [[], null, {}]);
+    d.idle(400);
+    assert.deepEqual(seen, [gave(GLASS)], 'on the way to the tap, and never again');
+  }
+});
+
+test('taking an item drops its toast wherever it is in the queue, and only its own', () => {
+  const [A, B] = [SHEARS, 'terrace.margo_glass'];
+  const content = structuredClone(CONTENT);
+  Object.assign(content.scripts, { 'terrace.test.pair': [{ give: A }, { give: B }], 'terrace.test.a': [{ take: A }], 'terrace.test.b': [{ take: B }] });
+  const own = createWorld(content);
+  for (const [first, kept] of [['a', B], ['b', A]]) {
+    const state = createState(own, { startMode: 'play' });
+    const ctx = { state, world: own, events: [] };
+    startScript(ctx, 'terrace.test.pair');
+    startScript(ctx, `terrace.test.${first}`);
+    assert.deepEqual(state.notices.toasts.map(({ item }) => item), [kept]);
+    assert.ok(state.notices.pulse.bag, 'the satchel stays lit for the other');
+    startScript(ctx, `terrace.test.${first === 'a' ? 'b' : 'a'}`);
+    assert.deepEqual([state.notices.toasts, state.notices.pulse], [[], {}]);
+  }
+  // Even if it goes some other way than by `take`.
+  const state = createState(own, { startMode: 'play' });
+  startScript({ state, world: own, events: [] }, 'terrace.test.pair');
+  state.inventory = [B];
+  assert.equal(visibleToast(state).item, B);
+  step(state, own, {});
+  assert.deepEqual(state.notices.toasts.map(({ item }) => item), [B]);
+});
+
+test('a new pickup is announced at once, in place of an older one and ahead of anything else', () => {
+  const state = play('terrace.r00', { x: 280, y: 104 });
+  startScript(ctxOf(state), 'terrace.pruning_shears.pickup');
+  readOn(state);
+  run(state, 20);
+  assert.equal(visibleToast(state).item, SHEARS);
+  state.notices.toasts.push({ text: 'Map added to Notebook', left: 150 });
+  startScript(ctxOf(state), 'terrace.porch_table_note.read');
+  readOn(state);
+  assert.equal(visibleToast(state).item, 'terrace.margo_glass');
+  assert.deepEqual(state.notices.toasts.map(({ text }) => text), [gave('terrace.margo_glass'), 'Map added to Notebook']);
+  // One she has had time to read does not come back after a conversation, and one she has not does.
+  for (const [ticks, isBack] of [[20, true], [60, false]]) {
+    const later = structuredClone(state);
+    later.notices.toasts.length = 1;
+    run(later, ticks);
+    startScript(ctxOf(later), 'terrace.cottage_door.look');
+    readOn(later);
+    assert.equal(visibleToast(later) !== null, isBack, `${ticks} ticks`);
+  }
+});
+
+test('the map is no longer news once the notebook has been opened', () => {
+  const state = play('terrace.r00', { x: 280, y: 104 });
+  startScript(ctxOf(state), 'terrace.pruning_shears.pickup');
+  readOn(state);
+  state.notices.toasts.push({ text: 'Map added to Notebook', left: 150 });
+  step(state, world, { notebook: true });
+  assert.deepEqual([state.mode, state.notices.toasts.map(({ item }) => item)], ['notebook', [SHEARS]]);
+});
+
+test('her glass is filled by going to the tap with it in the satchel, and the bird bath sends her there', () => {
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.interact(T + 'r00.catch_basin');
+    assert.match(d.read().join(' '), /private spa/);
+    d.state.inventory.push(GLASS);
+    d.interact(T + 'r00.catch_basin');
+    assert.match(d.read().join(' '), /^Not out of that\..*tap by the east wall\.$/);
+    assert.ok(!d.state.flags[T + 'cheryl_glass_full']);
+    const prompts = new Set();
+    const { tick } = d;
+    d.tick = (intents) => { const events = tick(intents); prompts.add(d.state.ui.prompt); return events; };
+    d.interact(T + 'r00.terrace_tap');
+    assert.match(d.read().join(' '), /^Full to the brim\./);
+    assert.ok(prompts.has('Fill glass at Terrace tap'));
+    assert.deepEqual([d.state.flags[T + 'cheryl_glass_full'], d.state.equippedItem], [true, null]);
+    d.interact(T + 'r00.terrace_tap');
+    assert.match(d.read().join(' '), /A working tap/);
+  }
+});
+
 // --- #67: pointer and HUD --------------------------------------------------------------------
 
 test('Issue #67: by pointer the prompt is gone after a dialog and the ground takes the tap, and by keys it is where it was', () => {
@@ -527,11 +634,9 @@ test('Issue #69: using the shears on the Fig tree or on the vine cuts the vine, 
   const d = createDriver(world, { input: 'pointer', seed: 3 });
   d.start();
   d.read();
-  d.interact('terrace.r00.pruning_shears');
-  d.read();
   const { state } = d;
 
-  // The tree itself still answers, and the prompt goes for as long as she stands there.
+  // Without the shears it is a tree, and the prompt goes for as long as she stands there.
   d.interact(FIG);
   d.read();
   assert.deepEqual([state.mode, state.ui.focusTarget, state.notices.lastInteracted], ['play', FIG, FIG]);
@@ -546,22 +651,25 @@ test('Issue #69: using the shears on the Fig tree or on the vine cuts the vine, 
   assert.equal(southWalk.mode, 'play');
   assert.ok(southWalk.path && southWalk.path.points.at(-1)[1] > southWalk.cheryl.y, 'tapping straight south walks south');
 
+  d.interact('terrace.r00.pruning_shears');
+  d.read();
   // Taking the shears up brings a prompt of its own, and so does putting them away.
   const hands = structuredClone(state);
   step(hands, world, { click: middleOf(UI_LAYOUT.hud.bag) });
   step(hands, world, { click: middleOf(layout.inventorySlotRect(hands.inventory.indexOf(SHEARS))) });
   assert.deepEqual([hands.equippedItem, isPromptVisible(hands), hands.ui.prompt], [SHEARS, true, 'Use Rust-Spotted Pruning Shears on Fig tree']);
+  const view = cameraFor(state, world);
   const away = structuredClone(hands);
   step(away, world, { click: middleOf(UI_LAYOUT.hud.equipped) });
-  assert.deepEqual([isPromptVisible(away), away.ui.prompt], [true, 'Examine Fig tree']);
+  assert.deepEqual([isPromptVisible(away), away.ui.prompt], [true, 'Snip vine on Fig tree']);
 
   // No pixel of the vine is under anything. Tapping the tree, or the vine, with the shears or with empty hands: snip.
   const VINE = 'terrace.r00.trellis_vine';
   const [vx, vy, vw, vh] = worldModule.getHitRect(findEntity(state, world, VINE), world);
   for (let y = vy; y < vy + vh; y += 2) {
-    for (let x = vx; x < vx + vw; x += 2) assert.equal(layout.hitTestUI(x - camera.x, y - camera.y, state, world), null, `${x},${y}`);
+    for (let x = vx; x < vx + vw; x += 2) assert.equal(layout.hitTestUI(x - view.x, y - view.y, state, world), null, `${x},${y}`);
   }
-  for (const [from, id, equipped] of [[hands, FIG, null], [hands, VINE, null], [state, VINE, null]]) {
+  for (const [from, id, equipped] of [[hands, FIG, null], [hands, VINE, null], [state, FIG, null], [state, VINE, null]]) {
     const snipped = structuredClone(from);
     tapThing(snipped, id);
     readOn(snipped);

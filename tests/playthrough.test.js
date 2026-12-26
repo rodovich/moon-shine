@@ -70,8 +70,11 @@ for (const input of ['keyboard', 'pointer']) {
     assert.match(use('margo_glass', 'garden_coldbox'), /Too much/);
     assert.match(use('pruning_shears', 'garden_coldbox'), /too heavy/);
     assert.match(use('cheryl_glass', 'garden_coldbox'), /An inch short/);
-    assert.match(look('terrace_tap'), /working tap/);
+    assert.match(look('catch_basin'), /perfectly good tap by the east wall/, 'glass in the satchel or in the hand');
+    assert.match(use('cheryl_glass', 'catch_basin'), /perfectly good tap by the east wall/);
     use('cheryl_glass', 'terrace_tap');
+    assert.match(look('catch_basin'), /private spa/, 'a full glass is not sent to the tap');
+    assert.match(use('cheryl_glass', 'catch_basin'), /private spa/);
     assert.match(getItem(world, 'terrace.cheryl_glass', d.state).look, /^Full to the brim/);
 
     const checkpoint = d.save;
@@ -86,8 +89,6 @@ for (const input of ['keyboard', 'pointer']) {
     let held = 0;
     d.until(() => d.state.script.dialog, () => { held += has('terrace_gate_open') ? 1 : 0; return {}; }, 'the gate');
     assert.ok(held >= 75, `held for ${held} ticks`);
-    assert.match(d.state.script.dialog.pages.flat().join(' '), /That jolt shook the rusted chain right off the terrace gate\./);
-    while (!d.state.script.dialog?.pages.flat().join(' ').includes('...Right.')) d.confirm();
     // The gate is open and in view, and her line stays up until the player moves on. The camera
     // is aimed at the gate, and stops at the corner of the room.
     d.idle(600);
@@ -388,8 +389,8 @@ test('every terrace entity answers the keyboard from every side she can stand on
     pruning_shears: 'north south west east', trellis_vine: 'north west east', laundry_pulley: 'north south west east',
     hanging_basket: 'north south west east',
     terrace_tap: 'north south west', catch_basin: 'north south west east',
-    garden_coldbox: 'north south west east', terrace_gate: 'north',
-    fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south', copper_pipe: 'north south west east',
+    garden_coldbox: 'north south west', brass_pipe: 'south east', terrace_gate: 'north',
+    fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south',
     neighbor: 'south', parapet_gull: 'east', patio_cat: 'north south west east',
   };
   assert.deepEqual(sidesOf({}), fresh);
@@ -401,9 +402,9 @@ test('every terrace entity answers the keyboard from every side she can stand on
 });
 
 test('nothing standing on the terrace can be walked through, from any direction', () => {
-  // The vine and basket hang overhead, the pipe is set in the paving, and the cat must never pen her in.
+  // The vine and basket hang overhead, and the cat must never pen her in.
   // Everything else is in the way.
-  const passable = [`${T}trellis_vine`, `${T}hanging_basket`, `${T}copper_pipe`, `${T}patio_cat`];
+  const passable = [`${T}trellis_vine`, `${T}hanging_basket`, `${T}patio_cat`];
   const state = createState(world, { startMode: 'play' });
   const room = getRoom(world, 'terrace.r00');
   const grid = buildCollisionGrid(room, state, world);
