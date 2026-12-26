@@ -4,7 +4,7 @@
 // still layers are one cropped copy each, and animated cells and props are culled.
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
-import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
+import { ORGAN_PIT, STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash, paintOrganPit } from './tiles.js';
 import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawBeaconsEye } from './beacons-eye.js';
@@ -556,17 +556,67 @@ function paintHarmonicSum(ctx, { sum, locked, hasTarget, text }, frame) {
   }
 }
 
-/** The Harmonic Sum gauge, hung over the forks from the Change on and lit cyan by the lock. */
+// The vibroscope that the gauge is set in, and the conduits that run from it down the two gaps between the rails.
+const SCOPE = { x: 148, y: 64, w: 137, h: 112, frame: { x: 15, y: 0, w: 98, h: 39 } };
+
+/** A riveted brass frame let into the floor, piped to the pit on both sides. The reading is laid in it afterwards. */
+function paintVibroscope(ctx) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const ink = '#07090f';
+  const { x, y, w, h } = SCOPE.frame;
+  for (const [px, from, to] of [[1, 5, x], [SCOPE.w - 8, x + w, SCOPE.w - 5]]) {
+    // Out from the frame, round the elbow, and down between the rails.
+    b(ink, from, 16, to - from, 7);
+    b(b1, from, 17, to - from, 5);
+    b(b2, from, 18, to - from, 1);
+    b(ink, px, 16, 7, SCOPE.h - 16);
+    b(b1, px + 1, 17, 5, SCOPE.h - 17);
+    b(b2, px + 2, 18, 1, SCOPE.h - 18);
+    b(b0, px + 5, 18, 1, SCOPE.h - 18);
+    for (const cy of [28, 58, 102]) {
+      b(ink, px - 1, cy, 9, 5);
+      b(b1, px, cy + 1, 7, 3);
+      b(b2, px, cy + 1, 7, 1);
+    }
+  }
+  b(ink, x + 1, y, w - 2, h);
+  b(ink, x, y + 1, w, h - 2);
+  b(b1, x + 1, y + 1, w - 2, h - 2);
+  b(b2, x + 2, y + 1, w - 4, 1);
+  b(b2, x + 1, y + 2, 1, h - 4);
+  b(b0, x + 2, y + h - 2, w - 4, 1);
+  b(b0, x + w - 2, y + 2, 1, h - 4);
+  b(b0, x + 2, y + 5, w - 4, 1);
+  for (let rx = x + 4; rx < x + w - 3; rx += 11) {
+    for (const ry of [y + 3, y + h - 3]) {
+      b(b3, rx, ry);
+      b(b0, rx + 1, ry);
+    }
+  }
+}
+
+/** The Harmonic Sum gauge, set flush in the floor behind the forks from the Change on and lit cyan by the lock. */
 function drawHarmonicSum(ctx, room, state, cam) {
-  if (room.id !== 'selenostat.u02' || state.cityPhase !== 'changed') return;
+  if (room.id !== 'selenostat.u02') return;
+  // The resonators stay dark until all three voices are true: one fork moving them would give its notch away.
+  const pit = [ORGAN_PIT.x - cam.x, ORGAN_PIT.y - cam.y];
+  if (flagged(state, 'selenostat.act3_acoustic_locked') && onScreen(...pit, ORGAN_PIT.w, ORGAN_PIT.h)) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + Math.sin(state.tick / 38) * 0.12;
+    ctx.drawImage(plate('organ sheen', ORGAN_PIT.w, ORGAN_PIT.h, (c) => paintOrganPit(c, true)), ...pit);
+    ctx.restore();
+  }
+  if (state.cityPhase !== 'changed') return;
   const { x, y, w, h, frames } = GAUGE;
   const [left, top] = [x - (w >> 1) - cam.x, y - cam.y];
-  if (!onScreen(left, top, w, h)) return;
+  if (!onScreen(SCOPE.x - cam.x, SCOPE.y - cam.y, SCOPE.w, SCOPE.h)) return;
   const reading = harmonicSum(state);
   const frame = Math.floor(state.tick / (reading.locked ? 9 : 5)) % frames;
   ctx.save();
   if (reading.locked) drawGlow(ctx, cam, MOON, x, y + (h >> 1), 62, 30, 0.8);
   ctx.globalAlpha = 1;
+  ctx.drawImage(plate('vibroscope', SCOPE.w, SCOPE.h, paintVibroscope), SCOPE.x - cam.x, SCOPE.y - cam.y);
   ctx.drawImage(plate(`${reading.text} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
   ctx.restore();
 }
@@ -3455,6 +3505,7 @@ function drawWorld(ctx, state, world, cam, view) {
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
   if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
+  drawHarmonicSum(ctx, room, state, cam); // in the floor, so under everyone
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
   drawBeacons(ctx, sprites, room, state, cam);
   if (room.id === 'selenostat.u03') drawReceivers(ctx, state, cam);
@@ -3479,7 +3530,6 @@ function drawWorld(ctx, state, world, cam, view) {
   if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHigh(high.filter((p) => p.above));
-  drawHarmonicSum(ctx, room, state, cam);
   drawHighlight(ctx, room, state, world, cam);
 }
 

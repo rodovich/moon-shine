@@ -635,6 +635,79 @@ function paintBaffleTrack(ctx, P) {
   }
 }
 
+/** The pit under U02's forks, in room pixels. */
+export const ORGAN_PIT = { x: 96, y: 192, w: 224, h: 64 };
+/** Bell mouths in front of the pipes: [centre x, centre y, half-width, half-height]. */
+const ORGAN_BELLS = [[29, 50, 14, 6], [77, 51, 12, 5], [120, 52, 10, 5], [158, 54, 9, 4], [192, 55, 7, 3]];
+
+/**
+ * The gallery's resonators, sunk in its pit: a rank of bronze pipes, long in the west and short in the
+ * east, behind five bell mouths. `lit` paints only the cyan that the true chord raises on their lips.
+ */
+export function paintOrganPit(ctx, lit = false) {
+  const { w: pitW, h: pitH } = ORGAN_PIT;
+  const b = brush(ctx);
+  const [deep, dark, mid, bright, lip] = ['#140f0e', '#241a12', '#3a2a18', '#553f22', '#745730'];
+  if (!lit) {
+    b('#05070c', 0, 0, pitW, pitH);
+    b('#0c121e', 0, 0, pitW, 4); // the far wall of the pit, under its rail
+    b('#090e18', 0, 4, pitW, 2);
+    for (const y of [22, 44]) b('#0b121e', 0, y, pitW, 2);
+  }
+  for (let x = 5; x < pitW - 8;) {
+    const k = x / pitW;
+    const w = 2 * Math.round(8 - 4 * k);
+    const top = Math.round(9 + 27 * k);
+    const mouth = top + 11 + Math.round(5 * (1 - k));
+    if (lit) {
+      b('#4ed8e6', x + 2, top - 2, w - 4, 1);
+      b('#1d7a91', x + 1, top - 1, 1, 2);
+      b('#1d7a91', x + w - 2, top - 1, 1, 2);
+      for (let y = top + 3; y < pitH - 14; y++) if (dither(x, y) > (y - top) / 40) b('#1d7a91', x + 2, y);
+      b('#1d7a91', x + 3, mouth + 3, w - 6, 1);
+    } else {
+      for (let y = top; y < pitH; y++) {
+        for (let i = 0; i < w; i++) {
+          // Round in section, and lost in the dark on the way down.
+          const u = (i + 0.5) / w;
+          const tone = 3.4 - Math.abs(u - 0.3) * 5 - ((y - top) / (pitH - top)) * 1.7 + (dither(x + i, y) - 0.5) * 0.7;
+          b(tone > 2.6 ? bright : tone > 1.5 ? mid : tone > 0.3 ? dark : deep, x + i, y);
+        }
+      }
+      disc(ctx, x + w / 2, top, w / 2, 3, lip);
+      disc(ctx, x + w / 2, top, w / 2 - 1, 2, '#05070c');
+      b('#05070c', x + 2, mouth, w - 4, 3); // the speaking mouth, with its lower lip
+      b(lip, x + 3, mouth + 3, w - 6, 1);
+    }
+    x += w + 3;
+  }
+  for (const [cx, cy, rx, ry] of ORGAN_BELLS) {
+    if (lit) {
+      disc(ctx, cx, cy, rx, ry, (x, y) => ((x / rx) ** 2 + (y / ry) ** 2 > 0.72 && y < 0 ? '#4ed8e6' : null));
+      continue;
+    }
+    for (let y = cy; y < pitH; y++) {
+      const half = Math.max(3, Math.round(rx - (y - cy) * 1.4));
+      b('#05070c', cx - half - 1, y, half * 2 + 2, 1);
+      b(dark, cx - half, y, half * 2, 1);
+      b(mid, cx - half + 1, y, Math.round(half * 0.7), 1);
+    }
+    disc(ctx, cx, cy, rx + 1, ry + 1, '#05070c');
+    disc(ctx, cx, cy, rx, ry, (x, y) => (x + y * 2 < 0 ? lip : bright));
+    disc(ctx, cx, cy, rx - 2, ry - 1, dark);
+    disc(ctx, cx, cy + 1, rx - 4, Math.max(1, ry - 3), '#05070c');
+  }
+}
+
+/** Lay the resonators in U02's pit, and take its cells off the live list so that they stay in view. */
+function bakeOrganPit(ctx, at, live) {
+  const { x, y, w, h } = ORGAN_PIT;
+  const pit = createSurface(w, h);
+  paintOrganPit(pit.ctx);
+  ctx.drawImage(pit.canvas, x, y);
+  forEachCell(at, (k, c, r) => { if (k === 'deep_shaft') live[r * at.cols + c] = 0; });
+}
+
 /** Polished basalt rotunda floor. The brass rings are laid over it once the room is known. */
 function paintOpticalFloor(ctx, P) {
   const b = brush(ctx);
@@ -3674,6 +3747,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   });
   if (room.tileset === 'selenostat') {
     decorateSelenostat(ctx, at, P);
+    if (room.id === 'selenostat.u02') bakeOrganPit(ctx, at, live);
     inlayRotunda(ctx, at, P);
     inlayCoreCompass(ctx, at, P);
     bakeCavern(ctx, atlas, at, P);
