@@ -42,7 +42,7 @@ const defaultUi = () => ({
 const defaultNotices = () => ({
   toasts: [], // { text, left } in ticks, and the `item` if it is a pickup. Shown one at a time from the front
   pulse: {}, // ticks left to highlight a HUD button, by its id
-  tapGrace: 0, // ticks in which a tap on the prompt is meant for the ground beneath it
+  tapGrace: 0, // ticks in which a tap on the prompt for `lastInteracted` is meant for the ground beneath it
   lastInteracted: null, // what Cheryl has just dealt with, until she moves, changes what is in her hand or attends to something else: see isPromptVisible
 });
 

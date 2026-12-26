@@ -133,14 +133,10 @@ export default {
       interact: 'terrace.hanging_basket.look', useAny: 'terrace.use.refuse',
     },
     {
-      id: 'terrace.r00.terrace_tap', name: 'Terrace tap',
+      id: 'terrace.r00.terrace_tap', name: 'Terrace tap', verb: 'Use',
       x: 424, y: 136, reach: [[408, 136]], solid: true,
       hitRect: [414, 110, 20, 34],
       sprite: 'terrace_tap',
-      spriteStates: [{
-        when: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] },
-        sprite: 'terrace_tap', verb: 'Fill glass at',
-      }],
       interact: 'terrace.terrace_tap.try',
       use: {
         'terrace.cheryl_glass': 'terrace.terrace_tap.fill',
@@ -191,7 +187,7 @@ export default {
       sprite: 'fig_planter', hitRect: [282, 88, 20, 8],
       spriteStates: [{
         when: { all: [{ item: 'terrace.pruning_shears' }, { not: { flag: 'terrace.pulley_freed' } }] },
-        sprite: 'fig_planter', verb: 'Snip vine on',
+        sprite: 'fig_planter', verb: 'Snip',
       }],
       interact: 'terrace.fig_planter.snip',
       // The vine is a shoot of it, and an easy thing to take for it.

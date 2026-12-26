@@ -12,7 +12,8 @@ const balance = (offer) => ({
     ducked: [{ run: 'terrace.garden_coldbox.ducked' }],
     margo_glass: [{ overlay: 'cold_box' }, { say: 'Too much. People said that about her as well.' }, BACK_TO_THE_BOX],
     pruning_shears: [{ overlay: 'cold_box' }, { say: 'Definitely too heavy, and I still need those.' }, BACK_TO_THE_BOX],
-    cheryl_glass: [{ overlay: 'cold_box' }, { say: 'An inch short. It wants something in it. So do I.' }, BACK_TO_THE_BOX],
+    // What to do about it is for the player to work out. From here on the neighbor can be asked.
+    cheryl_glass: [{ set: 'terrace.glass_fell_short' }, { overlay: 'cold_box' }, { say: 'Almost level -- just a few ounces shy.' }, BACK_TO_THE_BOX],
     level: [{ overlay: 'cold_box' }, { run: 'terrace.garden_coldbox.level' }],
     back: [{ end: true }],
   },
@@ -100,7 +101,15 @@ export const scripts = {
     ] },
     { sfx: 'pulley_creak' },
     { if: { not: { flag: 'terrace.pulley_freed' } }, then: [
-      { say: 'The basket shivers and stays put. A remarkably ambitious fig vine has wedged itself into the far wheel.' },
+      // The first time the picture says it: the basket jerks, and so does the vine round the far wheel.
+      { anim: 'terrace.r00.laundry_pulley', play: 'stuck' },
+      { anim: 'terrace.r00.trellis_vine', play: 'tug', ticks: 30 },
+      { if: { flag: 'terrace.pulley_tried' }, then: [
+        { say: 'Still jammed. A fig vine has wound itself round the far wheel, and pulling only encourages it.' },
+      ], else: [
+        { set: 'terrace.pulley_tried' },
+        { say: 'The basket shivers and stays put. Something has hold of the far end of the wire.' },
+      ] },
       { end: true },
     ] },
     // Nobody gets to the glass without knowing whose it is, or whose hand hung it there.
@@ -126,11 +135,7 @@ export const scripts = {
     ] },
   ],
   'terrace.terrace_tap.look': [
-    { if: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] }, then: [
-      { say: 'A working tap. The drip has polished a little dish in the stone, just the size of the foot of my glass.' },
-    ], else: [
-      { say: 'A working tap. The drip has polished a little dish in the stone. Somebody stood a glass there, and often.' },
-    ] },
+    { say: 'A working tap. The drip has polished a little dish in the stone. Somebody stood a glass there, and often.' },
   ],
   'terrace.terrace_tap.fill': [
     { if: { flag: 'terrace.cheryl_glass_full' }, then: [
@@ -262,7 +267,11 @@ export const scripts = {
     ] },
     { if: { flag: 'terrace.got_cheryl_glass' }, then: [
       { by: 'terrace.r00.neighbor', say: 'A glass, off a washing line! All I ever get off mine is socks.' },
-      { by: 'terrace.r00.neighbor', say: 'Filled that little one at the tap every Sunday, she did, and never drank a drop of it. I thought it was for the gulls.' },
+      { if: { flag: 'terrace.glass_fell_short' }, then: [
+        { by: 'terrace.r00.neighbor', say: 'Filled that little one at the tap every Sunday, she did, and never drank a drop of it. I thought it was for the gulls.' },
+      ], else: [
+        { by: 'terrace.r00.neighbor', say: 'That little one stood out on the porch every Sunday, right beside the big one. I thought it was for the gulls.' },
+      ] },
       { end: true },
     ] },
     { if: { not: { flag: 'terrace.got_margo_glass' } }, then: [
@@ -351,7 +360,11 @@ export const scripts = {
     { if: { flag: 'terrace.cheryl_glass_full' }, then: [
       { by: 'terrace.r00.neighbor', say: 'Full to the brim, just how she did it! Mind the cat. It has never forgiven water in general.' },
     ], else: [
-      { by: 'terrace.r00.neighbor', say: "There's the little one! Always filled it at the tap, dear, and then never drank a drop." },
+      { if: { flag: 'terrace.glass_fell_short' }, then: [
+        { by: 'terrace.r00.neighbor', say: "There's the little one! Always filled it at the tap, dear, and then never drank a drop." },
+      ], else: [
+        { by: 'terrace.r00.neighbor', say: "There's the little one! Out on the porch every Sunday, dear, right beside the big one." },
+      ] },
     ] },
     { end: true, success: false },
   ],
@@ -466,7 +479,7 @@ export const scripts = {
     { wait: 24 },
     { set: 'terrace.terrace_gate_open' },
     { wait: 80 },
-    { say: '...Right. So much for a quiet afternoon.' },
+    { say: "Fifty years she kept those two for me, and the floor just walked off with both. All right, Margo -- let's see what you were sitting on." },
     { camera: null },
     { overlay: null },
     { set: 'terrace.act0_complete' },

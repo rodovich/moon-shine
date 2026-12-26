@@ -440,8 +440,9 @@ function stepPlay(ctx, intents) {
   const inGrace = state.notices.tapGrace > 0;
   if (inGrace) state.notices.tapGrace--;
   const uiTarget = uiHit(ctx, intents);
-  // Right after a script the prompt is back where she would tap to walk away, so the tap goes through it.
-  const isWalkingOff = inGrace && uiTarget?.area === 'prompt';
+  // Right after a script the prompt for what she has just dealt with is back where she would tap to walk away, so
+  // the tap goes through it. A prompt for anything else is news, and does what it says.
+  const isWalkingOff = inGrace && uiTarget?.area === 'prompt' && state.notices.lastInteracted === state.ui.focusTarget;
   const hit = isWalkingOff ? null : uiTarget;
   // The first tap of a double has just taken her through a door, so the second is not meant for this room.
   const isSpent = Boolean(intents.click) && intents.run && state.screen.fade > 0;

@@ -54,7 +54,7 @@ test('Calavero opens with one lead that follows the brass pipe, and the plaza le
   finishTerrace(d);
   d.interact(T + 'city_door');
   d.idle();
-  assert.deepEqual(d.read(), ["The brass pipe under Margo's box was stamped 1866 and headed downhill -- with my bottle and my glass. Market Square first, then the harbor."]);
+  assert.deepEqual(d.read(), ["Margo's bottle and my glass are somewhere down that 1866 pipe, and I want both back. Somebody in Market Square or the harbor knew what she was up to."]);
   const pipe = N + 'note.pipe';
   assert.equal(entry(d, pipe).done, false);
   assert.equal(d.state.notebook.at(-1).id, pipe, 'it heads the list');

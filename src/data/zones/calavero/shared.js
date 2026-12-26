@@ -559,7 +559,7 @@ export const scripts = {
     { wait: 60 },
     { camera: null, ticks: 90 },
     { note: 'calavero.note.pipe' },
-    { say: "The brass pipe under Margo's box was stamped 1866 and headed downhill -- with my bottle and my glass. Market Square first, then the harbor." },
+    { say: "Margo's bottle and my glass are somewhere down that 1866 pipe, and I want both back. Somebody in Market Square or the harbor knew what she was up to." },
   ],
 
   // The first sight of the town after PZL-204, from whichever passage Cheryl comes up. The

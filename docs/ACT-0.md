@@ -41,7 +41,7 @@ All flags below are owned by `terrace` and start absent. Remember each initial p
 | --- | --- |
 | First opening of the cold-box | The bottle sinks out of reach as the lid rises: "I have been avoided by experts. That was very good." Set `coldbox_ducked`. The neighbor, unasked, hears the clunk: every Sunday up to March, two glasses on the porch, and never a girl. Cheryl only raises an eyebrow. This happens once and cannot be skipped, whatever she is holding. |
 | Read letter or take glass | Set `margo_note_read` and `got_margo_glass`, give `margo_glass`, add the lead about the high wire. |
-| Pull jammed pulley | The basket shivers and stays put. Say that a vine has wedged itself into the far wheel. |
+| Pull jammed pulley | The basket and the vine round the far wheel both jerk, and the basket stays put. The first time (`pulley_tried`) say only that something has hold of the far end. From the second, name the fig vine. |
 | Cut vine | By the shears on the vine or on the fig tree, or by interacting with either while carrying them. Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
 | Pull freed pulley | Without the letter, a luggage tag says LETTER FIRST. PORCH TABLE. With it, slide the basket down the wire, grant `cheryl_glass` once and complete the lead. |
 | Use Cheryl's glass at tap | Set `cheryl_glass_full`. The item shows as full from then on. |
@@ -61,7 +61,7 @@ The tray, Step back and the hint are drawn only while `isReady` holds, which is 
 | Nothing | Sunk out of reach | (nothing after the first time) |
 | `margo_glass` | Overshoots and jams under the guard | "Too much. People said that about her as well." |
 | `pruning_shears` | Overshoots, rattling | "Definitely too heavy, and I still need those." |
-| `cheryl_glass`, empty | Stops short of the notch | "An inch short. It wants something in it. So do I." |
+| `cheryl_glass`, empty | Stops short of the notch | "Almost level -- just a few ounces shy." Sets `glass_fell_short`, after which the neighbor will say that Margo filled it at the tap. |
 | `cheryl_glass`, full | Level with the notch | "A worn ring in the brass, the exact size of a child's glass. Every Sunday. ...You might have written, Margo. I might have, too." Then the climax. |
 
 The mechanism is a small copy of the trim balance in U04 (PZL-203).
@@ -84,7 +84,7 @@ Run one modal script (`terrace.act0.climax`) once the bottle is level. Clear que
 | 342-385 | The jolt runs down the steps to the gate, which rattles as it arrives. No dialog from here until 502. |
 | 386-421 | The chain bursts, links and padlock fly, and the gate swings open. |
 | 422-501 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
-| 502, until Z or tap | "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
+| 502, until Z or tap | "Fifty years she kept those two for me, and the floor just walked off with both. All right, Margo -- let's see what you were sitting on." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
 | After the last line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
 
 Visual cues carry every beat. Use the canvas effects in Architecture. Autosave only stable states, so a reload during the cutscene restores the previous playable checkpoint.

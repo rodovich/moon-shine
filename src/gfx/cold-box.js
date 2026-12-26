@@ -22,7 +22,7 @@ const RAIL = { x: 4, y: FLOOR + 2, w: 376, h: 13 };
 const PIPE = { x: 34, y: RAIL.y + RAIL.h, w: 30 };
 const MOTTO = 'MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH';
 
-const LABELS = { margo_glass: "Margo's", cheryl_glass: 'Mine, empty', cheryl_glass_full: 'Mine, full', pruning_shears: 'Shears' };
+const LABELS = { margo_glass: "Margo's", cheryl_glass: 'My glass', cheryl_glass_full: 'My glass, full', pruning_shears: 'Shears' };
 const nameOf = (slug, isFull) => (slug === 'cheryl_glass' && isFull ? 'cheryl_glass_full' : slug);
 
 // --- What goes in the saucer. Each is painted standing on y = 0, with its middle at x = 0. ---

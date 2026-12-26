@@ -91,7 +91,7 @@ Internal monologues appear **sparingly**—only at major emotional or comedic tu
 1. **Opening Moment (`R00`, Arriving on the Terrace):**
    > *"No meetings. No memos. Just sea air, warm stone, and whatever questionable vintage Aunt Margo hid in the yard."*
 2. **Act 0 Climax (`R00`, Staring at the Slammed Iron Shutter):**
-   > *"...Right. So much for a quiet afternoon."*
+   > *"Fifty years she kept those two for me, and the floor just walked off with both. All right, Margo -- let's see what you were sitting on."*
 3. **First Descent (`U01`, Stepping Out into the Pneumatic Relay Hall):**
    > *"Of course. Every charming coastal village comes with a secret Victorian battleship buried under the bakery."*
 4. **Spotting Her Bottle Behind the Glass Manifold (`U01`):**

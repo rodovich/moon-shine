@@ -276,11 +276,32 @@ test('her glass is filled by going to the tap with it in the satchel, and the bi
     d.tick = (intents) => { const events = tick(intents); prompts.add(d.state.ui.prompt); return events; };
     d.interact(T + 'r00.terrace_tap');
     assert.match(d.read().join(' '), /^Full to the brim\./);
-    assert.ok(prompts.has('Fill glass at Terrace tap'));
+    assert.ok(prompts.has('Use Terrace tap') && ![...prompts].some((text) => /fill/i.test(text)));
     assert.deepEqual([d.state.flags[T + 'cheryl_glass_full'], d.state.equippedItem], [true, null]);
     d.interact(T + 'r00.terrace_tap');
     assert.match(d.read().join(' '), /A working tap/);
   }
+});
+
+test("a tap on the pill for Margo's glass takes it, the moment it is on show, and never walks her off", () => {
+  let taps = 0;
+  for (const [grace, last] of [[0, null], [20, null], [20, T + 'r00.parapet_gull']]) {
+    for (let x = 72; x <= 144; x += 8) for (let y = 68; y <= 112; y += 4) for (const facing of ['up', 'down', 'left', 'right']) {
+      const state = play('terrace.r00', { x, y, facing });
+      state.ui.inputMode = 'pointer';
+      step(state, world, {});
+      if (state.ui.prompt !== "Take Margo's glass") continue;
+      Object.assign(state.notices, { tapGrace: grace, lastInteracted: last }); // as a script leaves it
+      const r = promptRect(state.ui.prompt, state, world);
+      for (const click of [{ x: r.x, y: r.y }, middleOf(r), { x: r.x + r.w - 1, y: r.y + r.h - 1 }]) {
+        const tapped = structuredClone(state);
+        step(tapped, world, { click });
+        assert.deepEqual([tapped.mode, tapped.script?.stack[0].id, tapped.path], ['script', 'terrace.porch_table_note.read', null], `${x},${y} ${facing}`);
+        taps++;
+      }
+    }
+  }
+  assert.ok(taps > 100, `${taps} taps`);
 });
 
 // --- #67: pointer and HUD --------------------------------------------------------------------
@@ -661,7 +682,7 @@ test('Issue #69: using the shears on the Fig tree or on the vine cuts the vine, 
   const view = cameraFor(state, world);
   const away = structuredClone(hands);
   step(away, world, { click: middleOf(UI_LAYOUT.hud.equipped) });
-  assert.deepEqual([isPromptVisible(away), away.ui.prompt], [true, 'Snip vine on Fig tree']);
+  assert.deepEqual([isPromptVisible(away), away.ui.prompt], [true, 'Snip Fig tree']);
 
   // No pixel of the vine is under anything. Tapping the tree, or the vine, with the shears or with empty hands: snip.
   const VINE = 'terrace.r00.trellis_vine';

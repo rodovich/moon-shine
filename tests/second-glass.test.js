@@ -55,7 +55,7 @@ for (const input of INPUTS) {
       /the cottage is yours.*one glass for you, one for me.*Your glass is up the wire.*I kept it in use/,
       /I was eight, got a lecture, and evidently she kept the evidence/,
       /exact size of a child's glass\. Every Sunday/,
-      /It just took the bottle\. And my glass\. Straight down into the rock\. \.\.\.Right\. So much for a quiet afternoon/,
+      /It just took the bottle\. And my glass\. Straight down into the rock\. Fifty years she kept those two for me, and the floor just walked off with both\. All right, Margo -- let's see what you were sitting on\./,
     ]) assert.match(story, fact);
     assert.deepEqual(d.state.inventory, [I + 'pruning_shears']);
     assert.equal(d.state.flags[I + 'terrace_gate_open'], true);
@@ -71,7 +71,7 @@ for (const input of INPUTS) {
     for (const [slug, level, words] of [
       ['margo_glass', LEVEL.jammed, /Too much\. People said that about her as well\./],
       ['pruning_shears', LEVEL.jammed, /Definitely too heavy, and I still need those\./],
-      ['cheryl_glass', LEVEL.short, /An inch short\. It wants something in it\. So do I\./],
+      ['cheryl_glass', LEVEL.short, /^Almost level -- just a few ounces shy\.$/],
     ]) {
       d.weigh(slug);
       assert.equal(d.state.screen.overlay, 'cold_box', 'the arm stays in view behind the line');
@@ -87,11 +87,11 @@ for (const input of INPUTS) {
   });
 
   test(`something in hand goes straight on to the saucer, by ${input}`, () => {
-    for (const [slug, words] of [['margo_glass', /Too much/], ['pruning_shears', /too heavy/], ['cheryl_glass', /inch short/]]) {
+    for (const [slug, words] of [['margo_glass', /Too much/], ['pruning_shears', /too heavy/], ['cheryl_glass', /ounces shy/]]) {
       assert.match(use(onTerrace({ input, items: ALL }), I + slug, BOX), words);
     }
     const d = onTerrace({ input, items: ALL, flags: ['coldbox_ducked', 'cheryl_glass_full'] });
-    assert.match(use(d, I + 'cheryl_glass', BOX), /exact size of a child's glass.*quiet afternoon/);
+    assert.match(use(d, I + 'cheryl_glass', BOX), /exact size of a child's glass.*sitting on\.$/);
     assert.deepEqual([d.state.flags[I + 'act0_complete'], d.state.inventory], [true, [I + 'pruning_shears']]);
     assert.ok(!('terrace.saucer' in d.state.flags) && !('terrace.cheryl_glass_full' in d.state.flags));
   });

@@ -447,6 +447,6 @@ test('the Act 0 climax keeps its time: the loss, her line, the jolt, the chain, 
   assert.deepEqual([at.jolt, at.chain_snap, at['terrace.terrace_gate_open'], at['terrace.act0_complete']], [342, 386, 422, 502]);
   assert.deepEqual(lines, [
     [342, 'It just took the bottle. And my glass. Straight down into the rock.'],
-    [502, '...Right. So much for a quiet afternoon.'],
+    [502, "Fifty years she kept those two for me, and the floor just walked off with both. All right, Margo -- let's see what you were sitting on."],
   ]);
 });

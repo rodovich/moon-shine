@@ -74,7 +74,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
   2. Read Margo's letter, or take the glass standing on it: either does both (`margo_note_read`, `got_margo_glass`).
   3. Pick up `pruning_shears` and snip the vine (`pulley_freed = true`): use them on it or on the fig tree, or just interact with either.
   4. Pull the Brass Laundry Pulley → the basket slides down with `cheryl_glass`. Before the letter is read, a luggage tag sends her back to it.
-- **Clues / Signposting:** The letter says *"one glass for you, one for me. Your glass is up the wire, out of the gulls' reach. I kept it in use."* The jammed pulley blames the vine.
+- **Clues / Signposting:** The letter says *"one glass for you, one for me. Your glass is up the wire, out of the gulls' reach. I kept it in use."* Pulling the jammed pulley jerks the vine at the other end of the wire. She names it only if she pulls again.
 - **Flags Checked / Set:** The pulley checks `pulley_freed` and `got_margo_glass`. Steps 1 to 3 work in any order.
 
 #### `PZL-002` — The Second Glass
@@ -83,7 +83,7 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Multi-Step Solution:**
   1. Fill `cheryl_glass` at the Terrace Tap, in hand or not (`cheryl_glass_full = true`). The bird bath only sends her there.
   2. Set it in the saucer, by using it on the cold-box or from the tray in the close-up.
-- **Clues / Signposting:** The arm is visible: too heavy overshoots and jams, too light stops an inch short. The saucer has a ring worn in it the size of a child's glass. *"An inch short. It wants something in it."*
+- **Clues / Signposting:** The arm is visible: too heavy overshoots and jams, too light stops an inch short. The saucer has a ring worn in it the size of a child's glass. *"Almost level -- just a few ounces shy."* That it wants filling is left to the player. The worn dish under the tap is a hint, and the neighbor gives the rest away only once the empty glass has been tried.
 - **Foreshadowing:** The saucer is stamped BALLAST -- MERIDIAN 1866, and the frame MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH. `PZL-203` is the same balance at full size.
 - **Flags Checked / Set:** Wrong weights cost nothing and take nothing. The first opening always ducks, even with the full glass in hand.
 

@@ -183,6 +183,9 @@ const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((lock) => `selenostat.act
 /** One bit for each flag that is set, the first lowest. */
 const bits = (state, flags) => flags.reduce((sum, flag, i) => sum + (state.flags[flag] ? 1 << i : 0), 0);
 
+/** How far something at the end of a jammed wire has been dragged along: two hard pulls, each of them lost again. */
+const tugged = (age) => [0, 1, 2, 3, 3, 2, 0, -1, 0, 1, 2, 3, 2, 1, 0][Math.floor(age / 2)] ?? 0;
+
 const PROPS = {
   // Her glass goes back on the letter once the box has had its way.
   porch_table_note: ({ flag }) => [{ name: flag('got_margo_glass') && !flag('act0_complete') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
@@ -199,9 +202,10 @@ const PROPS = {
     return [{ name: 'neighbor_wall', frame: Math.abs(away) < 40 ? 0 : away < 0 ? 1 : 2 }];
   },
   parapet_gull: ({ tick }) => [{ name: 'parapet_gull', frame: GULL_BEATS[Math.floor(tick / 9) % GULL_BEATS.length] }],
-  trellis_vine: ({ flag, entity, tick }) => [
+  trellis_vine: ({ flag, entity, tick, anim }) => [
     { name: 'laundry_wire', x: entity.x + 4, y: entity.y - 10, frame: Math.floor(tick / 18), high: true },
-    { name: flag('pulley_freed') ? 'vine_cut' : 'vine_snag', high: true },
+    // Pulled at from the other end of the wire, it gives a little and holds on.
+    { name: flag('pulley_freed') ? 'vine_cut' : 'vine_snag', x: entity.x + (anim.anim === 'tug' ? tugged(anim.age) : 0), high: true },
   ],
   laundry_pulley: ({ flag, anim, tick, entity }) => {
     const list = [{ name: 'pulley_post', shadow: 'small' }];
@@ -210,7 +214,7 @@ const PROPS = {
     if (flag('got_cheryl_glass') && anim.anim !== 'basket_slide') list.push({ name: 'wire_basket_empty', x: wireX + BASKET_HOME, y: wireY + 1, high: true });
     else {
       const t = anim.anim === 'basket_slide' ? Math.min(1, anim.age / BASKET_SLIDE_TICKS) : 0;
-      const x = wireX + Math.round(BASKET_REST + (BASKET_HOME - BASKET_REST) * t * t);
+      const x = wireX + Math.round(BASKET_REST + (BASKET_HOME - BASKET_REST) * t * t) + (anim.anim === 'stuck' ? tugged(anim.age) : 0);
       const beat = Math.floor(tick / 7) % 14;
       list.push({ name: 'wire_basket', x, y: wireY + 1, frame: beat < 4 ? beat : 0, high: true });
     }

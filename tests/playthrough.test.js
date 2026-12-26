@@ -60,7 +60,10 @@ for (const input of ['keyboard', 'pointer']) {
     assert.match(look('terrace_gate'), /chain/, 'the gate is only scenery so far');
     assert.match(look('garden_coldbox'), /avoided by experts.*every Sunday right up to March.*never did see a girl/);
     look('pruning_shears');
-    assert.match(look('laundry_pulley'), /ambitious fig vine/);
+    const first = look('laundry_pulley');
+    assert.match(first, /stays put/);
+    assert.doesNotMatch(first, /fig|vine|shears|snip|cut/i, 'the picture says what has hold of it');
+    assert.match(look('laundry_pulley'), /fig vine.*far wheel/, 'and she does, if asked again');
     use('pruning_shears', 'trellis_vine');
     assert.match(look('laundry_pulley'), /LETTER FIRST/);
     assert.match(look('porch_table_note'), /Definitely Margo.*I kept it in use/);
@@ -69,7 +72,7 @@ for (const input of ['keyboard', 'pointer']) {
 
     assert.match(use('margo_glass', 'garden_coldbox'), /Too much/);
     assert.match(use('pruning_shears', 'garden_coldbox'), /too heavy/);
-    assert.match(use('cheryl_glass', 'garden_coldbox'), /An inch short/);
+    assert.match(use('cheryl_glass', 'garden_coldbox'), /ounces shy/);
     assert.match(look('catch_basin'), /perfectly good tap by the east wall/, 'glass in the satchel or in the hand');
     assert.match(use('cheryl_glass', 'catch_basin'), /perfectly good tap by the east wall/);
     use('cheryl_glass', 'terrace_tap');
@@ -92,7 +95,7 @@ for (const input of ['keyboard', 'pointer']) {
     // The gate is open and in view, and her line stays up until the player moves on. The camera
     // is aimed at the gate, and stops at the corner of the room.
     d.idle(600);
-    assert.match(d.state.script.dialog.lines.join(' '), /So much for a quiet afternoon\./);
+    assert.match(d.state.script.dialog.lines.join(' '), /let's see what you were sitting on\./);
     assert.deepEqual([d.state.camera, d.state.screen.wrongness, has('terrace_gate_open')], [{ x: 256, y: 212 }, 0, true]);
     d.confirm();
     assert.notEqual(d.save, checkpoint);
@@ -258,7 +261,7 @@ test('the tap can be inspected and used from the left, from below and diagonally
     }
     assert.equal(d.state.cheryl.facing, facing);
     assert.equal(d.state.ui.focusTarget, `${T}terrace_tap`, facing);
-    assert.equal(d.state.ui.prompt, 'Examine Terrace tap');
+    assert.equal(d.state.ui.prompt, 'Use Terrace tap');
     d.press('interact');
     assert.match(d.read().join(' '), /working tap/);
   }
@@ -470,7 +473,12 @@ test('the neighbor answers gestures, notices progress and hands back what she is
     use('pruning_shears', 'trellis_vine');
     assert.match(look('neighbor'), /haircut/);
     look('laundry_pulley');
-    assert.match(look('neighbor'), /socks.*every Sunday.*never drank a drop/);
+    assert.match(look('neighbor'), /socks.*on the porch every Sunday/);
+    assert.match(use('cheryl_glass', 'neighbor'), /the little one.*beside the big one/);
+    assert.match(look('garden_coldbox'), /that same clunk/);
+    use('cheryl_glass', 'garden_coldbox');
+    // Only somebody who has seen it fall short is told what Margo did with it.
+    assert.match(look('neighbor'), /socks.*at the tap every Sunday.*never drank a drop/);
     assert.match(use('margo_glass', 'neighbor'), /the big one/);
     assert.match(use('cheryl_glass', 'neighbor'), /the little one/);
     use('cheryl_glass', 'terrace_tap');
@@ -479,7 +487,6 @@ test('the neighbor answers gestures, notices progress and hands back what she is
     else d.clickRect(UI_LAYOUT.hud.equipped);
     assert.match(look('neighbor'), /don't spill/);
     assert.match(petCat(game), /cold-box/);
-    assert.match(look('garden_coldbox'), /that same clunk/);
     look('garden_coldbox');
     assert.ok(has('act0_complete'));
     assert.match(look('neighbor'), /forty-pound sack of flour/);

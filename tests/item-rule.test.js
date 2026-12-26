@@ -133,13 +133,13 @@ for (const [target, item, flag, how, { after = 0, ...setup } = {}] of WORKS) {
 }
 
 test('No. 4 Terrace still teaches the satchel: only the vine, the tap and the cold-box help themselves', () => {
-  for (const [target, item] of [
+  for (const [target, item, own = {}] of [
     // The cold-box has a tray of its own: see second-glass.test.js. The vine and the tap are in ux-pacing.test.js.
-    ['laundry_pulley', SHEARS], ['catch_basin', 'terrace.cheryl_glass'],
+    ['laundry_pulley', SHEARS, { 'terrace.pulley_tried': true }], ['catch_basin', 'terrace.cheryl_glass'],
   ]) {
     const d = createDriver(world, { startMode: 'play' });
     d.state.inventory.push(item);
-    const flags = { ...d.state.flags };
+    const flags = { ...d.state.flags, ...own };
     walkThrough(d, T + target);
     assert.deepEqual([d.state.mode, d.state.flags, d.state.inventory], ['play', flags, [item]], target);
   }
