@@ -2031,7 +2031,8 @@ function closeUpFrame(ctx, x, y, w, h) {
   }
 }
 
-const BOTTLE = { w: 208, h: 172 };
+const BOTTLE = { w: 260, h: 184, top: 27, rim: 13 }; // `top` is the top row of the cap, `rim` the stone round the mouth of the box
+
 
 // Margo's bottle, wherever it is met: a long neck, sloping shoulders, and a label with a quince and a
 // sprig of rosemary either side of the year. Every size and close-up of it follows this outline.
@@ -2139,41 +2140,117 @@ function paintFarFlask(ctx, cx, foot, tall) {
   b('#5fae4c', lx + w - 5, row + 2, 3, 1);
 }
 
+/** One fig leaf, five-lobed, `r` long from its stalk at (x, y) and pointing along `turn` radians. */
+function figLeaf(ctx, x, y, r, turn, [dark, mid, lit, vein]) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const [cx, cy] = [x + cos * r * 0.42, y + sin * r * 0.42]; // the middle of the blade
+  const inside = (px, py) => {
+    const [dx, dy] = [px + 0.5 - cx, py + 0.5 - cy];
+    const a = Math.atan2(dy * cos - dx * sin, dx * cos + dy * sin); // from the tip, either way round
+    if (Math.abs(a) > 2.75) return false; // the notch at the stalk
+    return Math.hypot(dx, dy) < r * 0.68 * (0.5 + 0.5 * Math.abs(Math.cos(a * 2.3)) ** 0.6) * (1.08 - Math.abs(a) * 0.13);
+  };
+  const b = brush(ctx);
+  const n = Math.ceil(r * 0.75);
+  const [mx, my] = [Math.round(cx), Math.round(cy)];
+  for (let py = my - n; py <= my + n; py++) {
+    for (let px = mx - n; px <= mx + n; px++) {
+      if (!inside(px, py)) {
+        if (inside(px - 1, py) || inside(px + 1, py) || inside(px, py - 1) || inside(px, py + 1)) b(UI.outline, px, py);
+        continue;
+      }
+      // One side of the midrib faces the sun.
+      const [dx, dy] = [px + 0.5 - x, py + 0.5 - y];
+      const across = dy * cos - dx * sin;
+      const v = (across * (cos > 0 ? -1 : 1)) / r + (dither(px, py) - 0.5) * 0.24;
+      b(v > 0.12 ? lit : v > -0.2 ? mid : dark, px, py);
+    }
+  }
+  // Veins, out to the middle of each lobe.
+  for (const [a, reach] of [[0, 0.95], [-0.85, 0.8], [0.85, 0.8]]) {
+    for (let i = 1; i < r * reach; i++) {
+      const [px, py] = [Math.floor(x + Math.cos(turn + a) * i), Math.floor(y + Math.sin(turn + a) * i)];
+      if (inside(px, py)) b(vein, px, py);
+    }
+  }
+}
+
+/** The mouth of the cold-box: limestone in full sun, block by block, with the cold beginning at its inner edge. */
+function paintSunlitRim(ctx) {
+  const { w, h, rim } = BOTTLE;
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = RAMPS.limestone;
+  const block = (x, y, bw, bh, seed) => {
+    b(s1, x, y, bw, bh);
+    b(hash(seed, 211) > 0.65 ? '#e9d3a4' : s3, x, y, bw - 1, bh - 1);
+    b('#fffbe8', x, y, bw - 1, 1);
+    b('#fffbe8', x, y, 1, bh - 1);
+    b(s2, x + 1, y + bh - 2, bw - 2, 1);
+    for (let i = 0; i < 4; i++) b(i % 2 ? '#fffbe8' : s2, x + 2 + Math.floor(hash(seed, i, 212) * (bw - 5)), y + 2 + Math.floor(hash(seed, i, 213) * (bh - 5)), 2, 1);
+  };
+  for (let x = 0, i = 0; x < w; x += 37, i++) {
+    block(x, 0, Math.min(37, w - x), rim, i);
+    block(x - 18, h - rim, Math.min(37, w - x + 18), rim, i + 20);
+  }
+  for (let y = rim, i = 0; y < h - rim; y += 27, i++) {
+    const bh = Math.min(27, h - rim - y);
+    block(0, y, rim, bh, i + 40);
+    block(w - rim, y, rim, bh, i + 60);
+  }
+  // The arris: gold where the sun turns the corner, ink where it stops, then the shade the lid side throws.
+  const [x0, y0, iw, ih] = [rim, rim, w - rim * 2, h - rim * 2];
+  const edge = (d, color) => {
+    b(color, x0 - d, y0 - d, iw + d * 2, 1);
+    b(color, x0 - d, y0 + ih + d - 1, iw + d * 2, 1);
+    b(color, x0 - d, y0 - d, 1, ih + d * 2);
+    b(color, x0 + iw + d - 1, y0 - d, 1, ih + d * 2);
+  };
+  edge(3, '#e6a84c');
+  edge(2, s1);
+  edge(1, s0);
+  edge(0, UI.outline);
+  for (let i = 1; i < 7; i++) {
+    b(`rgba(6,16,30,${(0.5 - i * 0.07).toFixed(2)})`, x0 + 1, y0 + i, iw - 2, 1);
+    b(`rgba(6,16,30,${(0.42 - i * 0.06).toFixed(2)})`, x0 + i, y0 + 7, 1, ih - 8);
+    b(`rgba(6,16,30,${(0.42 - i * 0.06).toFixed(2)})`, x0 + iw - 1 - i, y0 + 7, 1, ih - 8);
+  }
+}
+
 function paintBottleScene(ctx) {
-  const { w, h } = BOTTLE;
+  const { w, h, top } = BOTTLE;
   const [s0, s1, s2, s3] = RAMPS.limestone;
   const cx = w >> 1;
-  // Inside the cold-box: damp stone, lit by daylight falling past the lid.
+  const shelf = top + FLASK.h - 3;
+  // Inside the cold-box: damp stone, blue with cold, lit by daylight falling past the lid.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const beam = 1 - Math.abs(x - cx - (y - 40) * 0.22) / 92;
+      const beam = 1 - Math.abs(x - cx - (y - 40) * 0.22) / 104;
       const v = beam * 1.15 - y / 420 + (dither(x, y) - 0.5) * 0.18;
-      ctx.fillStyle = v > 0.86 ? '#2f7a5e' : v > 0.62 ? '#1f5c4c' : v > 0.34 ? '#17433f' : '#102c30';
+      ctx.fillStyle = v > 0.86 ? '#34808c' : v > 0.62 ? '#205f70' : v > 0.34 ? '#174558' : '#102e42';
       ctx.fillRect(x, y, 1, 1);
     }
   }
   const b = brush(ctx);
   for (let r = 0; r < 7; r++) {
     for (let x = (r & 1) * -18; x < w; x += 38) {
-      b('#0c2328', x, r * 22, 38, 1);
-      b('#0c2328', x, r * 22, 1, 22);
-      b('rgba(155,217,210,0.16)', x + 2, r * 22 + 2, 32, 1);
+      b('#0c2236', x, r * 22 + 6, 38, 1);
+      b('#0c2236', x, r * 22 + 6, 1, 22);
+      b('rgba(155,217,226,0.16)', x + 2, r * 22 + 8, 32, 1);
     }
   }
-  // Stone shelf with a brass rail: the carrier of something rather larger.
-  b(UI.outline, 0, h - 28, w, 28);
-  b(s2, 0, h - 26, w, 8);
-  b(s3, 0, h - 26, w, 2);
-  b(s1, 0, h - 18, w, 18);
-  b(s0, 0, h - 18, w, 2);
-  for (let x = 14; x < w; x += 44) b(s0, x, h - 16, 1, 16);
-  b(UI.outline, 0, h - 9, w, 5);
-  b(RAMPS.brass[2], 0, h - 8, w, 3);
-  b(RAMPS.brass[3], 0, h - 8, w, 1);
-  disc(ctx, cx + 6, h - 22, 48, 5, 'rgba(20,40,36,0.55)');
-  disc(ctx, cx - 2, h - 23, 34, 3, 'rgba(111,214,138,0.5)');
+  // Stone shelf with a brass rail: the carrier of something rather larger. The sun just reaches its lip.
+  b(UI.outline, 0, shelf - 2, w, h - shelf + 2);
+  b('#a9b39c', 0, shelf, w, 8);
+  b(s3, 0, shelf, w, 1);
+  b(s1, 0, shelf + 8, w, 11);
+  b(s2, 0, shelf + 8, w, 1);
+  for (let x = 14; x < w; x += 44) b(s0, x, shelf + 9, 1, 10);
+  b(UI.outline, 0, shelf + 11, w, 5);
+  b(RAMPS.brass[2], 0, shelf + 12, w, 3);
+  b(RAMPS.brass[3], 0, shelf + 12, w, 1);
+  disc(ctx, cx + 6, shelf + 4, 48, 5, 'rgba(16,36,50,0.55)');
+  disc(ctx, cx - 2, shelf + 3, 34, 3, 'rgba(111,214,138,0.5)');
 
-  const top = h - 23 - FLASK.h;
   paintFlask(ctx, cx, top);
   const [lx, ly] = [cx + FLASK.label.x, top + FLASK.label.y];
   // Condensation.
@@ -2184,6 +2261,32 @@ function paintBottleScene(ctx) {
     b('#c8ffd0', x, y);
     b('#1a5c3c', x, y + 1);
   }
+
+  paintSunlitRim(ctx);
+  // The fig on the trellis has been leaning over all this for years. Full sun, at two corners.
+  const sunny = ['#3f6338', '#6f9954', '#a9c46c', '#e6f0a4'];
+  const shady = ['#2b4629', '#3f6338', '#6f9954', '#a9c46c'];
+  for (const [x, y, r, turn, ramp] of [
+    [-6, 30, 30, 0.75, shady], [22, -8, 32, 1.05, shady], [-4, 6, 40, 0.5, sunny],
+    [w + 5, h - 34, 28, 3.75, shady], [w - 28, h + 6, 28, 4.15, shady], [w + 4, h - 2, 36, 3.65, sunny],
+  ]) figLeaf(ctx, x, y, r, turn, ramp);
+}
+
+/** One thread of cold off the shelf beside the bottle, from (x, y) up. It thins out before it reaches the sun. */
+function drawColdWisp(ctx, x, y, t) {
+  const steps = 26;
+  ctx.save();
+  for (let i = 0; i < steps; i++) {
+    const k = i / steps;
+    if ((((i - t / 6) % 9) + 9) % 9 < 1.5) continue; // gaps climb it, and so it seems to climb
+    const px = Math.round(x + Math.sin(i / 3.6 - t / 26) * (1 + k * 7) + k * 5);
+    ctx.globalAlpha = Math.min(1, (i + 2) / 5) * (1 - k) ** 0.8 * 0.75;
+    ctx.fillStyle = i < 9 ? '#e2fbff' : '#a8dcec';
+    ctx.fillRect(px, y - i * 3, k < 0.35 ? 2 : 3, 3);
+    ctx.globalAlpha *= 0.3;
+    ctx.fillRect(px - 3, y - i * 3 + 1, k < 0.35 ? 8 : 10, 2);
+  }
+  ctx.restore();
 }
 
 function drawSparkle(ctx, x, y, size, color = '#ffffff') {
@@ -2211,10 +2314,11 @@ function drawBottleReveal(ctx, t) {
   ctx.drawImage(art, 0, (h - open) >> 1, w, open, x, y, w, open);
   closeUpFrame(ctx, x, y, w, open);
   if (open < h) return;
+  drawColdWisp(ctx, x + 196, y + BOTTLE.top + FLASK.h - 2, t);
   const beats = [[-27, 60, 0], [-6, 20, 22], [24, 50, 40], [8, 4, 58]];
   for (const [dx, dy, at] of beats) {
     const k = (t - 14 - at + 960) % 80;
-    if (t >= 14 + at && k < 18) drawSparkle(ctx, (VIEW_W >> 1) + dx, y + h - 151 + dy, k < 5 || k > 12 ? 2 : 5);
+    if (t >= 14 + at && k < 18) drawSparkle(ctx, (VIEW_W >> 1) + dx, y + BOTTLE.top + dy, k < 5 || k > 12 ? 2 : 5);
   }
 }
 
