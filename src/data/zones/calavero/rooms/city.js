@@ -85,9 +85,10 @@ export default {
       ground: CITY_GROUND_CHANGED,
       music: trackOr('music.calavero_changed', 'music.calavero'),
       musicZones: [
-        { id: 'seabed', rect: [0, 944, 1536, 208], music: trackOr('music.seabed', trackOr('music.harbor_changed', 'music.harbor')) },
+        // 80 px hysteresis buffers match upper<->waterfront (720..800) and waterfront<->seabed (904..984).
+        { id: 'seabed', rect: [0, 984, 1536, 168], music: trackOr('music.seabed', trackOr('music.harbor_changed', 'music.harbor')) },
         { id: 'upper', rect: [0, 0, 1536, 720], music: trackOr('music.calavero_changed', 'music.calavero') },
-        { id: 'waterfront', rect: [0, 800, 1536, 352], music: trackOr('music.harbor_changed', 'music.harbor') },
+        { id: 'waterfront', rect: [0, 800, 1536, 104], music: trackOr('music.harbor_changed', 'music.harbor') },
       ],
       // Where P6 lets Cheryl out into the exposed sea-bed.
       spawns: { ...spawns, from_p6: { x: 1224, y: 984, facing: 'down' } },

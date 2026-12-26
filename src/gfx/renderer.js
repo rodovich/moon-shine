@@ -581,10 +581,27 @@ const CHORD_SIGNS = ['LOW III', 'SUM = VIII', 'HIGH = LOW + 1'];
 const SIGN_H = 15;
 const signWidth = (text) => measureText(text) + 10;
 
-function drawChordSign(ctx, { sign, frame, lit, x, y, w }, cam) {
+const CHORD_HUD_TOP = 32; // safely below the top-right HUD buttons (y = 4..26)
+const CHORD_HUD_LEFT = 258; // safely left of the equipped/bag HUD row (x = 262..380)
+
+/** Screen top-left of a chord sign, clamped clear of the HUD row while its landmark is on screen. */
+function chordSignRect({ x, y, w, stack = 1, index = 0, anchorY = y }, cam) {
+  let sx = clamp(x - (w >> 1) - cam.x, 4, VIEW_W - w - 4);
+  const naturalStackTop = y - (stack - 1 - index) * (SIGN_H + 1) - SIGN_H - cam.y;
+  const stackTop = naturalStackTop < CHORD_HUD_TOP && anchorY - cam.y >= 44
+    ? CHORD_HUD_TOP
+    : naturalStackTop;
+  const sy = stackTop + (stack - 1 - index) * (SIGN_H + 1);
+  if (sy < CHORD_HUD_TOP && sx + w > CHORD_HUD_LEFT) sx = Math.max(4, CHORD_HUD_LEFT - w);
+  return [sx, sy];
+}
+
+function drawChordSign(ctx, p, cam) {
+  const { sign, frame, lit, w } = p;
   const [edge, face, ink] = lit
     ? (frame === 1 ? ['#ffd98a', '#7a4a1c', '#fff6d0'] : ['#c4fbff', '#144a5c', '#ffffff'])
     : ['#b88a3e', '#1c1428', '#e6dcf4'];
+  const [sx, sy] = chordSignRect(p, cam);
   ctx.drawImage(plate(`sign ${sign} ${lit}`, w, SIGN_H, (c) => {
     const b = brush(c);
     b('#0d0a18', 1, 0, w - 2, SIGN_H);
@@ -592,7 +609,7 @@ function drawChordSign(ctx, { sign, frame, lit, x, y, w }, cam) {
     b(edge, 1, 1, w - 2, SIGN_H - 2);
     b(face, 2, 2, w - 4, SIGN_H - 4);
     drawText(c, sign, 5, 4, ink);
-  }), x - (w >> 1) - cam.x, y - SIGN_H - cam.y);
+  }), sx, sy);
 }
 
 /**
@@ -611,7 +628,7 @@ function chordCue(entity, state, { dy, top, beats }) {
   // One above another, HIGH over LOW, and all of them over the arrow that marks the landmark.
   return [...rings, ...beats.map((i, n) => ({
     name: 'chord_sign', lit: i === beat, frame: i, sign: CHORD_SIGNS[i], w: signWidth(CHORD_SIGNS[i]), h: SIGN_H,
-    y: entity.y + top - n * (SIGN_H + 1), high: true, above: true,
+    y: entity.y + top - n * (SIGN_H + 1), stack: beats.length, index: n, anchorY: entity.y, high: true, above: true,
   }))];
 }
 
@@ -1291,7 +1308,10 @@ function drawActors(ctx, sprites, room, state, world, cam, spans, view, drain) {
 
   const visible = (p) => {
     if (p.span) return onScreen(p.span.x - cam.x, p.span.y - cam.y, p.span.w, p.span.h);
-    if (p.sign) return onScreen(p.x - (p.w >> 1) - cam.x, p.y - p.h - cam.y, p.w, p.h);
+    if (p.sign) {
+      const [sx, sy] = chordSignRect(p, cam);
+      return onScreen(p.x - (p.w >> 1) - cam.x, sy, p.w, p.h) && onScreen(sx, sy, p.w, p.h);
+    }
     const s = SPRITES[p.name];
     return onScreen(p.x - s.ax - cam.x, p.y - s.ay - cam.y, s.w, s.h);
   };
@@ -1477,15 +1497,12 @@ function drawCoreLight(ctx, room, state, cam) {
   if (!bob) return;
   const [cx, cy] = [bob.x, bob.y - 20];
   const table = entityAt(room, 'lunar_ephemeris');
-  const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy]];
-  // The middle beam passes behind the ephemeris projector.
-  if (table) rays.push([cx, 0, cx, table.y - 16], [cx, table.y + 6, cx, cy]);
-  else rays.push([cx, 0, cx, cy]);
+  const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy], [cx, 0, cx, cy]];
   for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.8 + breathe, 9);
   const fused = flagged(state, 'selenostat.vernier_aligned');
   drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.8 + breathe);
   drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.38 + breathe);
-  if (table) drawGlow(ctx, cam, MOON, table.x + READOUT.x + (READOUT.w >> 1), table.y + READOUT.y + (READOUT.h >> 1), 44, 30, 0.42 + breathe);
+  if (table) drawGlow(ctx, cam, MOON, table.x + READOUT.x + (READOUT.w >> 1), table.y + READOUT.y + (READOUT.h >> 1), 32, 20, 0.24 + breathe * 0.4);
   const lift = entityAt(room, 'epilogue_lift');
   if (lift) drawGlow(ctx, cam, LAMPLIGHT, lift.x, lift.y - 20, 42, 36, 0.55 + breathe);
   const desk = entityAt(room, 'vernier_console');
@@ -1719,6 +1736,9 @@ function drawCityLight(ctx, room, state, cam) {
     drawNightLamps(ctx, room, cam, state.tick);
     const oven = entityAt(room, 'bakery_oven');
     if (oven) drawGlow(ctx, cam, LAMPLIGHT, oven.x, oven.y + 2, 30, 24, 0.7 + Math.sin(state.tick / 7) * 0.06);
+    // Restrained warm interior lantern inside the moonlit Glass Conservatory.
+    const dome = entityAt(room, 'conservatory_dome');
+    if (dome) drawGlow(ctx, cam, LAMPLIGHT, dome.x - 16, dome.y + 38, 36, 22, 0.22 + Math.sin(state.tick / 19) * 0.03);
     return;
   }
   if (state.cityPhase !== 'changed') {

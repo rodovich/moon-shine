@@ -230,6 +230,18 @@ export const SFX = {
     vary: true,
     parts: [thud(0, 175, 0.05, 0.13), hiss(0, 0.03, 0.11, 'bandpass', 1900, 1200), hiss(0.045, 0.04, 0.06, 'bandpass', 1100, 650)],
   },
+  // Brief threshold latch and quiet step across for room doorways.
+  door: {
+    echo: 0.12,
+    parts: [
+      hiss(0, 0.025, 0.18, 'bandpass', 2200, 1400, 2.2),
+      { wave: 'triangle', freq: 440, to: 310, dur: 0.045, gain: 0.12 },
+      thud(0.02, 145, 0.09, 0.26),
+      hiss(0.03, 0.06, 0.12, 'lowpass', 1100, 420, 0.8),
+      thud(0.11, 165, 0.06, 0.14),
+      hiss(0.11, 0.045, 0.09, 'bandpass', 1200, 700, 1),
+    ],
+  },
 
   ui_move: { parts: [{ wave: 'triangle', freq: 'A5', dur: 0.05, gain: 0.12 }] },
   ui_confirm: { echo: 0.15, parts: [...chime(0, 'A5', 0.1, 0.14), ...chime(0.06, 'D6', 0.22, 0.14)] },
@@ -272,8 +284,8 @@ export const SFX = {
   pulley_creak: {
     echo: 0.1,
     parts: [
-      { wave: 'sawtooth', freq: 240, to: 340, dur: 0.22, gain: 0.13, attack: 0.05, filter: { type: 'bandpass', freq: 900, to: 1500, q: 5 } },
-      { at: 0.24, wave: 'sawtooth', freq: 330, to: 215, dur: 0.3, gain: 0.13, attack: 0.05, filter: { type: 'bandpass', freq: 1400, to: 800, q: 5 } },
+      { wave: 'sawtooth', freq: 240, to: 340, dur: 0.22, gain: 0.42, attack: 0.05, filter: { type: 'bandpass', freq: 900, to: 1500, q: 3 } },
+      { at: 0.24, wave: 'sawtooth', freq: 330, to: 215, dur: 0.3, gain: 0.42, attack: 0.05, filter: { type: 'bandpass', freq: 1400, to: 800, q: 3 } },
     ],
   },
   pulley_slide: {
@@ -587,10 +599,10 @@ export const SFX = {
     echo: 0.45,
     parts: [
       ...[0, 0.66].flatMap((at) => [
-        { at, wave: 'brass', freq: 220, to: 208, dur: 0.52, gain: 0.22, attack: 0.04, filter: { type: 'bandpass', freq: 680, to: 540, q: 1.8 } },
-        { at, wave: 'sawtooth', freq: 311, to: 296, dur: 0.52, gain: 0.14, attack: 0.05, filter: { type: 'lowpass', freq: 1100, to: 780, q: 2.2 } },
-        hiss(at, 0.54, 0.12, 'bandpass', 2400, 1500, 1.4, 0.03),
-        thud(at + 0.5, 160, 0.07, 0.18),
+        { at, wave: 'brass', freq: 220, to: 208, dur: 0.52, gain: 0.35, attack: 0.04, filter: { type: 'bandpass', freq: 680, to: 540, q: 1.8 } },
+        { at, wave: 'sawtooth', freq: 311, to: 296, dur: 0.52, gain: 0.22, attack: 0.05, filter: { type: 'lowpass', freq: 1100, to: 780, q: 2.2 } },
+        hiss(at, 0.54, 0.18, 'bandpass', 2400, 1500, 1.4, 0.03),
+        thud(at + 0.5, 160, 0.07, 0.23),
       ]),
     ],
   },
@@ -810,33 +822,33 @@ export const SFX = {
  * (1 is normal). A blip event may name one of these or carry its own { wave, pitch, speed }.
  */
 export const VOICES = {
-  cheryl: { wave: 'noise', pitch: 1500, speed: 1.1, gain: 0.05 }, // a page turning, not a voice
+  cheryl: { wave: 'noise', pitch: 1500, speed: 1.1, gain: 0.105 }, // a page turning, not a voice
   warm: { wave: 'triangle', pitch: 294, speed: 1 },
-  low: { wave: 'triangle', pitch: 165, speed: 0.8, gain: 0.17 },
+  low: { wave: 'triangle', pitch: 165, speed: 0.8, gain: 0.13 },
   high: { wave: 'sine', pitch: 587, speed: 1.25 },
-  reedy: { wave: 'reed', pitch: 349, speed: 1.05, gain: 0.07 },
+  reedy: { wave: 'reed', pitch: 349, speed: 1.05, gain: 0.11 },
 
   // Named characters. Names, waves, pitches and speeds follow the cast table in docs/ACT-1.md.
-  aldo: { wave: 'triangle', pitch: 175, speed: 0.75, gain: 0.16 },
-  bellini: { wave: 'pulse', pitch: 262, speed: 1.15 },
+  aldo: { wave: 'triangle', pitch: 175, speed: 0.75, gain: 0.13 },
+  bellini: { wave: 'pulse', pitch: 262, speed: 1.15, gain: 0.14 },
   nina: { wave: 'sine', pitch: 659, speed: 1.4, gain: 0.09 },
-  tommaso: { wave: 'triangle', pitch: 220, speed: 1.05, gain: 0.14 },
-  vane: { wave: 'reed', pitch: 330, speed: 0.75, gain: 0.055 }, // heard only through her logs
-  vera: { wave: 'reed', pitch: 294, speed: 0.95 },
+  tommaso: { wave: 'triangle', pitch: 220, speed: 1.05, gain: 0.13 },
+  vane: { wave: 'reed', pitch: 330, speed: 0.75, gain: 0.105 }, // heard only through her logs
+  vera: { wave: 'reed', pitch: 294, speed: 0.95, gain: 0.115 },
 
   // Townspeople.
-  barber: { wave: 'pulse', pitch: 330, speed: 1.1 },
-  dog_walker: { wave: 'reed', pitch: 440, speed: 1.05, gain: 0.06 },
-  ferryman: { wave: 'triangle', pitch: 131, speed: 0.6, gain: 0.18 },
-  fisherman: { wave: 'triangle', pitch: 147, speed: 0.85, gain: 0.18 },
-  laundry_auntie: { wave: 'sine', pitch: 494, speed: 1.35 },
-  olive_seller: { wave: 'pulse', pitch: 196, speed: 1.25, gain: 0.09 },
-  postman: { wave: 'reed', pitch: 233, speed: 0.8, gain: 0.08 },
-  tavern_keeper: { wave: 'sine', pitch: 349, speed: 1.45, gain: 0.13 },
-  tile_polisher: { wave: 'triangle', pitch: 247, speed: 0.95, gain: 0.13 },
+  barber: { wave: 'pulse', pitch: 330, speed: 1.1, gain: 0.14 },
+  dog_walker: { wave: 'reed', pitch: 440, speed: 1.05, gain: 0.11 },
+  ferryman: { wave: 'triangle', pitch: 131, speed: 0.6, gain: 0.13 },
+  fisherman: { wave: 'triangle', pitch: 147, speed: 0.85, gain: 0.135 },
+  laundry_auntie: { wave: 'sine', pitch: 494, speed: 1.35, gain: 0.095 },
+  olive_seller: { wave: 'pulse', pitch: 196, speed: 1.25, gain: 0.15 },
+  postman: { wave: 'reed', pitch: 233, speed: 0.8, gain: 0.115 },
+  tavern_keeper: { wave: 'sine', pitch: 349, speed: 1.45, gain: 0.105 },
+  tile_polisher: { wave: 'triangle', pitch: 247, speed: 0.95, gain: 0.125 },
   tourist: { wave: 'sine', pitch: 523, speed: 1.2 },
-  waiter: { wave: 'sine', pitch: 415, speed: 1.3, gain: 0.12 },
-  widow: { wave: 'reed', pitch: 392, speed: 0.9, gain: 0.06 },
+  waiter: { wave: 'sine', pitch: 415, speed: 1.3, gain: 0.1 },
+  widow: { wave: 'reed', pitch: 392, speed: 0.9, gain: 0.11 },
 };
 
 const BLIP_LILT = [1, 1.06, 0.95, 1.12, 1, 0.9]; // speech-like, and repeatable
@@ -1100,10 +1112,12 @@ export function createSynth(ctx) {
       nextBlip = now + dur * 1.1;
       const lilt = BLIP_LILT[blips++ % BLIP_LILT.length];
       const filter = wave === 'noise'
-        ? { type: 'bandpass', freq: pitch, q: 1.2 }
+        ? { type: 'bandpass', freq: pitch, q: 0.25 }
         : { type: 'lowpass', freq: pitch * 5 + 600, q: 0.5 };
+      // Bandpassed white noise carries ~6 dB less RMS than tonal waves at equal peak gain.
+      const blipGain = wave === 'noise' ? gain * 1.8 : gain;
       const { source, nodes } = playPart(
-        { wave, freq: pitch, dur, gain, attack: 0.006, filter }, now + 0.002, lilt, sfxBus);
+        { wave, freq: pitch, dur, gain: blipGain, attack: 0.006, filter }, now + 0.002, lilt, sfxBus);
       releaseAfter([source], nodes);
       return true;
     },

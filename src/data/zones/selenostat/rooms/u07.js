@@ -5,7 +5,7 @@ import { SELENOSTAT_LEGEND } from '../tileset.js';
 export default {
   id: 'selenostat.u07',
   name: 'The Selenostat Core',
-  saveLayout: 'solid-console',
+  saveLayout: 'framed-ephemeris',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.core', 'music.selenostat_changed'),
@@ -53,7 +53,9 @@ export default {
     { id: 'selenostat.u07.foucault_pendulum', x: 288, y: 208, solid: false, high: true, sprite: 'foucault_pendulum' },
     {
       id: 'selenostat.u07.lunar_ephemeris', name: 'Lunar Readout', verb: 'Read',
-      x: 280, y: 120, hitRect: [194, 52, 98, 76], solid: true, reach: [[280, 136], [280, 104], [264, 120], [296, 120]],
+      // Wall-mounted 1866 brass instrument cabinet, west of the entrance and clear of all three beams.
+      x: 216, y: 56, footprint: [192, 48, 48, 16], hitRect: [178, 2, 76, 62], solid: true,
+      reach: [[216, 72], [200, 72], [232, 72], [184, 56], [248, 56]],
       sprite: 'lunar_ephemeris',
       interact: 'selenostat.u07.lunar_ephemeris.read',
     },

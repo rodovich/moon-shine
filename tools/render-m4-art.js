@@ -62,7 +62,7 @@ export const STAND_INS = [
     ],
     entities: [
       ['pillar_a', 'pressure_pillar', { x: 160, y: 120 }], ['pillar_b', 'pressure_pillar', { x: 256, y: 120 }], ['pillar_c', 'pressure_pillar', { x: 352, y: 120 }],
-      ['arch_gauge_board', 'arch_gauge_board', at(10, 10)], ['vane_log_4', 'vane_log_4', at(15, 10)],
+      ['arch_gauge_board', 'arch_gauge_board', at(10, 10)], ['vane_log_4', 'vane_log_4', at(6, 13)],
       ['valve_l', 'pressure_valve', at(10, 14)], ['valve_m', 'pressure_valve', at(15, 14)], ['valve_r', 'pressure_valve', at(21, 14)],
       ['reset_chain', 'reset_chain', at(26, 11)], ['fig_roots', 'arch_fig_roots', at(16, 3), true], ['arch_fractures', 'arch_fractures', { x: 264, y: 32 }, true],
     ],
@@ -79,7 +79,7 @@ export const STAND_INS = [
       '############............############', '####################################', '####################################', '####################################',
     ],
     entities: [
-      ['foucault_pendulum', 'foucault_pendulum', { x: 288, y: 208 }, true], ['lunar_ephemeris', 'lunar_ephemeris', at(17, 7)],
+      ['foucault_pendulum', 'foucault_pendulum', { x: 288, y: 208 }, true], ['lunar_ephemeris', 'lunar_ephemeris', { x: 216, y: 56 }],
       ['vernier_console', 'vernier_console', { x: 288, y: 280 }], ['phaselock_lever', 'phaselock_lever', at(17, 21)],
       ['epilogue_lift', 'epilogue_lift', { x: 400, y: 360 }], ['west_pier_plaque', 'shaft_plaque', at(9, 13)], ['east_pier_plaque', 'clutch_gauge', at(26, 13)],
     ],

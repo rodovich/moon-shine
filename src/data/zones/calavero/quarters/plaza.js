@@ -101,7 +101,7 @@ const ALWAYS = { all: [] };
 
 export const npcs = {
   'calavero.bellini': {
-    name: 'The Municipal Inspector', portrait: 'bellini', voice: { wave: 'pulse', pitch: 262, speed: 1.15 },
+    name: 'The Municipal Inspector', portrait: 'bellini', voice: 'bellini',
     room: 'calavero.city', x: 1304, y: 584, facing: 'down', solid: true, sprite: 'npc_bellini',
     spriteStates: [
       // On the saved night he explains it all to the tourist, in the middle of the square.
@@ -129,21 +129,21 @@ export const npcs = {
     routine: [{ face: 'down' }, { wait: 170 }, { face: 'left' }, { wait: 60 }, { face: 'down' }, { wait: 90 }],
   },
   'calavero.waiter': {
-    name: 'Overheated Cafe Waiter', portrait: 'waiter', voice: { wave: 'sine', pitch: 415, speed: 1.3 },
+    name: 'Overheated Cafe Waiter', portrait: 'waiter', voice: 'waiter',
     room: 'calavero.city', x: 1400, y: 584, facing: 'left', solid: true, sprite: 'npc_waiter',
     spriteStates: [{ when: ALWAYS, name: 'Waiter' }],
     interact: 'calavero.waiter.talk', useAny: 'calavero.waiter.talk',
     routine: [{ wait: 190 }, { face: 'up' }, { wait: 50 }, { face: 'left' }],
   },
   'calavero.tile_polisher': {
-    name: 'Sweaty Tile-Polisher', portrait: 'tile_polisher', voice: { wave: 'triangle', pitch: 247, speed: 0.95 },
+    name: 'Sweaty Tile-Polisher', portrait: 'tile_polisher', voice: 'tile_polisher',
     room: 'calavero.city', x: 1208, y: 680, facing: 'up', solid: true, sprite: 'npc_tile_polisher',
     spriteStates: [{ when: ALWAYS, name: 'Tile-Polisher' }],
     interact: 'calavero.tile_polisher.talk', useAny: 'calavero.tile_polisher.talk',
     routine: [{ wait: 230 }, { face: 'left' }, { wait: 30 }, { face: 'up' }],
   },
   'calavero.tourist': {
-    name: 'Sunburnt Tourist', portrait: 'tourist', voice: { wave: 'sine', pitch: 523, speed: 1.2 },
+    name: 'Sunburnt Tourist', portrait: 'tourist', voice: 'tourist',
     room: 'calavero.city', x: 1320, y: 648, facing: 'left', solid: true, sprite: 'npc_tourist',
     spriteStates: [
       {
@@ -473,6 +473,7 @@ export const scripts = {
     { set: 'calavero.beam_a_locked' },
     { noteDone: 'calavero.note.plinth' },
     { sfx: 'beam_lock' },
+    { wait: 22 },
     { sfx: 'puzzle_solve' },
     { say: 'It drops into the cradle with a click I would like to hear again. Moonlight goes in at the top and comes out as one hard cyan line, straight down.' },
     { run: 'calavero.act3.check_optical' },

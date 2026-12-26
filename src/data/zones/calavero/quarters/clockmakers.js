@@ -404,6 +404,7 @@ export const scripts = {
     { set: 'calavero.archive_open' },
     { take: 'calavero.archive_key' },
     { sfx: 'archive_unlock' },
+    { wait: 22 },
     { sfx: 'puzzle_solve' },
     { say: 'The key turns as if it had been waiting for the question. Inside, one deep shelf of dust and one steel blueprint cabinet.' },
   ],
@@ -447,6 +448,7 @@ export const scripts = {
     { set: 'calavero.archive_cabinet_open' },
     { take: 'calavero.meridian_envelope' },
     { sfx: 'archive_unlock' },
+    { wait: 22 },
     { sfx: 'puzzle_solve' },
     { noteDone: 'calavero.note.envelope' },
     { note: 'calavero.note.archive' }, // stays open until the sheets agree

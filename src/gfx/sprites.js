@@ -5,7 +5,7 @@
 // point drawn at an actor's (x, y): the feet of a character, or the centre of
 // the anchor tile for a prop.
 import { createSurface } from './surface.js';
-import { PALETTES, RAMPS } from './palette.js';
+import { PALETTES, RAMPS, glasshouseFor } from './palette.js';
 import { brush, disc, dither, foliage, hash, stamp } from './tiles.js';
 import { drawText, measureText } from './font.js';
 
@@ -1999,8 +1999,8 @@ function paintConservatoryDome(ctx, P, frame) {
   const Rx = 59;
   const Ry = 51;
   const RIBS = 12; // around the visible half
-  const bright = P.name === 'surface' ? '#fffdf2' : P.glass[3];
-  const [g0, g1, g2, g3] = P.glass;
+  const [g0, g1, g2, g3] = glasshouseFor(P);
+  const bright = P.name === 'surface' ? '#fffdf2' : g3;
   const [i0, i1, i2, i3] = P.iron;
   const open = [0, 0.34, 0.68, 1][frame];
 
@@ -2018,7 +2018,10 @@ function paintConservatoryDome(ctx, P, frame) {
       if (off > 0.4) c = off > 0.46 ? i0 : u < 0 ? i3 : i1;
       else if (v < 4 && off > 0.4 - Math.max(0, v - 1) * 0.11) c = i1;
       else if (v > 11) c = v === 12 ? P.stone[3] : v < 15 ? P.stone[2] : P.stone[0];
-      else c = v < 6 ? (u < 0.2 ? g3 : g2) : u < -0.3 ? g2 : u > 0.55 ? g0 : g1;
+      else if (P.name === 'saved' && v >= 7 && v <= 10 && Math.abs(u) < 0.34 && off < 0.22) {
+        // Restrained warm interior lantern accent inside the moonlit drum.
+        c = v <= 8 && off < 0.1 ? P.glass[2] : P.glass[1];
+      } else c = v < 6 ? (u < 0.2 ? g3 : g2) : u < -0.3 ? g2 : u > 0.55 ? g0 : g1;
       if (v > 11 && off > 0.44) c = P.stone[1];
       b(c, x, y);
     }
@@ -2057,9 +2060,15 @@ function paintConservatoryDome(ctx, P, frame) {
       // The front skylight, sliding up under the lantern.
       if (open && Math.abs(theta) < Math.PI / 4 && t > 0.42 && t < 0.42 + 0.42 * open) {
         const edge = 0.42 + 0.42 * open - t;
-        c = edge < 0.035 ? P.brass[3] : edge < 0.06 ? P.brass[1]
-          : Math.abs(theta) > Math.PI / 4 - 0.05 ? P.brass[2]
-            : edge < 0.15 ? P.citrus[2] : (x + y * 2) % 11 < 4 ? P.citrus[3] : '#fff3c4';
+        if (P.name === 'saved') {
+          c = edge < 0.035 ? P.brass[3] : edge < 0.06 ? P.brass[1]
+            : Math.abs(theta) > Math.PI / 4 - 0.05 ? P.brass[2]
+              : edge < 0.14 ? g2 : (x + y * 2) % 11 < 3 ? '#2e4c78' : '#182b4d';
+        } else {
+          c = edge < 0.035 ? P.brass[3] : edge < 0.06 ? P.brass[1]
+            : Math.abs(theta) > Math.PI / 4 - 0.05 ? P.brass[2]
+              : edge < 0.15 ? P.citrus[2] : (x + y * 2) % 11 < 4 ? P.citrus[3] : '#fff3c4';
+        }
       } else {
         // Iron: hoops first, then the meridians, thinning as they climb.
         const pos = (theta / Math.PI + 0.5) * RIBS;
@@ -2098,7 +2107,14 @@ function paintConservatoryDome(ctx, P, frame) {
     b(i < 2 ? g3 : i < 4 ? g2 : g1, cx - 9 + i * 3, 13, 3, 8);
     b(i2, cx - 9 + i * 3, 13, 1, 8);
   }
-  if (frame) b(P.citrus[3], cx - 6, 15, 11, 5);
+  if (frame) {
+    if (P.name === 'saved') {
+      b(P.glass[1], cx - 5, 16, 9, 4);
+      b(P.glass[2], cx - 2, 17, 3, 2);
+    } else {
+      b(P.citrus[3], cx - 6, 15, 11, 5);
+    }
+  }
   disc(ctx, cx, 13, 12, 6, P.ink);
   disc(ctx, cx, 12, 11, 5, (x, y) => (x + y * 1.4 < -7 ? P.brass[3] : x + y < 2 ? P.brass[2] : P.brass[1]));
   b(P.ink, cx - 13, 12, 26, 3);
@@ -6269,57 +6285,90 @@ function paintBob(ctx, P, bright) {
   b(P.lunar[3], 17, 39, 2, 4);
 }
 
-// Where the readout hangs, from the projector's anchor: up and west, clear of the pendulum's whole
-// swing and of the beam that comes down from the north-west.
-export const READOUT = { x: -88, y: -72, w: 66, h: 37 };
+// Where the cracked glass readout sits inside its grounded 1866 brass cabinet frame.
+export const READOUT = { x: -33, y: -46, w: 66, h: 37 };
 
-/** The brass projector, and the light it throws up and west to the readout. */
+/** Grounded 1866 brass-and-basalt instrument cabinet housing the cracked lunar readout. */
 function paintEphemeris(ctx, P) {
   const b = brush(ctx);
-  // The cone spreads from the lens to the readout's lower edge.
-  for (let y = 0; y < 30; y++) {
-    const k = 1 - y / 30;
-    const left = Math.round(88 * (1 - k));
-    const right = Math.round(66 + (88 - 66) * (1 - k));
-    for (let x = left; x < right; x++) if (dither(x, y) < 0.16 + (1 - k) * 0.3) b('rgba(78,216,230,0.45)', x, y);
+  // Grounded basalt pedestal base with riveted brass mounting shoes.
+  b(P.ink, 6, 50, 64, 11);
+  b(P.basalt[1], 7, 51, 62, 9);
+  b(P.basalt[2], 7, 51, 62, 3);
+  b(P.basalt[3], 8, 51, 60, 1);
+  b(P.brass[1], 7, 57, 62, 2);
+  b(P.brass[2], 8, 57, 46, 1);
+  // Twin sturdy brass-and-iron support legs.
+  for (const lx of [12, 54]) {
+    b(P.ink, lx, 44, 10, 9);
+    b(P.brass[1], lx + 1, 45, 8, 7);
+    b(P.brass[2], lx + 1, 45, 5, 7);
+    b(P.brass[3], lx + 2, 45, 2, 6);
+    b(P.brass[0], lx + 7, 46, 2, 6);
+    b(P.brass[3], lx + 2, 50, 2, 1);
   }
-  ctx.translate(55, -7);
-  disc(ctx, 33, 52, 13, 5, P.ink);
-  disc(ctx, 33, 51, 12, 4, P.brass[1]);
-  b(P.ink, 27, 42, 12, 9);
-  b(P.brass[2], 28, 42, 10, 8);
-  b(P.brass[3], 28, 42, 3, 8);
-  disc(ctx, 33, 42, 8, 3, P.ink);
-  disc(ctx, 33, 42, 7, 2, P.lunar[3]);
+  // Recessed center pressure conduit between legs.
+  b(P.ink, 33, 45, 10, 8);
+  b(P.basalt[2], 34, 46, 8, 6);
+  b(P.brass[2], 36, 46, 4, 6);
+  b(P.brass[3], 37, 46, 1, 6);
+  // Decorative 1866 Meridian crest plate on the hood.
+  b(P.ink, 24, 0, 28, 7);
+  b(P.brass[1], 25, 1, 26, 5);
+  b(P.brass[2], 26, 1, 24, 3);
+  b(P.brass[3], 27, 1, 18, 1);
+  b(P.brass[0], 35, 2, 6, 2);
+  b(P.brass[3], 37, 2, 2, 1);
+  // Main heavy riveted brass instrument casing (76x45).
+  b(P.ink, 0, 4, 76, 45);
+  b(P.brass[0], 1, 5, 74, 43);
+  b(P.brass[1], 1, 5, 73, 42);
+  b(P.brass[2], 2, 6, 71, 39);
+  b(P.brass[3], 2, 6, 71, 2);
+  b(P.brass[3], 2, 6, 2, 38);
+  b(P.brass[0], 3, 45, 70, 2);
+  b(P.brass[0], 72, 7, 2, 40);
+  // Corner brass rivets on the casing bezel.
+  for (const [rx, ry] of [[2, 6], [71, 6], [2, 43], [71, 43]]) {
+    b(P.ink, rx, ry, 3, 3);
+    b(P.brass[3], rx, ry, 2, 1);
+    b(P.brass[1], rx + 1, ry + 1, 1, 1);
+  }
+  // Recessed dark instrument aperture behind the 66x37 readout glass.
+  b(P.ink, 4, 7, 68, 39);
+  b('#0c1520', 5, 8, 66, 37);
 }
 
 /**
- * The readout's glass, cracked and gone to fog: three names, a lamp for each, and no figures. Bits 0 to 2
- * of `frame` are the lamps that are steady, outer ring first, and bit 3 is the flicker of the rest.
+ * The readout's glass, cracked and gone to fog inside its brass frame: three names, a lamp for
+ * each, and no figures. Bits 0 to 2 of `frame` are the lamps that are steady, outer ring first,
+ * and bit 3 is the flicker of the rest.
  */
 function paintReadout(ctx, P, frame) {
   const b = brush(ctx);
-  b('#0a1a28', 1, 1, 64, 35);
-  for (let y = 1; y < 36; y += 2) b('#0d2434', 1, y, 64, 1);
-  b(P.lunar[1], 0, 0, 66, 1);
-  b(P.lunar[1], 0, 36, 66, 1);
-  b(P.lunar[1], 0, 0, 1, 37);
-  b(P.lunar[1], 65, 0, 1, 37);
-  for (const [x, y] of [[0, 0], [63, 0], [0, 34], [63, 34]]) b(P.lunar[3], x, y, 3, 3);
-  // Fog, thickest along the break.
+  b('#0d1620', 0, 0, 66, 37);
+  // Subtle antique brass inner bezel lip.
+  b(P.brass[0], 0, 0, 66, 1);
+  b(P.brass[1], 0, 36, 66, 1);
+  b(P.brass[0], 0, 0, 1, 37);
+  b(P.brass[1], 65, 0, 1, 37);
+  // Subtle frosted instrument glass condensation, thickest along the break.
   for (let y = 1; y < 36; y++) {
     for (let x = 1; x < 65; x++) {
-      const near = 1 - Math.min(1, Math.abs(x - 48 + y * 0.8) / 26);
-      if (dither(x, y) < 0.08 + near * 0.3) b('#2c5566', x, y);
+      const near = 1 - Math.min(1, Math.abs(x - 48 + y * 0.8) / 24);
+      if (dither(x, y) < 0.06 + near * 0.28) b('#263d4a', x, y);
     }
   }
   ['OPTICAL', 'ACOUSTIC', 'HYDRAULIC'].forEach((text, i) => {
     const y = 4 + i * 11;
     const steady = Boolean(frame & (1 << i));
-    drawText(ctx, text, 11, y, steady ? P.lunar[3] : '#6fb4c4');
-    b(P.ink, 3, y + 1, 6, 5);
-    b(steady ? P.lunar[2] : frame & 8 ? P.vermilion[2] : P.vermilion[1], 4, y + 2, 4, 3);
-    b(steady ? '#ffffff' : P.vermilion[3], 5, y + 3, 1, 1);
+    drawText(ctx, text, 12, y, steady ? P.lunar[3] : '#98b4bc');
+    // Brass-ringed status lamp.
+    b(P.ink, 3, y, 7, 7);
+    b(P.brass[2], 3, y, 7, 1);
+    b(P.brass[1], 3, y + 6, 7, 1);
+    b(steady ? P.lunar[2] : frame & 8 ? P.vermilion[2] : P.vermilion[1], 4, y + 1, 5, 5);
+    b(steady ? '#ffffff' : P.vermilion[3], 5, y + 2, 2, 2);
   });
   // The crack, corner to corner, with two splinters off it.
   const crack = (points) => points.slice(1).forEach(([x1, y1], i) => {
@@ -6327,8 +6376,8 @@ function paintReadout(ctx, P, frame) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
     for (let k = 0; k <= n; k++) {
       const [x, y] = [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n];
-      b('#04101a', x + 1, y);
-      b('#e8fbff', x, y);
+      b('#050c14', x + 1, y);
+      b('#e2f6fc', x, y);
     }
   });
   crack([[52, 1], [46, 9], [49, 13], [38, 21], [40, 25], [26, 35]]);
@@ -7253,7 +7302,7 @@ export const SPRITES = {
     disc(ctx, 22, 8, 22, 8, 'rgba(2,4,10,0.35)');
     disc(ctx, 22, 8, 15, 5, 'rgba(2,4,10,0.45)');
   }),
-  lunar_ephemeris: prop(102, 50, 88, 41, paintEphemeris),
+  lunar_ephemeris: prop(76, 62, 38, 54, paintEphemeris),
   ephemeris_readout: prop(READOUT.w, READOUT.h, 0, 0, paintReadout, 16),
   vernier_console: prop(56, 47, 28, 38, paintVernier),
   vernier_pointer: prop(5, 5, 2, 2, (ctx, P, f) => {

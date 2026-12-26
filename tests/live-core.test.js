@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
 import { createInput, keyDown, keyUp, takeIntents } from '../src/engine/input.js';
 import {
-  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
+  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_SFX_DELAY, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
 } from '../src/engine/live-core.js';
 import { step } from '../src/engine/simulation.js';
 import { HINT_BAR, STEP_BACK } from '../src/engine/stage-frame.js';
@@ -385,6 +385,21 @@ test('by pointer the hint strip never names a key, from the first ring until the
   while (d.state.script.stage) { watch(); d.tick(); }
   assert.deepEqual([...drawn.keys()], [turning, going]);
   assert.ok(ticks > CALM_HOLD, `${ticks} ticks watched`);
+});
+
+test('the second ring lockSfx fires cleanly before wrongness_thrum instead of on the same tick', () => {
+  const d = atTheRings('keyboard', { 'selenostat.vernier_outer': '34 DEG SW' });
+  while (data(d).selected !== 1) d.tap(0, 1);
+  let lockTick = null;
+  let thrumTick = null;
+  for (let i = 0; i < 3; i++) d.tap(1, 0);
+  for (let i = 0; i < 60 && (lockTick === null || thrumTick === null); i++) {
+    const events = d.tick();
+    if (events.some((e) => e.type === 'sfx' && e.id === LOCK_SFX[1])) lockTick = d.state.tick;
+    if (events.some((e) => e.type === 'sfx' && e.id === 'wrongness_thrum')) thrumTick = d.state.tick;
+  }
+  assert.ok(lockTick !== null && thrumTick !== null);
+  assert.equal(thrumTick - lockTick, SURGE_SFX_DELAY);
 });
 
 test('the fisherman and Aldo notice the gates once the tide is leaning on them, and not before', () => {

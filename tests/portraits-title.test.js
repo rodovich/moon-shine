@@ -108,6 +108,31 @@ test('all 8 resident portrait mood variants render opaque 48x48 and preserve fix
   assert.equal(portraitFor('calavero.ferryman_awake'), 'ferryman_awake');
 });
 
+test('barber and barber_calm portraits paint consistent red-and-white stripes across the entire shirt', () => {
+  clearPortraitCache();
+  for (const name of ['barber', 'barber_calm']) {
+    const img = getPortrait(name);
+    const isRed = (x, y) => {
+      const i = (y * PORTRAIT_SIZE + x) * 4;
+      return img.data[i] > 140 && img.data[i + 1] < 90 && img.data[i + 2] < 70;
+    };
+    const isLight = (x, y) => {
+      const i = (y * PORTRAIT_SIZE + x) * 4;
+      return img.data[i] > 200 && img.data[i + 1] > 190 && img.data[i + 2] > 170;
+    };
+    // Both left chest (x=15) and right chest (x=33) must alternate red stripes and white shirt bands.
+    let leftRed = 0, leftWhite = 0, rightRed = 0, rightWhite = 0;
+    for (let y = 37; y < 48; y++) {
+      if (isRed(15, y)) leftRed++;
+      if (isLight(15, y)) leftWhite++;
+      if (isRed(33, y)) rightRed++;
+      if (isLight(33, y)) rightWhite++;
+    }
+    assert.ok(leftRed >= 3 && leftWhite >= 6, `${name} left shirt has red=${leftRed}, white=${leftWhite}`);
+    assert.ok(rightRed >= 3 && rightWhite >= 6, `${name} right shirt has red=${rightRed}, white=${rightWhite}`);
+  }
+});
+
 test('dialogue scripts wire the right portrait moods on key scenes and revert on saved night', () => {
   // Ferryman: awake on bell ring & awake talk, asleep on saved night!
   const bellLines = collectScriptDialogs('calavero.pier_bell.ring', {

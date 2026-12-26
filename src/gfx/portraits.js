@@ -272,6 +272,7 @@ function paintCastPortrait(ctx, cfg) {
     for (let y = 37; y < 48; y += 3) {
       const spread = Math.min(21, (cfg.child ? 7 : 9) + Math.round(Math.sqrt(y - 35) * 4.2));
       b(s1, cx - spread + 1, y, spread * 2 - 2, 1);
+      b(s0, cx + Math.round(spread * 0.45), y, Math.max(1, Math.round(spread * 0.55) - 1), 1);
     }
   } else {
     for (let y = 36; y < 48; y++) {
@@ -979,7 +980,7 @@ const CAST_CONFIGS = {
   barber: {
     bg: ['#5c282c', '#8c3e42', '#bc6264'],
     hair: ['#1e1a20', '#3a323e', '#584e60'],
-    coat: ['#d94130', '#fffdf2', '#fffdf2'], shirt: ['#d94130', '#fffdf2'], stripes: true,
+    coat: ['#d4c8b4', '#f2eadc', '#fffdf2'], shirt: ['#9e2a20', '#d94130'], stripes: true,
     pompadour: true, eyes: 'wide', mustache: 'handlebar', prop: 'scissors_float',
   },
   fisherman: {

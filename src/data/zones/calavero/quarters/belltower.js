@@ -97,7 +97,7 @@ const ALWAYS = { all: [] };
 
 export const npcs = {
   'calavero.dog_walker': {
-    name: 'Suspicious Dog-Walker', portrait: 'dog_walker', voice: { wave: 'reed', pitch: 440, speed: 1.05 },
+    name: 'Suspicious Dog-Walker', portrait: 'dog_walker', voice: 'dog_walker',
     // Against the south wall, a tile clear of the way from the piazza to the foot of the steps.
     room: 'calavero.city', x: 1256, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
     spriteStates: [{ when: ALWAYS, name: 'Dog-Walker' }],
@@ -110,7 +110,7 @@ export const npcs = {
     routine: [{ wait: 220 }, { face: 'up' }, { wait: 60 }, { face: 'right' }],
   },
   'calavero.nina': {
-    name: 'The Bell-Tower Girl', portrait: 'nina', voice: { wave: 'sine', pitch: 659, speed: 1.4 },
+    name: 'The Bell-Tower Girl', portrait: 'nina', voice: 'nina',
     room: 'calavero.city', x: 1368, y: 184, facing: 'left', solid: true, sprite: 'npc_nina',
     spriteStates: [
       { when: { flag: 'calavero.p2_tower_chute_open' }, name: 'Nina' },
@@ -163,6 +163,7 @@ export const scripts = {
     { set: 'calavero.felt_mat_placed' },
     { noteDone: 'calavero.note.terriers' },
     { sfx: 'mat_thud' },
+    { wait: 18 },
     { sfx: 'puzzle_solve' },
     { say: 'The hum goes out like a lamp.' },
     { by: 'calavero.dog_walker', say: "Barnaby! He's walking! At last, somebody in this town understands underfloor manners!" },
@@ -273,8 +274,10 @@ export const scripts = {
     ] },
     { choice: [
       { text: '(Climb belfry stairs)', when: { phase: 'changed' }, then: [
+        { sfx: 'door' },
         { fade: 1, ticks: 16 },
         { goto: 'calavero.belfry', spawn: 'from_r04' },
+        { sfx: 'step_stair' },
         { fade: 0, ticks: 16 },
       ] },
       { text: '(Slide down)', then: [

@@ -59,6 +59,7 @@ export const scripts = {
     { set: 'calavero.u01_mezzanine_ladder_down' },
     { sfx: 'ladder_drop' },
     { shake: 0.2, ticks: 12 },
+    { wait: 18 },
     { sfx: 'puzzle_solve' },
     { say: 'One kick and it unfolds all the way to the floor. My knees would like that noted.' },
   ],
@@ -199,6 +200,7 @@ export const scripts = {
     ] }, then: [
       { set: 'selenostat.act2_aux_power_on' },
       { noteDone: 'selenostat.note.aux_power' },
+      { wait: 18 },
       { sfx: 'puzzle_solve' },
     ] },
   ],
@@ -210,6 +212,7 @@ export const scripts = {
     ] }, then: [
       { set: 'selenostat.act2_ballast_ready' },
       { noteDone: 'selenostat.note.ballast' },
+      { wait: 18 },
       { sfx: 'puzzle_solve' },
     ] },
   ],

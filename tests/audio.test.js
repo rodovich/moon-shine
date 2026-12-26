@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   LOOKAHEAD, compileTrack, createSequencer, dueSteps, noteToHz, noteToMidi, parseNotes, patternStep,
   rampValue, stepSeconds, stepTime, stepsPerBar, validateTrack,
@@ -8,7 +9,10 @@ import {
   INSTRUMENTS, SFX, VOICES, WAVETABLES, createSynth, noiseSamples, resolveVoice, sfxDuration,
 } from '../src/audio/synth.js';
 import { createAudioController, musicForState } from '../src/audio/index.js';
+import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
+import { createState } from '../src/engine/state.js';
+import { createWorld, updateMusicZone } from '../src/engine/world.js';
 
 // --- A fake AudioContext that is as strict as a browser about arguments ---------------------
 
@@ -525,7 +529,7 @@ test('every instrument builds a legal graph, reaches the bus and cleans up', () 
 
 test('the whole SFX catalogue plays through its own bus, never the music bus', () => {
   const required = [
-    'step_stone', 'step_stair', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
+    'step_stone', 'step_stair', 'door', 'ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'pickup', 'puzzle_solve', 'snip',
     'pulley_creak', 'pulley_slide', 'padlock_open', 'water_fill', 'water_pour', 'water_spill', 'lever_latch',
     'wrongness_thrum', 'magnetic_clack', 'shaft_drop', 'shutter_slam', 'chain_snap',
     'oil_squirt', 'dome_crank', 'mat_thud', 'whale_thump', 'chute_slide', 'ladder_drop', 'bulkhead_open',
@@ -535,7 +539,7 @@ test('the whole SFX catalogue plays through its own bus, never the music bus', (
     'chord_culvert', 'chord_cistern', 'chord_triad', 'baffle_slide', 'chord_resolve', 'valve_bleed', 'hydraulic_equalize', 'iris_open',
     'phaselock_surge', 'dispatch_ding', 'cork_pop',
   ];
-  assert.equal(required.length, 56);
+  assert.equal(required.length, 57);
   assert.deepEqual(Object.keys(SFX).sort(), required.sort());
   for (const [id, sfx] of Object.entries(SFX)) {
     const ctx = createFakeContext();
@@ -793,4 +797,93 @@ test('the tremor stays silent between shakes, then the terrace returns', () => {
   assert.equal(audio.currentTrack(), null);
   audio.syncMusic(play({ flags: { 'terrace.act0_complete': true } }), world);
   assert.equal(audio.currentTrack(), 'music.terrace');
+});
+
+test('every sfx reference in engine and data exists in SFX, and every string voice exists in VOICES', () => {
+  const missingSfx = [];
+  const referencedSfx = new Set();
+  const checkSfx = (id, where) => {
+    referencedSfx.add(id);
+    if (!Object.hasOwn(SFX, id)) missingSfx.push(`${where}: ${id}`);
+  };
+  const scanData = (node, where) => {
+    if (node === null || typeof node !== 'object') return;
+    if (!Array.isArray(node) && typeof node.sfx === 'string') checkSfx(node.sfx, where);
+    for (const [k, v] of Object.entries(node)) scanData(v, `${where}.${k}`);
+  };
+  scanData(CONTENT.scripts, 'scripts');
+  scanData(CONTENT.rooms, 'rooms');
+
+  // Scan every sfx call and lockSfx string across src/engine/ (including default door SFX and stages).
+  const engineDir = new URL('../src/engine/', import.meta.url);
+  for (const file of readdirSync(engineDir).filter((f) => f.endsWith('.js'))) {
+    const src = readFileSync(new URL(file, engineDir), 'utf8');
+    for (const line of src.split('\n')) {
+      if (/\bsfx\s*\(/.test(line) || /\blockSfx\s*:/.test(line)) {
+        for (const [, id] of line.matchAll(/['"]([a-z][a-z0-9_]*)['"]/g)) checkSfx(id, `engine/${file}`);
+      }
+    }
+  }
+  assert.ok(referencedSfx.has('door'), 'door SFX default was scanned');
+  assert.deepEqual(missingSfx, [], 'every referenced sfx exists in SFX');
+
+  // Scan every NPC voice across CONTENT.npcs and raw src/data/ files.
+  const missingVoices = [];
+  const uncalibratedInline = [];
+  for (const [id, npc] of Object.entries(CONTENT.npcs)) {
+    if (typeof npc.voice === 'string') {
+      if (!Object.hasOwn(VOICES, npc.voice)) missingVoices.push(`${id}: ${npc.voice}`);
+    } else if (npc.voice !== undefined && (id.startsWith('calavero.') || id.startsWith('selenostat.'))) {
+      uncalibratedInline.push(id);
+    }
+  }
+  assert.deepEqual(missingVoices, [], 'every string NPC voice exists in VOICES');
+  assert.deepEqual(uncalibratedInline, [], 'Calavero and Selenostat NPCs use calibrated named VOICES presets');
+  assert.equal(CONTENT.npcs['calavero.nina'].voice, CONTENT.npcs['calavero.nina_named'].voice);
+  assert.equal(CONTENT.npcs['selenostat.vane'].voice, 'vane');
+});
+
+test('changed Calavero has an 80 px hysteresis gap between waterfront and seabed music zones at y = 944', () => {
+  const realWorld = createWorld(CONTENT);
+  const city = realWorld.rooms['calavero.city'].variants.changed;
+  const waterfront = city.musicZones.find(({ id }) => id === 'waterfront');
+  const seabed = city.musicZones.find(({ id }) => id === 'seabed');
+  assert.ok(waterfront && seabed);
+  const wfBottom = waterfront.rect[1] + waterfront.rect[3];
+  const sbTop = seabed.rect[1];
+  assert.ok(wfBottom < 944 && sbTop > 944, `seam y=944 sits inside [${wfBottom}, ${sbTop}]`);
+  assert.equal(sbTop - wfBottom, 80, '80 px hysteresis buffer matches upper<->waterfront');
+
+  const state = createState(realWorld, { room: 'calavero.city', spawn: 'from_p1', startMode: 'play' });
+  state.cityPhase = 'changed';
+  // Enter waterfront, then walk back and forth across the seawall steps at y = 944: zone must not oscillate.
+  state.cheryl = { ...state.cheryl, x: 752, y: 880 };
+  updateMusicZone(state, realWorld);
+  assert.equal(state.musicZone, 'waterfront');
+  for (const y of [910, 943, 944, 945, 944, 943, 960, 980]) {
+    state.cheryl.y = y;
+    updateMusicZone(state, realWorld);
+    assert.equal(state.musicZone, 'waterfront', `stays waterfront at y=${y}`);
+  }
+  // Stepping fully onto the sea-bed switches cleanly to seabed, and walking back onto the steps holds seabed.
+  state.cheryl.y = 984;
+  updateMusicZone(state, realWorld);
+  assert.equal(state.musicZone, 'seabed');
+  for (const y of [980, 960, 945, 944, 943, 910]) {
+    state.cheryl.y = y;
+    updateMusicZone(state, realWorld);
+    assert.equal(state.musicZone, 'seabed', `stays seabed at y=${y}`);
+  }
+  state.cheryl.y = 900;
+  updateMusicZone(state, realWorld);
+  assert.equal(state.musicZone, 'waterfront');
+});
+
+test('terrace Act 0 climax separates shutter_slam and chain_snap with a wait', () => {
+  const steps = CONTENT.scripts['terrace.act0.climax'];
+  const slam = steps.findIndex((s) => s.sfx === 'shutter_slam');
+  const snap = steps.findIndex((s) => s.sfx === 'chain_snap');
+  assert.ok(slam >= 0 && snap > slam);
+  const wait = steps.slice(slam + 1, snap).reduce((sum, s) => sum + (s.wait ?? 0), 0);
+  assert.ok(wait >= 15, `expected delay between shutter_slam and chain_snap, got ${wait} ticks`);
 });

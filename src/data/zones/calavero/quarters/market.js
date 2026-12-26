@@ -148,14 +148,14 @@ const SELLER = 'calavero.olive_seller';
 
 export const npcs = {
   'calavero.tommaso': {
-    name: 'Tommaso', portrait: 'tommaso', voice: { wave: 'triangle', pitch: 220, speed: 1.05 },
+    name: 'Tommaso', portrait: 'tommaso', voice: 'tommaso',
     room: 'calavero.city', x: 632, y: 440, facing: 'down', solid: true, sprite: 'npc_tommaso',
     interact: 'calavero.tommaso.talk',
     use: { 'calavero.meridian_brass_weight': 'calavero.tommaso.weigh' },
     routine: [{ wait: 200 }, { face: 'right' }, { wait: 70 }, { face: 'down' }],
   },
   'calavero.olive_seller': {
-    name: 'Argumentative Olive-Seller', portrait: 'olive_seller', voice: { wave: 'pulse', pitch: 196, speed: 1.25 },
+    name: 'Argumentative Olive-Seller', portrait: 'olive_seller', voice: 'olive_seller',
     room: 'calavero.city', x: 936, y: 488, facing: 'down', solid: true, sprite: 'npc_olive_seller',
     spriteStates: [{ when: ALWAYS, name: 'Olive-Seller' }],
     interact: 'calavero.olive_seller.talk',
@@ -164,7 +164,7 @@ export const npcs = {
   },
   // No routine: he cannot turn his head.
   'calavero.postman': {
-    name: 'Stiff-Necked Postman', portrait: 'postman', voice: { wave: 'reed', pitch: 233, speed: 0.8 },
+    name: 'Stiff-Necked Postman', portrait: 'postman', voice: 'postman',
     room: 'calavero.city', x: 600, y: 552, facing: 'left', solid: true, sprite: 'npc_postman',
     spriteStates: [{ when: ALWAYS, name: 'Postman' }],
     interact: 'calavero.postman.talk', useAny: 'calavero.postman.talk',
@@ -259,6 +259,7 @@ export const scripts = {
     { take: 'calavero.bakery_cellar_key' },
     { noteDone: 'calavero.note.cellar' },
     { sfx: 'padlock_open' },
+    { wait: 18 },
     { sfx: 'puzzle_solve' },
     { say: 'The key turns. Behind the flour sacks there is an iron service grate, and below that a ladder nobody has mentioned.' },
   ],

@@ -418,9 +418,10 @@ export const scripts = {
     { anim: 'terrace.r00.garden_coldbox', play: 'shutter_close' },
     { sfx: 'shutter_slam' },
     { camera: [328, 312], ticks: 30, async: true },
+    { wait: 18 },
     { anim: 'terrace.r00.terrace_gate', play: 'chain_snap' },
     { sfx: 'chain_snap' },
-    { wait: 30 },
+    { wait: 12 },
     { set: 'terrace.terrace_gate_open' },
     { wait: 60 },
     // The gate has had its moment and the picture is steady, so she can take as long as she likes.

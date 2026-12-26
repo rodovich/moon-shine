@@ -31,6 +31,7 @@ export const TURN_RIGHT = { x: 336, y: 166, w: 36, h: 32 };
 export const CORE_WINDOW = { x: DIAL.x - 32, y: DIAL.y - 32, w: 64, h: 64 };
 
 export const DIVISIONS = 24; // of a needle's travel, from one stop to the next
+export const SURGE_SFX_DELAY = 18; // ticks after the 2nd ring locks before the sea-gates shudder sounds
 export const SURGE_TICKS = 90;
 export const NUDGE_TICKS = 70;
 /** Once calm: ticks before a press counts, ticks before it goes on by itself. */
@@ -148,9 +149,10 @@ function settle(data, state, sfx) {
     data.surged = true;
     data.surge = 0;
     state.flags[SURGE_FLAG] = true;
-    sfx('wrongness_thrum');
-  } else if (data.surge !== null && ++data.surge >= SURGE_TICKS) {
-    data.surge = null;
+  } else if (data.surge !== null) {
+    data.surge++;
+    if (data.surge === SURGE_SFX_DELAY) sfx('wrongness_thrum');
+    else if (data.surge >= SURGE_TICKS) data.surge = null;
   }
   easeTide(data);
 }

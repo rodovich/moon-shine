@@ -1006,3 +1006,49 @@ test('every interactive entity accepts a tap on its visible primary sprite cente
   const plaza = stateIn('calavero.city', { phase: 'normal' });
   assert.equal(worldModule.targetAt(plaza, REAL, 1352, 543)?.id, 'calavero.city.awning_crank');
 });
+
+test('plain art defects: saved conservatory is cool moonlit glass, U07 readout clears NW beam, U06 lectern clears Valve M', () => {
+  // #77: Saved-night conservatory dome uses cool moonlit sea-glass (blue > red overall), while cottage windows keep warm gold.
+  const dome = pixelsOf('conservatory_dome', 3, PALETTES.saved);
+  let coolGlass = 0, blazingYellow = 0;
+  for (let y = 0; y < dome.h; y++) {
+    for (let x = 0; x < dome.w; x++) {
+      const [r, g, b, a] = dome.at(x, y);
+      if (a !== 255) continue;
+      if (b > r + 25 && b > 80) coolGlass++;
+      // Match SAVED.glass[2/3] (#f5c76b / #fff0c0) blinding yellow without counting brass rivets (#e8c568, r=232).
+      if (r >= 244 && g >= 195 && b < 130) blazingYellow++;
+    }
+  }
+  assert.ok(coolGlass > 1500, `saved conservatory dome has cool sea-glass (${coolGlass} px)`);
+  assert.ok(blazingYellow < 40, `saved conservatory dome is not blinding yellow (${blazingYellow} px)`);
+  assert.equal(PALETTES.saved.glass[2], '#f5c76b', 'cottage windows keep warm lamp-gold');
+
+  // #75a: Upper Terraces chord signs stay clear of the top-right HUD buttons (x=262..380, y=4..26).
+  const terraceChanged = stateIn('calavero.city', { phase: 'changed', tick: 90, x: 670, y: 204 });
+  const surface = createSurface(VIEW_W, VIEW_H);
+  render(surface.ctx, terraceChanged, REAL, createViewState());
+  const hudBand = surface.ctx.getImageData(262, 4, 118, 24).data;
+  let chordBorderInHud = 0;
+  for (let i = 0; i < hudBand.length; i += 4) {
+    // Active HIGH chord sign border is #c4fbff (196,251,255).
+    if (hudBand[i] === 196 && hudBand[i + 1] === 251 && hudBand[i + 2] === 255) chordBorderInHud++;
+  }
+  assert.equal(chordBorderInHud, 0, 'Upper Terraces HIGH = LOW + 1 chord box does not intrude into HUD band');
+
+  // #75b: U07 Lunar Readout stays cleanly clear of the northwest beam path (118,34)->(288,188).
+  const u07 = worldModule.getRoom(REAL, 'selenostat.u07', 'changed');
+  const readout = u07.entities.find((e) => e.id === 'selenostat.u07.lunar_ephemeris');
+  const s = SPRITES.lunar_ephemeris;
+  const [rx0, ry0, rx1, ry1] = [readout.x - s.ax, readout.y - s.ay, readout.x - s.ax + s.w, readout.y - s.ay + s.h];
+  const beamY = (x) => 34 + ((188 - 34) / (288 - 118)) * (x - 118);
+  assert.ok(ry1 + 10 < beamY(rx0), `U07 readout bottom (${ry1}) clears NW beam (${beamY(rx0).toFixed(1)}) at x=${rx0}`);
+
+  // #76: U06 vane_log_4 stays cleanly clear of Pillar B spotlight and Valve M.
+  const u06 = worldModule.getRoom(REAL, 'selenostat.u06', 'changed');
+  const log4 = u06.entities.find((e) => e.id === 'selenostat.u06.vane_log_4');
+  const pillarB = u06.entities.find((e) => e.id === 'selenostat.u06.pillar_b');
+  const valveM = u06.entities.find((e) => e.id === 'selenostat.u06.valve_m');
+  assert.ok(Math.abs(log4.x - pillarB.x) >= 64, 'vane_log_4 is clear of Pillar B spotlight');
+  assert.ok(Math.abs(log4.x - valveM.x) >= 64, 'vane_log_4 is clear of Cheryl at Valve M');
+});

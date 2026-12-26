@@ -144,6 +144,7 @@ export const scripts = {
         { take: 'calavero.botanical_sextant' },
         { noteDone: 'calavero.note.sextant' },
         { sfx: 'beam_lock' },
+        { wait: 22 },
         { sfx: 'puzzle_solve' },
         { say: 'Thirty-four, on the hair. The whole dome catches at once, and one clean cyan shaft drops down the floor well without touching the sides.' },
         { say: 'I set the sextant on the mirror bracket.' },
@@ -276,8 +277,10 @@ export const scripts = {
     { choice: [
       { text: '(Climb down)', then: [
         { noteDone: 'calavero.note.grate' },
+        { sfx: 'step_stair' },
         { fade: 1, ticks: 16 },
         { goto: 'selenostat.u01', spawn: 'from_p5' },
+        { sfx: 'step_stone' },
         { fade: 0, ticks: 16 },
       ] },
       { text: '(Not yet)', cancel: true, then: [] },

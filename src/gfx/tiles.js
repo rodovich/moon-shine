@@ -4,7 +4,7 @@
 // are assembled once from that atlas into room-sized canvases. Per frame the
 // renderer only copies: one ground image, the visible animated cells, one overhead image.
 import { createSurface } from './surface.js';
-import { PALETTES } from './palette.js';
+import { PALETTES, glasshouseFor } from './palette.js';
 
 export const TILE = 16;
 
@@ -253,31 +253,27 @@ function paintQuay(ctx, P) {
 /** Glazed Mediterranean ceramic tiles (conservatory & archive courtyard). */
 function paintCourtyard(ctx, P) {
   const b = brush(ctx);
-  const cream = P.stucco[3];
-  const warm = P.stucco[2];
-  const grout = P.paving[0];
-  const glaze = P.sea[2];
-  const glazeLit = P.sea[3];
+  const [groutCorner, grout, face, lip] = P.paving;
+  const [g0, g1, g2] = P.seaGlass;
   b(grout, 0, 0, MACRO, MACRO);
   for (let ty = 0; ty < 4; ty++) {
     for (let tx = 0; tx < 4; tx++) {
       const x = tx * 16;
       const y = ty * 16;
-      b(warm, x + 1, y + 1, 14, 14);
-      b(cream, x + 1, y + 1, 13, 1);
-      b(cream, x + 1, y + 1, 1, 13);
-      b(P.stucco[1], x + 2, y + 14, 13, 1);
-      b(P.stucco[1], x + 14, y + 2, 1, 13);
-      // Glazed diamond medallion in every tile
-      b(P.sea[1], x + 6, y + 4, 4, 8);
-      b(P.sea[1], x + 4, y + 6, 8, 4);
-      b(glaze, x + 7, y + 5, 2, 6);
-      b(glaze, x + 5, y + 7, 6, 2);
-      b(glazeLit, x + 7, y + 7, 2, 2);
-      // Corner terracotta dots
+      b(groutCorner, x, y, 1, 1);
+      b(face, x + 1, y + 1, 14, 14);
+      b(lip, x + 1, y + 1, 13, 1);
+      b(lip, x + 1, y + 1, 1, 13);
+      b(grout, x + 2, y + 14, 13, 1);
+      b(grout, x + 14, y + 2, 1, 13);
+      // Restrained glazed diamond motif so characters and props read cleanly over the floor.
       if ((tx + ty) % 2 === 0) {
-        b(P.roof[2], x + 2, y + 2, 2, 2);
-        b(P.roof[2], x + 12, y + 12, 2, 2);
+        b(g1, x + 7, y + 5, 2, 6);
+        b(g1, x + 5, y + 7, 6, 2);
+        b(g2, x + 7, y + 7, 2, 2);
+      } else {
+        b(g0, x + 7, y + 7, 2, 2);
+        b(lip, x + 7, y + 6, 2, 1);
       }
     }
   }
@@ -2450,7 +2446,7 @@ function stairRises(at) {
 function drawLancet(ctx, x, y, h, P, seed) {
   const b = brush(ctx, x, y);
   const [i0, i1, i2] = P.iron;
-  const [g0, g1, g2, g3] = P.glass;
+  const [g0, g1, g2, g3] = glasshouseFor(P);
   b(i0, 0, 0, 16, h);
   // Spandrels above the arch are small panes too.
   b(g1, 2, 1, 3, 3);
@@ -2480,8 +2476,13 @@ function drawLancet(ctx, x, y, h, P, seed) {
   b(i2, 7, 2, 1, h - 3);
   for (const gy of [Math.round(h * 0.36), Math.round(h * 0.68)]) { b(i0, 2, gy, 12, 1); b(i2, 2, gy - 1, 12, 1); }
   for (let i = 0; i < 6; i++) b(g3, 3 + (i >> 1), 13 - i, 2, 1);
-  b('#ffffff', 4, 9, 1, 3);
+  b(P.name === 'saved' ? g3 : '#ffffff', 4, 9, 1, 3);
   for (let i = 0; i < 5; i++) b(g3, 10 + (i >> 1), h - 8 - i, 1, 1);
+  // Subtle restrained warm interior lantern glint behind lower panes on the saved night.
+  if (P.name === 'saved' && seed % 2 === 0) {
+    b(P.glass[1], 9, h - 10, 3, 4);
+    b(P.glass[2], 10, h - 9, 1, 2);
+  }
   b(i2, 0, 0, 1, h);
   b(P.ink, 15, 0, 1, h);
   void g0;
@@ -2491,7 +2492,7 @@ function drawLancet(ctx, x, y, h, P, seed) {
 function drawGlassRoof(ctx, x, y, w, h, P) {
   const b = brush(ctx, x, y);
   const [i0, i1, i2] = P.iron;
-  const [, g1, g2, g3] = P.glass;
+  const [, g1, g2, g3] = glasshouseFor(P);
   b(P.ink, 0, 0, w, h);
   for (let r = 1; r < h - 5; r++) {
     for (let px = 1; px < w - 1; px++) {
@@ -2524,10 +2525,11 @@ function bakeGlasshouse(ctx, at, P) {
     const x = c * TILE;
     const y = r * TILE;
     const [i0, , i2] = P.iron;
+    const [, g1, g2, g3] = glasshouseFor(P);
     b(i0, x, y, 16, 16);
-    b(P.glass[1], x + 2, y + 1, 12, 14);
-    b(P.glass[2], x + 2, y + 1, 7, 14);
-    b(P.glass[3], x + 3, y + 2, 2, 10);
+    b(g1, x + 2, y + 1, 12, 14);
+    b(g2, x + 2, y + 1, 7, 14);
+    b(g3, x + 3, y + 2, 2, 10);
     b(P.leaf[1], x + 10, y + 5 + (r % 3) * 2, 3, 5);
     b(P.leaf[2], x + 10, y + 5 + (r % 3) * 2, 1, 3);
     b(i2, x, y, 1, 16);
@@ -2584,6 +2586,7 @@ function bakeGlasshouse(ctx, at, P) {
 /** Arched fanlight over the conservatory's way in. */
 function paintFanlight(ctx, w, h, P) {
   const b = brush(ctx);
+  const [, g1, g2, g3] = glasshouseFor(P);
   const cx = w >> 1;
   const R = cx - 1;
   const base = h - 3;
@@ -2601,7 +2604,7 @@ function paintFanlight(ctx, w, h, P) {
       else if (r > R - 4) c = P.brass[2];
       else if (r < 6) c = r < 4 ? P.brass[3] : P.iron[0];
       else if (bar || Math.abs(r - R * 0.58) < 0.8) c = P.iron[0];
-      else c = dx + dy * 0.4 < -4 ? P.glass[3] : dx < 6 ? P.glass[2] : P.glass[1];
+      else c = dx + dy * 0.4 < -4 ? g3 : dx < 6 ? g2 : g1;
       b(c, x, y);
     }
   }

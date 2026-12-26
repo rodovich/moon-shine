@@ -96,11 +96,11 @@ export const scripts = {
       wrong2: tryAgain('2', 'Warmer! One more click seaward!'),
       lock3: [
         { set: 'calavero.beam_b_locked' },
-        { sfx: 'beam_lock' },
-        { sfx: 'puzzle_solve' },
         { overlay: 'beacons_eye' },
+        { sfx: 'beam_lock' },
         { by: NINA, mood: 'grin', say: 'HOLD IT! Bullseye! The cyan beam just shot straight down the tower like a lighthouse!' },
         { overlay: null },
+        { sfx: 'puzzle_solve' },
         { run: 'calavero.act3.check_optical' },
       ],
       wrong4: tryAgain('4', 'Whoa, overshot into the bay! One click back landward!'),

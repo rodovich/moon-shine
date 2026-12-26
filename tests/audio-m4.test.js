@@ -397,7 +397,7 @@ test('new Act 3 SFX never interrupt or starve music playback', () => {
   assert.ok(ctx.sources.every((s) => !s.connected));
 });
 
-test('all 56 sound effects are played somewhere: by a script, a door or the engine itself', () => {
+test('all 57 sound effects are played somewhere: by a script, a door or the engine itself', () => {
   const played = new Set();
   const collect = (value) => {
     if (value === null || typeof value !== 'object') return;
@@ -413,7 +413,7 @@ test('all 56 sound effects are played somewhere: by a script, a door or the engi
     for (const call of calls) for (const [, id] of call.matchAll(/'(\w+)'/g)) played.add(id);
   }
   const ids = Object.keys(SFX);
-  assert.equal(ids.length, 56);
+  assert.equal(ids.length, 57);
   assert.deepEqual(ids.filter((id) => !played.has(id)), [], 'defined but never played');
 });
 

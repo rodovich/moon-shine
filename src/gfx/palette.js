@@ -142,6 +142,14 @@ export const PALETTES = {
   surface: SURFACE, changed: CHANGED, saved: SAVED, underground: UNDERGROUND,
 };
 
+// Cool moonlit sea-glass for the Glass Conservatory dome and glazing on the saved night,
+// decoupled from SAVED.glass so cottage windows stay warm lamp-gold.
+const SAVED_GLASSHOUSE = ['#1f3a5c', '#355f82', '#5b8ba8', '#9ecbe2'];
+
+export function glasshouseFor(P) {
+  return P?.name === 'saved' ? SAVED_GLASSHOUSE : P.glass;
+}
+
 /** The palette for a room: underground rooms ignore the city's phase. */
 export function paletteFor(cityPhase = 'normal', tileset = 'city') {
   if (tileset === 'underground' || tileset === 'selenostat') return PALETTES.underground;

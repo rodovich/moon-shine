@@ -43,7 +43,7 @@ const valve = (...args) => {
 export default {
   id: 'selenostat.u06',
   name: 'Limestone Arch Vault',
-  saveLayout: 'solid-gauge-sign',
+  saveLayout: 'side-vane-lectern',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.deep_arch', 'music.selenostat_changed'),
@@ -92,7 +92,11 @@ export default {
       ...fixture('arch_gauge_board', 'Arch Gauge', 'Read', [10, 10], 'arch_gauge_board', 'selenostat.u06.arch_gauge_board.read'),
       footprint: [144, 144, 48, 32], reach: [[168, 184], [168, 136], [136, 168], [200, 168]],
     },
-    fixture('vane_log_4', "Vane's Final Log", 'Read', [15, 10], 'vane_log_4', 'selenostat.u06.vane_log_4.read'),
+    {
+      // On the west side walkway, cleanly clear of Pillar B's moonlight shaft and Cheryl at Valve M.
+      ...fixture('vane_log_4', "Vane's Final Log", 'Read', [6, 13], 'vane_log_4', 'selenostat.u06.vane_log_4.read'),
+      footprint: [96, 208, 16, 16], hitRect: [88, 184, 32, 41],
+    },
     valve('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
     valve('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
     valve('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
