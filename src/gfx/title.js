@@ -116,7 +116,7 @@ function drawSky(ctx) {
 const hill = (x) =>
   6 + 70 * Math.exp(-(((x - 24) / 62) ** 2)) + 84 * Math.exp(-(((x - 318) / 78) ** 2));
 
-const SKYLINE_PALETTES = {
+export const SKYLINE_PALETTES = {
   dusk: {
     outline: OUTLINE,
     hill: '#3b2a56',
@@ -138,6 +138,8 @@ const SKYLINE_PALETTES = {
     glassRib: '#284a5a',
     brass: ['#7a5828', '#b88a3e', '#e8c568', '#fffbe8'],
     clockBlue: ['#1d3480', '#2c4aa8', '#4668d4'],
+    hands: [[0, -2, 1, 3], [0, 0, 3, 1]], // 3:14, as it has been all day
+    face: 2.8,
     no4Wall: ['#f4e4c1', '#c9a098'],
     no4Roof: ['#c96a48', '#8a394c'],
     no4Door: ['#4ea8a8', '#286f82'],
@@ -163,6 +165,8 @@ const SKYLINE_PALETTES = {
     glassRib: '#1d364c',
     brass: ['#7a5828', '#b88a3e', '#e8c568', '#fff6dc'],
     clockBlue: ['#1b2f74', '#2c4aa8', '#4c74de'],
+    hands: [[0, -1, 1, 2], [1, -3, 1, 2], [-1, 0, 1, 1], [-3, -1, 2, 1]], // 10:05, with every clock in the saved town
+    face: 3.3, // a wider white, so that the hour can be read by moonlight
     no4Wall: ['#d6e4f6', '#8fa4c6'],
     no4Roof: ['#9c5868', '#60354e'],
     no4Door: ['#4ea8a8', '#286f82'],
@@ -221,7 +225,7 @@ function drawCypress(ctx, x, base, P, scaleY) {
 }
 
 /** Ribbed Glass Conservatory dome on the left hill, matching the District Map's sea-glass dome. */
-function drawConservatoryDome(ctx, cx, baseY, P, scaleY) {
+export function drawConservatoryDome(ctx, cx, baseY, P, scaleY) {
   const rx = 16;
   const ry = Math.max(8, Math.round(12 * scaleY));
   const wallH = Math.max(4, Math.round(6 * scaleY));
@@ -363,7 +367,7 @@ function drawBellTower(ctx, cx, baseY, P, scaleY) {
 }
 
 /** Aldo's Clockmaker facade with his big cobalt-blue brass-rimmed dial and little bracket clock. */
-function drawClockDial(ctx, cx, cy, baseY, P, scaleY) {
+export function drawClockDial(ctx, cx, cy, baseY, P, scaleY) {
   const fw = 22;
   const fx = cx - (fw >> 1);
   const fTop = cy - 10;
@@ -418,18 +422,17 @@ function drawClockDial(ctx, cx, cy, baseY, P, scaleY) {
       let col;
       if (d > r - 1.1) col = P.outline;
       else if (d > r - 2.2) col = dx - dy > 0 ? P.brass[2] : P.brass[1];
-      else if (d > r - 4.2) col = dx - dy > 1 ? P.clockBlue[2] : dx - dy < -2 ? P.clockBlue[0] : P.clockBlue[1];
+      else if (d > P.face) col = dx - dy > 1 ? P.clockBlue[2] : dx - dy < -2 ? P.clockBlue[0] : P.clockBlue[1];
       else col = P.brass[3];
       ctx.fillStyle = col;
       ctx.fillRect(cx + dx, cy + dy, 1, 1);
     }
   }
-  // Brass top-right highlight glint & clock hands at 3:14.
+  // Brass top-right highlight glint & the hands, at the palette's own hour.
   ctx.fillStyle = P.brass[3];
   ctx.fillRect(cx + 3, cy - 5, 2, 1);
   ctx.fillStyle = P.outline;
-  ctx.fillRect(cx, cy - 2, 1, 3);
-  ctx.fillRect(cx, cy, 3, 1);
+  for (const [hx, hy, hw, hh] of P.hands) ctx.fillRect(cx + hx, cy + hy, hw, hh);
 }
 
 /** Warm lit No. 4 cottage perched near the upper crest (Cheryl's house), anchored on its terrace wall. */

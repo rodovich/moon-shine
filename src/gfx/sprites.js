@@ -5322,6 +5322,58 @@ function paintNeighbor(ctx, P, frame) {
   b(sk2, 26 + swing, 2, 3, 3);
 }
 
+/**
+ * The same neighbor on the saved night: chin on her hand beside a candle, looking up and west to the Moon.
+ * Nobody waves at that hour. Only the flame moves, over four frames.
+ */
+function paintNeighborAtNight(ctx, P, frame) {
+  paintNeighbor(ctx, P, 1);
+  const b = brush(ctx);
+  const k = '#261e24';
+  const [sk0, sk1, sk2] = SKIN_TAN;
+  const top = ['#8c5a14', '#cc922a', '#f2c864'];
+  // Eyes a row higher, on the Moon.
+  for (const x of [12, 17]) { b(x === 12 ? sk1 : sk2, x, 9); b(k, x, 7, 1, 2); }
+  // One arm still along the rug; the other stands on its elbow, with her chin in the palm.
+  b(k, 13, 15, 8, 1);
+  b(top[1], 13, 16, 8, 2);
+  b(top[0], 13, 18, 8, 1);
+  b(k, 13, 19, 8, 1);
+  for (let i = 0; i < 4; i++) { // the forearm, up and in from the elbow
+    b(k, 5 + i, 19 - i, 7, 1);
+    b(top[2], 6 + i, 19 - i);
+    b(top[1], 7 + i, 19 - i, 4, 1);
+  }
+  b(k, 9, 12, 8, 4); // an edge of ink between her chin and the hand it is in
+  b(sk1, 10, 13, 6, 3);
+  b(sk2, 10, 13, 5, 1);
+  b(sk0, 12, 15, 4, 1);
+  b(sk0, 12, 14); b(sk0, 14, 14);
+  b('#a84228', 14, 11, 2, 1);
+  // The rug runs on a little, under a brass dish and the candle.
+  b(k, 30, 18, 11, 8);
+  b(P.roof[1], 30, 18, 10, 7);
+  b(P.roof[2], 30, 18, 10, 2);
+  b('#f4e4c1', 30, 21, 10, 1);
+  for (let x = 33; x < 39; x += 4) b(P.sea[2], x, 22, 2, 1);
+  b('#f4e4c1', 30, 23, 10, 1);
+  for (let x = 30; x < 40; x += 2) b('#f4e4c1', x, 25, 1, 1);
+  b(k, 31, 16, 9, 4);
+  b('#b88a3e', 32, 17, 7, 2);
+  b('#ffe39a', 32, 17, 5, 1);
+  b(k, 33, 9, 5, 8);
+  b('#fff0c0', 34, 10, 3, 7);
+  b('#e6b46a', 36, 11, 1, 6);
+  const lean = [0, 0, 1, 0][frame];
+  const tall = [0, 1, 0, -1][frame];
+  b('#f29f38', 34, 6 - tall, 3, 3 + tall);
+  b('#ffe082', 34 + lean, 5 - tall, 2, 4 + tall);
+  b('#fffbe0', 35, 7, 1, 2);
+  // It warms the edge of everything on her that is turned to it.
+  b('#ffcf7a', 23, 5, 1, 6);
+  b('#ffcf7a', 26, 14, 2, 1);
+}
+
 // --- Pigeons and gulls
 // k ink, h head, e eye, o beak, g and p the sheen on the neck, l and m wing and breast, d bars and tail, r feet.
 const PIGEON_KEY = {
@@ -5448,6 +5500,22 @@ function paintButterfly(ctx, [lit, shade], frame) {
     b(shade, at(Math.min(span, 2)), 4, Math.min(span, 2), 2);
   }
   b('#261e24', 4, 1, 1, 5);
+}
+
+/** A pale moth: broader and blunter than a butterfly, edged dark enough to be seen against a lit wall. */
+function paintMoth(ctx, frame) {
+  const b = brush(ctx);
+  const [edge, pale, shade] = ['#3f3552', '#fff6dc', '#c9bbd0'];
+  const span = [3, 2, 1][frame];
+  for (const s of [-1, 1]) {
+    const at = (n) => (s < 0 ? 4 - n : 5);
+    b(edge, at(span + 1), 1, span + 1, 4);
+    b(edge, at(Math.min(span, 2) + 1), 5, Math.min(span, 2) + 1, 1);
+    b(pale, at(span), 2, span, 2);
+    b(shade, at(Math.min(span, 2)), 4, Math.min(span, 2), 1);
+  }
+  b(edge, 4, 0, 1, 6);
+  b('#a08c84', 4, 2, 1, 2);
 }
 
 /** Chimney smoke: a puff that swells, then frays at the edge. The renderer fades it. */
@@ -6728,12 +6796,14 @@ export const SPRITES = {
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
 
   neighbor_wall: prop(34, 26, 17, 8, paintNeighbor, 5),
+  neighbor_wall_night: prop(42, 26, 17, 8, paintNeighborAtNight, 4),
   parapet_gull: prop(19, 18, 9, 17, paintParapetGull, 4),
   bay_skiff_red: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.roof[0], P.roof[2], P.roof[3]], f), 4),
   bay_skiff_cream: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.stone[1], '#f4e4c1', '#fffbe8'], f), 4),
   butterfly_white: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#fffdf2', '#e4e0c4'], f), 3),
   butterfly_yellow: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#ffe082', '#f29f38'], f), 3),
   butterfly_blue: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#c4e4fb', '#7ba6dc'], f), 3),
+  moth_pale: prop(9, 7, 4, 3, (ctx, P, f) => paintMoth(ctx, f), 3),
   chimney_puff: prop(15, 15, 7, 7, (ctx, P, f) => paintPuff(ctx, f), 5),
 
   // M2 Calavero City Landmarks & Props

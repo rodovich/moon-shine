@@ -3710,7 +3710,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     bakeRubble(ctx, at, P);
   }
 
-  decorateWalls(ctx, atlas, at, P);
+  decorateWalls(ctx, atlas, at, room, P);
   if (room.fringe) bakeSimple(ctx, atlas, kindGrid(room.fringe, room.legend));
 
   const spans = inCity ? bakeSpans(ctx, room, at, P) : [];
@@ -3739,7 +3739,12 @@ const WEEDY = new Set([
 
 /** Flat dressing for open paving: weeds in the joints, fallen leaves, a mosaic. */
 function scatterCourt(ctx, atlas, at, room, P) {
-  if (/\.r00$/.test(room.id)) cell(ctx, atlas, 'rosette', 124, 178);
+  if (/\.r00$/.test(room.id)) {
+    paintLeafShade(ctx, P);
+    paintRosetteKerb(ctx, P);
+    cell(ctx, atlas, 'rosette', ROSETTE.x - 28, ROSETTE.y - 28);
+  }
+
   forEachCell(at, (k, c, r) => {
     if (k !== 'paving') return;
     const n = hash(c, r, 201);
@@ -3755,8 +3760,145 @@ function scatterCourt(ctx, atlas, at, room, P) {
   });
 }
 
+const ROSETTE = { x: 152, y: 206 }; // its middle, in R00
+
+/** Shade of the fig next door, on the warm stone of R00's southwest corner: three boughs of it, thinning out into the court. */
+function paintLeafShade(ctx, P) {
+  const shade = new Set(); // each pixel once, so that leaf over leaf is no darker
+  const [left, bottom] = [27, 300];
+  const put = (x, y) => { if (x >= left && y < bottom) shade.add(y * 1024 + x); };
+  /** A five-lobed leaf about (cx, cy), its tip toward `turn`. */
+  const leaf = (cx, cy, r, turn) => {
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        const a = Math.atan2(y + 0.5, x + 0.5) - turn;
+        const lobe = 0.45 + 0.55 * Math.abs(Math.cos(Math.atan2(Math.sin(a), Math.cos(a)) * 2.3)) ** 0.6;
+        // The light comes in low, and draws every leaf out along the ground.
+        if (Math.hypot(x + 0.5, (y + 0.5) * 1.25) < r * lobe) put(cx + x, cy + y);
+      }
+    }
+  };
+  [[-1.2, 66], [-0.72, 92], [-0.24, 88]].forEach(([way, length], bough) => {
+    for (let d = 0; d < length; d++) {
+      const bend = way + Math.sin(d / 30 + bough) * 0.12;
+      const [x, y] = [Math.round(left + Math.cos(bend) * d), Math.round(bottom - 6 + Math.sin(bend) * d)];
+      put(x, y);
+      if (d < length * 0.6) put(x, y + 1);
+      if (d % 9 !== 4) continue;
+      for (const side of [-1, 1]) {
+        const n = hash(d, bough * 2 + side, 224);
+        const r = Math.round(9 - (d / length) * 3 + n * 2);
+        leaf(Math.round(x + Math.cos(way + side * 1.1) * r * 0.9), Math.round(y + Math.sin(way + side * 1.1) * r * 0.9), r, way + side * (0.7 + n * 0.5));
+      }
+    }
+  });
+  ctx.fillStyle = P.shadow;
+  for (const at of shade) ctx.fillRect(at % 1024, Math.floor(at / 1024), 1, 1);
+  const b = brush(ctx);
+  for (let i = 0; i < 6; i++) { // and a few that have come down
+    const [x, y] = [34 + Math.floor(hash(i, 222) * 66), 246 + Math.floor(hash(i, 223) * 42)];
+    b(P.leaf[i % 3 ? 2 : 3], x, y, 3, 1);
+    b(P.leaf[1], x + 1, y + 1, 2, 1);
+  }
+}
+
+/** A soft kerb round the mosaic, flush with the paving, and low herbs at its four corners. All of it can be walked on. */
+function paintRosetteKerb(ctx, P) {
+  const { x: cx, y: cy } = ROSETTE;
+  disc(ctx, cx, cy, 32, 32, P.paving[0]);
+  disc(ctx, cx, cy, 31, 31, (x, y) => {
+    const r = Math.hypot(x + 0.5, y + 0.5);
+    const u = (((Math.atan2(y + 0.5, x + 0.5) / Math.PI) * 14) + 28) % 1; // 28 stones
+    if (u < 0.09) return P.paving[0];
+    if (r > 30) return P.stone[1];
+    return x * 0.4 + y < 0 ? P.stone[3] : P.stone[2];
+  });
+  const b = brush(ctx);
+  for (let corner = 0; corner < 4; corner++) {
+    const middle = (corner + 0.5) * (Math.PI / 2);
+    for (let i = 0; i < 9; i++) {
+      const a = middle + (i - 4) * 0.095;
+      const out = 35 + (i % 2) * 3 - Math.abs(i - 4) * 0.5;
+      const [x, y] = [Math.round(cx + Math.cos(a) * out), Math.round(cy + Math.sin(a) * out)];
+      const green = corner % 2 ? P.leaf : P.olive; // thyme, and lavender across from it
+      b(P.shadow, x - 2, y + 2, 5, 1);
+      b(green[0], x - 2, y, 5, 2);
+      b(green[1], x - 2, y - 1, 4, 2);
+      b(green[2], x - 1, y - 2, 2, 2);
+      b(green[3], x - 1, y - 2);
+      if (i % 2 === 0) {
+        const bloom = corner % 2 ? P.bloom[3] : P.lavender[2];
+        b(bloom, x, y - 4, 1, 2);
+        b(bloom, x + 2, y - 2);
+      }
+    }
+  }
+}
+
+/** A bench let into the south wall of R00: the seat on the court side, the coping for its back. (x, y) is its top left. */
+function paintWallBench(ctx, x, y, P) {
+  const b = brush(ctx, x, y);
+  const [s0, s1, s2, s3] = P.stone;
+  const w = 50;
+  b(P.shadow, 1, -2, w - 1, 2);
+  // The back, a little prouder than the wall it is part of, then the seat in front of that.
+  b(P.ink, 2, 8, w - 4, 9);
+  b(s3, 3, 9, w - 6, 3);
+  b(s2, 3, 12, w - 6, 1);
+  b(s1, 3, 13, w - 6, 2);
+  b(s0, 3, 15, w - 6, 1);
+  b(P.ink, 2, 0, w - 4, 9);
+  b(s2, 3, 1, w - 6, 7);
+  b(s3, 3, 1, w - 6, 2);
+  b(s1, 3, 7, w - 6, 1);
+  for (const jx of [17, 32]) { b(s1, jx, 1, 1, 7); b(s1, jx + 2, 9, 1, 4); }
+  // Stone arms.
+  for (const ax of [0, w - 7]) {
+    b(P.ink, ax, -1, 7, 19);
+    b(s3, ax + 1, 0, 5, 12);
+    b(s2, ax + 4, 1, 2, 11);
+    b(s1, ax + 1, 12, 5, 5);
+    b(s2, ax + 1, 12, 4, 1);
+  }
+  // Two cushions, one of them properly plumped.
+  for (const [cx, [dark, mid, light]] of [[8, [P.sea[1], P.sea[2], P.sea[3]]], [29, [P.roof[1], P.roof[2], P.roof[3]]]]) {
+    b(P.ink, cx, 0, 13, 8);
+    b(mid, cx + 1, 1, 11, 6);
+    b(light, cx + 1, 1, 10, 1);
+    b(light, cx + 1, 2, 1, 4);
+    b(dark, cx + 1, 6, 11, 1);
+    b(light, cx + 4, 3, 1, 3);
+    b(light, cx + 8, 3, 1, 3);
+  }
+}
+
+/** The lemon at the end of the bench, in the biggest pot on the wall. (x, y) is the top left of its leaves. */
+function paintLemonPot(ctx, x, y, P) {
+  const b = brush(ctx, x, y);
+  const [r0, r1, r2, r3] = P.roof;
+  b(P.ink, 3, 14, 18, 4);
+  b(P.ink, 4, 17, 16, 11);
+  b(r2, 5, 17, 14, 10);
+  b(r3, 5, 18, 3, 7);
+  b(r1, 15, 17, 4, 10);
+  b(r0, 5, 17, 14, 1);
+  b(r3, 4, 15, 16, 1);
+  b(r2, 4, 16, 16, 1);
+  b(P.stone[3], 9, 21, 6, 1); // a band of glaze
+  b(P.sea[2], 9, 22, 6, 2);
+  foliage(ctx, x, y, 24, 17, P, 31);
+  const [c0, c1, c2, c3] = P.citrus;
+  for (const [lx, ly] of [[5, 5], [12, 3], [17, 8], [9, 11], [15, 13]]) {
+    b(c0, lx, ly, 4, 4);
+    b(c1, lx, ly, 3, 4);
+    b(c2, lx, ly, 3, 3);
+    b(c3, lx, ly);
+  }
+}
+
 /** Pots and creepers that live on solid wall tiles, out of Cheryl's way. */
-function decorateWalls(ctx, atlas, at, P) {
+function decorateWalls(ctx, atlas, at, room, P) {
+  const isR00 = /\.r00$/.test(room.id);
   const nearCottage = (c) => [-1, 0, 1].some((d) => at(c + d, 1) === 'cottage');
   forEachCell(at, (k, c, r) => {
     if (k !== 'wall') return;
@@ -3765,9 +3907,11 @@ function decorateWalls(ctx, atlas, at, P) {
     if (side && c === at.cols - 1 && r % 5 === 3) cell(ctx, atlas, `pot${r % 3}`, c * TILE - 1, r * TILE - 8);
     else if (!side && r === 0 && n > 0.6 && !nearCottage(c)) foliage(ctx, c * TILE + 1, 1, 15, 9 + Math.floor(n * 8), P, c + 30);
     else if (!side && r === at.rows - 1 && c % 5 === 2 && at(c + 1, r) === 'wall' && at(c - 1, r) === 'wall') {
-      cell(ctx, atlas, `pot${c % 3}`, c * TILE - 1, r * TILE - 15);
+      if (isR00 && c === 7) paintLemonPot(ctx, c * TILE - 4, r * TILE - 19, P);
+      else cell(ctx, atlas, `pot${c % 3}`, c * TILE - 1, r * TILE - 15);
     }
   });
+  if (isR00) paintWallBench(ctx, 54, 19 * TILE - 13, P);
 }
 
 /** Beams and fig canopy over each trellis area. */

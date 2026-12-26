@@ -463,7 +463,7 @@ export const scripts = {
     { walk: 'cheryl', to: [32, 120], dir: 'left' },
     { camera: [48, 120], ticks: 30 },
     { overlay: 'moonlit_toast' },
-    { wait: 45 },
+    { wait: 120 },
     { say: "To Margo, who kept the key out of the gulls' reach." },
     { say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.' },
     { set: 'terrace.epilogue_moonshine_claimed' },

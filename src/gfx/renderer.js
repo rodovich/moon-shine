@@ -11,7 +11,7 @@ import { drawBeaconsEye } from './beacons-eye.js';
 import { CORE_RINGS } from '../engine/live-core.js';
 import { drawLiveCore } from './live-core.js';
 import { drawRestingSheets, drawTwoSheets } from './two-sheets.js';
-import { drawCalaveroSkyline, drawTitle } from './title.js';
+import { SKYLINE_PALETTES, drawCalaveroSkyline, drawClockDial, drawConservatoryDome, drawTitle } from './title.js';
 import { configureUI, drawMute, drawPanel, drawUI, fromTitle, holds, titleMenu, uiLayout } from './ui.js';
 
 // --- Wiring --------------------------------------------------------------------
@@ -185,6 +185,8 @@ const PROPS = {
   pruning_shears: () => [{ name: 'shears_on_lip', lift: 1 }],
   watering_can: () => [{ name: 'watering_can', shadow: 'small' }],
   neighbor: ({ state, tick }) => {
+    // On the saved night she has something better to look at.
+    if (state.cityPhase === 'saved') return [{ name: 'neighbor_wall_night', frame: [0, 1, 0, 2, 0, 3, 1][Math.floor(tick / 11) % 7] }];
     // Nosy: she watches Cheryl wherever she goes, and waves every few seconds.
     const beat = tick % 280;
     if (state.mode === 'play' && beat < 64) return [{ name: 'neighbor_wall', frame: 3 + (Math.floor(beat / 8) % 2) }];
@@ -863,6 +865,11 @@ const BUTTERFLIES = [
   { name: 'butterfly_white', x: 306, y: 74, rx: 26, ry: 9, turn: 58, at: 0 },
   { name: 'butterfly_yellow', x: 350, y: 90, rx: 22, ry: 8, turn: 47, at: 130 },
   { name: 'butterfly_blue', x: 268, y: 62, rx: 18, ry: 11, turn: 66, at: 260 },
+];
+/** After dark, two moths have the lamp by the front door instead. */
+const MOTHS = [
+  { name: 'moth_pale', x: 61, y: 43, rx: 12, ry: 6, turn: 17, at: 0 },
+  { name: 'moth_pale', x: 57, y: 50, rx: 9, ry: 7, turn: 13, at: 97 },
 ];
 const CHIMNEY = { x: 169, y: 5, puffs: 5, every: 44 };
 
@@ -1852,7 +1859,8 @@ function drawTerraceNight(ctx, cam, tick) {
   const flicker = Math.sin(tick / 13) * 0.05;
   for (const [x, y, rx, ry, a] of TERRACE_LAMPS) drawGlow(ctx, cam, LAMPLIGHT, x, y, rx, ry, a + flicker);
 }
-const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5]];
+// The last is the neighbor's candle, over the garden wall.
+const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5], [251, 9, 24, 20, 0.6]];
 
 /** Brief, gentle cold steam wisps rising from Hatch #0 on the saved night until opened. */
 function drawColdboxSteam(ctx, room, tick, cam) {
@@ -2031,7 +2039,8 @@ function closeUpFrame(ctx, x, y, w, h) {
   }
 }
 
-const BOTTLE = { w: 208, h: 172 };
+const BOTTLE = { w: 260, h: 184, top: 27, rim: 13 }; // `top` is the top row of the cap, `rim` the stone round the mouth of the box
+
 
 // Margo's bottle, wherever it is met: a long neck, sloping shoulders, and a label with a quince and a
 // sprig of rosemary either side of the year. Every size and close-up of it follows this outline.
@@ -2139,41 +2148,117 @@ function paintFarFlask(ctx, cx, foot, tall) {
   b('#5fae4c', lx + w - 5, row + 2, 3, 1);
 }
 
+/** One fig leaf, five-lobed, `r` long from its stalk at (x, y) and pointing along `turn` radians. */
+function figLeaf(ctx, x, y, r, turn, [dark, mid, lit, vein]) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const [cx, cy] = [x + cos * r * 0.42, y + sin * r * 0.42]; // the middle of the blade
+  const inside = (px, py) => {
+    const [dx, dy] = [px + 0.5 - cx, py + 0.5 - cy];
+    const a = Math.atan2(dy * cos - dx * sin, dx * cos + dy * sin); // from the tip, either way round
+    if (Math.abs(a) > 2.75) return false; // the notch at the stalk
+    return Math.hypot(dx, dy) < r * 0.68 * (0.5 + 0.5 * Math.abs(Math.cos(a * 2.3)) ** 0.6) * (1.08 - Math.abs(a) * 0.13);
+  };
+  const b = brush(ctx);
+  const n = Math.ceil(r * 0.75);
+  const [mx, my] = [Math.round(cx), Math.round(cy)];
+  for (let py = my - n; py <= my + n; py++) {
+    for (let px = mx - n; px <= mx + n; px++) {
+      if (!inside(px, py)) {
+        if (inside(px - 1, py) || inside(px + 1, py) || inside(px, py - 1) || inside(px, py + 1)) b(UI.outline, px, py);
+        continue;
+      }
+      // One side of the midrib faces the sun.
+      const [dx, dy] = [px + 0.5 - x, py + 0.5 - y];
+      const across = dy * cos - dx * sin;
+      const v = (across * (cos > 0 ? -1 : 1)) / r + (dither(px, py) - 0.5) * 0.24;
+      b(v > 0.12 ? lit : v > -0.2 ? mid : dark, px, py);
+    }
+  }
+  // Veins, out to the middle of each lobe.
+  for (const [a, reach] of [[0, 0.95], [-0.85, 0.8], [0.85, 0.8]]) {
+    for (let i = 1; i < r * reach; i++) {
+      const [px, py] = [Math.floor(x + Math.cos(turn + a) * i), Math.floor(y + Math.sin(turn + a) * i)];
+      if (inside(px, py)) b(vein, px, py);
+    }
+  }
+}
+
+/** The mouth of the cold-box: limestone in full sun, block by block, with the cold beginning at its inner edge. */
+function paintSunlitRim(ctx) {
+  const { w, h, rim } = BOTTLE;
+  const b = brush(ctx);
+  const [s0, s1, s2, s3] = RAMPS.limestone;
+  const block = (x, y, bw, bh, seed) => {
+    b(s1, x, y, bw, bh);
+    b(hash(seed, 211) > 0.65 ? '#e9d3a4' : s3, x, y, bw - 1, bh - 1);
+    b('#fffbe8', x, y, bw - 1, 1);
+    b('#fffbe8', x, y, 1, bh - 1);
+    b(s2, x + 1, y + bh - 2, bw - 2, 1);
+    for (let i = 0; i < 4; i++) b(i % 2 ? '#fffbe8' : s2, x + 2 + Math.floor(hash(seed, i, 212) * (bw - 5)), y + 2 + Math.floor(hash(seed, i, 213) * (bh - 5)), 2, 1);
+  };
+  for (let x = 0, i = 0; x < w; x += 37, i++) {
+    block(x, 0, Math.min(37, w - x), rim, i);
+    block(x - 18, h - rim, Math.min(37, w - x + 18), rim, i + 20);
+  }
+  for (let y = rim, i = 0; y < h - rim; y += 27, i++) {
+    const bh = Math.min(27, h - rim - y);
+    block(0, y, rim, bh, i + 40);
+    block(w - rim, y, rim, bh, i + 60);
+  }
+  // The arris: gold where the sun turns the corner, ink where it stops, then the shade the lid side throws.
+  const [x0, y0, iw, ih] = [rim, rim, w - rim * 2, h - rim * 2];
+  const edge = (d, color) => {
+    b(color, x0 - d, y0 - d, iw + d * 2, 1);
+    b(color, x0 - d, y0 + ih + d - 1, iw + d * 2, 1);
+    b(color, x0 - d, y0 - d, 1, ih + d * 2);
+    b(color, x0 + iw + d - 1, y0 - d, 1, ih + d * 2);
+  };
+  edge(3, '#e6a84c');
+  edge(2, s1);
+  edge(1, s0);
+  edge(0, UI.outline);
+  for (let i = 1; i < 7; i++) {
+    b(`rgba(6,16,30,${(0.5 - i * 0.07).toFixed(2)})`, x0 + 1, y0 + i, iw - 2, 1);
+    b(`rgba(6,16,30,${(0.42 - i * 0.06).toFixed(2)})`, x0 + i, y0 + 7, 1, ih - 8);
+    b(`rgba(6,16,30,${(0.42 - i * 0.06).toFixed(2)})`, x0 + iw - 1 - i, y0 + 7, 1, ih - 8);
+  }
+}
+
 function paintBottleScene(ctx) {
-  const { w, h } = BOTTLE;
+  const { w, h, top } = BOTTLE;
   const [s0, s1, s2, s3] = RAMPS.limestone;
   const cx = w >> 1;
-  // Inside the cold-box: damp stone, lit by daylight falling past the lid.
+  const shelf = top + FLASK.h - 3;
+  // Inside the cold-box: damp stone, blue with cold, lit by daylight falling past the lid.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const beam = 1 - Math.abs(x - cx - (y - 40) * 0.22) / 92;
+      const beam = 1 - Math.abs(x - cx - (y - 40) * 0.22) / 104;
       const v = beam * 1.15 - y / 420 + (dither(x, y) - 0.5) * 0.18;
-      ctx.fillStyle = v > 0.86 ? '#2f7a5e' : v > 0.62 ? '#1f5c4c' : v > 0.34 ? '#17433f' : '#102c30';
+      ctx.fillStyle = v > 0.86 ? '#34808c' : v > 0.62 ? '#205f70' : v > 0.34 ? '#174558' : '#102e42';
       ctx.fillRect(x, y, 1, 1);
     }
   }
   const b = brush(ctx);
   for (let r = 0; r < 7; r++) {
     for (let x = (r & 1) * -18; x < w; x += 38) {
-      b('#0c2328', x, r * 22, 38, 1);
-      b('#0c2328', x, r * 22, 1, 22);
-      b('rgba(155,217,210,0.16)', x + 2, r * 22 + 2, 32, 1);
+      b('#0c2236', x, r * 22 + 6, 38, 1);
+      b('#0c2236', x, r * 22 + 6, 1, 22);
+      b('rgba(155,217,226,0.16)', x + 2, r * 22 + 8, 32, 1);
     }
   }
-  // Stone shelf with a brass rail: the carrier of something rather larger.
-  b(UI.outline, 0, h - 28, w, 28);
-  b(s2, 0, h - 26, w, 8);
-  b(s3, 0, h - 26, w, 2);
-  b(s1, 0, h - 18, w, 18);
-  b(s0, 0, h - 18, w, 2);
-  for (let x = 14; x < w; x += 44) b(s0, x, h - 16, 1, 16);
-  b(UI.outline, 0, h - 9, w, 5);
-  b(RAMPS.brass[2], 0, h - 8, w, 3);
-  b(RAMPS.brass[3], 0, h - 8, w, 1);
-  disc(ctx, cx + 6, h - 22, 48, 5, 'rgba(20,40,36,0.55)');
-  disc(ctx, cx - 2, h - 23, 34, 3, 'rgba(111,214,138,0.5)');
+  // Stone shelf with a brass rail: the carrier of something rather larger. The sun just reaches its lip.
+  b(UI.outline, 0, shelf - 2, w, h - shelf + 2);
+  b('#a9b39c', 0, shelf, w, 8);
+  b(s3, 0, shelf, w, 1);
+  b(s1, 0, shelf + 8, w, 11);
+  b(s2, 0, shelf + 8, w, 1);
+  for (let x = 14; x < w; x += 44) b(s0, x, shelf + 9, 1, 10);
+  b(UI.outline, 0, shelf + 11, w, 5);
+  b(RAMPS.brass[2], 0, shelf + 12, w, 3);
+  b(RAMPS.brass[3], 0, shelf + 12, w, 1);
+  disc(ctx, cx + 6, shelf + 4, 48, 5, 'rgba(16,36,50,0.55)');
+  disc(ctx, cx - 2, shelf + 3, 34, 3, 'rgba(111,214,138,0.5)');
 
-  const top = h - 23 - FLASK.h;
   paintFlask(ctx, cx, top);
   const [lx, ly] = [cx + FLASK.label.x, top + FLASK.label.y];
   // Condensation.
@@ -2184,6 +2269,32 @@ function paintBottleScene(ctx) {
     b('#c8ffd0', x, y);
     b('#1a5c3c', x, y + 1);
   }
+
+  paintSunlitRim(ctx);
+  // The fig on the trellis has been leaning over all this for years. Full sun, at two corners.
+  const sunny = ['#3f6338', '#6f9954', '#a9c46c', '#e6f0a4'];
+  const shady = ['#2b4629', '#3f6338', '#6f9954', '#a9c46c'];
+  for (const [x, y, r, turn, ramp] of [
+    [-6, 30, 30, 0.75, shady], [22, -8, 32, 1.05, shady], [-4, 6, 40, 0.5, sunny],
+    [w + 5, h - 34, 28, 3.75, shady], [w - 28, h + 6, 28, 4.15, shady], [w + 4, h - 2, 36, 3.65, sunny],
+  ]) figLeaf(ctx, x, y, r, turn, ramp);
+}
+
+/** One thread of cold off the shelf beside the bottle, from (x, y) up. It thins out before it reaches the sun. */
+function drawColdWisp(ctx, x, y, t) {
+  const steps = 26;
+  ctx.save();
+  for (let i = 0; i < steps; i++) {
+    const k = i / steps;
+    if ((((i - t / 6) % 9) + 9) % 9 < 1.5) continue; // gaps climb it, and so it seems to climb
+    const px = Math.round(x + Math.sin(i / 3.6 - t / 26) * (1 + k * 7) + k * 5);
+    ctx.globalAlpha = Math.min(1, (i + 2) / 5) * (1 - k) ** 0.8 * 0.75;
+    ctx.fillStyle = i < 9 ? '#e2fbff' : '#a8dcec';
+    ctx.fillRect(px, y - i * 3, k < 0.35 ? 2 : 3, 3);
+    ctx.globalAlpha *= 0.3;
+    ctx.fillRect(px - 3, y - i * 3 + 1, k < 0.35 ? 8 : 10, 2);
+  }
+  ctx.restore();
 }
 
 function drawSparkle(ctx, x, y, size, color = '#ffffff') {
@@ -2211,10 +2322,11 @@ function drawBottleReveal(ctx, t) {
   ctx.drawImage(art, 0, (h - open) >> 1, w, open, x, y, w, open);
   closeUpFrame(ctx, x, y, w, open);
   if (open < h) return;
+  drawColdWisp(ctx, x + 196, y + BOTTLE.top + FLASK.h - 2, t);
   const beats = [[-27, 60, 0], [-6, 20, 22], [24, 50, 40], [8, 4, 58]];
   for (const [dx, dy, at] of beats) {
     const k = (t - 14 - at + 960) % 80;
-    if (t >= 14 + at && k < 18) drawSparkle(ctx, (VIEW_W >> 1) + dx, y + h - 151 + dy, k < 5 || k > 12 ? 2 : 5);
+    if (t >= 14 + at && k < 18) drawSparkle(ctx, (VIEW_W >> 1) + dx, y + BOTTLE.top + dy, k < 5 || k > 12 ? 2 : 5);
   }
 }
 
@@ -2954,7 +3066,8 @@ function drawPayoff(ctx, t) {
 // Home. Everything west of the parapet, about an hour after the bay came back.
 const NIGHT_SKY = ['#0c1230', '#121a40', '#1a2654', '#26376c', '#365088', '#4d6da4', '#7290c0'];
 const FULL_MOON = { x: 146, y: 34, r: 21 };
-const SEA_LINE = 82;
+const SEA_LINE = 74;
+const COPING = 136; // the top of No. 4's west parapet: clear of the dialog box, and of the bottle's label above it
 
 function paintNightSky(ctx, moon, horizon) {
   const b = brush(ctx);
@@ -3004,38 +3117,61 @@ function nightHouse(ctx, x, base, w, h, seed) {
   return lit;
 }
 
-/** Cheryl, large: in profile at the parapet, glass up, weight on one hip. */
+/** `color`, with the Moon along the first `wide` pixels of every row: silver down whatever faces west. */
+function moonRim(color, wide = 1) {
+  let [row, from] = [null, 0];
+  return (x, y) => {
+    if (y !== row) [row, from] = [y, x];
+    return x - from < wide ? '#eef8ff' : color(x, y);
+  };
+}
+
+/** Cheryl, large: in profile at the parapet, glass up, weight on one hip, her free hand on the coping. */
 function paintToastingCheryl(ctx) {
   const b = brush(ctx);
   const [t0, t1, t2, t3, t4] = ['#10263a', '#1a4058', '#286f82', '#4ea8a8', '#b4e6e4'];
   const [s0, s1, s2, s3] = ['#9a5a45', '#d08f6c', '#f0bd92', '#ffe4c8'];
-  const moonward = (x, edge, wide) => clamp((edge + wide - x) / wide, 0, 1);
-  // Legs, one easy knee.
-  inkShape(ctx, [[251, 146], [285, 146], [286, 176], [282, 203], [271, 203], [269, 172], [264, 203], [253, 203], [251, 174]],
-    (x, y) => (x < 256 + (y > 172 ? 0 : 2) ? '#8478a0' : (x > 268 && x < 275) || x > 281 ? '#3a3450' : '#575070'));
-  for (const x of [249, 268]) {
-    inkShape(ctx, [[x, 206], [x + 4, 202], [x + 15, 202], [x + 16, 209], [x - 1, 209]], (_, y) => (y < 204 ? '#ffd98a' : '#c08a40'));
+  // The easy leg, knee forward and heel up, then the one she is standing on, straight down from the hip.
+  inkShape(ctx, [[252, 148], [270, 150], [267, 166], [258, 180], [262, 201], [253, 203], [246, 181], [246, 169]],
+    moonRim((x, y) => (x < 251 + Math.max(0, y - 182) * 0.3 ? '#8f86ac' : x > 260 - (y > 174 && y < 190 ? 6 : 0) ? '#3a3450' : '#5f587a')));
+  inkShape(ctx, [[264, 148], [291, 146], [291, 162], [286, 180], [284, 204], [272, 204], [272, 180], [266, 164]],
+    moonRim((x, y) => (x < 274 && y > 172 ? '#8478a0' : x > 285 - (y > 176 ? 4 : 0) ? '#332e48' : '#575070')));
+  inkShape(ctx, [[243, 206], [251, 201], [261, 198], [264, 202], [257, 208], [242, 209]], moonRim((_, y) => (y < 204 ? '#ffd98a' : '#c08a40')));
+  inkShape(ctx, [[267, 206], [272, 202], [285, 202], [286, 209], [266, 209]], moonRim((_, y) => (y < 204 ? '#ffd98a' : '#c08a40')));
+  // Her free arm, on the far side of her: down from the shoulder and along to the coping.
+  inkShape(ctx, [[254, 98], [260, 112], [250, 127], [240, 134], [235, 128], [243, 119], [248, 106]],
+    moonRim((x, y) => (x + y < 366 ? t3 : x + y < 372 ? t2 : t1), 2));
+  // Jacket: in at the waist, and out over the hip that has her weight.
+  inkShape(ctx, [[256, 89], [274, 87], [284, 93], [288, 106], [286, 122], [290, 135], [294, 148], [293, 158], [279, 161], [262, 158], [249, 153], [250, 140], [254, 126], [250, 112], [249, 98]],
+    moonRim((x, y) => {
+      const front = y < 126 ? 250 + Math.max(0, y - 112) * 0.28 : 254 - (y - 126) * 0.24;
+      const back = y < 122 ? 287 : 287 + (y - 122) * 0.2;
+      if (x < front + 3) return t4;
+      if (x < front + 7 + dither(x, y) * 3) return t3;
+      if (x > back - 6 - dither(x, y) * 3) return t0;
+      // The cloth pulls from the waist toward the hip.
+      const fold = y > 118 ? Math.sin((x - (y - 118) * 0.55) * 0.5) : Math.sin(x * 0.45 + y * 0.09);
+      return fold > 0.86 ? t1 : x > back - 15 ? t1 : t2;
+    }));
+  for (let y = 120; y < 153; y++) { // the open edge of it
+    const x = 262 - Math.round((y - 120) * 0.1);
+    b(t1, x, y);
+    b(t3, x - 1, y);
   }
-  // Jacket.
-  inkShape(ctx, [[256, 89], [274, 87], [284, 94], [288, 112], [287, 134], [290, 154], [270, 159], [249, 156], [247, 136], [248, 112], [249, 98]], (x, y) => {
-    const m = moonward(x, 247, 12);
-    if (m > 0.75) return t4;
-    if (m > 0.3) return t3;
-    if (x > 280 - (y > 130 ? 0 : 3)) return t0;
-    return Math.sin(x * 0.45 + y * 0.09) > 0.86 ? t1 : x > 272 ? t1 : t2;
-  });
-  b(t1, 258, 118, 1, 36);
-  b(t3, 257, 122, 1, 30);
   // Cream blouse at the throat, strap over it, satchel on the hip.
-  inkShape(ctx, [[251, 92], [261, 86], [264, 92], [253, 106]], (x, y) => (x + y > 356 ? '#c9b8a8' : '#fff6e0'));
-  for (let i = 0; i < 46; i++) {
-    const [x, y] = [257 + Math.round(i * 0.56), 91 + i];
+  inkShape(ctx, [[251, 92], [261, 86], [264, 92], [253, 106]], moonRim((x, y) => (x + y > 356 ? '#c9b8a8' : '#fff6e0')));
+  for (let i = 0; i < 48; i++) {
+    const [x, y] = [257 + Math.round(i * 0.6), 91 + i];
     b(UI.outline, x - 1, y, 5, 1);
     b('#a86a44', x, y, 3, 1);
     b('#e0a878', x, y, 1, 1);
   }
-  inkShape(ctx, [[277, 134], [296, 136], [297, 156], [279, 158]], (x, y) => (y < 146 - (x - 277) * 0.1 ? (y < 138 ? '#e0a878' : '#b07448') : '#7a4a34'));
-  b('#f5c76b', 286, 144, 3, 4);
+  inkShape(ctx, [[280, 137], [299, 140], [299, 159], [281, 160]], moonRim((x, y) => (y < 149 - (x - 280) * 0.1 ? (y < 141 ? '#e0a878' : '#b07448') : '#7a4a34')));
+  b('#f5c76b', 289, 147, 3, 4);
+  // The hand itself, spread on the cold stone.
+  inkShape(ctx, [[234, 128], [240, 133], [238, 136], [231, 132]], moonRim((x, y) => (x + y < 369 ? '#fff6e0' : '#d8c8b0')));
+  inkShape(ctx, [[225, 135], [231, 131], [237, 135], [236, 139], [224, 139]], moonRim((x, y) => (y < 135 ? s3 : y < 137 ? s2 : s1)));
+  for (const x of [227, 230]) b(s0, x, 137, 1, 2);
   // Neck and head.
   inkShape(ctx, [[256, 78], [268, 76], [270, 89], [258, 92]], (x) => (x > 264 ? s0 : s1));
   inkShape(ctx, [[252, 47], [262, 44], [271, 50], [273, 64], [270, 76], [261, 83], [253, 83], [249, 79], [250, 76], [247, 74], [248, 71], [244, 68], [248, 61], [248, 53]], (x, y) => {
@@ -3096,13 +3232,56 @@ function paintToastGlass(ctx) {
   b('#ffffff', 2, 18, 11, 1);
 }
 
+/**
+ * What No. 4 looks out on, going away downhill to the quay: Aldo's clock, and higher and farther off the
+ * Conservatory on its hill. No. 4 itself is behind us, and so is the Bell-Tower. Returns the lit windows
+ * that no nearer roof covers.
+ */
+function paintTownBelow(ctx) {
+  const b = brush(ctx);
+  const windows = [];
+  const roofs = []; // [x, y, w, h] of everything painted, farthest first
+  const cover = (x, y, w, h) => roofs.push([x, y, w, h]);
+  let seed = 1;
+  const house = (x, base, w, h) => {
+    cover(x - 2, base - h - 8, w + 4, h + 8);
+    for (const at of nightHouse(ctx, x, base, w, h, seed)) windows.push({ at, order: roofs.length });
+  };
+  const hill = (x) => Math.round(47 * Math.exp(-(((x - 80) / (x < 80 ? 58 : 21)) ** 2)));
+  for (let x = 0; x < 128; x++) {
+    const n = hill(x);
+    b('#1c2850', x, COPING - n, 1, n);
+    b('#4a639c', x, COPING - n, 1, 1);
+  }
+  drawConservatoryDome(ctx, 84, 91, SKYLINE_PALETTES.night, 0.9);
+  for (const [k, w0, h0] of [[0.76, 10, 8], [0.5, 11, 10]]) {
+    for (let x = k > 0.7 ? 46 : 34; x < 106; seed++) {
+      const w = w0 + Math.floor(hash(seed, 153) * 5);
+      house(x, COPING - Math.round(hill(x + (w >> 1)) * k), w, h0 + Math.floor(hash(seed, 154) * 3));
+      x += w + 1;
+    }
+  }
+  for (const [base, rise, w0] of [[127, 11, 13], [136, 13, 16], [150, 17, 20]]) {
+    for (let x = -6 - (seed % 7); x < VIEW_W; seed++) {
+      const w = w0 + Math.floor(hash(seed, 153) * 8);
+      // The town parts round the harbor, so that the Moon's road runs in to the quay.
+      const isQuay = base < 145 && x + w > 104 + (base - 127) * 1.6 && x < 214 - (base - 127);
+      if (!isQuay) house(x, base, w, rise + Math.floor(hash(seed, 154) * 6));
+      x += w + 1;
+    }
+    if (base === 127) { cover(22, 84, 32, 48); drawClockDial(ctx, 35, 100, 131, SKYLINE_PALETTES.night, 1); }
+  }
+  return windows.filter(({ at: [x, y], order }) => !roofs.slice(order).some(([rx, ry, rw, rh]) => x + 1 >= rx && x - 1 < rx + rw && y + 1 >= ry && y - 2 < ry + rh))
+    .map(({ at }) => at);
+}
+
 function paintToast(ctx) {
   const b = brush(ctx);
   paintNightSky(ctx, FULL_MOON, SEA_LINE);
   // The bay, right back up to its wall.
-  for (let y = SEA_LINE; y < 134; y++) {
+  for (let y = SEA_LINE; y < COPING; y++) {
     for (let x = 0; x < VIEW_W; x++) {
-      const v = ((y - SEA_LINE) / 52) * 3 + Math.sin(y * 1.7 + Math.sin(x / 19) * 2) * 0.35;
+      const v = ((y - SEA_LINE) / 62) * 3 + Math.sin(y * 1.7 + Math.sin(x / 19) * 2) * 0.35;
       b(pick(['#4a6aa0', '#35528a', '#26406f', '#1a2d58', '#142248'], v + dither(x, y)), x, y);
     }
   }
@@ -3119,37 +3298,27 @@ function paintToast(ctx) {
     if (n < 7) continue;
     b('#ffd98a', x, Math.round(SEA_LINE - 2 - hash(i, 152) * (n - 5)), 2, 1);
   }
-  b('#1c2850', 62, SEA_LINE - 1, 26, 3);
-  b('#1c2850', 85, SEA_LINE - 9, 4, 9);
-  b('#ffe39a', 86, SEA_LINE - 11, 2, 2);
+  b('#1c2850', 88, SEA_LINE - 1, 28, 3);
+  b('#1c2850', 113, SEA_LINE - 9, 4, 9);
+  b('#ffe39a', 114, SEA_LINE - 11, 2, 2);
   // Skiffs, afloat and asleep.
-  for (const [x, y, s] of [[104, 97, 1], [196, 92, 0], [182, 104, 1]]) {
+  for (const [x, y, s] of [[194, 87, 0], [190, 108, 1], [300, 94, 1]]) {
     b('#0e1228', x, y, 12 + s * 3, 3);
     b(s ? '#a8524a' : '#5a86a0', x + 1, y, 10 + s * 3, 1);
     b('#0e1228', x + 5, y - 9, 1, 9);
     b('#ffd98a', x + 5, y - 5);
     b('rgba(14,18,40,0.5)', x + 1, y + 3, 11, 1);
   }
-  // Calavero falling away below in terraces, every row nearer and larger.
-  const windows = [];
-  let seed = 1;
-  for (const [base, rise, w0] of [[112, 11, 13], [121, 13, 16], [135, 17, 20]]) {
-    for (let x = -6 - (seed % 7); x < VIEW_W; seed++) {
-      const w = w0 + Math.floor(hash(seed, 153) * 8);
-      // The town parts round the harbor, so that the Moon's road runs in to the quay.
-      const gap = base < 130 && x + w > 100 + (base - 112) * 1.6 && x < 214 - (base - 112);
-      if (!gap) windows.push(...nightHouse(ctx, x, base, w, rise + Math.floor(hash(seed, 154) * 6), seed));
-      x += w + 1;
-    }
-  }
+  const windows = paintTownBelow(ctx);
   // The west parapet of No. 4, moonlight along its coping.
-  b('#0e1228', 0, 121, VIEW_W, 2);
-  b('#d6e8fa', 0, 123, VIEW_W, 2);
-  b('#8fa9cc', 0, 125, VIEW_W, 5);
-  b('#50638f', 0, 130, VIEW_W, 2);
-  for (let x = 18; x < VIEW_W; x += 47) { b('#50638f', x, 124, 1, 7); b('#eef6ff', x + 1, 124, 1, 5); }
-  b('#0e1228', 0, 132, VIEW_W, 1);
-  for (let y = 133, row = 0; y < 180; y += 12, row++) {
+  const wall = brush(ctx, 0, COPING);
+  wall('#0e1228', 0, 0, VIEW_W, 2);
+  wall('#d6e8fa', 0, 2, VIEW_W, 2);
+  wall('#8fa9cc', 0, 4, VIEW_W, 5);
+  wall('#50638f', 0, 9, VIEW_W, 2);
+  for (let x = 18; x < VIEW_W; x += 47) { wall('#50638f', x, 3, 1, 7); wall('#eef6ff', x + 1, 3, 1, 5); }
+  wall('#0e1228', 0, 11, VIEW_W, 1);
+  for (let y = COPING + 12, row = 0; y < 180; y += 12, row++) {
     for (let x = (row & 1) * -22; x < VIEW_W; x += 44) {
       const n = hash(x, row, 155);
       b(n > 0.6 ? '#61749e' : n > 0.25 ? '#566890' : '#4b5b84', x, y, 44, 12);
@@ -3158,7 +3327,7 @@ function paintToast(ctx) {
       b('#333f66', x + 43, y, 1, 12);
     }
   }
-  b('rgba(14,18,40,0.4)', 0, 133, VIEW_W, 4);
+  wall('rgba(14,18,40,0.4)', 0, 12, VIEW_W, 4);
   // Flags underfoot, warm on the right where the kitchen light falls.
   for (let y = 181; y < VIEW_H; y++) {
     for (let x = 0; x < VIEW_W; x++) {
@@ -3175,41 +3344,44 @@ function paintToast(ctx) {
   const fig = { ...PALETTES.saved, leaf: ['#152a3a', '#27505a', '#4a7f78', '#9fd0c0'] };
   for (const [x, y, w, h, n] of [[318, -10, 74, 30, 1], [344, 10, 48, 26, 2], [366, 30, 30, 22, 3], [296, -12, 40, 18, 4]]) foliage(ctx, x, y, w, h, fig, n + 80);
 
-  // The bottle, open at last, with its tag; the cat; and, inevitably, Umberto.
-  const g = (color, x, y, w, h) => b(color, 324 + x, 88 + y, w, h);
-  paintFarFlask(ctx, 333, 123, 42);
+  // The bottle, open at last, with its tag; the cat; and, inevitably, Umberto. All of them sit on the coping.
+  const foot = COPING + 2;
+  const g = brush(ctx, 324, foot - 35);
+  paintFarFlask(ctx, 333, foot, 42);
   g(UI.outline, 6, -8, 6, 1); g('#e4ffe8', 6, -7, 6, 1); // no cap on it now
   g(UI.outline, 16, 5, 13, 9); g('#ffe082', 17, 6, 11, 7); g('#b88a3e', 19, 8, 7, 1); g('#b88a3e', 19, 10, 5, 1);
   g(UI.outline, 11, 6, 6, 2);
   g(UI.outline, 24, 30, 8, 6); g('#d2a068', 25, 31, 6, 4); // the cork
-  disc(ctx, 44, 117, 17, 7, UI.outline);
-  disc(ctx, 44, 117, 16, 6, (x, y) => (y < -2 ? '#f0c89a' : (x + 32) % 7 < 2 ? '#a8623c' : '#d08a50'));
-  disc(ctx, 30, 113, 7, 6, UI.outline);
-  disc(ctx, 30, 113, 6, 5, (x, y) => (y < -2 ? '#f0c89a' : '#d08a50'));
-  for (const x of [25, 32]) { b(UI.outline, x - 1, 105, 5, 4); b('#d08a50', x, 106, 3, 3); }
-  b(UI.outline, 26, 114, 3, 1); b(UI.outline, 32, 114, 3, 1); b('#f0a088', 29, 116, 2, 1);
-  for (let i = 0; i < 12; i++) b(i % 4 < 2 ? '#a8623c' : '#d08a50', 58 + i, 121 - Math.round(Math.sin(i / 4) * 2), 2, 3);
-  const u = (color, x, y, w, h) => b(color, 92 + x, 108 + y, w, h);
+  const c = brush(ctx, 0, foot);
+  disc(ctx, 44, foot - 6, 17, 7, UI.outline);
+  disc(ctx, 44, foot - 6, 16, 6, (x, y) => (y < -2 ? '#f0c89a' : (x + 32) % 7 < 2 ? '#a8623c' : '#d08a50'));
+  disc(ctx, 30, foot - 10, 7, 6, UI.outline);
+  disc(ctx, 30, foot - 10, 6, 5, (x, y) => (y < -2 ? '#f0c89a' : '#d08a50'));
+  for (const x of [25, 32]) { c(UI.outline, x - 1, -18, 5, 4); c('#d08a50', x, -17, 3, 3); }
+  c(UI.outline, 26, -9, 3, 1); c(UI.outline, 32, -9, 3, 1); c('#f0a088', 29, -7, 2, 1);
+  for (let i = 0; i < 12; i++) c(i % 4 < 2 ? '#a8623c' : '#d08a50', 58 + i, -2 - Math.round(Math.sin(i / 4) * 2), 2, 3);
+  const u = brush(ctx, 92, foot - 15);
   u(UI.outline, 1, 0, 7, 8); u(UI.outline, 3, 4, 15, 9); u(UI.outline, 15, 6, 6, 4);
   u('#8a9ab2', 2, 1, 5, 6); u('#6aa88c', 3, 5, 5, 3); u('#a9b8cc', 4, 6, 12, 5); u('#6d7f9a', 9, 7, 9, 2); u('#e6a84c', -1, 3, 3, 1); u(UI.outline, 3, 2, 1, 1); u('#d96b43', 8, 13, 1, 2); u('#d96b43', 11, 13, 1, 2);
 
   paintToastingCheryl(ctx);
-  // Only the windows that nothing on the parapet stands in front of.
-  return windows.filter(([x, y]) => y < 116 && !(x > 226 && x < 292) && x < 320 && !(y > 100 && x > 20 && x < 116));
+  // Only the windows that nothing on the parapet stands in front of: cat, pigeon, Cheryl, bottle.
+  const standing = [[20, 118, 52, 20], [90, 122, 24, 16], [212, 30, 88, 108], [318, 94, 38, 44]];
+  return windows.filter(([x, y]) => y + 2 < COPING && !standing.some(([sx, sy, w, h]) => x + 1 >= sx && x - 1 < sx + w && y + 1 >= sy && y - 2 < sy + h));
 }
 
 let toastWindows = [];
 
 function drawToast(ctx, t) {
   ctx.drawImage(plate('toast', VIEW_W, VIEW_H, (c) => { toastWindows = paintToast(c); }), 0, 0);
-  drawStars(ctx, t, 60, FULL_MOON, (x) => (x > 300 ? 0 : 56), (x, y) => x > 208 && x < 300 && y > 28);
+  drawStars(ctx, t, 60, FULL_MOON, (x) => (x > 300 ? 0 : 48), (x, y) => x > 208 && x < 300 && y > 28);
   const b = brush(ctx);
   // The Moon's road, in from the horizon to the quay.
   const beat = Math.floor(t / 13) % 4;
-  ctx.drawImage(plate(`road${beat}`, 150, 25, (c) => {
+  ctx.drawImage(plate(`road${beat}`, 150, 45, (c) => {
     const o = brush(c);
-    for (let y = 1; y < 25; y += 2) {
-      const reach = 9 + y * 0.95;
+    for (let y = 1; y < 45; y += 2) {
+      const reach = 9 + y * 0.6;
       for (let i = 0; i < 7; i++) {
         const u = (hash(i, y, 161) * 2 - 1) * reach;
         const near = 1 - Math.abs(u) / reach;
@@ -3463,8 +3635,9 @@ function drawWorld(ctx, state, world, cam, view) {
   const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
   drawHigh(high.filter((p) => !p.above));
   if (onTerrace) {
-    if (calm) drawButterflies(ctx, sprites, cam, state.tick);
-    drawSmoke(ctx, sprites, cam, state.tick);
+    const isNight = state.cityPhase === 'saved';
+    if (calm) drawButterflies(ctx, sprites, cam, state.tick, isNight ? MOTHS : BUTTERFLIES);
+    if (!isNight) drawSmoke(ctx, sprites, cam, state.tick); // the stove has been out for hours
     if (state.cityPhase === 'saved' && !state.flags['terrace.epilogue_moonshine_claimed'] && animOf(state, 'terrace.r00.garden_coldbox').anim !== 'hatch_rise') {
       drawColdboxSteam(ctx, room, state.tick, cam);
     }
