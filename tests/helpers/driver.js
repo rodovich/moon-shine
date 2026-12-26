@@ -194,7 +194,7 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
       if (wanted < 0) throw new Error(`Ring ${ring} has no stop ${stop}`);
       const goal = data.at.with(ring, wanted);
       while (data.at[ring] !== wanted) driver.playStage(goal);
-      driver.idle(34);
+      driver.idle(36);
     },
 
     /** Leave the open stage without solving it. */

@@ -32,6 +32,7 @@ export const CORE_WINDOW = { x: DIAL.x - 32, y: DIAL.y - 32, w: 64, h: 64 };
 
 export const DIVISIONS = 24; // of a needle's travel, from one stop to the next
 export const SURGE_SFX_DELAY = 18; // ticks after the 2nd ring locks before the sea-gates shudder sounds
+export const SOLVE_SFX_DELAY = 18; // ticks after the 3rd ring calms the pendulum before puzzle_solve sounds
 export const SURGE_TICKS = 90;
 export const NUDGE_TICKS = 70;
 /** Once calm: ticks before a press counts, ticks before it goes on by itself. */
@@ -85,9 +86,11 @@ export const liveCore = {
     if (data.calm !== null) {
       data.calm++;
       easeTide(data);
+      if (!data.review && data.calm === SOLVE_SFX_DELAY) sfx('puzzle_solve');
       const settled = data.review || data.calm > CALM_GUARD;
       const timedOut = !data.review && data.calm >= CALM_HOLD;
       if (!cancel && !timedOut && !(settled && (interact || click))) return null;
+      if (!data.review && data.calm < SOLVE_SFX_DELAY) sfx('puzzle_solve');
       return { outcome: data.review ? 'back' : 'done' };
     }
     if (cancel || inside(click, STEP_BACK)) return { outcome: 'back' };
@@ -99,10 +102,7 @@ export const liveCore = {
 
     if (data.locked.every(Boolean)) {
       // The third lock is the answer to the gates, so it waits for them to have their say.
-      if (data.surge === null) {
-        data.calm = 0;
-        sfx('puzzle_solve');
-      }
+      if (data.surge === null) data.calm = 0;
     } else if (interact || (inside(click, CORE_WINDOW) && ringAt(click) < 0)) {
       if (data.locked[data.selected]) data.selected = data.locked.indexOf(false);
       data.nudge = NUDGE_TICKS;
@@ -148,11 +148,14 @@ function settle(data, state, sfx) {
   if (!data.surged && data.locked.filter(Boolean).length >= 2) {
     data.surged = true;
     data.surge = 0;
-    state.flags[SURGE_FLAG] = true;
   } else if (data.surge !== null) {
     data.surge++;
-    if (data.surge === SURGE_SFX_DELAY) sfx('wrongness_thrum');
-    else if (data.surge >= SURGE_TICKS) data.surge = null;
+    if (data.surge === SURGE_SFX_DELAY) {
+      state.flags[SURGE_FLAG] = true;
+      sfx('wrongness_thrum');
+    } else if (data.surge >= SURGE_TICKS) {
+      data.surge = null;
+    }
   }
   easeTide(data);
 }

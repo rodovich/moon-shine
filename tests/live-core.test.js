@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CONTENT } from '../src/data/index.js';
 import { createInput, keyDown, keyUp, takeIntents } from '../src/engine/input.js';
 import {
-  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SURGE_FLAG, SURGE_SFX_DELAY, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
+  BANDS, CALM_GUARD, CALM_HOLD, CORE_RINGS, CORE_WINDOW, DIAL, RING_TABS, SOLVE_SFX_DELAY, SURGE_FLAG, SURGE_SFX_DELAY, SURGE_TICKS, TURN_LEFT, TURN_RIGHT, TIDE, canTurn,
 } from '../src/engine/live-core.js';
 import { step } from '../src/engine/simulation.js';
 import { HINT_BAR, STEP_BACK } from '../src/engine/stage-frame.js';
@@ -400,6 +400,43 @@ test('the second ring lockSfx fires cleanly before wrongness_thrum instead of on
   }
   assert.ok(lockTick !== null && thrumTick !== null);
   assert.equal(thrumTick - lockTick, SURGE_SFX_DELAY);
+});
+
+test('stepping back during the 2nd-ring surge delay does not suppress wrongness_thrum on reopen', () => {
+  const d = atTheRings('keyboard', { 'selenostat.vernier_outer': '34 DEG SW' });
+  while (data(d).selected !== 1) d.tap(0, 1);
+  for (let i = 0; i < 3; i++) d.tap(1, 0);
+  // Wait just until the 2nd ring locks and starts the surge delay, then immediately step back before wrongness_thrum.
+  d.until(() => data(d).surge !== null, undefined, 'surge delay starts');
+  assert.equal(count(d, 'wrongness_thrum'), 0);
+  assert.equal(d.state.flags[SURGE_FLAG], undefined, 'SURGE_FLAG is not set before wrongness_thrum fires');
+  d.stepBack();
+  d.read();
+  assert.equal(d.state.flags[SURGE_FLAG], undefined, 'stepping back mid-delay leaves SURGE_FLAG unset');
+
+  // Reopening the console lets the sea-gates shudder fire and then records SURGE_FLAG.
+  openConsole(d);
+  d.idle(SURGE_SFX_DELAY + 5);
+  assert.equal(count(d, 'wrongness_thrum'), 1, 'wrongness_thrum still fires after reopening');
+  assert.equal(d.state.flags[SURGE_FLAG], true, 'SURGE_FLAG is set once wrongness_thrum fires');
+});
+
+test('locking the third ring separates lockSfx and puzzle_solve onto distinct ticks', () => {
+  const d = atTheRings('keyboard', { 'selenostat.vernier_outer': '34 DEG SW', 'selenostat.vernier_middle': 'III-I-IV' });
+  // Let the 2nd-ring surge complete first so the 3rd ring enters calm immediately upon locking.
+  d.idle(SURGE_TICKS + 10);
+  assert.equal(data(d).surge, null);
+  while (data(d).selected !== 2) d.tap(0, 1);
+  let lockTick = null;
+  let solveTick = null;
+  for (let i = 0; i < 2; i++) d.tap(-1, 0);
+  for (let i = 0; i < 60 && (lockTick === null || solveTick === null); i++) {
+    const events = d.tick();
+    if (events.some((e) => e.type === 'sfx' && e.id === LOCK_SFX[2])) lockTick = d.state.tick;
+    if (events.some((e) => e.type === 'sfx' && e.id === 'puzzle_solve')) solveTick = d.state.tick;
+  }
+  assert.ok(lockTick !== null && solveTick !== null);
+  assert.equal(solveTick - lockTick, SOLVE_SFX_DELAY);
 });
 
 test('the fisherman and Aldo notice the gates once the tide is leaning on them, and not before', () => {

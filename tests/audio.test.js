@@ -582,10 +582,11 @@ test('voices resolve from names, partial specs and nonsense', () => {
   assert.ok(VOICES.cheryl.gain < resolveVoice('warm').gain, 'Cheryl thinks quietly');
 });
 
-/** The cast table in docs/ACT-1.md, section 7, plus Dr. Vane, who is only ever read. */
+/** The cast table in docs/ACT-1.md, section 7, plus the Terrace neighbor and Dr. Vane. */
 const CAST = {
   widow: ['reed', 392, 0.9],
   laundry_auntie: ['sine', 494, 1.35],
+  neighbor: ['sine', 466, 1.3],
   tommaso: ['triangle', 220, 1.05],
   olive_seller: ['pulse', 196, 1.25],
   postman: ['reed', 233, 0.8],
@@ -827,18 +828,19 @@ test('every sfx reference in engine and data exists in SFX, and every string voi
   assert.ok(referencedSfx.has('door'), 'door SFX default was scanned');
   assert.deepEqual(missingSfx, [], 'every referenced sfx exists in SFX');
 
-  // Scan every NPC voice across CONTENT.npcs and raw src/data/ files.
+  // Scan every NPC voice across CONTENT.npcs in every zone (no inline voice objects anywhere).
   const missingVoices = [];
   const uncalibratedInline = [];
   for (const [id, npc] of Object.entries(CONTENT.npcs)) {
     if (typeof npc.voice === 'string') {
       if (!Object.hasOwn(VOICES, npc.voice)) missingVoices.push(`${id}: ${npc.voice}`);
-    } else if (npc.voice !== undefined && (id.startsWith('calavero.') || id.startsWith('selenostat.'))) {
+    } else if (npc.voice !== undefined) {
       uncalibratedInline.push(id);
     }
   }
   assert.deepEqual(missingVoices, [], 'every string NPC voice exists in VOICES');
-  assert.deepEqual(uncalibratedInline, [], 'Calavero and Selenostat NPCs use calibrated named VOICES presets');
+  assert.deepEqual(uncalibratedInline, [], 'all NPCs across every zone use calibrated named VOICES presets');
+  assert.equal(CONTENT.npcs['terrace.r00.neighbor'].voice, 'neighbor');
   assert.equal(CONTENT.npcs['calavero.nina'].voice, CONTENT.npcs['calavero.nina_named'].voice);
   assert.equal(CONTENT.npcs['selenostat.vane'].voice, 'vane');
 });

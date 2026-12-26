@@ -842,6 +842,7 @@ export const VOICES = {
   ferryman: { wave: 'triangle', pitch: 131, speed: 0.6, gain: 0.13 },
   fisherman: { wave: 'triangle', pitch: 147, speed: 0.85, gain: 0.135 },
   laundry_auntie: { wave: 'sine', pitch: 494, speed: 1.35, gain: 0.095 },
+  neighbor: { wave: 'sine', pitch: 466, speed: 1.3, gain: 0.095 },
   olive_seller: { wave: 'pulse', pitch: 196, speed: 1.25, gain: 0.15 },
   postman: { wave: 'reed', pitch: 233, speed: 0.8, gain: 0.115 },
   tavern_keeper: { wave: 'sine', pitch: 349, speed: 1.45, gain: 0.105 },
