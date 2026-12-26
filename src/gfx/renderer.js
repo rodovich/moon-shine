@@ -1539,6 +1539,13 @@ function drawArchLight(ctx, room, state, cam) {
   });
 }
 
+/** The edge of U07's great gear, silver once the vernier is true. */
+function drawCoreRims(ctx, { rims }, cam) {
+  for (const { canvas, x, y } of rims) {
+    if (onScreen(x - cam.x, y - cam.y, canvas.width, canvas.height)) ctx.drawImage(canvas, x - cam.x, y - cam.y);
+  }
+}
+
 /** U07: beams A, B and C come down through the vault and meet where the bob hangs. */
 function drawCoreLight(ctx, room, state, cam) {
   const { tick } = state;
@@ -1548,10 +1555,11 @@ function drawCoreLight(ctx, room, state, cam) {
   const [cx, cy] = [bob.x, bob.y - 20];
   const table = entityAt(room, 'lunar_ephemeris');
   const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy], [cx, 0, cx, cy]];
-  for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.8 + breathe, 9);
+  for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.62 + breathe, 9);
   const fused = flagged(state, 'selenostat.vernier_aligned');
-  drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.8 + breathe);
-  drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.38 + breathe);
+  // Kept low: the light is on the bob, which is drawn again over it, and must not swallow it.
+  drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.38 + breathe * 0.5);
+  drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.2 + breathe * 0.5);
   if (table) drawGlow(ctx, cam, MOON, table.x + READOUT.x + (READOUT.w >> 1), table.y + READOUT.y + (READOUT.h >> 1), 32, 20, 0.24 + breathe * 0.4);
   const lift = entityAt(room, 'epilogue_lift');
   if (lift) drawGlow(ctx, cam, LAMPLIGHT, lift.x, lift.y - 20, 42, 36, 0.55 + breathe);
@@ -3509,6 +3517,7 @@ function drawWorld(ctx, state, world, cam, view) {
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
   drawBeacons(ctx, sprites, room, state, cam);
   if (room.id === 'selenostat.u03') drawReceivers(ctx, state, cam);
+  if (coreLocked(state) || flagged(state, 'selenostat.vernier_aligned')) drawCoreRims(ctx, baked, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
@@ -3527,6 +3536,8 @@ function drawWorld(ctx, state, world, cam, view) {
     else drawVents(ctx, glowing, state, cam);
   }
   drawRoomLight(ctx, glowing, state, cam);
+  // The bob hangs in the crossing of the beams: brass in front of light, not a white blot in it.
+  if (room.id === 'selenostat.u07') drawHigh(high.filter((p) => /^(foucault_pendulum|core_crosshair)/.test(p.name)));
   if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHigh(high.filter((p) => p.above));

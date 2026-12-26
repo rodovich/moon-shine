@@ -2992,6 +2992,94 @@ function inlayCoreCompass(ctx, at, P) {
   }
 }
 
+const CORE_GEAR = { x: 288, y: 208, inner: 176, outer: 206, tooth: 8, teeth: 52, spokes: 8 };
+
+/** The great wheel under U07 at a point `dx, dy` from its hub, or null where there is only the dark. */
+function coreGearTone(dx, dy, x, y) {
+  const { inner, outer, tooth, teeth, spokes } = CORE_GEAR;
+  const [dark, mid, bright, lip] = ['#241a12', '#3a2a18', '#5c4424', '#7d6034'];
+  const d = Math.hypot(dx, dy);
+  const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 1;
+  const lit = -dx - dy > 0; // the light is from the north-west, as on the dial
+  if (d >= outer + tooth) return null;
+  if (d >= outer) {
+    const u = (turn * teeth) % 1;
+    if (u > 0.56) return null;
+    return u < 0.05 || u > 0.51 || d > outer + tooth - 1 ? lip : d > outer + 2 ? bright : mid;
+  }
+  if (d >= outer - 2) return lit ? lip : bright;
+  if (d >= outer - 7) return mid;
+  if (d >= outer - 9) return '#090c13';
+  if (d >= inner + 6) {
+    // The iron web, riveted through every five degrees.
+    const off = Math.abs(((turn * 72) % 1) - 0.5) * (Math.PI * 2 * d) / 72;
+    const rivet = Math.hypot(off, d - 189);
+    if (rivet < 2) return rivet < 1 ? lip : bright;
+    if (rivet < 3) return '#090c13';
+    return dither(x, y) > 0.75 ? '#222b3b' : '#1a2130';
+  }
+  if (d >= inner + 4) return '#090c13';
+  if (d >= inner + 1) return mid;
+  if (d >= inner) return lit ? bright : lip;
+  const arm = Math.abs((((turn * spokes) % 1) - 0.5) * Math.PI * 2 * d) / spokes; // px from the middle of a spoke
+  if (arm < 9) return arm > 7.6 ? bright : arm > 5 ? mid : arm > 4 ? '#090c13' : dark;
+  return null;
+}
+
+/**
+ * One gear wider than the room, seen through U07's four outer pits. Their cells come off the live list
+ * so that it stays in view. Returns its rim as light for each pit, for the renderer to lay on at the lock.
+ */
+function bakeCoreGear(ctx, at, live) {
+  const { x: gx, y: gy, inner, outer } = CORE_GEAR;
+  const b = brush(ctx);
+  const rims = [];
+  for (const { c0, r0, c1, r1 } of regions(at, 'deep_shaft')) {
+    if (c0 * TILE <= gx && (c1 + 1) * TILE >= gx) continue; // the pendulum's own well
+    const [left, top] = [c0 * TILE, r0 * TILE];
+    const rim = createSurface((c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE);
+    const shine = brush(rim.ctx, -left, -top);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (at(c, r) !== 'deep_shaft') continue;
+        live[r * at.cols + c] = 0;
+        const [x0, y0] = [c * TILE, r * TILE];
+        const under = at(c, r - 1) !== 'deep_shaft';
+        b('#070a12', x0, y0, TILE, TILE);
+        for (let y = y0; y < y0 + TILE; y++) {
+          for (let x = x0; x < x0 + TILE; x++) {
+            if (under && y < y0 + 4) continue; // in the shade of the kerb
+            const [dx, dy] = [x + 0.5 - gx, y + 0.5 - gy];
+            const tone = coreGearTone(dx, dy, x, y);
+            if (tone) b(tone, x, y);
+            const d = Math.hypot(dx, dy);
+            if (Math.abs(d - outer + 0.6) < 0.55) shine('#d6f4fa', x, y);
+            else if (Math.abs(d - inner - 0.5) < 0.55) shine('#1d7a91', x, y);
+          }
+        }
+      }
+    }
+    rims.push({ canvas: rim.canvas, x: left, y: top });
+  }
+  return rims;
+}
+
+/** The lift's landing: a basalt slab with a brass border, let in flush round its foot. */
+function inlayLiftLanding(ctx, P) {
+  const b = brush(ctx, 368, 353);
+  const [b0, b1, b2, b3] = P.brass;
+  b(P.ink, 0, 0, 64, 30);
+  b(b1, 1, 1, 62, 28);
+  b(b2, 1, 1, 62, 1);
+  b(b0, 1, 28, 62, 1);
+  b(P.ink, 3, 3, 58, 24);
+  b('#1c2537', 4, 4, 56, 22);
+  b('#26324a', 4, 4, 56, 1);
+  for (const x of [22, 41]) b(P.basalt[0], x, 4, 1, 22); // three slabs
+  b(b0, 7, 22, 50, 1);
+  for (const x of [2, 61]) for (const y of [2, 14, 27]) b(b3, x, y);
+}
+
 /** Limestone faces over the vault floor, a ragged ledge down the sides, and tide-worn thresholds. */
 function bakeCavern(ctx, atlas, at, P) {
   forEachCell(at, (k, c, r) => {
@@ -3737,6 +3825,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     bakeCliffs(ctx, atlas, at, P);
   }
 
+  let rims = []; // light on U07's great gear, for the renderer to lay on
   // Selenostat Basalt Walls
   forEachCell(at, (k, c, r) => {
     if (k !== 'basalt_wall') return;
@@ -3750,6 +3839,10 @@ export function bakeRoom(room, P = PALETTES.surface) {
     if (room.id === 'selenostat.u02') bakeOrganPit(ctx, at, live);
     inlayRotunda(ctx, at, P);
     inlayCoreCompass(ctx, at, P);
+    if (room.id === 'selenostat.u07') {
+      rims = bakeCoreGear(ctx, at, live);
+      inlayLiftLanding(ctx, P);
+    }
     bakeCavern(ctx, atlas, at, P);
   }
 
@@ -3792,7 +3885,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   const over = createSurface(width, height);
   bakeOverhead(over.ctx, room, P);
 
-  const baked = { ground: ground.canvas, overhead: over.canvas, spans, shore, life, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
+  const baked = { ground: ground.canvas, overhead: over.canvas, spans, shore, life, live, rims, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
   roomCache.set(key, baked);
   return baked;
 }
