@@ -159,8 +159,7 @@ test('Issue #70: nothing is found behind her or farther off than she could reach
 test('Issue #70: overlapping parts still go to the one with the nearest reach or most squarely ahead, from the side as well', () => {
   const awayFrom = (entity, at) => Math.min(...reachPoints(entity).map((p) => gap([...p, 0, 0], at)));
   for (const [room, ...ids] of [
-    ['terrace.r00', 'terrace.r00.garden_coldbox', 'terrace.r00.coldbox_padlock'],
-    ['terrace.r00', 'terrace.r00.catch_basin', 'terrace.r00.basin_drain'],
+    ['terrace.r00', 'terrace.r00.porch_table_note', 'terrace.r00.margo_glass'],
     ['selenostat.u01', 'selenostat.u01.telemetry_card', 'selenostat.u01.relay_lectern'],
   ]) {
     const state = play(room);

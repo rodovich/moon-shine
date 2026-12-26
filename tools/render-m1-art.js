@@ -31,15 +31,15 @@ function frame(patch, ticks = 0) {
   return s.canvas;
 }
 const flags = (...names) => Object.fromEntries(names.map((n) => [`terrace.${n}`, true]));
-const BAG = ['terrace.pruning_shears', 'terrace.watering_can', 'terrace.rubber_stopper', 'terrace.coldbox_key'];
+const BAG = ['terrace.pruning_shears', 'terrace.margo_glass', 'terrace.cheryl_glass'];
 const say = (lines, extra = {}) => ({
   mode: 'script', script: { dialog: { by: null, name: null, lines, shown: 999, total: 999, done: true, more: false, ...extra }, choice: null },
 });
 const LINES = ['Handwriting like an electrocardiogram, paper scented', 'faintly of rosemary and turpentine. Yep. Definitely', 'Margo.'];
-const LATE = flags('margo_note_read', 'got_stopper', 'got_can', 'got_shears', 'got_key', 'pulley_freed', 'coldbox_padlock_open', 'basin_plugged', 'basin_filled', 'coldbox_unlatched');
+const LATE = flags('margo_note_read', 'got_margo_glass', 'got_shears', 'got_cheryl_glass', 'cheryl_glass_full', 'pulley_freed', 'coldbox_ducked');
 const END = { ...LATE, ...flags('coldbox_shutter_closed', 'terrace_gate_open', 'act0_complete') };
 const AT_BOX = { x: 344, y: 200, facing: 'down', moving: false };
-const NOTES_ON = [{ id: 'terrace.note.quiet_drink', done: false }, { id: 'terrace.note.ballast', done: false }, { id: 'terrace.note.key', done: true }];
+const NOTES_ON = [{ id: 'terrace.note.quiet_drink', done: false }, { id: 'terrace.note.my_glass', done: true }];
 
 /** The whole room at once, assembled from four camera positions. */
 function wholeRoom(patch) {
@@ -99,13 +99,13 @@ const VIEWS = {
   start: [3, () => frame({ banner: true, ui: { focusTarget: 'terrace.r00.porch_table_note', prompt: "Examine Margo's note" } })],
   garden: [3, () => frame({ cheryl: { x: 392, y: 104, facing: 'up', moving: false }, equippedItem: 'terrace.pruning_shears', ui: { hoverTarget: 'terrace.r00.trellis_vine', prompt: 'Use Rust-Spotted Pruning Shears on Trellis vine' } }, 20)],
   dialog: [3, () => frame({ ...say(LINES), cheryl: { x: 104, y: 88, facing: 'up', moving: false } })],
-  'dialog-margo': [3, () => frame(say(["The '74 is in the garden cold-box. I left the key", "somewhere the gulls couldn't swallow it. Check the", 'high wire. Love, Margo.'], { by: 'terrace.margo', name: 'Aunt Margo', portrait: 'margo' }))],
+  'dialog-margo': [3, () => frame(say(["Your glass is up the wire, out of the gulls' reach. I", 'kept it in use. Love, M.'], { by: 'terrace.margo', name: 'Great-Aunt Margo', portrait: 'margo' }))],
   choice: [3, () => { const p = say(['Well?']); p.script.choice = { options: [{ text: '(Point at the boat)' }, { text: '(Raise an eyebrow)' }, { text: '(Leave)' }], cursor: 1 }; return frame(p); }],
-  inventory: [3, () => frame({ mode: 'inventory', inventory: BAG, equippedItem: BAG[0], ui: { invCursor: 1 }, flags: flags('watering_can_full') })],
+  inventory: [3, () => frame({ mode: 'inventory', inventory: BAG, equippedItem: BAG[0], ui: { invCursor: 1 }, flags: flags('cheryl_glass_full') })],
   notebook: [3, () => frame({ mode: 'notebook', notebook: NOTES_ON })],
   help: [3, () => frame({ mode: 'help' })],
   'help-title': [3, () => frame({ mode: 'help', ui: { returnMode: 'title' } })],
-  spill: [3, () => frame({ mode: 'script', cheryl: { x: 216, y: 152, facing: 'right', moving: false }, flags: flags('got_can'), npcStates: { 'terrace.r00.catch_basin': { anim: 'water_spill', animTick: 0 } } }, 12)],
+  'cold-box': [3, () => overlay('cold_box', 40, { inventory: BAG, flags: { ...LATE, 'terrace.saucer': 'cheryl_glass' } })],
   title: [3, () => backed(384, 216, '#000000', (ctx) => drawTitle(ctx, 30, titleMenu(makeState({ ui: { hasSave: true, titleCursor: 1 } }))))],
   bottle: [3, () => overlay('bottle_reveal', 40)],
   shaft: [3, () => overlay('shaft_view', 100)],

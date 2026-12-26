@@ -88,7 +88,7 @@ for (const [input, order] of [
     assert.match(story, /LOCKDOWN ACTIVE\. NEXT KING TIDE WILL BUCKLE THE HOLLOW SEA-ARCH.*Mediterranean\. When the next King Tide.*hammers on the outer sea-gates.*Hold together, Calavero/);
     assert.match(story, /Forty, forty, forty\..*stops being a home\. Tell nobody\. \.\.\.Right, Doctor\. Not a word\./);
     assert.match(story, /Twelve feet of harbor, gone! My plaza, on a pedestal!.*Clause Twelve-G.*remarkably interesting lamppost/);
-    assert.match(story, /So this is where Margo got it\..*Definitely Margo\. To Margo, who kept the key.*To quiet competence/);
+    assert.match(story, /So this is where Margo got it\..*Definitely Margo\. To Margo, who kept my glass.*To quiet competence/);
 
     d.choose('(Return to Title)');
     d.idle();
@@ -110,7 +110,7 @@ for (const [input, order] of [
     d.read();
     const { mode, cityPhase, currentRoom, flags, inventory, controls, npcStates, equippedItem } = d.state;
     assert.deepEqual({ mode, cityPhase, currentRoom, flags, inventory, controls, equippedItem },
-      { mode: 'play', cityPhase: 'normal', currentRoom: 'terrace.r00', flags: {}, inventory: [], controls: {}, equippedItem: null });
+      { mode: 'play', cityPhase: 'normal', currentRoom: 'terrace.r00', flags: { 'terrace.arrival_seen': true }, inventory: [], controls: {}, equippedItem: null });
     assert.ok(Object.values(npcStates).every(({ anim }) => !anim), 'nobody is left in a pose from the last game');
     assert.deepEqual(d.state.notebook, createState(world).notebook);
 

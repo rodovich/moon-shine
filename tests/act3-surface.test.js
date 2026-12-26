@@ -500,7 +500,7 @@ for (const input of INPUTS) {
       return events;
     };
     const text = walkThrough(d, T + 'garden_coldbox');
-    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*rosemary.*turpentine\. Yep\. Definitely Margo\. To Margo, who kept the key out of the gulls' reach\. To quiet competence/i);
+    assert.match(text, /CLUNK\. HISS\. DING\..*unbroken.*big brass lever downstairs a tug.*rosemary.*turpentine\. Yep\. Definitely Margo\. To Margo, who kept my glass out of the gulls' reach -- and on the table every Sunday\. To quiet competence/i);
     assert.deepEqual(overlays, [null, 'moonshine_payoff', null, 'moonlit_toast', 'credits_roll']);
     assert.ok(heard(d, 'dispatch_ding') && heard(d, 'cork_pop'));
     assert.equal(d.state.flags[CLAIMED], true);
@@ -539,7 +539,7 @@ test('Issue #47: walking past the cold-box on the saved night stays free; openin
   assert.equal(d.state.mode, 'play', 'walking past the cold-box never auto-triggers the finale');
   assert.equal(d.state.flags[CLAIMED], undefined);
   // Cheryl can freely inspect Margo's note before opening the cold-box, then open it when ready.
-  assert.match(walkThrough(d, T + 'porch_table_note'), /Check the high wire/);
+  assert.match(walkThrough(d, T + 'porch_table_note'), /standing guard on top of it/);
   assert.match(walkThrough(d, T + 'garden_coldbox'), /1974 Bottle of Moonshine/);
   d.choose('(Stay on the Terrace)');
   d.read();
@@ -554,7 +554,7 @@ test('a new game from the title after the credits starts clean', () => {
   d.idle();
   d.start();
   d.read();
-  assert.deepEqual([d.state.mode, d.state.cityPhase, d.state.flags, d.state.inventory], ['play', 'normal', {}, []]);
+  assert.deepEqual([d.state.mode, d.state.cityPhase, d.state.flags, d.state.inventory], ['play', 'normal', { 'terrace.arrival_seen': true }, []]);
 });
 
 test('no other phase of the terrace can start the finale', () => {

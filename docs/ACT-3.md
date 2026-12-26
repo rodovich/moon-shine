@@ -536,7 +536,7 @@ Add `export const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [.
   8. `overlay: null`, `sfx: 'cork_pop'`, `wait: 16`, `sfx: 'water_pour'`, `wait: 24`, `say: 'Quince and rosemary, with the faintest suggestion of turpentine. Yep. Definitely Margo.'` (her porch note's scent).
   9. `walk: 'cheryl', to: [32, 120], dir: 'left'` (Cheryl carries her glowing amber glass to the west sea parapet overlooking sleeping moonlit Calavero).
   10. `camera: [48, 120], ticks: 30`, `overlay: 'moonlit_toast'`, `wait: 45`.
-  11. `say: "To Margo, who hung the key where the gulls couldn't swallow it."`, then `say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.'`
+  11. `say: "To Margo, who kept my glass out of the gulls' reach -- and on the table every Sunday."`, then `say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.'`
   12. `set: 'terrace.epilogue_moonshine_claimed'`, `noteDone: 'selenostat.note.bottle'`, `noteDone: 'calavero.note.epilogue'`.
   13. **SNES Credits Roll (`overlay: 'credits_roll'`):**
       - `overlay: 'credits_roll'`

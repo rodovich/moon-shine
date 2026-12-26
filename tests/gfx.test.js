@@ -43,7 +43,7 @@ for (const name of ['fillRect', 'drawImage', 'translate']) {
 
 const flags = (...names) => Object.fromEntries(names.map((n) => [`terrace.${n}`, true]));
 const id = (slug) => `terrace.r00.${slug}`;
-const SOLVED = ['got_stopper', 'got_can', 'got_shears', 'got_key', 'pulley_freed', 'coldbox_padlock_open', 'basin_plugged', 'basin_filled', 'coldbox_unlatched'];
+const SOLVED = ['got_margo_glass', 'got_shears', 'got_cheryl_glass', 'cheryl_glass_full', 'pulley_freed', 'coldbox_ducked'];
 
 function frame(patch = {}, view = createViewState(), world = WORLD) {
   const s = createSurface(VIEW_W, VIEW_H);
@@ -193,20 +193,15 @@ test('props show each state of the puzzle', () => {
   };
   const playing = (slug, anim) => ({ tick: 105, npcStates: { [id(slug)]: { anim, animTick: 100 } } });
   assert.deepEqual(names('porch_table_note'), ['porch_table']);
-  assert.deepEqual(names('porch_table_note', { flags: flags('margo_note_read') }), ['porch_table_read']);
-  assert.deepEqual(names('rubber_stopper', { flags: flags('got_stopper') }), ['cider_jug_open']);
+  assert.deepEqual(names('porch_table_note', { flags: flags('got_margo_glass') }), ['porch_table_read']);
+  assert.deepEqual(names('porch_table_note', { flags: flags('got_margo_glass', 'act0_complete') }), ['porch_table'], 'her glass goes back on the letter');
   assert.deepEqual(names('trellis_vine'), ['laundry_wire', 'vine_snag']);
   assert.deepEqual(names('trellis_vine', { flags: flags('pulley_freed') }), ['laundry_wire', 'vine_cut']);
-  assert.deepEqual(names('laundry_pulley'), ['pulley_post', 'hanging_key']);
-  assert.deepEqual(names('laundry_pulley', { flags: flags('got_key') }), ['pulley_post', 'empty_hook']);
-  assert.deepEqual(names('catch_basin'), ['basin_open']);
-  assert.deepEqual(names('catch_basin', { flags: flags('basin_plugged') }), ['basin_plugged']);
-  assert.deepEqual(names('catch_basin', { flags: flags('basin_plugged', 'basin_filled') }), ['basin_filled']);
-  assert.deepEqual(names('catch_basin', playing('catch_basin', 'water_spill')), ['basin_spill']);
+  assert.deepEqual(names('laundry_pulley'), ['pulley_post', 'wire_basket']);
+  assert.deepEqual(names('laundry_pulley', { flags: flags('got_cheryl_glass') }), ['pulley_post', 'wire_basket_empty']);
+  assert.deepEqual(names('catch_basin'), ['basin_filled']);
   assert.deepEqual(names('catch_basin', playing('catch_basin', 'water_uphill')), ['basin_uphill']);
-  assert.deepEqual(names('garden_coldbox'), ['coldbox_locked']);
-  assert.deepEqual(names('garden_coldbox', { flags: flags('coldbox_padlock_open') }), ['coldbox_latched']);
-  assert.deepEqual(names('garden_coldbox', { flags: flags('coldbox_padlock_open', 'coldbox_unlatched') }), ['coldbox_unlatched']);
+  assert.deepEqual(names('garden_coldbox'), ['coldbox_glass'], 'the bottle is in plain view from the start');
   assert.deepEqual(names('garden_coldbox', playing('garden_coldbox', 'lid_lift')), ['coldbox_open']);
   assert.deepEqual(names('garden_coldbox', { flags: flags('coldbox_shutter_closed') }), ['coldbox_shutter']);
   assert.deepEqual(names('terrace_gate'), ['gate_chained']);
@@ -214,13 +209,13 @@ test('props show each state of the puzzle', () => {
   assert.deepEqual(propsFor(openGate, makeState()).map((p) => p.name), ['gate_open']);
 });
 
-test('the key slides along the wire from the towels to the post', () => {
+test('the basket slides along the wire from the towels to the post', () => {
   const pulley = ROOM.entities.find((e) => e.id === id('laundry_pulley'));
-  const keyAt = (age) => propsFor(pulley, makeState({
-    tick: 500 + age, npcStates: { [pulley.id]: { anim: 'key_slide', animTick: 500 } },
-  })).find((p) => p.name === 'hanging_key').x;
-  assert.ok(keyAt(0) < keyAt(12) && keyAt(12) < keyAt(24));
-  assert.equal(keyAt(24), keyAt(60));
+  const basketAt = (age) => propsFor(pulley, makeState({
+    tick: 500 + age, npcStates: { [pulley.id]: { anim: 'basket_slide', animTick: 500 } },
+  })).find((p) => p.name === 'wire_basket').x;
+  assert.ok(basketAt(0) < basketAt(12) && basketAt(12) < basketAt(24));
+  assert.equal(basketAt(24), basketAt(60));
 });
 
 test('every mode, phase and effect draws a full frame and leaves the state alone', () => {
@@ -248,7 +243,7 @@ test('every mode, phase and effect draws a full frame and leaves the state alone
 });
 
 test('cutscene overlays draw at every tick of their authored length', () => {
-  for (const [overlay, length] of [['bottle_reveal', 120], ['shaft_view', 190], ['m1_end_card', 100]]) {
+  for (const [overlay, length] of [['bottle_reveal', 120], ['cold_box', 60], ['shaft_view', 190], ['m1_end_card', 100]]) {
     const bare = frame({ mode: 'script' });
     let drawn = 0;
     for (let overlayTick = 0; overlayTick <= length; overlayTick += 3) {
@@ -258,6 +253,34 @@ test('cutscene overlays draw at every tick of their authored length', () => {
     assert.ok(drawn > 15, `${overlay} is visible`);
   }
   frame({ mode: 'script', screen: { overlay: 'not_drawn_yet', overlayTick: 5 } });
+});
+
+test('the cold-box draws on whole pixels at every tick of every weighing, by keys and by touch', () => {
+  const world = createWorld(CONTENT);
+  for (const input of ['keyboard', 'pointer']) {
+    const d = createDriver(world, { input, startMode: 'play' });
+    d.state.inventory.push('terrace.margo_glass', 'terrace.cheryl_glass', 'terrace.pruning_shears');
+    const { tick } = d;
+    const s = createSurface(VIEW_W, VIEW_H);
+    const view = createViewState();
+    const pictures = new Set();
+    d.tick = (intents) => {
+      const events = tick(intents);
+      if (d.state.script?.stage || d.state.screen.overlay === 'cold_box') {
+        render(s.ctx, d.state, world, view);
+        pictures.add(Buffer.from(s.canvas.data).toString('latin1'));
+      }
+      return events;
+    };
+    d.interact(id('garden_coldbox'));
+    d.read(); // it ducks
+    d.interact(id('garden_coldbox'));
+    for (const slug of ['margo_glass', 'pruning_shears', 'cheryl_glass']) d.weigh(slug);
+    d.stepBack();
+    d.read();
+    assert.equal(d.state.mode, 'play');
+    assert.ok(pictures.size > 60, `${pictures.size} different frames`);
+  }
 });
 
 test('Cheryl stands in front of a prop that is level with her', () => {
@@ -288,7 +311,7 @@ test('the work per frame does not grow with the room', () => {
   const big = {
     id: 'test.district', name: 'District', legend: { '.': 'paving', '~': 'water' },
     ground: Array.from({ length: 80 }, () => '~'.repeat(20) + '.'.repeat(80)),
-    entities: Array.from({ length: 400 }, (_, i) => ({ id: `test.pot${i}`, sprite: 'cider_jug', x: 16 + (i % 40) * 39, y: 30 + Math.floor(i / 40) * 120 })),
+    entities: Array.from({ length: 400 }, (_, i) => ({ id: `test.pot${i}`, sprite: 'fig_planter', x: 16 + (i % 40) * 39, y: 30 + Math.floor(i / 40) * 120 })),
   };
   const world = { rooms: { [big.id]: big }, items: {}, notes: {} };
   const patch = { currentRoom: big.id, cheryl: { x: 900, y: 640, facing: 'down', moving: false } };
@@ -305,7 +328,8 @@ test('text wraps on whole words, and item icons follow their state', () => {
   assert.equal(lines.join(' '), 'Two dents and a soldered seam. Practically new.');
   assert.equal(iconName({ icon: 'watering_can_full' }), 'icon_watering_can_full');
   assert.equal(iconName({ icon: 'watering_can' }, '', flags('watering_can_full')), 'icon_watering_can_full');
-  assert.equal(iconName({}, 'terrace.coldbox_key'), 'icon_coldbox_key');
+  assert.equal(iconName({}, 'terrace.coldbox_key'), 'icon_coldbox_key', 'older saves still carry these');
+  assert.equal(iconName({ icon: 'cheryl_glass_full' }), 'icon_cheryl_glass_full');
   assert.equal(iconName({ icon: 'mystery' }), 'icon_unknown');
 });
 
@@ -479,7 +503,7 @@ test('No. 4 Terrace is never still: towels, gull, neighbor, bay, butterflies, sm
     propsFor(entity(slug), makeState({ tick, ...patch })).find((p) => p.name === name).frame % SPRITES[name].frames)));
   assert.equal(frames('trellis_vine', 'laundry_wire').size, SPRITES.laundry_wire.frames);
   assert.equal(frames('parapet_gull', 'parapet_gull').size, 4);
-  assert.equal(frames('catch_basin', 'basin_filled', { flags: flags('basin_plugged', 'basin_filled') }).size, 4);
+  assert.equal(frames('catch_basin', 'basin_filled').size, 4);
   // She waves, and between waves her eyes follow Cheryl.
   const eyes = (x) => propsFor(entity('neighbor'), makeState({ tick: 100, cheryl: { x, y: 104, facing: 'up', moving: false } }))[0].frame;
   assert.deepEqual([eyes(100), eyes(232), eyes(360)], [1, 0, 2]);

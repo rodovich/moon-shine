@@ -170,7 +170,7 @@ for (const roomId of [U03, U04]) {
 
 test('all 19 carried items fit the Use prompt on every U03 and U04 target', () => {
   const items = Object.values(world.items)
-    .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
+    .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key', 'terrace.margo_glass', 'terrace.cheryl_glass'].includes(id));
   for (const roomId of [U03, U04]) {
     for (const target of getRoom(world, roomId).entities.filter(isInteractive)) {
       for (const item of items) {

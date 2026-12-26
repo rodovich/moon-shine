@@ -8,14 +8,13 @@
 
 `R01` to `R08` are quarters of one continuous map, `calavero.city`. "Go to `R05`" means walk there, with no transition. Only `R00`, the belfry and the `U` chambers are separate maps. The [Act 1](ACT-1.md) and [Act 2](ACT-2.md) build sheets have every position. Location codes and short slugs below resolve using the [runtime ID rules](ARCHITECTURE.md#7-content-srcdata). The [Act 0](ACT-0.md) and [Act 1](ACT-1.md) build sheets supply those acts' positions, scripts and state changes. The [traversable edge table](GDD.md#43-traversable-edges) specifies door direction and access.
 
-### 1.1 Inventory Items (26 Total — Every Item Has a Concrete Use)
+### 1.1 Inventory Items (25 Total — Every Item Has a Concrete Use)
 
 | Item ID | Display Name | Source (Room / NPC) | Used On (Room / Target) | Consumed / Persistent | Post-Change Reachable? |
 |---|---|---|---|---|---|
 | `pruning_shears` | Rust-Spotted Pruning Shears | `R00` Fig planter | `R00` Trellis vine (`PZL-001`), `R01` Widow's snagging branch (`PZL-101`), `R06` Conservatory rosemary (`PZL-102`) | Persistent toolbelt | Yes (`R00` always open) |
-| `coldbox_key` | Cold-Box Brass Key | `R00` Brass laundry pulley (`PZL-001`) | `R00` Cold-box padlock (`PZL-002`) | Consumed in Act 0 | N/A (Act 0 prereq) |
-| `rubber_stopper` | Cider-Jug Rubber Stopper | `R00` Kitchen sill | `R00` Rainwater catch-basin drain (`PZL-002`) | Placed in `R00` | N/A (Act 0 prereq) |
-| `watering_can` | Tin Watering Can | `R00` Beside fig tree | `R00` Terrace tap → Catch-basin (`PZL-002`) | Persistent, used only in R00 | N/A (Act 0 prereq) |
+| `margo_glass` | Margo's Cut-Glass Tumbler | `R00` Porch table, on her letter (`PZL-001`) | `R00` Cold-box saucer, too heavy (`PZL-002`) | Back on the letter after Act 0 | N/A (Act 0 only) |
+| `cheryl_glass` | Cheryl's Small Glass | `R00` Basket on the laundry wire (`PZL-001`) | `R00` Terrace tap → Cold-box saucer (`PZL-002`) | Goes down the shaft in Act 0, returned in the Epilogue | N/A (Act 0 prereq) |
 | `anise_breadcrumbs` | Jar of Anise Breadcrumbs | `R01` Pigeon-Hatted Widow (`PZL-101`) | `R07` Damp Fisherman (`PZL-101`) | Traded | Yes (`R01`, `R07` open) |
 | `lead_sinker` | Heavy Lead Anchor-Sinker | `R07` Damp Fisherman (`PZL-101`) | `R02` Argumentative Olive-Seller (`PZL-101`) | Traded | Yes (`R02`, `R07` open) |
 | `meridian_brass_weight` | 1866 Meridian 1kg Brass Weight | `R02` Argumentative Olive-Seller (`PZL-101`) | `R02` Tommaso (shown/returned to Cheryl), `R05` Aldo (optional alt proof), `U04` Trim Balance Pan (`PZL-203`) | Placed in `U04` (`PZL-203`) | Yes (Act 2 prereq) |
@@ -39,10 +38,10 @@
 | `tuning_spanner` | Municipal Tuning Spanner | `R02` Inspector Bellini ("dropped", `PZL-302`, post-Change) | `U02` Three Resonance Baffles (`PZL-302`) | Persistent tool | Post-Change item |
 | `sluice_pin` | Bronze Sluice Crank Pin | `R08` Exposed Sea-Bed driftwood (`PZL-303`, post-Change) | `U05` Tidal Intake Siphon gear (`PZL-303`) | Installed in `U05` | Post-Change item |
 
-*(Note: 26 distinct interactive items—zero junk items, zero dead-end trinkets, every single item advances a concrete puzzle step!)*
+*(Note: 25 distinct interactive items—zero junk items, zero dead-end trinkets, every single item advances a concrete puzzle step!)*
 
 ### 1.2 Global Progression Flags
-- **Act 0:** `margo_note_read`, `pulley_freed`, `watering_can_full`, `coldbox_padlock_open`, `basin_plugged`, `basin_filled`, `coldbox_unlatched`, `act0_complete`, `terrace_gate_open`
+- **Act 0:** `arrival_seen`, `coldbox_ducked`, `margo_note_read`, `got_margo_glass`, `pulley_freed`, `got_cheryl_glass`, `cheryl_glass_full`, `saucer` (what is in it), `act0_complete`, `terrace_gate_open`
 - **Act 1:** `widow_branch_cut`, `p1_bakery_open`, `p5_conservatory_open`, `u01_mezzanine_ladder_down`, `p2_tower_chute_open`, `u02_bulkhead_open`, `first_descent_seen`, `scale_settled`, `act1_complete`, plus the one-time reward flags in [ACT-1 section 8.2](ACT-1.md#82-flags)
 - **Act 2:** `postman_delivered`, `aldo_named`, `archive_open`, `archive_cabinet_open`, `tourist_moved`, `awning_retracted`, `u03_door_open`, `act2_aux_power_on`, `act2_telemetry_on`, `p3_pipefitter_open`, `u04_u03_hatch_open`, `ferryman_awake`, `harbor_capstan_pulled`, `trim_weight_placed`, `act2_ballast_ready`
 - **Act 3:** `beam_a_locked`, `beam_b_locked`, `beam_c_locked`, `act3_optical_locked`, `chord_observed`, `bellini_outsmarted`, `act3_acoustic_locked`, `sluice_gear_freed`, `pillars_equalized`, `act3_hydraulic_locked`, `core_iris_open`, `vernier_aligned`, `epilogue_moonshine_claimed`
@@ -51,7 +50,7 @@
 
 Using the right item from the hand works everywhere, on the first try. What happens **without** it in hand depends only on where Cheryl is and what she is facing:
 
-- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the shears, stopper, can or key in hand and use it.
+- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the shears or the glass in hand and use it. The cold-box's balance is the exception, with a tray of its own to choose from.
 - **B. From Act 1 on, a lock, slot, machine or tool job takes what plainly belongs to it.** Examining it with the part in the satchel either puts it in (Annex gate, pier bell, plinth, zenith mirror, U02 baffles, U04 console and trim pan, U05 gear) or asks first with a gesture (`(Unlock the cellar)`, `(Snip the branch)`, `(Cut the vines)`, `(Oil the crank)`). The last pull or turn is always hers.
 - **C. People, and props that are a puzzle to match, explain themselves first.** The first meeting only states the need. From then on, talking or examining offers what she carries as a silent gesture, with wrong ideas beside the right one (`offerItem` in `calavero/shared.js`). The flagstone, the terriers and the Dog-Walker count as one meeting, and so do the stools and the Tavern-Keeper. People she already knows (Aldo with the tooth or prism, Bellini at the barricade, the Fisherman with his boot) offer as soon as they have had their say.
 
@@ -67,38 +66,33 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 
 ### ACT 0 — CONFINED OPENING (`R00`: No. 4 Terrace) [Milestone 1]
 
-#### `PZL-001` — Aunt Margo's Note & The Laundry-Pulley Key
-- **Trigger / Goal:** Cheryl arrives at No. 4 Terrace (`R00`) and wants to unlock Aunt Margo's stone Garden Cold-Box to enjoy a glass of 1974 Moonshine.
-- **Locations / NPCs / Items:** `R00` only · No NPCs · `pruning_shears`, `coldbox_key`.
+#### `PZL-001` — Margo's Letter & The Glass on the Wire
+- **Trigger / Goal:** The bottle is in plain view under the cold-box's glass lid, and ducks out of reach the moment the lid opens. Find out what keeps it up.
+- **Locations / NPCs / Items:** `R00` only · Next-Door Neighbor · `margo_glass`, `pruning_shears`, `cheryl_glass`.
 - **Multi-Step Solution:**
-  1. Examine Aunt Margo's Welcome Note on the porch table (`margo_note_read = true`).
-  2. Inspect the locked Garden Cold-Box (shows corroded brass padlock) and try the Brass Laundry Pulley (jammed halfway—key gleams on the far line, blocked by an overgrown fig vine).
-  3. Pick up `pruning_shears` from the terracotta fig planter.
-  4. Use `pruning_shears` on the tangled fig vine (`pulley_freed = true`).
-  5. Pull the Brass Laundry Pulley → `coldbox_key` glides down into reach and enters inventory.
-- **Clues / Signposting:** Aunt Margo's note literally hints *"I left the cold-box key somewhere the gulls couldn't swallow it—check the high wire."* Inspecting the jammed pulley triggers Cheryl's observation: *"A remarkably ambitious fig vine has wedged itself into the wheel."*
-- **Flags Checked / Set:** Checks none → Sets `margo_note_read`, `pulley_freed`, inventory `pruning_shears`, `coldbox_key`.
+  1. Open the Garden Cold-Box: the bottle sinks (`coldbox_ducked = true`), and the neighbor remarks on the two glasses Margo poured every Sunday.
+  2. Read Margo's letter, or take the glass standing on it: either does both (`margo_note_read`, `got_margo_glass`).
+  3. Pick up `pruning_shears` and use them on the fig vine (`pulley_freed = true`).
+  4. Pull the Brass Laundry Pulley → the basket slides down with `cheryl_glass`. Before the letter is read, a luggage tag sends her back to it.
+- **Clues / Signposting:** The letter says *"Your glass is up the wire, out of the gulls' reach. I kept it in use."* The jammed pulley blames the vine.
+- **Flags Checked / Set:** The pulley checks `pulley_freed` and `got_margo_glass`. Steps 1 to 3 work in any order.
 
-#### `PZL-002` — The Dry Counterweight Catch-Basin
-- **Trigger / Goal:** Release the Cold-Box's secondary hydraulic counterweight latch.
-- **Locations / NPCs / Items:** `R00` only · No NPCs · `coldbox_key`, `rubber_stopper`, `watering_can`.
+#### `PZL-002` — The Second Glass
+- **Trigger / Goal:** Balance the bottle so that its neck comes level with the one notch in the brass guard.
+- **Locations / NPCs / Items:** `R00` only · `margo_glass`, `cheryl_glass`, `pruning_shears`.
 - **Multi-Step Solution:**
-  1. Use `coldbox_key` on the Cold-Box padlock (`coldbox_padlock_open = true`). Lifting the lid fails—a brass plate reads *"BALLAST RELEASE"* with a visible copper pipe tracing straight across the paving stones to the dry ornamental Rainwater Catch-Basin.
-  2. Pick up `rubber_stopper` (from the spare cider jug on the cottage kitchen sill) and `watering_can` (beside the fig tree).
-  3. Use `watering_can` on the dripping Terrace Tap to fill it (`watering_can_full = true`).
-  4. Use `rubber_stopper` on the Catch-Basin's open drain hole (`basin_plugged = true`). *(If player pours water before plugging, water drains out immediately with a humorous comment from Cheryl teaching cause-and-effect—tap is infinite!)*
-  5. Pour filled `watering_can` into the plugged Catch-Basin (`basin_filled = true`) → the brass float-arm sinks under the weight → *CLACK!* Secondary latch releases (`coldbox_unlatched = true`).
-- **Clues / Signposting:** Visible copper pipe runs directly on the ground tile layer from Cold-Box to Catch-Basin; examining the basin shows a dry float-arm and an open drain hole.
-- **Flags Checked / Set:** Filling the plugged basin and unlocking the padlock work in either order. Recheck the latch when either prerequisite changes.
+  1. Fill `cheryl_glass` at the Terrace Tap (`cheryl_glass_full = true`).
+  2. Set it in the saucer, by using it on the cold-box or from the tray in the close-up.
+- **Clues / Signposting:** The arm is visible: too heavy overshoots and jams, too light stops an inch short. The saucer has a ring worn in it the size of a child's glass. *"An inch short. It wants something in it."*
+- **Foreshadowing:** The saucer is stamped BALLAST -- MERIDIAN 1866, and the frame NOTHING SENT, NOTHING RETURNED. `PZL-203` is the same balance at full size.
+- **Flags Checked / Set:** Wrong weights cost nothing and take nothing. The first opening always ducks, even with the full glass in hand.
 
-#### `PZL-003` — Opening the Cold-Box & The First Glimpse of Wrongness (Act 0 Climax)
+#### `PZL-003` — The First Glimpse of Wrongness (Act 0 Climax)
 - **Trigger / Goal:** Claim Aunt Margo's 1974 Moonshine!
 - **Locations / NPCs / Items:** `R00` → opens gate to `R01`.
-- **Multi-Step Solution:**
-  1. Interact with the unlocked Garden Cold-Box.
-  2. Scripted sequence plays: Cheryl opens the lid, sees the glowing emerald-glass bottle labeled *"MOONSHINE '74"*, reaches in—and a deep subterranean tremor shakes the terrace! Water in the basin surges briefly uphill; hinges snap north; the cold-box shelf plummets down Pneumatic Dispatch Hatch #0 revealing 3 seconds of spinning brass gyroscopes and cyan light beams before an iron shutter slams closed. Simultaneously, the tremor snaps the rusted chain off the walled garden's south iron gate (`terrace_gate_open = true`, `act0_complete = true`).
-- **Clues / Signposting:** Unmissable visual & audio spectacle; Cheryl's Notebook automatically logs *"Investigate what on earth is humming beneath Calavero (and find my aunt's bottle)."*
-- **Flags Checked / Set:** Checks `coldbox_unlatched` → Sets `act0_complete`, `terrace_gate_open`.
+- **Solution:** Runs by itself once the bottle is level. Cheryl reaches through the notch, and a deep subterranean tremor shakes the terrace! The bird bath's water surges briefly uphill, and bottle and small glass plummet together down Pneumatic Dispatch Hatch #0, with a folded paper taped under the bottle, past 3 seconds of spinning brass gyroscopes and cyan light beams before an iron shutter slams closed. The tremor snaps the rusted chain off the terrace gate.
+- **Clues / Signposting:** Unmissable visual & audio spectacle; Cheryl's Notebook logs *"Find Margo's bottle and see what's under Calavero."*
+- **Flags Checked / Set:** Sets `act0_complete`, `terrace_gate_open`. Takes both glasses, and the shears stay with her.
 
 ---
 
@@ -296,10 +290,10 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 ================================================================================
 ACT 0 — TIGHT LINEAR TUTORIAL ARC (Milestone 1)
 ================================================================================
-[START: R00] ──► PZL-001 (Shears + Pulley Key)
+[START: R00] ──► PZL-001 (Letter + Shears + Pulley)
                       │
                       ▼
-                 PZL-002 (Padlock + Stopper + Watering Can)
+                 PZL-002 (Full Glass in the Saucer)
                       │
                       ▼
                  PZL-003 (Cold-Box Drops Bottle / Terrace Gate Opens)
@@ -417,13 +411,13 @@ The first-descent presentation runs on the first underground arrival (U01 main, 
 - Test all six entrance orders, opening both drops before using P1 from the surface on some runs. In the runs with P2 or P5 first, return with the crash bar before obtaining the cellar key. Save/reload after each release, then finish the weight trade.
 - After reaching the surface, finish each Act 1 thread in isolation and with interleaved steps. Try the Act 2 interlocks in all six finish orders once U04 is reachable. Include opening P1 from below, showing the gear tooth after installing the weight, and pulling the capstan before placing the weight.
 - Try the Change lever with each interlock absent in turn. After it fires, check every accessible room against the edge table and finish the three Act 3 threads in all six orders. Cover the post-Change return to the mezzanine and a run with closed optional hatches. After saving, walk the epilogue route with audio muted.
-- Try premature uses and wrong choices, including pouring without a stopper, handling the crank with only one repair, entering a wrong cabinet code, attempting to pull blocked levers and resetting an unsolved pressure arrangement. Confirm that consumables stay available until a valid use, and that retries, saves and revisits preserve progress.
+- Try premature uses and wrong choices, including the wrong weight in the cold-box, handling the crank with only one repair, entering a wrong cabinet code, attempting to pull blocked levers and resetting an unsolved pressure arrangement. Confirm that consumables stay available until a valid use, and that retries, saves and revisits preserve progress.
 
 ## 5. Location & Cast Utilization Matrix (Proving Zero Filler)
 
 | Location | Primary Puzzles & Role | NPCs Stationed |
 |---|---|---|
-| `R00` | `PZL-001`, `PZL-002`, `PZL-003` (Act 0), Epilogue Payoff | *(Solo Cheryl space)* |
+| `R00` | `PZL-001`, `PZL-002`, `PZL-003` (Act 0), Epilogue Payoff | Next-Door Neighbor |
 | `R01` | `PZL-101` (Widow branch), `PZL-103` (Laundry-Auntie), `PZL-302` (Culvert chord) | Pigeon-Hatted Widow, Gossiping Laundry-Auntie *(+ Tourist post-PZL-201)* |
 | `R02` | `PZL-101` (Tommaso, Olive-Seller, `P1`), `PZL-103` (Postman), `PZL-302` (Cistern chord, Bellini spanner) | Tommaso, Argumentative Olive-Seller, Stiff-Necked Postman, Inspector Bellini *(post-Change)* |
 | `R03` | `PZL-201` (Awning, Tourist, Bellini), `PZL-301` (Plinth prism, `P4`) | Inspector Bellini *(pre-Change)*, Overheated Waiter, Sweaty Tile-Polisher, Sunburnt Tourist |
@@ -452,13 +446,13 @@ Designed so automated end-to-end test scripts (e.g., `node --test`) can execute 
 
 | Step | Milestone | Room | Action / Command | Expected Result / Flags Set |
 |---|---|---|---|---|
-| 01 | M1 (Act 0) | `R00` | `EXAMINE porch_table_note` | `margo_note_read = true` |
-| 02 | M1 (Act 0) | `R00` | `PICKUP pruning_shears` (fig planter) | Inventory += `pruning_shears` |
-| 03 | M1 (Act 0) | `R00` | `USE pruning_shears ON trellis_vine` → `INTERACT laundry_pulley` | `pulley_freed = true`; Inventory += `coldbox_key` |
-| 04 | M1 (Act 0) | `R00` | `USE coldbox_key ON coldbox_padlock` | `coldbox_padlock_open = true` |
-| 05 | M1 (Act 0) | `R00` | `PICKUP rubber_stopper` (sill) → `PICKUP watering_can` (fig tree) | Inventory += `rubber_stopper`, `watering_can` |
-| 06 | M1 (Act 0) | `R00` | `USE watering_can ON terrace_tap` → `USE rubber_stopper ON basin_drain` → `USE watering_can ON catch_basin` | Basin plugged and filled, latch released, can empty and retained, stopper installed |
-| 07 | M1 (Act 0) | `R00` | `INTERACT garden_coldbox` | Bottle swallowed, gate revealed, `act0_complete` and `terrace_gate_open` set. M1 shows its end card. Continue step 08 in M2 or later. |
+| 01 | M1 (Act 0) | `R00` | `START` → read the arrival → `INTERACT garden_coldbox` | Bottle ducks, `coldbox_ducked = true`, neighbor remarks |
+| 02 | M1 (Act 0) | `R00` | `READ porch_table_note` → `PICKUP pruning_shears` | `margo_note_read = true`; Inventory += `margo_glass`, `pruning_shears` |
+| 03 | M1 (Act 0) | `R00` | `USE pruning_shears ON trellis_vine` → `INTERACT laundry_pulley` | `pulley_freed = true`; Inventory += `cheryl_glass` |
+| 04 | M1 (Act 0) | `R00` | `USE margo_glass ON garden_coldbox` *(wrong on purpose)* | Overshoots and jams; nothing lost |
+| 05 | M1 (Act 0) | `R00` | `USE cheryl_glass ON garden_coldbox` *(wrong on purpose)* | An inch short; nothing lost |
+| 06 | M1 (Act 0) | `R00` | `USE cheryl_glass ON terrace_tap` | `cheryl_glass_full = true` |
+| 07 | M1 (Act 0) | `R00` | `USE cheryl_glass ON garden_coldbox` | Bottle and glass swallowed, gate revealed, `act0_complete` and `terrace_gate_open` set. Continue step 08. |
 | 08 | M2 (Act 1) | `R00→R01` | Walk south through open terrace gate into `R01` | Enter `calavero.city` (`BGM_CALAVERO`); arrival pan over the town, once |
 | 09 | M2 (Act 1) | `R01` | `USE pruning_shears ON widow_branch` → `TALK widow` | `widow_branch_cut = true`; Inventory += `anise_breadcrumbs` |
 | 10 | M2 (Act 1) | `R01→R02` | `TALK tommaso` → `TALK olive_seller` → `TALK postman` | Learn scale problem; Inventory += `auntie_postcard` |

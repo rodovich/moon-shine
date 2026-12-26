@@ -108,7 +108,7 @@ test('Issue #65: two items together take turns, and opening the satchel puts its
   }
   assert.deepEqual([[...seen], visibleToast(state)], [[SHEARS, 'terrace.rubber_stopper'].map((id) => `Got: ${pair.items[id].name}`), null]);
 
-  startScript(ctxOf(state), 'terrace.watering_can.pickup');
+  startScript(ctxOf(state), 'terrace.porch_table_note.read');
   readOn(state);
   assert.ok(state.notices.pulse.bag);
   step(state, world, { inventory: true });
@@ -240,7 +240,7 @@ const flagged = (...names) => ({ flags: Object.fromEntries(names.map((name) => [
 const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((name) => `selenostat.act3_${name}_locked`);
 const CHANGED = ['calavero.arrival_seen', 'calavero.changed_reveal_seen', 'calavero.first_descent_seen'];
 const U02 = { cityPhase: 'changed', inventory: ['calavero.tuning_spanner'], ...flagged(...CHANGED) };
-const COLDBOX = flagged('terrace.pulley_freed', 'terrace.coldbox_padlock_open');
+const COLDBOX = flagged('terrace.pulley_freed', 'terrace.coldbox_ducked');
 /** Where Cheryl stands to deal with something. The last few have a wall or a stairwell south of them. */
 const DEALT_WITH = [
   ['No. 4 cold-box', 'terrace.r00', 'terrace.r00.garden_coldbox', { x: 344, y: 232, facing: 'up' }, COLDBOX],

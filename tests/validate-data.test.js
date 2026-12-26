@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { BALLAST } from '../src/engine/cold-box.js';
 import { CONTENT } from '../src/data/index.js';
 import { MUSIC_TRACKS } from '../src/data/music/index.js';
 import { UI_LAYOUT, choiceRects, wrapText } from '../src/engine/ui-layout.js';
@@ -413,26 +414,17 @@ test('No. 4 Terrace has a route from the start to every authored reach point', (
   }
 });
 
-test('shared terrace props have distinct hit targets and accept the same puzzle items', () => {
+test('the glass on the letter and the letter under it are told apart, and come to the same thing', () => {
   const { entities } = rooms['terrace.r00'];
-  for (const [body, component, itemIds, groundPoints] of [
-    ['catch_basin', 'basin_drain', ['terrace.rubber_stopper', 'terrace.watering_can'], [[216, 152], [232, 168]]],
-    ['garden_coldbox', 'coldbox_padlock', ['terrace.coldbox_key'], [[344, 184], [376, 200]]],
-  ]) {
-    const main = entities.find(entity => entity.id === `terrace.r00.${body}`);
-    const part = entities.find(entity => entity.id === `terrace.r00.${component}`);
-    const [, , width, height] = main.hitRect;
-    const [, , partWidth, partHeight] = part.hitRect;
-    assert.ok(partWidth * partHeight < width * height, `${component} must win on overlap`);
-    for (const [x, y] of groundPoints) {
-      const ground = [x, y, 1, 1];
-      assert.ok(!overlaps(ground, main.hitRect) && !overlaps(ground, part.hitRect));
-    }
-    for (const item of itemIds) {
-      assert.ok(main.use[item]);
-      assert.equal(main.use[item], part.use[item]);
-    }
+  const find = (slug) => entities.find(({ id }) => id === `terrace.r00.${slug}`);
+  const [table, glass] = [find('porch_table_note'), find('margo_glass')];
+  assert.ok(glass.hitRect[2] * glass.hitRect[3] < table.hitRect[2] * table.hitRect[3], 'the glass must win on overlap');
+  assert.equal(glass.interact, table.interact);
+  for (const [x, y] of [...table.reach, ...glass.reach]) {
+    for (const { hitRect } of [table, glass]) assert.ok(!overlaps([x, y, 1, 1], hitRect), `${x},${y} is ground`);
   }
+  // Whatever can go in the saucer can be offered by hand as well as from the tray.
+  assert.deepEqual(Object.keys(find('garden_coldbox').use).sort(), BALLAST.map((slug) => `terrace.${slug}`).sort());
 });
 
 test('the Act 0 climax covers the authored beats in 390 ticks, then waits for the player to read her line', () => {

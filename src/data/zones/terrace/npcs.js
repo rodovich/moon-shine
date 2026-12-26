@@ -1,6 +1,6 @@
 // Margo appears only as the author of the note.
 export const npcs = {
-  'terrace.margo': { name: 'Aunt Margo', portrait: 'margo' },
+  'terrace.margo': { name: 'Great-Aunt Margo', portrait: 'margo' },
 
   // She is the sister the Laundry-Auntie gets a postcard from, hence a voice a semitone below hers.
   // The face is her own, and goes with neighbor_wall in gfx/sprites.js.
@@ -24,7 +24,7 @@ export const npcs = {
       { to: [184, 176], speed: 0.5 },
     ],
     spriteStates: [{
-      when: { all: [{ flag: 'terrace.coldbox_unlatched' }, { not: { flag: 'terrace.act0_complete' } }] },
+      when: { all: [{ flag: 'terrace.cheryl_glass_full' }, { not: { flag: 'terrace.act0_complete' } }] },
       routine: [{ to: [304, 216], speed: 0.75 }, { face: 'right' }, { wait: 240 }],
     }],
   },

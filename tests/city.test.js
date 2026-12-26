@@ -597,9 +597,9 @@ const reachOnly = new Set(['skylight_crank', 'maintenance_desk', 'relay_lectern'
 const coveredBy = { relay_lectern: U01 + '.telemetry_card' };
 
 test('the 25 carried inventory items fit the Use prompt on every target and name variant', () => {
-  // The stopper and cold-box key are consumed on the terrace.
+  // The glasses go down the shaft on the terrace, and older saves lose their stopper and key there.
   const items = Object.values(world.items)
-    .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key'].includes(id));
+    .filter(({ id }) => !['terrace.rubber_stopper', 'terrace.coldbox_key', 'terrace.margo_glass', 'terrace.cheryl_glass'].includes(id));
   assert.equal(items.length, 25);
   let widest = { width: 0, prompt: '' };
   for (const roomId of placements) {

@@ -1,34 +1,62 @@
 /** The saved night has the first word on anything it changes. */
 const afterSaved = (...steps) => ({ if: { phase: 'saved' }, then: [...steps, { end: true }] });
 
+/** Back to the open box after a line about it, in place of the visit that led to the line. */
+const BACK_TO_THE_BOX = { run: 'terrace.garden_coldbox.again', tail: true };
+
+/** The balance in the cold-box. `offer` is the slug of what she had in her hand. See src/engine/cold-box.js. */
+const balance = (offer) => ({
+  stage: 'cold_box',
+  ...(offer && { offer }),
+  on: {
+    ducked: [{ run: 'terrace.garden_coldbox.ducked' }],
+    margo_glass: [{ overlay: 'cold_box' }, { say: 'Too much. People said that about her as well.' }, BACK_TO_THE_BOX],
+    pruning_shears: [{ overlay: 'cold_box' }, { say: 'Definitely too heavy, and I still need those.' }, BACK_TO_THE_BOX],
+    cheryl_glass: [{ overlay: 'cold_box' }, { say: 'An inch short. It wants something in it. So do I.' }, BACK_TO_THE_BOX],
+    level: [{ overlay: 'cold_box' }, { run: 'terrace.garden_coldbox.level' }],
+    back: [{ end: true }],
+  },
+});
+
+const MARGOS_LETTER = [
+  { by: 'terrace.margo', say: 'Cheryl -- If you are reading this, I am done arguing with my knees and the house is yours. The \'74 is in the cold-box; it is particular about who it opens for.' },
+  { by: 'terrace.margo', say: "Your glass is up the wire, out of the gulls' reach. I kept it in use. Love, M." },
+];
+
 export const scripts = {
+  // New Game only: data/index.js starts it, and the first save is made when it ends.
+  'terrace.arrival': [
+    { if: { flag: 'terrace.arrival_seen' }, then: [{ end: true }] },
+    { set: 'terrace.arrival_seen' },
+    { fade: 1 },
+    { npc: 'cheryl', patch: { x: 72, y: 72, facing: 'down' } },
+    { sfx: 'door' },
+    { fade: 0, ticks: 24, async: true },
+    { walk: 'cheryl', to: [104, 104], dir: 'right' },
+    { say: 'Thirty years of municipal code, and one quiet week to settle the estate.' },
+    { camera: [344, 216], ticks: 54 },
+    { say: "The notary wrote 'the late Great-Aunt Margo' four times -- leaving me the cottage, the cat, and the 1974 bottle I helped cork at age eight." },
+    { camera: null, ticks: 36 },
+  ],
   'terrace.porch_table_note.read': [
     { if: { flag: 'terrace.epilogue_moonshine_claimed' }, then: [
       { say: "The '74 is poured, chilled, and thoroughly earned. Rosemary, turpentine, and a whole peninsula left out of the note. Good night, Margo." },
       { end: true },
     ] },
-    { set: 'terrace.margo_note_read' },
-    { note: 'terrace.note.coldbox_key' },
-    { if: { flag: 'terrace.got_key' }, then: [{ noteDone: 'terrace.note.coldbox_key' }] },
-    { say: 'Handwriting like an electrocardiogram, paper scented faintly of rosemary and turpentine. Yep. Definitely Margo.' },
-    { by: 'terrace.margo', say: "The '74 is in the garden cold-box. I left the key somewhere the gulls couldn't swallow it. Check the high wire. Love, Margo." },
-  ],
-  'terrace.rubber_stopper.pickup': [
-    { if: { flag: 'terrace.got_stopper' }, then: [
-      { say: "An empty cider jug. The smell alone would have kept the wasps interested till October." },
+    { if: { flag: 'terrace.act0_complete' }, then: [
+      { say: "Margo's letter, with her glass standing guard on top of it. One of the pair ought to stay where she put it." },
       { end: true },
     ] },
-    { give: 'terrace.rubber_stopper' },
-    { set: 'terrace.got_stopper' },
+    { if: { flag: 'terrace.got_margo_glass' }, then: [...MARGOS_LETTER, { end: true }] },
+    // A save from before the balance has read a different note, and been sent after a key.
+    { if: { flag: 'terrace.margo_note_read' }, then: [{ noteDone: 'terrace.note.coldbox_key' }] },
+    { set: 'terrace.margo_note_read' },
+    { set: 'terrace.got_margo_glass' },
     { sfx: 'pickup' },
-    { say: 'A good rubber stopper. The cider took the better part of forty years to disappear.' },
-  ],
-  'terrace.watering_can.pickup': [
-    { if: { flag: 'terrace.got_can' }, then: [{ end: true }] },
-    { give: 'terrace.watering_can' },
-    { set: 'terrace.got_can' },
-    { sfx: 'pickup' },
-    { say: 'Tin watering can. Two dents and a soldered seam. Margo would have called that practically new.' },
+    { say: 'Black-edged paper, handwriting like an electrocardiogram, and the heaviest glass in the house to hold it down. Yep. Definitely Margo.' },
+    ...MARGOS_LETTER,
+    { give: 'terrace.margo_glass' },
+    { note: 'terrace.note.my_glass' },
   ],
   'terrace.pruning_shears.pickup': [
     { if: { flag: 'terrace.got_shears' }, then: [{ end: true }] },
@@ -53,144 +81,95 @@ export const scripts = {
     { sfx: 'snip' },
     { say: 'There. The wire has a little give now. A decent pair of shears earns its drawer.' },
   ],
-  'terrace.hanging_key.look': [
-    { say: "A gleaming brass key, hooked high up on Margo's laundry wire -- well out of reach from down here." },
+  'terrace.hanging_basket.look': [
+    { say: "A little woven basket on Margo's laundry wire, with something in it that glints. Well out of reach from down here." },
   ],
   'terrace.laundry_pulley.pull': [
-    { if: { flag: 'terrace.got_key' }, then: [
-      { say: 'Just the empty hook now. It would hold a dishcloth, if anyone in this family had ever done things in that order.' },
+    { if: { any: [{ flag: 'terrace.got_cheryl_glass' }, { flag: 'terrace.act0_complete' }] }, then: [
+      { say: 'Just the empty basket now. Fifty years of gulls, and not one of them ever thought to try the pulley.' },
       { end: true },
     ] },
     { sfx: 'pulley_creak' },
     { if: { not: { flag: 'terrace.pulley_freed' } }, then: [
-      { say: 'Something brass glints up on the wire. A remarkably ambitious fig vine has wedged itself into the wheel.' },
+      { say: 'The basket shivers and stays put. A remarkably ambitious fig vine has wedged itself into the far wheel.' },
       { end: true },
     ] },
-    { anim: 'terrace.r00.laundry_pulley', play: 'key_slide' },
+    // Nobody gets to the glass without knowing whose it is, or whose hand hung it there.
+    { if: { not: { flag: 'terrace.got_margo_glass' } }, then: [
+      { say: "There is a luggage tag tied to the cord, in Margo's capitals: LETTER FIRST. PORCH TABLE. She always did know how I open presents." },
+      { end: true },
+    ] },
+    { anim: 'terrace.r00.laundry_pulley', play: 'basket_slide' },
     { sfx: 'pulley_slide' },
     { wait: 24 },
-    { give: 'terrace.coldbox_key' },
-    { set: 'terrace.got_key' },
-    { noteDone: 'terrace.note.coldbox_key' },
+    { give: 'terrace.cheryl_glass' },
+    { set: 'terrace.got_cheryl_glass' },
+    { noteDone: 'terrace.note.my_glass' },
     { sfx: 'pickup' },
-    { say: 'A brass key, delivered by laundry line. At least Margo left the machinery in working order.' },
+    { say: "A 'C' scratched in the foot with a nail. I was eight, got a lecture, and evidently she kept the evidence." },
   ],
   'terrace.terrace_tap.look': [
-    { say: 'A working tap. The drip has polished a little dish in the stone. A can would do nicely here.' },
+    { if: { all: [{ item: 'terrace.cheryl_glass' }, { not: { flag: 'terrace.cheryl_glass_full' } }] }, then: [
+      { say: 'A working tap. The drip has polished a little dish in the stone, just the size of the foot of my glass.' },
+    ], else: [
+      { say: 'A working tap. The drip has polished a little dish in the stone. Somebody stood a glass there, and often.' },
+    ] },
   ],
   'terrace.terrace_tap.fill': [
-    { set: 'terrace.watering_can_full' },
-    { equip: 'terrace.watering_can' },
+    { if: { flag: 'terrace.cheryl_glass_full' }, then: [
+      { say: 'It is already full to the brim. No sense testing the overflow.' },
+      { end: true, success: false },
+    ] },
+    { set: 'terrace.cheryl_glass_full' },
+    { equip: 'terrace.cheryl_glass' },
     { sfx: 'water_fill' },
-    { say: 'Full to the seam. The tap gives one last drip for good measure.' },
+    { say: 'Full to the brim. It weighs a good deal more than it did when I was eight, or possibly less.' },
+  ],
+  'terrace.terrace_tap.margo_glass': [
+    { say: "Margo's glass is heavy enough dry. She liked one that could hold its own in an argument." },
+    { end: true, success: false },
   ],
   'terrace.catch_basin.look': [
-    { if: { flag: 'terrace.basin_filled' }, then: [
-      { say: 'Water right on the ballast line. The brass arm has sunk under the weight.' },
-      { end: true },
-    ] },
-    { if: { flag: 'terrace.basin_plugged' }, then: [
-      { say: 'The drain is plugged. That line marked BALLAST looks like a request for water.' },
-    ], else: [
-      { say: 'A dry float arm, a line marked BALLAST, and a drain hole straight through the lip. This will need a plug before it holds water.' },
-    ] },
+    { say: 'Margo\'s bird bath, brimming, with a brass float in it. The gull regards it as a private spa.' },
   ],
-  'terrace.basin_drain.look': [
-    { if: { flag: 'terrace.basin_plugged' }, then: [
-      { say: 'The stopper sits flush. I appreciate a hole with standard dimensions.' },
-    ], else: [
-      { say: 'An open drain. It looks about the size of a cider-jug stopper. Margo kept everything, including the holes to put it in.' },
-    ] },
-  ],
-  'terrace.basin_drain.plug': [
-    { if: { flag: 'terrace.basin_plugged' }, then: [
-      { run: 'terrace.basin_drain.look' },
-      { end: true, success: false },
-    ] },
-    { take: 'terrace.rubber_stopper' },
-    { set: 'terrace.basin_plugged' },
-    { say: 'Fits all the way to the shoulder. I see why she kept it.' },
-  ],
-  'terrace.catch_basin.pour': [
-    { if: { not: { flag: 'terrace.watering_can_full' } }, then: [
-      { say: 'The can is empty. The tap by the east wall is making its availability very clear.' },
-      { end: true, success: false },
-    ] },
-    { if: { flag: 'terrace.basin_filled' }, then: [
-      { say: "It's already at the ballast line. No sense testing the overflow." },
-      { end: true, success: false },
-    ] },
-    { unset: 'terrace.watering_can_full' },
-    { sfx: 'water_pour' },
-    { if: { not: { flag: 'terrace.basin_plugged' } }, then: [
-      { anim: 'terrace.r00.catch_basin', play: 'water_spill' },
-      { sfx: 'water_spill' },
-      { wait: 24 },
-      { say: "I've watered the cliff. A stopper would give the basin a turn." },
-      { end: true },
-    ] },
-    { set: 'terrace.basin_filled' },
-    { anim: 'terrace.r00.catch_basin', play: 'float_drop' },
-    { run: 'terrace.garden_coldbox.recheck' },
-    { say: 'Water to the line. Down goes the brass arm, smooth as a well-hung sash.' },
-  ],
-  'terrace.coldbox_padlock.look': [
-    { say: 'A brass padlock gone green at the edges. It takes a proper key. Margo never left a spare far from the job.' },
-  ],
-  'terrace.coldbox_padlock.unlock': [
-    { if: { flag: 'terrace.coldbox_padlock_open' }, then: [
-      { run: 'terrace.garden_coldbox.look' },
-      { end: true, success: false },
-    ] },
-    { take: 'terrace.coldbox_key' },
-    { set: 'terrace.coldbox_padlock_open' },
-    { sfx: 'padlock_open' },
-    { run: 'terrace.garden_coldbox.recheck' },
-    { if: { flag: 'terrace.coldbox_unlatched' }, then: [
-      { say: 'The padlock comes away. The latch slides back of its own accord. Nicely balanced, that.' },
-    ], else: [
-      { run: 'terrace.garden_coldbox.look' },
-    ] },
-  ],
-  'terrace.garden_coldbox.recheck': [
-    { if: { all: [
-      { flag: 'terrace.coldbox_padlock_open' },
-      { flag: 'terrace.basin_filled' },
-      { not: { flag: 'terrace.coldbox_unlatched' } },
-    ] }, then: [
-      { set: 'terrace.coldbox_unlatched' },
-      { anim: 'terrace.r00.garden_coldbox', play: 'latch_release' },
-      { sfx: 'lever_latch' },
-    ] },
+  'terrace.catch_basin.dip': [
+    { say: 'Not out of that. The gull has been in it. There is a perfectly good tap by the east wall.' },
+    { end: true, success: false },
   ],
   'terrace.garden_coldbox.look': [
     afterSaved({ say: 'Hatch Number 0, flush with the patio. A wine cooler with a peninsula attached. Margo never did read a manual out loud.' }),
-    { if: { flag: 'terrace.act0_complete' }, then: [
-      { say: 'There used to be a bottle of spiced quince cordial in here. Now there is an iron trapdoor and a breeze smelling of 1885. I am having a wonderful vacation.' },
-    ], else: [
-      { if: { not: { flag: 'terrace.coldbox_padlock_open' } }, then: [
-        { run: 'terrace.coldbox_padlock.look' },
-      ], else: [
-        { if: { flag: 'terrace.coldbox_unlatched' }, then: [
-          { say: 'The latch has slid clear. A stout lid for one bottle of quince cordial.' },
-        ], else: [
-          { say: 'A brass plate reads BALLAST RELEASE. The copper pipe runs back across the paving to the catch-basin. Margo did like a lid with terms attached.' },
-          { say: 'A second pipe goes straight down. Heavy brass, stamped 1866, sunk into the bedrock. That is a great deal of pipe for a porch cooler.' },
-        ] },
-      ] },
-    ] },
+    { say: 'There used to be a bottle of spiced quince cordial in here. Now there is an iron trapdoor and a breeze smelling of 1885. I am having a wonderful vacation.' },
   ],
   'terrace.garden_coldbox.lift': [
     // Again and again, if she likes: the finale can be replayed.
     afterSaved({ run: 'terrace.epilogue.finale' }),
-    { if: { all: [
-      { flag: 'terrace.coldbox_unlatched' },
-      { not: { flag: 'terrace.act0_complete' } },
-    ] }, then: [
-      { run: 'terrace.act0.climax' },
-    ], else: [
+    { if: { flag: 'terrace.act0_complete' }, then: [
       { run: 'terrace.garden_coldbox.look' },
+      { end: true },
     ] },
+    balance(),
+  ],
+  ...Object.fromEntries(['margo_glass', 'cheryl_glass', 'pruning_shears'].map((slug) => [`terrace.garden_coldbox.offer_${slug}`, [
+    { if: { any: [{ phase: 'saved' }, { flag: 'terrace.act0_complete' }] }, then: [
+      { run: 'terrace.garden_coldbox.lift' },
+      { end: true },
+    ] },
+    balance(slug),
+  ]])),
+  'terrace.garden_coldbox.again': [balance()],
+  'terrace.garden_coldbox.ducked': [
+    { set: 'terrace.coldbox_ducked' },
+    { overlay: 'cold_box' },
+    { say: 'I have been avoided by experts. That was very good.' },
+    { overlay: null },
+    { sfx: 'weight_clunk' },
+    { run: 'terrace.neighbor.clunk' },
+    // Whatever she had out to try is still in her hand.
+    { end: true, success: false },
+  ],
+  'terrace.garden_coldbox.level': [
+    { say: "A worn ring in the brass, the exact size of a child's glass. Every Sunday. ...You might have written, Margo. I might have, too." },
+    { run: 'terrace.act0.climax' },
   ],
   'terrace.terrace_gate.look': [
     { if: { flag: 'terrace.terrace_gate_open' }, then: [
@@ -211,7 +190,7 @@ export const scripts = {
     { say: 'The door swells at the bottom. Margo pencilled PLANE IT IN AUGUST on the jamb. She left the year open.' },
   ],
   'terrace.copper_pipe.look': [
-    { say: 'Copper from the catch-basin to the cold-box, with a neat elbow at the turn. Someone cared how this was put together.' },
+    { say: 'Copper from the bird bath to the cold-box, with a neat elbow at the turn. Someone cared how this was put together.' },
     { say: 'Under the box it meets a much older one, heavy brass, stamped 1866, that dives straight into the hillside. Far too serious for a porch cooler.' },
   ],
   'terrace.fig_planter.look': [
@@ -240,17 +219,18 @@ export const scripts = {
       { run: 'terrace.neighbor.greet' },
       { end: true },
     ] },
-    { if: { flag: 'terrace.coldbox_unlatched' }, then: [
-      { by: 'terrace.r00.neighbor', say: "That was a clunk, dear. A good one. Go and lift that lid before I climb over and do it myself." },
+    { if: { flag: 'terrace.cheryl_glass_full' }, then: [
+      { by: 'terrace.r00.neighbor', say: "Mind you don't spill, dear! Margo carried it over to that box just like that, looking ever so pleased with herself." },
       { end: true },
     ] },
-    { if: { flag: 'terrace.basin_filled' }, then: [
-      { by: 'terrace.r00.neighbor', say: "You've filled the basin! Margo did that every Sunday, then stood by the cold-box looking pleased with herself." },
+    { if: { flag: 'terrace.got_cheryl_glass' }, then: [
+      { by: 'terrace.r00.neighbor', say: 'A glass, off a washing line! All I ever get off mine is socks.' },
+      { by: 'terrace.r00.neighbor', say: 'Filled that little one at the tap every Sunday, she did, and never drank a drop of it. I thought it was for the gulls.' },
       { end: true },
     ] },
-    { if: { flag: 'terrace.got_key' }, then: [
-      { by: 'terrace.r00.neighbor', say: 'A brass key, off a washing line! All I ever get off mine is socks.' },
-      { by: 'terrace.r00.neighbor', say: 'Margo read the tide tables before she locked that box, dear. Every time. I never asked what a cold-box wants with the tide.' },
+    { if: { not: { flag: 'terrace.got_margo_glass' } }, then: [
+      { by: 'terrace.r00.neighbor', say: "She left you a letter, dear. Porch table, under the big glass. I haven't read it. The envelope was very thick." },
+      { run: 'terrace.neighbor.gesture' },
       { end: true },
     ] },
     { if: { flag: 'terrace.pulley_freed' }, then: [
@@ -262,9 +242,19 @@ export const scripts = {
   ],
   'terrace.neighbor.greet': [
     { set: 'terrace.neighbor_met' },
-    { by: 'terrace.r00.neighbor', say: "Yoo-hoo! You'll be Margo's! Welcome to Number Four, dear. I'm next door. I notice things." },
+    { by: 'terrace.r00.neighbor', say: "Yoo-hoo! You'll be Margo's! I was so sorry, dear. Welcome to Number Four. I'm next door. I notice things." },
     { by: 'terrace.r00.neighbor', say: 'Anything worth having, Margo hung it on the high wire. She said gulls and tax inspectors never look up.' },
     { run: 'terrace.neighbor.gesture' },
+  ],
+  // Over the wall, unasked, after the first clunk. She has no idea what she is telling Cheryl.
+  'terrace.neighbor.clunk': [
+    { set: 'terrace.neighbor_met' },
+    { camera: [232, 108], ticks: 36 },
+    { by: 'terrace.r00.neighbor', say: 'Is that the box, dear? Poor Margo -- every Sunday right up to March, that same clunk! Two glasses on the porch, one for her and one for the girl.' },
+    { by: 'terrace.r00.neighbor', say: 'I never did see a girl.' },
+    { face: 'cheryl', dir: 'down' },
+    { anim: 'cheryl', play: 'eyebrow', ticks: 54 },
+    { camera: null, ticks: 30 },
   ],
   'terrace.neighbor.gesture': [
     { choice: [
@@ -316,20 +306,16 @@ export const scripts = {
     ] },
     { end: true, success: false },
   ],
-  'terrace.neighbor.see_can': [
-    { if: { flag: 'terrace.watering_can_full' }, then: [
-      { by: 'terrace.r00.neighbor', say: 'Full to the brim! Mind the cat. It has never forgiven water in general.' },
+  'terrace.neighbor.see_margo_glass': [
+    { by: 'terrace.r00.neighbor', say: "That's the big one! That was hers, dear. I could hear the ice in it from my kitchen." },
+    { end: true, success: false },
+  ],
+  'terrace.neighbor.see_cheryl_glass': [
+    { if: { flag: 'terrace.cheryl_glass_full' }, then: [
+      { by: 'terrace.r00.neighbor', say: 'Full to the brim, just how she did it! Mind the cat. It has never forgiven water in general.' },
     ], else: [
-      { by: 'terrace.r00.neighbor', say: "That can's older than my knees and it leaks less. The tap's by the east wall, dear." },
+      { by: 'terrace.r00.neighbor', say: "There's the little one! Always filled it at the tap, dear, and then never drank a drop." },
     ] },
-    { end: true, success: false },
-  ],
-  'terrace.neighbor.see_stopper': [
-    { by: 'terrace.r00.neighbor', say: "Out of the cider jug! Margo swore that stopper fitted every hole on the terrace. I never asked how she knew." },
-    { end: true, success: false },
-  ],
-  'terrace.neighbor.see_key': [
-    { by: 'terrace.r00.neighbor', say: "That'll be the cold-box! She padlocked it, you know. Nobody padlocks lettuce, dear." },
     { end: true, success: false },
   ],
   'terrace.neighbor.see_other': [
@@ -348,7 +334,7 @@ export const scripts = {
     { if: { flag: 'terrace.act0_complete' }, then: [
       { say: 'The cat is washing one paw with enormous concentration. We have agreed not to discuss the noise.' },
     ], else: [
-      { if: { flag: 'terrace.coldbox_unlatched' }, then: [
+      { if: { flag: 'terrace.cheryl_glass_full' }, then: [
         { say: 'The purring has stopped. The cat is watching the cold-box the way I watch a dentist choose a drill.' },
       ], else: [
         { say: "Margo's cat, doing the rounds. I am permitted one ear, briefly, and then it has a terrace to run." },
@@ -368,11 +354,11 @@ export const scripts = {
     { if: { flag: 'terrace.act0_complete' }, then: [
       { say: 'The whole terrace jumped and the gull did not. Nerves of steel, or nobody home.' },
     ], else: [
-      { if: { flag: 'terrace.got_key' }, then: [
-        { say: 'It watched me take the key. I would not call it angry. It is just revising its opinion of me.' },
+      { if: { flag: 'terrace.got_cheryl_glass' }, then: [
+        { say: 'It watched me take the glass. I would not call it angry. It is just revising its opinion of me.' },
       ], else: [
-        { if: { flag: 'terrace.margo_note_read' }, then: [
-          { say: 'So this is why Margo hid the key. It has the eye of a bird that has swallowed a key before and would do it again.' },
+        { if: { flag: 'terrace.got_margo_glass' }, then: [
+          { say: 'So this is why my glass went up the wire. It has the eye of a bird that has swallowed cutlery before and would do it again.' },
         ], else: [
           { say: 'A gull, reading the washing line like a menu. Anything small and shiny out here had better be well hung up.' },
         ] },
@@ -400,15 +386,24 @@ export const scripts = {
     // Each wait is the span from this beat to the next.
     { camera: [344, 216], ticks: 30, async: true },
     { anim: 'terrace.r00.garden_coldbox', play: 'lid_lift' },
+    // Her hand comes in through the notch and closes on the neck: see drawBottleReveal.
     { overlay: 'bottle_reveal' },
     { wait: 60 },
     { anim: 'cheryl', play: 'reach_bottle' },
     { anim: 'terrace.r00.catch_basin', play: 'water_uphill' },
+    { sfx: 'water_spill' },
     { sfx: 'wrongness_thrum' },
     { sfx: 'magnetic_clack' },
     { shake: 0.3 },
     { wrongness: 0.65 },
     { wait: 60 },
+    // Bottle and glass go together. Margo's stays behind, back on top of the letter.
+    { take: 'terrace.cheryl_glass' },
+    { unset: 'terrace.cheryl_glass_full' },
+    { unset: 'terrace.saucer' },
+    { take: 'terrace.margo_glass' },
+    { take: 'terrace.coldbox_key' },
+    { take: 'terrace.rubber_stopper' },
     { sfx: 'shaft_drop' },
     { overlay: 'shaft_view' },
     { shake: 0 },
@@ -448,6 +443,7 @@ export const scripts = {
     { anim: 'terrace.r00.garden_coldbox', play: 'hatch_rise', ticks: 48 },
     { say: 'CLUNK. HISS. DING.' },
     { say: "Pneumatic Dispatch Hatch #0 glides smoothly flush to the stone patio. Rising out of the mist is Aunt Margo's 1974 Bottle of Moonshine -- unbroken, frostily chilled to four degrees by the deep brine pipes, wearing an 1866 Meridian brass calibration tag around its neck." },
+    { say: "And beside it on the tray, rinsed, and without so much as a chip: one small glass with a 'C' in its foot." },
     { overlay: 'moonshine_payoff' },
     { wait: 40 },
     { say: "Taped neatly to the bottom of the bottle is a tiny waterproofed note in Margo's handwriting." },
@@ -464,7 +460,7 @@ export const scripts = {
     { camera: [48, 120], ticks: 30 },
     { overlay: 'moonlit_toast' },
     { wait: 120 },
-    { say: "To Margo, who kept the key out of the gulls' reach." },
+    { say: "To Margo, who kept my glass out of the gulls' reach -- and on the table every Sunday." },
     { say: 'To quiet competence. And to whoever built a wine cooler that also saves peninsulas.' },
     { set: 'terrace.epilogue_moonshine_claimed' },
     { noteDone: 'selenostat.note.bottle' },

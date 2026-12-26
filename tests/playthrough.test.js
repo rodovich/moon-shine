@@ -28,6 +28,7 @@ function begin(input) {
     return events;
   };
   d.start();
+  d.read(); // the arrival
   return {
     d,
     prompts,
@@ -37,35 +38,45 @@ function begin(input) {
   };
 }
 
+/** Everything up to having Cheryl's glass down off the wire. */
+function fetchGlass({ look, use }) {
+  for (const slug of ['porch_table_note', 'pruning_shears']) look(slug);
+  use('pruning_shears', 'trellis_vine');
+  look('laundry_pulley');
+}
+
+/** Read as far as the climax, and say when it began. */
+function readToClimax(d, input) {
+  while (d.state.screen.overlay !== 'bottle_reveal') {
+    if (d.state.script.wait?.type === 'say' && d.state.script.wait.left === null) d.confirm();
+    else d.tick();
+  }
+  return d.state.tick - (input === 'keyboard' ? 1 : 0);
+}
+
 for (const input of ['keyboard', 'pointer']) {
   test(`Act 0 can be finished by ${input} alone, in the walkthrough order`, () => {
     const { d, look, use, has, prompts } = begin(input);
     assert.match(look('terrace_gate'), /chain/, 'the gate is only scenery so far');
-    assert.match(look('porch_table_note'), /high wire/);
-    look('rubber_stopper');
-    look('watering_can');
+    assert.match(look('garden_coldbox'), /avoided by experts.*every Sunday right up to March.*never did see a girl/);
     look('pruning_shears');
     assert.match(look('laundry_pulley'), /ambitious fig vine/);
     use('pruning_shears', 'trellis_vine');
-    look('laundry_pulley');
-    assert.ok(d.state.inventory.includes('terrace.coldbox_key'));
-    assert.match(look('garden_coldbox'), /padlock/);
-    assert.match(use('coldbox_key', 'garden_coldbox'), /BALLAST RELEASE/);
+    assert.match(look('laundry_pulley'), /LETTER FIRST/);
+    assert.match(look('porch_table_note'), /Definitely Margo.*I kept it in use/);
+    assert.match(look('laundry_pulley'), /'C' scratched/);
+    assert.deepEqual(d.state.inventory.toSorted(), ['terrace.cheryl_glass', 'terrace.margo_glass', 'terrace.pruning_shears']);
 
-    assert.match(use('watering_can', 'catch_basin'), /empty/);
-    assert.equal(d.state.equippedItem, 'terrace.watering_can');
-    use('watering_can', 'terrace_tap');
-    assert.match(getItem(world, 'terrace.watering_can', d.state).look, /^Full of water\./);
-    assert.match(use('watering_can', 'basin_drain'), /watered the cliff/);
-    assert.ok(!has('basin_filled'));
-    use('rubber_stopper', 'catch_basin');
-    use('watering_can', 'terrace_tap');
-    use('watering_can', 'catch_basin');
-    assert.ok(has('coldbox_unlatched'));
+    assert.match(use('margo_glass', 'garden_coldbox'), /Too much/);
+    assert.match(use('pruning_shears', 'garden_coldbox'), /too heavy/);
+    assert.match(use('cheryl_glass', 'garden_coldbox'), /An inch short/);
+    assert.match(look('terrace_tap'), /working tap/);
+    use('cheryl_glass', 'terrace_tap');
+    assert.match(getItem(world, 'terrace.cheryl_glass', d.state).look, /^Full to the brim/);
 
     const checkpoint = d.save;
-    d.interact(`${T}garden_coldbox`);
-    const from = d.state.tick - (input === 'keyboard' ? 1 : 0);
+    d.use(I + 'cheryl_glass', `${T}garden_coldbox`);
+    const from = readToClimax(d, input);
     d.until(() => d.state.script.dialog, undefined, "Cheryl's line");
     assert.equal(d.state.tick - from, 390);
     // The gate is open and in view, and her line stays up until the player moves on. The camera
@@ -78,7 +89,7 @@ for (const input of ['keyboard', 'pointer']) {
     assert.deepEqual([d.state.mode, d.state.currentRoom, d.state.screen.overlay], ['play', 'terrace.r00', null]);
     assert.equal(d.state.camera, null);
     assert.deepEqual([has('act0_complete'), has('terrace_gate_open')], [true, true]);
-    assert.deepEqual(d.state.inventory.toSorted(), ['terrace.pruning_shears', 'terrace.watering_can']);
+    assert.deepEqual(d.state.inventory, ['terrace.pruning_shears'], 'the glasses are gone, and the shears are still hers');
     assert.ok(!d.events.some((e) => e.type === 'room' && e.to !== 'terrace.r00'));
 
     const legacy = JSON.parse(d.save);
@@ -114,20 +125,16 @@ for (const input of ['keyboard', 'pointer']) {
     }
   });
 
-  test(`Act 0 by ${input}: filling the basin before opening the padlock also works`, () => {
+  test(`Act 0 by ${input}: fetching the glass before ever opening the box also works, from the tray`, () => {
     const { d, look, use, has } = begin(input);
-    look('watering_can');
-    look('rubber_stopper');
-    use('rubber_stopper', 'basin_drain');
-    use('watering_can', 'terrace_tap');
-    use('watering_can', 'basin_drain');
-    assert.deepEqual([has('basin_filled'), has('coldbox_unlatched')], [true, false]);
-    look('pruning_shears');
-    use('pruning_shears', 'trellis_vine');
-    look('laundry_pulley');
-    use('coldbox_key', 'coldbox_padlock');
-    assert.ok(has('coldbox_unlatched'));
+    look('margo_glass');
+    assert.ok(has('margo_note_read'), 'to take the glass is to read the letter');
+    fetchGlass({ look: (slug) => slug !== 'porch_table_note' && look(slug), use });
+    use('cheryl_glass', 'terrace_tap');
+    assert.match(look('garden_coldbox'), /avoided by experts/);
+    assert.ok(!has('act0_complete'), 'the first time it always ducks');
     look('garden_coldbox');
+    assert.ok(has('act0_complete'));
     assert.equal(d.state.screen.overlay, null);
     assert.equal(d.state.mode, 'play');
   });
@@ -135,11 +142,11 @@ for (const input of ['keyboard', 'pointer']) {
 
 test('a save made after a pickup resumes with it, and the pickup stays gone', () => {
   const { d, look } = begin('keyboard');
-  look('watering_can');
+  look('pruning_shears');
   const state = deserialize(d.save, world);
-  assert.deepEqual(state.inventory, ['terrace.watering_can']);
+  assert.deepEqual(state.inventory, ['terrace.pruning_shears']);
   const ids = getVisibleEntities(getRoom(world, state.currentRoom), state, world).map((e) => e.id);
-  assert.ok(!ids.includes(`${T}watering_can`));
+  assert.ok(!ids.includes(`${T}pruning_shears`));
 });
 
 test('the footbridge keeps the last music zone across the stairs and on reload', () => {
@@ -170,9 +177,9 @@ test('every terrace entity can be reached and clicked from the start', () => {
     const [x, y] = path.points.at(-1) ?? [state.cheryl.x, state.cheryl.y];
     // The cat has no authored spot because it will not stay in one: she walks up beside it.
     if (entity.id !== T + 'patio_cat') assert.deepEqual([x, y], entity.reach[0], entity.id);
-    // The cold-box's raised lid (and padlock) overhang their north reach tiles at y=200 in 2.5D
+    // The cold-box's lid overhangs its north reach tile at y=200 in 2.5D
     // perspective, so tapping there should hit the lid; ground just above it stays clickable.
-    if (entity.id === T + 'garden_coldbox' || entity.id === T + 'coldbox_padlock') {
+    if (entity.id === T + 'garden_coldbox') {
       assert.notEqual(targetAt(state, world, x, 192)?.id, entity.id, `${entity.id} leaves paving north of lid clickable`);
     } else {
       assert.notEqual(targetAt(state, world, x, y)?.id, entity.id, `${entity.id} leaves its reach point clickable`);
@@ -193,20 +200,20 @@ test('the porch note can be clicked across the tabletop', () => {
   }
 });
 
-test('tapping the hanging brass key on the wire remarks that it is out of reach, until pulled down', () => {
+test('tapping the basket on the wire remarks that it is out of reach, until pulled down', () => {
   const { d, has } = begin('pointer');
   d.interact(`${T}pruning_shears`);
   d.read();
-  // With Cheryl at (296, 104) after taking the shears, the key hangs at screen (289, 76).
+  // With Cheryl at (296, 104) after taking the shears, the basket hangs at screen (289, 76).
   d.tick({ click: { x: 289, y: 76 } });
-  d.until(() => d.state.mode === 'script', undefined, 'hanging key line');
+  d.until(() => d.state.mode === 'script', undefined, 'hanging basket line');
   const line = d.read().join(' ');
   assert.match(line, /out of reach/i);
   assert.ok(!/cut|snip|vine/i.test(line), `must not give away what to cut: ${line}`);
-  assert.ok(!has('got_key') && !d.state.inventory.includes('terrace.coldbox_key'));
+  assert.ok(!has('got_cheryl_glass') && !d.state.inventory.includes('terrace.cheryl_glass'));
 
-  // Once the key is pulled down, the overhead target disappears.
-  d.state.flags['terrace.got_key'] = true;
+  // Once the basket is pulled down, the overhead target disappears.
+  d.state.flags['terrace.got_cheryl_glass'] = true;
   assert.equal(targetAt(d.state, world, 353, 76), null);
 });
 
@@ -246,46 +253,21 @@ test('the tap can be inspected and used from the left, from below and diagonally
     assert.match(d.read().join(' '), /working tap/);
   }
 
-  const { d, look, has } = begin('keyboard');
-  look('watering_can');
-  d.equip('terrace.watering_can');
+  const game = begin('keyboard');
+  const { d, has } = game;
+  fetchGlass(game);
+  d.equip('terrace.cheryl_glass');
   approach(d, [424, 172], 0, -1);
   d.press('interact');
   d.read();
-  assert.ok(has('watering_can_full'), 'items work from below too');
-});
-
-test('the watering can blocks Cheryl and can be picked up from every side', () => {
-  for (const [from, x, y, stop] of [
-    [[336, 104], -1, 0, 324], [[312, 128], 0, -1, 116], [[312, 76], 0, 1, 92], [[296, 104], 1, 0, 300],
-    [[328, 120], -1, -1, null], [[300, 120], 1, -1, null], [[328, 88], -1, 1, null],
-  ]) {
-    const { d, has } = begin('keyboard');
-    d.walkTo(from);
-    const where = `from ${from} by ${x},${y}`;
-    // On a diagonal she would slide on past it, so stop where a player would: when it is offered.
-    for (let i = 0; i < 40 && (stop || d.state.ui.focusTarget !== `${T}watering_can`); i++) {
-      d.tick({ move: { x, y } });
-      const { cheryl } = d.state;
-      assert.ok(Math.abs(cheryl.x - 312) >= 12 || Math.abs(cheryl.y - 104) >= 12, `${where} is inside it`);
-    }
-    d.tick();
-    if (stop) assert.equal(x ? d.state.cheryl.x : d.state.cheryl.y, stop, where);
-    assert.equal(d.state.ui.prompt, 'Pick up Tin watering can', where);
-    d.press('interact');
-    d.read();
-    assert.ok(has('got_can'), where);
-    // Once taken it is out of the way.
-    d.walkTo([312, 104]);
-    assert.ok(Math.abs(d.state.cheryl.x - 312) <= 1 && Math.abs(d.state.cheryl.y - 104) <= 1, where);
-  }
+  assert.ok(has('cheryl_glass_full'), 'items work from below too');
 });
 
 test('the other pickups rest on things she cannot walk through', () => {
   const state = createState(world, { startMode: 'play' });
   const grid = buildCollisionGrid(getRoom(world, 'terrace.r00'), state, world);
   for (const slug of [
-    'porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears', 'laundry_pulley', 'terrace_tap',
+    'porch_table_note', 'margo_glass', 'pruning_shears', 'laundry_pulley', 'terrace_tap',
     'catch_basin', 'garden_coldbox', 'terrace_gate', 'fig_planter', 'sea_parapet', 'cottage_door',
   ]) {
     const { x, y } = getRoom(world, 'terrace.r00').entities.find((e) => e.id === T + slug);
@@ -293,13 +275,13 @@ test('the other pickups rest on things she cannot walk through', () => {
   }
 });
 
-test('the basin and the cold-box offer the part nearest to her', () => {
+test('the table, the bird bath and the cold-box offer the part nearest to her', () => {
   const state = createState(world, { startMode: 'play' });
   for (const [x, y, facing, slug] of [
-    [232, 164, 'up', 'basin_drain'], [220, 152, 'right', 'catch_basin'], [232, 140, 'down', 'catch_basin'],
-    [344, 204, 'down', 'garden_coldbox'], [360, 204, 'down', 'coldbox_padlock'], [332, 216, 'right', 'garden_coldbox'],
+    [232, 164, 'up', 'catch_basin'], [220, 152, 'right', 'catch_basin'], [232, 140, 'down', 'catch_basin'],
+    [344, 204, 'down', 'garden_coldbox'], [360, 204, 'down', 'garden_coldbox'], [332, 216, 'right', 'garden_coldbox'],
     [296, 100, 'up', 'pruning_shears'], [288, 100, 'up', 'pruning_shears'], [308, 88, 'left', 'fig_planter'],
-    [300, 104, 'up-right', 'watering_can'], [308, 92, 'down', 'watering_can'],
+    [104, 88, 'up', 'porch_table_note'], [120, 72, 'left', 'margo_glass'],
   ]) {
     Object.assign(state.cheryl, { x, y, facing });
     step(state, world, {});
@@ -308,17 +290,16 @@ test('the basin and the cold-box offer the part nearest to her', () => {
 });
 
 test('lifting the lid from the far side walks Cheryl round, never through the box', () => {
-  const { d, look, use } = begin('keyboard');
-  for (const slug of ['watering_can', 'rubber_stopper', 'pruning_shears']) look(slug);
-  use('rubber_stopper', 'basin_drain');
-  use('watering_can', 'terrace_tap');
-  use('watering_can', 'basin_drain');
-  use('pruning_shears', 'trellis_vine');
-  look('laundry_pulley');
-  use('coldbox_key', 'coldbox_padlock');
+  const game = begin('keyboard');
+  const { d, look, use } = game;
+  look('garden_coldbox');
+  fetchGlass(game);
+  use('cheryl_glass', 'terrace_tap');
   approach(d, [352, 244], 0, -1);
   assert.equal(d.state.ui.focusTarget, `${T}garden_coldbox`);
   d.press('interact');
+  d.weigh('cheryl_glass');
+  readToClimax(d, 'keyboard');
   let last = { ...d.state.cheryl };
   for (let i = 0; i < 57; i++) {
     d.tick();
@@ -394,26 +375,26 @@ test('every terrace entity answers the keyboard from every side she can stand on
 
   // Written out so that a side cannot quietly drop out of the check.
   const fresh = {
-    porch_table_note: 'south west east', rubber_stopper: 'south', watering_can: 'north south west east',
+    porch_table_note: 'south west east', margo_glass: 'south west east',
     pruning_shears: 'north south west east', trellis_vine: 'north west east', laundry_pulley: 'north south west east',
-    hanging_key: 'north south west east',
-    terrace_tap: 'north south west', catch_basin: 'north south west east', basin_drain: 'north south west east',
-    garden_coldbox: 'north south west east', coldbox_padlock: 'north south east', terrace_gate: 'north',
+    hanging_basket: 'north south west east',
+    terrace_tap: 'north south west', catch_basin: 'north south west east',
+    garden_coldbox: 'north south west east', terrace_gate: 'north',
     fig_planter: 'north south west east', sea_parapet: 'east', cottage_door: 'south', copper_pipe: 'north south west east',
     neighbor: 'south', parapet_gull: 'east', patio_cat: 'north south west east',
   };
   assert.deepEqual(sidesOf({}), fresh);
-  // With the parts gone, the planter and the box must answer for themselves.
-  const { watering_can: can, pruning_shears: shears, coldbox_padlock: lock, hanging_key: key, ...late } = fresh;
+  // With the things in them gone, the planter and the table must answer for themselves.
+  const { margo_glass: glass, pruning_shears: shears, hanging_basket: basket, ...late } = fresh;
   assert.deepEqual(sidesOf(Object.fromEntries(
-    ['got_can', 'got_shears', 'got_stopper', 'got_key', 'pulley_freed', 'coldbox_padlock_open'].map((f) => [I + f, true]),
+    ['got_margo_glass', 'got_shears', 'got_cheryl_glass', 'pulley_freed'].map((f) => [I + f, true]),
   )), late);
 });
 
 test('nothing standing on the terrace can be walked through, from any direction', () => {
-  // The vine and key hang overhead, the pipe is set in the paving, and the cat must never pen her in.
+  // The vine and basket hang overhead, the pipe is set in the paving, and the cat must never pen her in.
   // Everything else is in the way.
-  const passable = [`${T}trellis_vine`, `${T}hanging_key`, `${T}copper_pipe`, `${T}patio_cat`];
+  const passable = [`${T}trellis_vine`, `${T}hanging_basket`, `${T}copper_pipe`, `${T}patio_cat`];
   const state = createState(world, { startMode: 'play' });
   const room = getRoom(world, 'terrace.r00');
   const grid = buildCollisionGrid(room, state, world);
@@ -460,14 +441,18 @@ test('the neighbor answers gestures, notices progress and hands back what she is
     const game = begin(input);
     const { d, look, use, has } = game;
     d.interact(`${T}neighbor`);
-    assert.match(d.read().join(' '), /Welcome to Number Four.*high wire/);
+    assert.match(d.read().join(' '), /You'll be Margo's!.*Welcome to Number Four.*high wire/);
     assert.deepEqual(d.state.script.choice.options.map((o) => o.text),
       ['(Wave politely)', '(Point at the fig vine)', '(Raise an eyebrow)']);
     d.choose('(Point at the fig vine)');
     assert.match(d.read().join(' '), /shears/);
-    assert.match(look('neighbor'), /until supper/);
+    assert.match(look('neighbor'), /left you a letter, dear/);
     d.choose('(Raise an eyebrow)');
     assert.match(d.read().join(' '), /ferry company/);
+    look('porch_table_note');
+    assert.match(look('neighbor'), /until supper/);
+    d.choose('(Wave politely)');
+    assert.match(d.read().join(' '), /waved a wrench/);
 
     look('pruning_shears');
     assert.match(use('pruning_shears', 'neighbor'), /that fig on the pulley/);
@@ -475,19 +460,16 @@ test('the neighbor answers gestures, notices progress and hands back what she is
     use('pruning_shears', 'trellis_vine');
     assert.match(look('neighbor'), /haircut/);
     look('laundry_pulley');
-    assert.match(look('neighbor'), /socks/);
-    look('watering_can');
-    look('rubber_stopper');
-    assert.match(use('rubber_stopper', 'neighbor'), /cider jug/);
-    use('rubber_stopper', 'basin_drain');
-    use('watering_can', 'terrace_tap');
-    assert.match(use('watering_can', 'neighbor'), /brim/);
-    use('watering_can', 'basin_drain');
-    assert.match(look('neighbor'), /filled the basin/);
-    assert.match(use('coldbox_key', 'neighbor'), /lettuce/);
-    use('coldbox_key', 'coldbox_padlock');
-    assert.match(look('neighbor'), /clunk/);
+    assert.match(look('neighbor'), /socks.*every Sunday.*never drank a drop/);
+    assert.match(use('margo_glass', 'neighbor'), /the big one/);
+    assert.match(use('cheryl_glass', 'neighbor'), /the little one/);
+    use('cheryl_glass', 'terrace_tap');
+    assert.match(use('cheryl_glass', 'neighbor'), /Full to the brim/);
+    if (input === 'keyboard') d.press('cancel'); // to put it away
+    else d.clickRect(UI_LAYOUT.hud.equipped);
+    assert.match(look('neighbor'), /don't spill/);
     assert.match(petCat(game), /cold-box/);
+    assert.match(look('garden_coldbox'), /that same clunk/);
     look('garden_coldbox');
     assert.ok(has('act0_complete'));
     assert.match(look('neighbor'), /forty-pound sack of flour/);

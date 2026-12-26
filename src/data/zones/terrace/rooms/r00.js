@@ -88,25 +88,16 @@ export default {
       id: 'terrace.r00.porch_table_note', name: "Margo's note", verb: 'Read',
       x: 104, y: 72, reach: [[104, 88]], solid: true,
       hitRect: [90, 50, 28, 21], // tabletop and note
-      sprite: 'porch_table_note',
-      spriteStates: [{ when: { flag: 'terrace.margo_note_read' }, sprite: 'porch_table_note_read' }],
+      sprite: 'porch_table_note', // draws the glass on it as well
       interact: 'terrace.porch_table_note.read', useAny: 'terrace.use.refuse',
     },
     {
-      id: 'terrace.r00.rubber_stopper', name: 'Rubber stopper', verb: 'Pick up',
-      x: 168, y: 56, reach: [[168, 72]], solid: false,
-      sprite: 'rubber_stopper',
-      spriteStates: [{
-        when: { flag: 'terrace.got_stopper' }, sprite: 'cider_jug', name: 'Cider jug', verb: 'Examine',
-      }],
-      interact: 'terrace.rubber_stopper.pickup', useAny: 'terrace.use.refuse',
-    },
-    {
-      id: 'terrace.r00.watering_can', name: 'Tin watering can', verb: 'Pick up',
-      x: 312, y: 104, reach: [[312, 120]], solid: true, // blocks its whole tile, spout included
-      hitRect: [303, 90, 21, 20],
-      sprite: 'watering_can', when: { not: { flag: 'terrace.got_can' } },
-      interact: 'terrace.watering_can.pickup', useAny: 'terrace.use.refuse',
+      // The paperweight. Taking it or reading what is under it comes to the same thing.
+      id: 'terrace.r00.margo_glass', name: "Margo's glass", verb: 'Take',
+      x: 104, y: 72, reach: [[120, 72]], solid: false,
+      hitRect: [98, 46, 12, 14],
+      when: { all: [{ not: { flag: 'terrace.got_margo_glass' } }, { not: { flag: 'terrace.act0_complete' } }] },
+      interact: 'terrace.porch_table_note.read', useAny: 'terrace.use.refuse',
     },
     {
       id: 'terrace.r00.pruning_shears', name: 'Pruning shears', verb: 'Pick up',
@@ -130,17 +121,16 @@ export default {
       x: 392, y: 88, reach: [[392, 104]], solid: true,
       hitRect: [384, 57, 18, 39],
       sprite: 'laundry_pulley',
-      spriteStates: [{ when: { flag: 'terrace.got_key' }, sprite: 'laundry_pulley_empty' }],
       interact: 'terrace.laundry_pulley.pull', useAny: 'terrace.use.refuse',
     },
     {
-      // The key itself is drawn by laundry_pulley so it slides along the wire; this keeps
+      // The basket itself is drawn by laundry_pulley so it slides along the wire; this keeps
       // it tappable while it hangs overhead, before the pulley brings it down.
-      id: 'terrace.r00.hanging_key', name: 'Brass key',
+      id: 'terrace.r00.hanging_basket', name: 'Woven basket',
       x: 352, y: 72, reach: [[360, 88]], solid: false,
       hitRect: [344, 64, 18, 22],
-      when: { not: { flag: 'terrace.got_key' } },
-      interact: 'terrace.hanging_key.look', useAny: 'terrace.use.refuse',
+      when: { all: [{ not: { flag: 'terrace.got_cheryl_glass' } }, { not: { flag: 'terrace.act0_complete' } }] },
+      interact: 'terrace.hanging_basket.look', useAny: 'terrace.use.refuse',
     },
     {
       id: 'terrace.r00.terrace_tap', name: 'Terrace tap',
@@ -148,56 +138,36 @@ export default {
       hitRect: [414, 110, 20, 34],
       sprite: 'terrace_tap',
       interact: 'terrace.terrace_tap.look',
-      use: { 'terrace.watering_can': 'terrace.terrace_tap.fill' },
+      use: {
+        'terrace.cheryl_glass': 'terrace.terrace_tap.fill',
+        'terrace.margo_glass': 'terrace.terrace_tap.margo_glass',
+      },
       useAny: 'terrace.terrace_tap.look',
     },
     {
-      id: 'terrace.r00.catch_basin', name: 'Catch-basin',
+      id: 'terrace.r00.catch_basin', name: 'Bird bath',
       x: 232, y: 152, reach: [[216, 152]], solid: true,
-      sprite: 'catch_basin', hitRect: [217, 132, 30, 19],
-      spriteStates: [{ when: { flag: 'terrace.basin_filled' }, sprite: 'catch_basin_full' }],
+      sprite: 'catch_basin', hitRect: [217, 132, 30, 28],
       interact: 'terrace.catch_basin.look',
-      use: {
-        'terrace.rubber_stopper': 'terrace.basin_drain.plug',
-        'terrace.watering_can': 'terrace.catch_basin.pour',
-      },
+      use: { 'terrace.cheryl_glass': 'terrace.catch_basin.dip' },
       useAny: 'terrace.catch_basin.look',
     },
     {
-      id: 'terrace.r00.basin_drain', name: 'Basin drain',
-      x: 232, y: 152, reach: [[232, 168]], solid: false,
-      sprite: 'basin_drain', hitRect: [227, 151, 11, 9],
-      spriteStates: [{ when: { flag: 'terrace.basin_plugged' }, sprite: 'basin_drain_plugged' }],
-      interact: 'terrace.basin_drain.look',
-      use: {
-        'terrace.rubber_stopper': 'terrace.basin_drain.plug',
-        'terrace.watering_can': 'terrace.catch_basin.pour',
-      },
-      useAny: 'terrace.basin_drain.look',
-    },
-    {
-      id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box',
+      id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box', verb: 'Open',
       x: 352, y: 216, reach: [[344, 200]], solid: true,
       footprint: [336, 208, 32, 16], hitRect: [332, 196, 40, 30],
       sprite: 'garden_coldbox',
       spriteStates: [
-        { when: { phase: 'saved' }, sprite: 'garden_coldbox_shutter', verb: 'Open' },
-        { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter' },
-        { when: { flag: 'terrace.coldbox_unlatched' }, sprite: 'garden_coldbox_unlatched', verb: 'Lift' },
-        { when: { flag: 'terrace.coldbox_padlock_open' }, sprite: 'garden_coldbox_ballast' },
+        { when: { phase: 'saved' }, sprite: 'garden_coldbox_shutter' },
+        { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter', verb: 'Examine' },
       ],
       interact: 'terrace.garden_coldbox.lift',
-      use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },
-      useAny: 'terrace.garden_coldbox.look',
-    },
-    {
-      id: 'terrace.r00.coldbox_padlock', name: 'Brass padlock',
-      x: 360, y: 216, reach: [[360, 200]], solid: false,
-      sprite: 'coldbox_padlock', hitRect: [353, 198, 15, 24],
-      when: { not: { flag: 'terrace.coldbox_padlock_open' } },
-      interact: 'terrace.coldbox_padlock.look',
-      use: { 'terrace.coldbox_key': 'terrace.coldbox_padlock.unlock' },
-      useAny: 'terrace.coldbox_padlock.look',
+      use: {
+        'terrace.margo_glass': 'terrace.garden_coldbox.offer_margo_glass',
+        'terrace.cheryl_glass': 'terrace.garden_coldbox.offer_cheryl_glass',
+        'terrace.pruning_shears': 'terrace.garden_coldbox.offer_pruning_shears',
+      },
+      useAny: 'terrace.garden_coldbox.lift',
     },
     {
       id: 'terrace.r00.terrace_gate', name: 'Terrace gate',
@@ -226,9 +196,8 @@ export default {
       interact: 'terrace.neighbor.talk',
       use: {
         'terrace.pruning_shears': 'terrace.neighbor.see_shears',
-        'terrace.watering_can': 'terrace.neighbor.see_can',
-        'terrace.rubber_stopper': 'terrace.neighbor.see_stopper',
-        'terrace.coldbox_key': 'terrace.neighbor.see_key',
+        'terrace.margo_glass': 'terrace.neighbor.see_margo_glass',
+        'terrace.cheryl_glass': 'terrace.neighbor.see_cheryl_glass',
       },
       useAny: 'terrace.neighbor.see_other',
     },

@@ -78,7 +78,7 @@ export const scripts = {
   // --- U01, Pneumatic Relay Hall ---
   'selenostat.hatch_zero.look': [
     { if: { flag: 'selenostat.bottle_seen' }, then: [
-      { say: "Still there. Still upright. At least the condensation suggests it's chilling nicely." },
+      { say: "Still there. Still upright, with my glass beside it. At least the condensation suggests it's chilling nicely." },
     ], else: [
       { run: 'selenostat.bottle.reveal' },
     ] },

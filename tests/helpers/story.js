@@ -28,16 +28,11 @@ export function use(d, item, target) {
 export function finishTerrace(d) {
   d.start();
   d.read();
-  for (const id of ['porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears']) {
-    walkThrough(d, T + id);
-  }
+  for (const id of ['garden_coldbox', 'porch_table_note', 'pruning_shears']) walkThrough(d, T + id);
   use(d, 'terrace.pruning_shears', T + 'trellis_vine');
   walkThrough(d, T + 'laundry_pulley');
-  use(d, 'terrace.coldbox_key', T + 'garden_coldbox');
-  use(d, 'terrace.rubber_stopper', T + 'catch_basin');
-  use(d, 'terrace.watering_can', T + 'terrace_tap');
-  use(d, 'terrace.watering_can', T + 'catch_basin');
-  walkThrough(d, T + 'garden_coldbox');
+  use(d, 'terrace.cheryl_glass', T + 'terrace_tap');
+  use(d, 'terrace.cheryl_glass', T + 'garden_coldbox');
   assert.equal(d.state.flags['terrace.act0_complete'], true);
   assert.equal(d.state.screen.overlay, null);
 }

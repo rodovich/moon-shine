@@ -127,7 +127,7 @@ test('switching from keyboard to touch on a visible prompt pill hits the drawn p
   const state = play('terrace.r00', { x: 332, y: 212, facing: 'right' });
   state.ui.inputMode = 'keyboard';
   step(state, world, {});
-  assert.equal(state.ui.prompt, 'Examine Garden cold-box');
+  assert.equal(state.ui.prompt, 'Open Garden cold-box');
   const pill = promptRect(state.ui.prompt, state, world);
   const cx = Math.floor(pill.x + pill.w / 2);
   const cy = Math.floor(pill.y + pill.h / 2);

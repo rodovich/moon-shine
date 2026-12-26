@@ -1673,24 +1673,23 @@ test('Issue #35: tapping the visible interaction prompt interacts instead of wal
   assert.ok(s2.path && s2.path.points.length > 0, 'tap outside prompt pill starts a walk');
 });
 
-test('Issue #36: unlatched cold-box is tappable across its drawn lid and front, and from the stairs prompt', () => {
+test('Issue #36: the cold-box is tappable across its drawn lid and front, and from the stairs prompt', () => {
   const world = createWorld(CONTENT);
-  const unlatched = () => {
+  const ready = () => {
     const state = playState(world, { room: 'terrace.r00' });
     Object.assign(state.flags, {
-      'terrace.got_stopper': true, 'terrace.got_can': true, 'terrace.got_shears': true,
-      'terrace.got_key': true, 'terrace.pulley_freed': true, 'terrace.coldbox_padlock_open': true,
-      'terrace.basin_plugged': true, 'terrace.basin_filled': true, 'terrace.coldbox_unlatched': true,
+      'terrace.got_margo_glass': true, 'terrace.got_shears': true, 'terrace.pulley_freed': true,
+      'terrace.got_cheryl_glass': true, 'terrace.cheryl_glass_full': true, 'terrace.coldbox_ducked': true,
     });
     return state;
   };
 
   // Standing on the stairs (camera clamped at 64, 104): drawn lid is y=97..106, front is y=107..121.
   for (const [sx, sy] of [[288, 97], [288, 102], [288, 114], [287, 121]]) {
-    const state = unlatched();
+    const state = ready();
     place(state, 340, 232, 'up');
     step(state, world, {});
-    assert.equal(state.ui.prompt, 'Lift Garden cold-box');
+    assert.equal(state.ui.prompt, 'Open Garden cold-box');
     step(state, world, { click: { x: sx, y: sy } });
     assert.equal(state.path?.target, 'terrace.r00.garden_coldbox', `tap (${sx},${sy}) targets cold-box`);
     for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
@@ -1699,7 +1698,7 @@ test('Issue #36: unlatched cold-box is tappable across its drawn lid and front, 
 
   // When Cheryl is north of the box (cam.y=70), tapping the lid & front at (288,131..139) lifts it.
   for (const [sx, sy] of [[288, 131], [288, 136], [287, 139]]) {
-    const state = unlatched();
+    const state = ready();
     place(state, 340, 178, 'down');
     step(state, world, {});
     step(state, world, { click: { x: sx, y: sy } });
@@ -1709,17 +1708,16 @@ test('Issue #36: unlatched cold-box is tappable across its drawn lid and front, 
   }
 
   // Standing on the stairs, tapping the visible Lift prompt pill also lifts immediately.
-  const viaPrompt = unlatched();
+  const viaPrompt = ready();
   place(viaPrompt, 340, 232, 'up');
   step(viaPrompt, world, {});
-  assert.equal(viaPrompt.ui.prompt, 'Lift Garden cold-box');
+  assert.equal(viaPrompt.ui.prompt, 'Open Garden cold-box');
   step(viaPrompt, world, { click: { x: 192, y: 201 } });
   assert.equal(viaPrompt.mode, 'script');
 
-  // When still locked, the padlock body (y=201..221) resolves to coldbox_padlock while the left half hits garden_coldbox.
-  const locked = playState(world, { room: 'terrace.r00' });
-  assert.equal(targetAt(locked, world, 360, 218)?.id, 'terrace.r00.coldbox_padlock');
-  assert.equal(targetAt(locked, world, 340, 204)?.id, 'terrace.r00.garden_coldbox');
+  // From the very first visit both ends of it are the one box.
+  const fresh = playState(world, { room: 'terrace.r00' });
+  for (const [x, y] of [[360, 218], [340, 204]]) assert.equal(targetAt(fresh, world, x, y)?.id, 'terrace.r00.garden_coldbox');
 });
 
 test('Issue #33: notebookLines supports dynamic note.states while preserving plain notes', () => {

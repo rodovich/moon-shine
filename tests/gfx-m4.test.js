@@ -991,12 +991,9 @@ test('every interactive entity accepts a tap on its visible primary sprite cente
   }
   assert.deepEqual(misses, []);
 
-  // Ready-to-lift cold-box answers taps from its top lid rim (15%) down through its front (80%),
+  // The cold-box answers taps from its top lid rim (15%) down through its front (80%),
   // and intake_gear + awning_crank answer targetAt at their painted centers.
-  const ready = stateIn('terrace.r00', {
-    phase: 'normal',
-    flags: { 'terrace.coldbox_padlock_open': true, 'terrace.coldbox_unlatched': true },
-  });
+  const ready = stateIn('terrace.r00', { phase: 'normal' });
   for (const frac of [0.15, 0.3, 0.5, 0.8]) {
     const ty = Math.round(197 + 27 * frac);
     assert.equal(worldModule.targetAt(ready, REAL, 352, ty)?.id, 'terrace.r00.garden_coldbox', `cold-box at ${frac * 100}% (y=${ty})`);

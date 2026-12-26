@@ -9,6 +9,8 @@ import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cher
 import { drawText, measureText } from './font.js';
 import { drawBeaconsEye } from './beacons-eye.js';
 import { CORE_RINGS } from '../engine/live-core.js';
+import { settledBox } from '../engine/cold-box.js';
+import { drawColdBox } from './cold-box.js';
 import { drawLiveCore } from './live-core.js';
 import { drawRestingSheets, drawTwoSheets } from './two-sheets.js';
 import { SKYLINE_PALETTES, drawCalaveroSkyline, drawClockDial, drawConservatoryDome, drawTitle } from './title.js';
@@ -56,9 +58,9 @@ export function createViewState() {
 // --- Props -----------------------------------------------------------------------
 // Each slug maps the state to what is drawn. `high` props hang above Cheryl's head.
 const WIRE = { x0: 300, x1: 392, y: 64 };
-const KEY_REST = 52;
-const KEY_HOME = 82;
-const KEY_SLIDE_TICKS = 24;
+const BASKET_REST = 54;
+const BASKET_HOME = 80;
+const BASKET_SLIDE_TICKS = 24;
 const NEIGHBOR_X = 232;
 // Bob, bob, look back for snacks, ruffle: one entry per 9 ticks.
 const GULL_BEATS = [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0, 3, 0, 3, 0, 0, 0, 1, 0, 0];
@@ -179,11 +181,11 @@ const LOCKS = ['optical', 'acoustic', 'hydraulic'].map((lock) => `selenostat.act
 const bits = (state, flags) => flags.reduce((sum, flag, i) => sum + (state.flags[flag] ? 1 << i : 0), 0);
 
 const PROPS = {
-  porch_table_note: ({ flag }) => [{ name: flag('margo_note_read') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
-  rubber_stopper: ({ flag }) => [{ name: flag('got_stopper') ? 'cider_jug_open' : 'cider_jug' }],
+  // Her glass goes back on the letter once the box has had its way.
+  porch_table_note: ({ flag }) => [{ name: flag('got_margo_glass') && !flag('act0_complete') ? 'porch_table_read' : 'porch_table', shadow: 'large' }],
+  margo_glass: () => [],
   fig_planter: () => [{ name: 'fig_planter', shadow: 'large' }],
   pruning_shears: () => [{ name: 'shears_on_lip', lift: 1 }],
-  watering_can: () => [{ name: 'watering_can', shadow: 'small' }],
   neighbor: ({ state, tick }) => {
     // On the saved night she has something better to look at.
     if (state.cityPhase === 'saved') return [{ name: 'neighbor_wall_night', frame: [0, 1, 0, 2, 0, 3, 1][Math.floor(tick / 11) % 7] }];
@@ -202,12 +204,12 @@ const PROPS = {
     const list = [{ name: 'pulley_post', shadow: 'small' }];
     const wireX = entity.x - (WIRE.x1 - WIRE.x0);
     const wireY = entity.y - 24;
-    if (flag('got_key')) list.push({ name: 'empty_hook', x: wireX + KEY_HOME, y: wireY + 1, high: true });
+    if (flag('got_cheryl_glass') && anim.anim !== 'basket_slide') list.push({ name: 'wire_basket_empty', x: wireX + BASKET_HOME, y: wireY + 1, high: true });
     else {
-      const t = anim.anim === 'key_slide' ? Math.min(1, anim.age / KEY_SLIDE_TICKS) : 0;
-      const x = wireX + Math.round(KEY_REST + (KEY_HOME - KEY_REST) * t * t);
+      const t = anim.anim === 'basket_slide' ? Math.min(1, anim.age / BASKET_SLIDE_TICKS) : 0;
+      const x = wireX + Math.round(BASKET_REST + (BASKET_HOME - BASKET_REST) * t * t);
       const beat = Math.floor(tick / 7) % 14;
-      list.push({ name: 'hanging_key', x, y: wireY + 2, frame: beat < 4 ? beat : 0, high: true });
+      list.push({ name: 'wire_basket', x, y: wireY + 1, frame: beat < 4 ? beat : 0, high: true });
     }
     return list;
   },
@@ -215,25 +217,16 @@ const PROPS = {
     const t = tick % 84;
     return [{ name: 'terrace_tap', frame: t < 52 ? 0 : t < 66 ? 1 : t < 74 ? 2 : 3, shadow: 'large' }];
   },
-  catch_basin: ({ flag, anim, tick }) => {
-    const { age } = anim;
-    let name = flag('basin_filled') ? 'basin_filled' : flag('basin_plugged') ? 'basin_plugged' : 'basin_open';
-    if (anim.anim === 'water_spill' && age < 100) name = 'basin_spill';
-    if (anim.anim === 'float_drop' && age < 14) name = 'basin_filling';
-    if (anim.anim === 'water_uphill') name = 'basin_uphill';
-    return [{ name, frame: Math.floor(tick / 12), shadow: 'large' }];
-  },
-  basin_drain: () => [],
+  catch_basin: ({ anim, tick }) => [
+    { name: anim.anim === 'water_uphill' ? 'basin_uphill' : 'basin_filled', frame: Math.floor(tick / 12), shadow: 'large' },
+  ],
   garden_coldbox: ({ state, flag, anim, tick }) => {
-    let name = 'coldbox_locked';
-    if (flag('coldbox_padlock_open')) name = 'coldbox_latched';
-    if (flag('coldbox_unlatched')) name = anim.anim === 'latch_release' && anim.age < 14 ? 'coldbox_latched' : 'coldbox_unlatched';
+    let name = 'coldbox_glass';
     if (anim.anim === 'lid_lift') name = 'coldbox_open';
     if (flag('coldbox_shutter_closed') || flag('act0_complete')) name = 'coldbox_shutter';
     if (anim.anim === 'hatch_rise' && anim.age >= 0) return [hatchRise(state, anim.age)];
     return [{ name, frame: Math.floor(tick / 10), shadow: 'large' }];
   },
-  coldbox_padlock: () => [],
   terrace_gate: ({ flag }) => [{ name: flag('terrace_gate_open') || flag('act0_complete') ? 'gate_open' : 'gate_chained' }],
 
   // E8: All new city and Selenostat hooks keyed by FULL entity ID so slugs never clash with R00.
@@ -2430,6 +2423,16 @@ function paintBottleScene(ctx) {
   b('#c8ffd0', cx + 20, top + 51, 1, 3);
   b('#efffff', cx + 20, top + 52);
 
+  // The guard's band, seen through the one notch in it.
+  for (const [gx, gw] of [[0, cx - 17], [cx + 17, w - cx - 17]]) {
+    b(UI.outline, gx, top + 7, gw, 30);
+    b(RAMPS.brass[2], gx, top + 8, gw, 28);
+    b(RAMPS.brass[3], gx, top + 8, gw, 2);
+    b(RAMPS.brass[1], gx, top + 30, gw, 5);
+    b(RAMPS.brass[0], gx, top + 35, gw, 1);
+  }
+  for (const nx of [cx - 20, cx + 17]) { b(UI.outline, nx, top + 5, 3, 34); b('#fff0c0', nx + 1, top + 6, 1, 32); }
+
   paintSunlitRim(ctx);
   // Slender pointed fig sprigs tucked naturally into the sunlit limestone frame corners.
   const sunny = ['#3f6338', '#6f9954', '#a9c46c', '#e6f0a4'];
@@ -2455,6 +2458,40 @@ function drawSparkle(ctx, x, y, size, color = '#ffffff') {
   b(color, 0, -(size >> 1), 1, (size >> 1) * 2 + 1);
 }
 
+/** Cheryl's hand, in through the notch from the right: `near` runs from 0, out of sight, to 1, fingers round the neck. */
+function drawReachingHand(ctx, neckX, neckY, near, edge) {
+  if (near <= 0) return;
+  const away = Math.round((edge - neckX) * (1 - near) ** 2);
+  const x = neckX + away;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, edge, VIEW_H);
+  ctx.clip();
+  const b = brush(ctx, x, neckY);
+  // Teal sleeve and cream cuff, and a hand that has not been eight for some time.
+  const sleeve = Math.max(0, edge - x - 30);
+  b(UI.outline, 29, -13, sleeve + 1, 28);
+  b('#286f82', 30, -12, sleeve, 26);
+  b('#4ea8a8', 30, -12, sleeve, 5);
+  b('#1a4058', 30, 8, sleeve, 6);
+  b(UI.outline, 23, -14, 9, 30);
+  b('#fff6e0', 24, -13, 7, 28);
+  b('#d8c8b0', 24, 8, 7, 7);
+  b(UI.outline, 3, -11, 21, 24);
+  b('#f0bd92', 4, -10, 20, 22);
+  b('#ffe4c8', 4, -10, 20, 4);
+  b('#d08f6c', 4, 7, 20, 5);
+  // Four fingers round the front of the neck once she has hold of it, and a thumb over the top.
+  const grip = near === 1 ? 22 : 10;
+  for (let i = 0; i < 4; i++) {
+    b(UI.outline, 4 - grip, -10 + i * 6, grip + 2, 7);
+    b('#f0bd92', 5 - grip, -9 + i * 6, grip + 1, 5);
+    b('#ffe4c8', 5 - grip, -9 + i * 6, grip, 2);
+    b('#ffd9c4', 5 - grip, -8 + i * 6, 3, 2);
+  }
+  ctx.restore();
+}
+
 // ACT-0 gives the bottle 60 ticks, then the tremor plays out on the terrace itself.
 const BOTTLE_TICKS = 60;
 
@@ -2472,6 +2509,7 @@ function drawBottleReveal(ctx, t) {
   ctx.drawImage(art, 0, (h - open) >> 1, w, open, x, y, w, open);
   closeUpFrame(ctx, x, y, w, open);
   if (open < h) return;
+  drawReachingHand(ctx, (VIEW_W >> 1) + 9, y + BOTTLE.top + 22, clamp((t - 22) / 20, 0, 1), x + w - BOTTLE.rim);
   const beats = [[-27, 60, 0], [-6, 20, 22], [24, 50, 40], [8, 4, 58]];
   for (const [dx, dy, at] of beats) {
     const k = (t - 14 - at + 960) % 80;
@@ -2688,9 +2726,12 @@ function drawShaftView(ctx, t) {
   if (t < 64) {
     const k = 1 - t / 64;
     const bw = Math.max(1, Math.round(26 * k * k + 1));
-    const bh = Math.max(2, Math.round(68 * k * k + 2));
+    const bh = Math.max(2, Math.round(78 * k * k + 2));
     const wob = Math.round(Math.sin(t / 5) * 5 * k);
-    ctx.drawImage(plate('bottle-small', 26, 68, paintSmallBottle), cx - (bw >> 1) + wob, cy - (bh >> 1), bw, bh);
+    ctx.drawImage(plate('bottle-small', 26, 78, paintSmallBottle), cx - (bw >> 1) + wob, cy - (bh >> 1), bw, bh);
+    const [gw, gh] = [Math.max(1, Math.round(17 * k * k)), Math.max(1, Math.round(22 * k * k))];
+    const glass = plate(`glass-small${Math.floor(t / 6) % 2}`, 17, 22, (c) => paintFallingGlass(c, Math.floor(t / 6) % 2));
+    ctx.drawImage(glass, cx + Math.round(34 * k) - (gw >> 1) - wob, cy + Math.round(20 * k) - (gh >> 1), gw, gh);
   }
   // Iron shutter leaves meet with a jolt just before the view ends.
   const shut = clamp((t - (SHAFT_TICKS - 18)) / 12, 0, 1);
@@ -2729,6 +2770,26 @@ function paintSmallBottle(ctx) {
   b('#43302f', 9, 43, 6, 5);
   b('#f0962a', 4, 44, 4, 4); // quince
   b('#3f8a38', 18, 42, 2, 7); // rosemary
+  // A folded paper, taped underneath. She sees it for about a second.
+  b(UI.outline, 4, 66, 18, 12);
+  b('#fffdf2', 5, 67, 16, 10);
+  b('#dfc394', 5, 72, 16, 1);
+  b('#dfc394', 13, 67, 1, 10);
+  b('#e8b04a', 3, 65, 6, 3);
+  b('#e8b04a', 17, 65, 6, 3);
+}
+
+/** Her glass, going after it end over end. */
+function paintFallingGlass(ctx, flipped) {
+  const b = (color, x, y, w, h) => brush(ctx)(color, x, flipped ? 22 - y - h : y, w, h);
+  b(UI.outline, 0, 0, 17, 22);
+  b('#b9dcdc', 1, 1, 15, 20);
+  b('#4ea8a8', 2, 6, 13, 11);
+  b('#dff4ee', 2, 1, 13, 4);
+  b('#ffffff', 3, 2, 2, 14);
+  b('#c0392b', 7, 9, 4, 1);
+  b('#c0392b', 6, 10, 1, 3);
+  b('#c0392b', 7, 13, 4, 1);
 }
 
 function paintShutter(ctx) {
@@ -3718,6 +3779,7 @@ const OVERLAYS = {
   credits_roll: drawCredits,
   // The close-ups held still, above a line about them. See registerStageOverlay for the live ones.
   beacons_eye: drawRestingEye,
+  cold_box: (ctx, tick, showHint, state) => drawColdBox(ctx, settledBox(state), state?.tick ?? tick, { plate, paintBottle: paintFarFlask }),
   two_sheets: drawRestingSheets,
 };
 
@@ -3738,6 +3800,9 @@ registerStageOverlay('beacons_eye', (ctx, { data }, state) => {
   drawBeaconsEye(ctx, { ...data, tick: state.tick, isPointer: isPointerMode(state) }, uiLayout().beaconsEye, plate);
 });
 
+registerStageOverlay('cold_box', (ctx, { data }, state) => {
+  drawColdBox(ctx, data, state.tick, { plate, paintBottle: paintFarFlask, isPointer: isPointerMode(state) });
+});
 registerStageOverlay('live_core', (ctx, { data }, state) => drawLiveCore(ctx, data, state.tick, plate, isPointerMode(state)));
 
 /** The eyepiece as Nina's verdict finds it. */

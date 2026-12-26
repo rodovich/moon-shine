@@ -1,6 +1,6 @@
 # Milestone 1 build sheet — No. 4 Terrace
 
-This room implements PZL-001 through PZL-003. From the title, Start opens a fresh terrace or resumes an accepted terrace autosave. Cheryl starts alone with an empty satchel and a notebook lead to find Margo's bottle and have a quiet drink. The porch note provides the key clue on demand. Enter/Z and Start by pointer use the same intent. X or the bag opens the satchel, Z or a tap selects an item, and Escape or a tap outside closes the panel. N or the notebook button opens the leads. Give each item a visible label and icon. Inventory, narrative panels, choices, and the final card use the shared input and layout contracts in Architecture.
+This room implements PZL-001 through PZL-003. From the title, Start opens a fresh terrace or resumes an accepted terrace autosave. A new game opens with the two-line arrival (`terrace.arrival`, named by `start.script`), which says who Cheryl is, who Margo was and why the bottle matters. Cheryl starts with an empty satchel and one notebook lead: get Margo's bottle out of the cold-box. Enter/Z and Start by pointer use the same intent. X or the bag opens the satchel, Z or a tap selects an item, and Escape or a tap outside closes the panel. N or the notebook button opens the leads. Give each item a visible label and icon. Inventory, narrative panels, choices, and the final card use the shared input and layout contracts in Architecture.
 
 ## Room and tile plan
 
@@ -13,27 +13,25 @@ Runtime room `terrace.r00`, module `src/data/zones/terrace/rooms/r00.js`, music 
 | 2-12, 1-3 | Cottage front and roof, solid. Kitchen sill faces the porch at row 4. |
 | 2-12, 4-7 | Porch flagstones, walkable. No height change for collision. |
 | 17-24, 3-6 | Garden paving with fig planter and trellis props. The trellis canopy goes overhead. The foot of each trellis post is solid. |
-| 15-21, 9-10, then 21, 11-12 | Copper pipe on paving, walkable. Runs from the basin's east side toward the latch and can be followed on screen. |
+| 15-21, 9-10, then 21, 11-12 | Copper pipe on paving, walkable. Runs from the bird bath's east side to the cold-box and can be followed on screen. |
 | 20-21, 14-18 | Broad limestone steps and inset threshold, walkable to the gate. |
 
-Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) facing up. Keep the central court and approach points clear of set dressing. The table lists object anchor and explicit reach tiles. Solid props block their anchor tile (both tiles where given as a range) and sort by their feet. The watering can stands on the floor, so it is solid until taken. Other pickups and small visible components rest on something solid and have no collision of their own. Register all slugs below under `terrace.r00`. Inventory rewards use `terrace.<item slug>`.
+Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) facing up. Keep the central court and approach points clear of set dressing. The table lists object anchor and explicit reach tiles. Solid props block their anchor tile (both tiles where given as a range) and sort by their feet. Pickups and small visible components rest on something solid and have no collision of their own. Register all slugs below under `terrace.r00`. Inventory rewards use `terrace.<item slug>`.
 
 | Entity slug | Anchor tile | Reach tile | Art and interaction |
 | --- | --- | --- | --- |
-| `porch_table_note` | (6,4) | (6,5) | Solid table with visible cream note. Read Margo's note and make the key lead available. |
-| `rubber_stopper` | (10,3) | (10,4) | Black stopper in an unused cider jug at the sill. Pick up directly. |
-| `watering_can` | (19,6) | (19,7) | Tin can beside the fig planter. Pick up directly. |
+| `porch_table_note` | (6,4) | (6,5) | Solid table with Margo's heavy cut glass standing on her black-edged letter. Reading the letter gives the glass. |
+| `margo_glass` | (6,4) | (7,4) | The glass itself, on the same table. Taking it reads the letter. |
 | `pruning_shears` | (18,5) | (18,6) | Rust-spotted shears visible on the near lip of the solid planter. Pick up directly. |
 | `trellis_vine` | (18,4) | (17,4) | Snag in the fig vine, reachable from the west. Use shears to clear the snag. |
-| `laundry_pulley` | (24,5) | (24,6) | Solid brass post with wire and visible key glint. Interact to pull when freed. |
-| `terrace_tap` | (26,8) | (25,8) | Tap on a solid stone stand with visible drips. Use can to fill. |
-| `catch_basin` | (14,9) | (13,9) | Solid basin with marked ballast fill line. Use filled can here. |
-| `basin_drain` | (14,9) | (14,10) | Open drain on basin's south lip. Use stopper here. |
-| `garden_coldbox` | (21-22,13) | (21,12) | Solid stone box. Interact to inspect or lift the lid. |
-| `coldbox_padlock` | (22,13) | (22,12) | Visible lock on east half of box. Use key here. |
+| `laundry_pulley` | (24,5) | (24,6) | Solid brass post with the wire. Pull it, once it is freed, to bring the basket down. |
+| `hanging_basket` | (22,4) | (22,5) | Woven basket on the wire with Cheryl's glass glinting in it. Out of reach. |
+| `terrace_tap` | (26,8) | (25,8) | Tap on a solid stone stand with visible drips. Fill Cheryl's glass here. |
+| `catch_basin` | (14,9) | (13,9) | Margo's bird bath. Decorative, until its water runs uphill in the climax. |
+| `garden_coldbox` | (21-22,13) | (21,12) | Solid stone box with a brass-rimmed glass lid and the green '74 bottle in view under it. No lock. |
 | `terrace_gate` | (20-21,19) | (20,18) | Chained shut initially. After opening, M1 ends on the reveal card. M2 replaces the card with the R01 exit. |
 
-Overlapping components share art. Give the basin and padlock distinct pointer hit regions on that art. At the cold-box, using the equipped key on the lid also dispatches to the padlock. At the basin, the equipped stopper or can likewise selects the correct component from either hit region. Both inputs must highlight the selected target. Adjacent ground must remain clickable.
+The glass and the letter share art and a table, and have distinct pointer regions on it. Adjacent ground must remain clickable.
 
 ## Script and state rules
 
@@ -41,36 +39,51 @@ All flags below are owned by `terrace` and start absent. Remember each initial p
 
 | Action | Mutations and visible feedback |
 | --- | --- |
-| Read note | Set `margo_note_read`. Show "The '74 is in the garden cold-box. I left the key somewhere the gulls couldn't swallow it. Check the high wire. Love, Margo." Add a notebook key lead. Reading is optional for solving. |
-| Pull jammed pulley | Show the hung key and snag. Say "A remarkably ambitious fig vine has wedged itself into the wheel." |
+| First opening of the cold-box | The bottle sinks out of reach as the lid rises: "I have been avoided by experts. That was very good." Set `coldbox_ducked`. The neighbor, unasked, hears the clunk: every Sunday up to March, two glasses on the porch, and never a girl. Cheryl only raises an eyebrow. This happens once and cannot be skipped, whatever she is holding. |
+| Read letter or take glass | Set `margo_note_read` and `got_margo_glass`, give `margo_glass`, add the lead about the high wire. |
+| Pull jammed pulley | The basket shivers and stays put. Say that a vine has wedged itself into the far wheel. |
 | Cut vine | Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
-| Pull freed pulley | Slide the key along the wire, then grant `coldbox_key` once and complete the key lead. Further pulls show the empty hook. |
-| Use key at cold-box | Take key, set `coldbox_padlock_open`, hide padlock. Recheck latch. If still latched, show "BALLAST RELEASE" and the pipe leading to the catch-basin. |
-| Use can at tap | Set `watering_can_full`. Update inventory description to "Full of water." The tap stays usable for retries. |
-| Use stopper at drain | Take stopper, set `basin_plugged`, show stopper seated in drain. |
-| Use can at basin | If empty, point to the tap. Otherwise unset `watering_can_full`. Without stopper, show water streaming out of the drain and say "I've watered the cliff." With stopper, set `basin_filled`, show water to the ballast line and the weighted float arm dropping, and recheck latch. The full basin then stays full. |
-| Recheck latch | When both `coldbox_padlock_open` and `basin_filled` are true, set `coldbox_unlatched` and show the latch moving away from the lid. Apply this after either action completes, so filling early works. |
-| Interact with cold-box | Show the first unsatisfied condition in padlock-then-ballast order. With the latch released, run the cutscene if `act0_complete` is absent. |
+| Pull freed pulley | Without the letter, a luggage tag says LETTER FIRST. PORCH TABLE. With it, slide the basket down the wire, grant `cheryl_glass` once and complete the lead. |
+| Use Cheryl's glass at tap | Set `cheryl_glass_full`. The item shows as full from then on. |
+| Later openings of the cold-box | Open the balance (below). |
 | Interact with gate | Before the tremor, show the rusted chain and the stairs beyond it. The gate has no key or independent opening puzzle. |
 
-Successful item use deselects the item. Failed uses of unrelated items preserve inventory and puzzle progress. The can remains in the satchel and retains its full/empty state across saves. The note, tap, basin, pipe and padlock provide their clues through inspection and visible art even while muted.
+Successful item use deselects the item. Failed uses of unrelated items preserve inventory and puzzle progress. The letter, tap, wire, saucer and balance arm provide their clues through inspection and visible art even while muted.
+
+### The balance
+
+`src/engine/cold-box.js` is the `cold_box` stage and `src/gfx/cold-box.js` draws it. The bottle stands on one end of a brass arm under a guard with a single notch for its neck. The other end carries a saucer stamped BALLAST -- MERIDIAN 1866, and the frame is engraved NOTHING SENT, NOTHING RETURNED. The satchel's three candidates are keys along the bottom: Left and Right choose, Z or a tap sets one down or takes it back, and Escape or Step back shuts the lid, which brings the bottle up again. An item used on the box from the hand goes straight into the saucer.
+
+| In the saucer | The bottle | Cheryl |
+| --- | --- | --- |
+| Nothing | Sunk out of reach | (nothing after the first time) |
+| `margo_glass` | Overshoots and jams under the guard | "Too much. People said that about her as well." |
+| `pruning_shears` | Overshoots, rattling | "Definitely too heavy, and I still need those." |
+| `cheryl_glass`, empty | Stops short of the notch | "An inch short. It wants something in it. So do I." |
+| `cheryl_glass`, full | Level with the notch | "A worn ring in the brass, the exact size of a child's glass. Every Sunday. ...You might have written, Margo. I might have, too." Then the climax. |
+
+The mechanism is a small copy of the trim balance in U04 (PZL-203).
+
+### Saves from before the balance
+
+`coldbox_key`, `rubber_stopper`, `watering_can` and the note `terrace.note.coldbox_key` are no longer given out. They stay defined because a save that names an unknown item or note is refused. A save from the middle of the old puzzle can still be finished: the glasses are wherever its flags have not already put them. The climax takes away the key and stopper, and Calavero the can, as before.
 
 ## Cutscene and end of slice
 
-Run one modal script after the successful lid interaction. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks and sum to 390 ticks before Cheryl's line, which waits for the player.
+Run one modal script (`terrace.act0.climax`) once the bottle is level. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks and sum to 390 ticks before Cheryl's line, which waits for the player.
 
 | Ticks | Picture and state |
 | --- | --- |
-| 0-59 | Pan to the box with Cheryl in frame. Lift the lid and clearly show the green bottle and "MOONSHINE '74" label. |
-| 60-119 | Cheryl reaches for the bottle. Begin the tremor. Animate the basin water running uphill along the pipe and ferrous fittings snapping, with a low shake and brief sound if audio is available. |
-| 120-299 | Bottle and shelf drop. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
+| 0-59 | Pan to the box with Cheryl in frame. Show the green bottle and "MOONSHINE '74" label close up, and her hand coming in through the notch to close on its neck. |
+| 60-119 | Begin the tremor. Animate the bird bath's water running uphill along the pipe and ferrous fittings snapping, with a low shake and brief sound if audio is available. |
+| 120-299 | Bottle and small glass drop together, and a folded paper taped under the bottle shows for a moment. `cheryl_glass` is taken, and Margo's glass goes back on her letter. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
 | 300-329 | Iron shutter closes over the shaft. Pan toward the south gate as the chain snaps. |
 | 330-389 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
-| 390, until Z or tap | Clear the Wrongness, then show Cheryl's thought over the gate: "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the quiet-drink lead, and add "Find Margo's bottle and see what's under Calavero." |
+| 390, until Z or tap | Clear the Wrongness, then show Cheryl's thought over the gate: "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
 | After the line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
 
 Visual cues carry every beat. Use the canvas effects in Architecture. Autosave only stable states, so a reload during the cutscene restores the previous playable checkpoint.
 
 ## Acceptance
 
-Run steps 01-07 of the puzzle walkthrough from a fresh title using keyboard alone and using clicks/taps alone. Include a muted run. Exercise filling before unlocking the padlock, spilling before plugging, trying the gate early, and resuming after a pickup and after the end card. Verify that all reach tiles are accessible with a full 8x8 body, that clicking the basin and padlock resolves their intended interactions, and that the shaft view never attempts to load U01. Check the reveal in a rendered frame for the bottle, shutter and open gate.
+Run steps 01-07 of the puzzle walkthrough from a fresh title using keyboard alone and using clicks/taps alone. Include a muted run. Exercise each verdict of the balance, fetching the glass before ever opening the box, pulling the freed pulley before reading the letter, trying the gate early, and resuming after a pickup and after the end card. Verify that all reach tiles are accessible with a full 8x8 body, that the glass and the letter each answer a click, and that the shaft view never attempts to load U01. Check the reveal in a rendered frame for the bottle, shutter and open gate: `node tools/render-second-glass.js` plays the whole opening and writes a proof sheet to `out/second-glass.png`.

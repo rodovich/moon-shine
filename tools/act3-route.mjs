@@ -324,7 +324,7 @@ export const SEGMENTS = {
       await enter('start');
       await read();
       s = await state();
-      check(s.phase === 'normal' && s.room === HOME && s.inv.length === 0 && Object.keys(s.flags).length === 0,
+      check(s.phase === 'normal' && s.room === HOME && s.inv.length === 0 && Object.keys(s.flags).join() === 'terrace.arrival_seen',
         'a new game starts clean');
       await shot('new-game');
     },

@@ -197,9 +197,17 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
       driver.idle(36);
     },
 
+    /** At the cold-box, set something in the saucer from the tray and wait for the arm to come to rest. */
+    weigh(slug) {
+      driver.read(({ id }) => id === 'cold_box');
+      const { data } = requireStage('cold_box');
+      while (data.on !== slug) driver.playStage(slug);
+      driver.until(() => !driver.state.script?.stage, undefined, 'the arm to settle');
+    },
+
     /** Leave the open stage without solving it. */
     stepBack() {
-      if (!driver.state.script?.stage) driver.read(); // to where a miss leads back to
+      if (!driver.state.script?.stage) driver.read(() => true); // to where a miss leads back to
       requireStage();
       if (keyboard) driver.press('cancel');
       else driver.clickRect(STEP_BACK);
@@ -207,12 +215,12 @@ export function createDriver(world, { input = 'keyboard', ...stateOptions } = {}
 
     /**
      * Read on, solving any close-up, until the script ends, a choice opens, or a close-up opens that
-     * could end in several ways. Returns the lines read.
+     * could end in several ways or that `stop` picks out. Returns the lines read.
      */
-    read() {
+    read(stop = () => false) {
       const lines = [];
       let last = null;
-      const isDecision = ({ choice, stage }) => choice !== null || Boolean(stage && needsGoal(stage));
+      const isDecision = ({ choice, stage }) => choice !== null || Boolean(stage && (needsGoal(stage) || stop(stage)));
       for (let i = 0; driver.state.mode === 'script' && !isDecision(driver.state.script); i++) {
         if (i >= LIMIT) throw new Error(`Script does not end at ${describe()}`);
         const { dialog, wait, stage } = driver.state.script;

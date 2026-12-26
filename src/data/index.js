@@ -31,6 +31,7 @@ export const CONTENT = {
   start: {
     room: 'terrace.r00',
     spawn: 'start',
+    script: 'terrace.arrival',
     notebook: ['terrace.note.quiet_drink'],
   },
   verticalSliceEnd: null,

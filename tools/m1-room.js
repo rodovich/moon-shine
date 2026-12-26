@@ -20,12 +20,12 @@ function groundChar(c, r) {
 const grid = (fn) => Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => fn(c, r)).join(''));
 
 const ENTITIES = [
-  ['porch_table_note', 6, 4], ['rubber_stopper', 10, 3], ['watering_can', 19, 6], ['pruning_shears', 18, 5],
+  ['porch_table_note', 6, 4], ['pruning_shears', 18, 5],
   ['trellis_vine', 18, 4], ['laundry_pulley', 24, 5], ['terrace_tap', 26, 8], ['catch_basin', 14, 9],
-  ['basin_drain', 14, 9], ['garden_coldbox', 21.5, 13], ['coldbox_padlock', 22, 13], ['terrace_gate', 20.5, 19], ['fig_planter', 18, 5],
+  ['garden_coldbox', 21.5, 13], ['terrace_gate', 20.5, 19], ['fig_planter', 18, 5],
 ];
 
-const PICKUPS = { watering_can: 'terrace.got_can', pruning_shears: 'terrace.got_shears' };
+const PICKUPS = { pruning_shears: 'terrace.got_shears' };
 
 export const ROOM = {
   id: 'terrace.r00',
@@ -50,15 +50,13 @@ export const ROOM = {
 
 export const ITEMS = {
   'terrace.pruning_shears': { name: 'Pruning Shears', icon: 'pruning_shears', look: 'Still sharp enough to intimidate a fig tree or an overly ambitious municipal clerk.' },
-  'terrace.rubber_stopper': { name: 'Rubber Stopper', icon: 'rubber_stopper', look: 'Black rubber, faintly cider-scented. It has kept worse things in than water.' },
-  'terrace.watering_can': { name: 'Watering Can', icon: 'watering_can', look: 'Tin, dented, dependable. We should all age so well.' },
-  'terrace.coldbox_key': { name: 'Cold-Box Key', icon: 'coldbox_key', look: 'Brass, and warm from the sun. The gulls never stood a chance.' },
+  'terrace.margo_glass': { name: "Margo's Cut-Glass Tumbler", icon: 'margo_glass', look: 'Cut glass, and heavy as an argument. She poured hers in this one.' },
+  'terrace.cheryl_glass': { name: "Cheryl's Small Glass", icon: 'cheryl_glass', look: "Child-sized, thin as a promise, a 'C' scratched in the foot. Empty." },
 };
 
 export const NOTES = {
-  'terrace.note.quiet_drink': { text: "Find Margo's bottle and have a quiet drink." },
-  'terrace.note.key': { text: 'The cold-box key is somewhere the gulls cannot swallow it. Check the high wire.' },
-  'terrace.note.ballast': { text: 'BALLAST RELEASE: follow the copper pipe from the cold-box.' },
+  'terrace.note.quiet_drink': { text: "Get late Great-Aunt Margo's 1974 bottle out of the garden cold-box." },
+  'terrace.note.my_glass': { text: "Margo's letter: my old glass is up the high wire, out of the gulls' reach." },
 };
 
 export const WORLD = { rooms: { [ROOM.id]: ROOM }, items: ITEMS, notes: NOTES };

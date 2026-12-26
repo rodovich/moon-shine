@@ -417,7 +417,7 @@ const STEPS = {
     state.script.stage = {
       id, tick: 0, guardTicks: STAGE_GUARD_TICKS,
       held: held.length ? [...held] : null,
-      data: def.init(state, world),
+      data: def.init(state, world, step),
     };
     state.ui.nav = { x: 0, y: 0, ticks: 0 };
     state.screen.overlay = `stage:${id}`;

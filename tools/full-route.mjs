@@ -32,15 +32,14 @@ export const CHAPTERS = [
       let s = await enter('start');
       check(s.phase === 'normal' && s.inv.length === 0, 'a new game, from nothing');
       await read();
-      for (const id of ['porch_table_note', 'rubber_stopper', 'watering_can', 'pruning_shears']) await look(T + id);
+      s = await look(T + 'garden_coldbox');
+      check(s.flags[I + 'coldbox_ducked'], 'the bottle has ducked');
+      for (const id of ['porch_table_note', 'pruning_shears']) await look(T + id);
       await use(I + 'pruning_shears', T + 'trellis_vine');
       s = await look(T + 'laundry_pulley');
-      check(s.inv.includes(I + 'coldbox_key'), 'key obtained');
-      await use(I + 'coldbox_key', T + 'garden_coldbox');
-      await use(I + 'rubber_stopper', T + 'catch_basin');
-      await use(I + 'watering_can', T + 'terrace_tap');
-      await use(I + 'watering_can', T + 'catch_basin');
-      s = await look(T + 'garden_coldbox', 30000);
+      check(s.inv.includes(I + 'cheryl_glass'), 'her glass is down off the wire');
+      await use(I + 'cheryl_glass', T + 'terrace_tap');
+      s = await use(I + 'cheryl_glass', T + 'garden_coldbox', 30000);
       check(s.flags[I + 'act0_complete'] && s.room === 'terrace.r00', 'Act 0 complete');
     },
   },

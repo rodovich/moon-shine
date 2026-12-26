@@ -35,14 +35,16 @@ test('the terrace hints that the cold-box is no porch cooler, and keeps the bott
   walkThrough(d, T + 'neighbor');
   d.choose('(Wave politely)');
   d.read();
+  const letter = walkThrough(d, T + 'porch_table_note');
+  assert.match(letter, /particular about who it opens for/);
   walkThrough(d, T + 'pruning_shears');
   use(d, 'terrace.pruning_shears', T + 'trellis_vine');
   walkThrough(d, T + 'laundry_pulley');
   const gossip = walkThrough(d, T + 'neighbor');
-  assert.match(gossip, /tide tables/);
-  const plate = use(d, 'terrace.coldbox_key', T + 'coldbox_padlock');
-  assert.match(plate, /BALLAST RELEASE.*1866.*bedrock/);
-  assert.doesNotMatch(gossip + plate, /shaft|selenostat|machine|under the town/i);
+  assert.match(gossip, /every Sunday/);
+  const clunk = walkThrough(d, T + 'garden_coldbox');
+  assert.match(clunk, /avoided by experts.*that same clunk/);
+  assert.doesNotMatch(letter + gossip + clunk, /shaft|selenostat|machine|under the town/i);
 });
 
 // --- Issue 30 ---

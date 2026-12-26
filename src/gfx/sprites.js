@@ -283,14 +283,18 @@ function paintTable(ctx, P, read) {
     b('#dfc394', 11, 10, 1, 5);
     for (const [x, y, n] of [[7, 11, 3], [7, 13, 3], [13, 11, 3], [13, 13, 2]]) b('#927457', x, y, n);
   } else {
-    b(P.ink, 6, 3, 11, 11);
-    b('#fdf4dc', 7, 4, 9, 9);
-    b('#fffdf2', 7, 4, 9, 1);
-    b('#dfc394', 7, 12, 9, 1);
-    b('#dfc394', 15, 5, 1, 8);
-    for (const [y, n] of [[6, 6], [8, 5]]) b('#927457', 8, y, n);
-    b('#a84228', 11, 10, 2, 2);
-    b('#d96b43', 11, 10, 1, 1);
+    // Black-edged, and under the big glass.
+    b(P.ink, 3, 8, 16, 9);
+    b('#fdf4dc', 5, 9, 12, 6);
+    b('#fffdf2', 5, 9, 12, 1);
+    for (const [x, y, n] of [[5, 11, 3], [5, 13, 4], [15, 11, 2], [14, 13, 2]]) b('#927457', x, y, n);
+    b(P.ink, 7, 0, 9, 13);
+    b('#8fb4b8', 8, 1, 7, 11);
+    b('#d6ecea', 8, 1, 5, 8);
+    b('#ffffff', 8, 1, 7, 1);
+    b('#ffffff', 9, 2, 1, 6);
+    for (const [x, y] of [[11, 4], [13, 4], [12, 6], [10, 6]]) b('#6d98a0', x, y);
+    b('#5f8790', 8, 10, 7, 2);
   }
 }
 
@@ -300,32 +304,6 @@ function paintTrellisPost(ctx, P) {
   b(P.wood[2], 1, 0, 4, 33);
   b(P.wood[3], 1, 0, 1, 33);
   b(P.wood[1], 4, 0, 1, 33);
-}
-
-function paintJug(ctx, P, stopper) {
-  const b = brush(ctx);
-  b(P.ink, 2, 4, 10, 13);
-  b(P.ink, 1, 7, 12, 8);
-  b(P.ink, 4, 2, 6, 3);
-  b('#9f6c40', 3, 5, 8, 4);
-  b('#c8965c', 3, 5, 3, 3);
-  b('#74492e', 9, 6, 2, 3);
-  b('#f4e4c1', 2, 9, 10, 6);
-  b('#fdf4dc', 3, 9, 2, 5);
-  b('#c9a878', 10, 9, 2, 6);
-  b('#dfc394', 3, 15, 8, 1);
-  b('#a84228', 5, 11, 3, 1);
-  b('#a84228', 6, 12, 3, 1);
-  b('#c8965c', 5, 3, 4, 1);
-  b('#74492e', 5, 4, 4, 1);
-  b(P.ink, 11, 3, 3, 5);
-  b('#c8965c', 11, 4, 2, 1);
-  b('#9f6c40', 12, 5, 1, 2);
-  if (stopper) {
-    b(P.ink, 4, -1, 6, 4);
-    b('#4d4856', 5, 0, 4, 2);
-    b('#8d8794', 5, 0, 2, 1);
-  } else b('#261e24', 6, 3, 2, 1);
 }
 
 function paintPlanter(ctx, P) {
@@ -466,41 +444,26 @@ function paintWire(ctx, P, frame) {
   cloth(31, 9, 11, P.roof[3], P.roof[2], null, 0.7);
 }
 
-function paintKey(ctx, P, frame) {
+/** The basket on the wire, with something in it that catches the sun. (7, 0) is where it hangs. */
+function paintWireBasket(ctx, P, frame, isEmpty) {
   const b = brush(ctx);
-  const [, b1, b2, b3] = P.brass;
-  b(P.iron[1], 5, 0, 1, 4);
-  b(P.iron[3], 6, 0, 1, 1);
-  b(P.ink, 2, 3, 8, 7);
-  b(b3, 3, 4, 6, 5);
-  b(b2, 7, 5, 2, 4);
-  b(b2, 4, 8, 4, 1);
-  b(P.ink, 5, 5, 2, 3);
-  b(P.ink, 4, 9, 5, 9);
-  b(b3, 5, 9, 1, 8);
-  b(b1, 6, 9, 1, 8);
-  b(P.ink, 7, 12, 4, 6);
-  b(b2, 7, 13, 3, 1);
-  b(b3, 7, 16, 2, 1);
-  if (frame === 1 || frame === 3) {
-    b(GLINT, 2, 4, 3);
-    b(GLINT, 3, 3, 1, 3);
+  b(P.ink, 6, 0, 3, 5);
+  b(P.iron[3], 7, 0, 1, 4);
+  for (const [x, y] of [[2, 7], [3, 5], [5, 4], [9, 4], [11, 5], [12, 7]]) b(P.ink, x - 1, y, 3, 3);
+  for (const [x, y] of [[2, 7], [3, 6], [4, 5], [6, 4], [8, 4], [10, 5], [11, 6], [12, 7]]) b(P.wood[3], x, y);
+  if (!isEmpty) {
+    b(P.ink, 4, 4, 7, 7);
+    b('#b9dcdc', 5, 5, 5, 6);
+    b('#f2fffb', 5, 5, 2, 5);
   }
-  if (frame === 2) {
-    b(GLINT, 0, 4, 7);
-    b(GLINT, 3, 1, 1, 7);
-    b('#ffe9a8', 2, 3, 3, 3);
-    b('#ffffff', 3, 4);
-  }
-}
-
-function paintHook(ctx, P) {
-  const b = brush(ctx);
-  b(P.ink, 4, 0, 3, 7);
-  b(P.iron[2], 5, 0, 1, 6);
-  b(P.ink, 2, 6, 5, 3);
-  b(P.iron[3], 3, 7, 3, 1);
-  b(P.iron[3], 3, 6, 1, 1);
+  b(P.ink, 0, 9, 15, 9);
+  b(P.wood[2], 1, 10, 13, 6);
+  b(P.wood[3], 1, 10, 13, 1);
+  for (let y = 11; y < 16; y++) for (let x = 1 + (y % 2) * 2; x < 14; x += 4) b(y % 2 ? P.wood[3] : P.wood[1], x, y, 2, 1);
+  b(P.wood[1], 2, 16, 11, 1);
+  if (isEmpty) return;
+  if (frame === 1 || frame === 3) b(GLINT, 5, 5, 3, 1);
+  if (frame === 2) { b('#ffffff', 3, 5, 7, 1); b('#ffffff', 6, 2, 1, 7); }
 }
 
 function paintCan(ctx, P, full) {
@@ -575,7 +538,6 @@ function paintTap(ctx, P, frame) {
 function paintBasin(ctx, P, state, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  const wet = state === 'filled' || state === 'uphill';
   b(P.ink, 0, 9, 30, 21);
   b(P.ink, 1, 8, 28, 23);
   b(s3, 1, 9, 28, 14);
@@ -599,20 +561,13 @@ function paintBasin(ctx, P, state, frame) {
     }
     b(ring, 15 - r, 19, r * 2 - 2, 1);
     b(GLINT, [20, 21, 7, 8][frame], [15, 15, 17, 17][frame], 2, 1);
-  } else if (wet) {
+  } else {
     b(P.sea[0], 5, 13, 20, 7);
     b(P.sea[1], 5, 14, 20, 6);
     b(P.sea[2], 6, 15, 18, 3);
     b(P.sea[3], 8 + frame * 3, 15, 5, 1);
     b(P.sea[3], 15 - frame * 2, 17, 4, 1);
     b(GLINT, 9 + frame * 3, 15, 2, 1);
-  } else if (state === 'spill' || state === 'filling') {
-    b(P.sea[1], 9, 16, 13, 3);
-    b(P.sea[2], 10 + frame, 17, 9, 1);
-    b(P.sea[3], 12 + frame, 17, 3, 1);
-  } else {
-    b(s2, 9, 18, 5, 1);
-    b('#5a4230', 14, 17, 3, 2);
   }
   b('#d94130', 5, 13, 5, 1);
   b('#d94130', 20, 13, 5, 1);
@@ -624,29 +579,17 @@ function paintBasin(ctx, P, state, frame) {
   b(P.ink, 11, 23, 9, 8);
   b(P.iron[2], 12, 24, 7, 6);
   b(P.iron[3], 12, 24, 6, 1);
-  if (state === 'open' || state === 'spill') b('#0f0b12', 13, 25, 5, 4);
-  else {
-    b('#0f0b12', 12, 24, 7, 6);
-    b('#4d4856', 13, 25, 5, 4);
-    b('#a39daa', 13, 25, 3, 1);
-    b('#6d6775', 13, 26, 1, 2);
-  }
-  if (state === 'spill') {
-    b(P.sea[1], 13, 26, 5, 8);
-    b(P.sea[2], 13 + frame, 26, 3, 8);
-    b(P.sea[3], 14 + frame, 27, 1, 6);
-    disc(ctx, 15, 34, 13, 3, P.sea[1]);
-    disc(ctx, 15, 34, 10, 2, P.sea[2]);
-    b(P.sea[3], 8 + frame * 4, 34, 6, 1);
-    b(GLINT, 11 - frame, 33, 3, 1);
-  }
+  b('#0f0b12', 12, 24, 7, 6);
+  b('#4d4856', 13, 25, 5, 4);
+  b('#a39daa', 13, 25, 3, 1);
+  b('#6d6775', 13, 26, 1, 2);
   b(P.ink, 25, 1, 5, 13);
   b(P.brass[2], 26, 2, 3, 11);
   b(P.brass[3], 26, 2, 1, 11);
-  const ball = wet ? [14, 13] : state === 'filling' ? [13, 8] : [12, 4];
+  const ball = [14, 13];
   for (let i = 0; i <= 12; i++) {
     const x = 26 - i;
-    const y = Math.round(wet ? 5 + i * 0.7 : state === 'filling' ? 4 + i * 0.35 : 4 - Math.sin(i / 5));
+    const y = Math.round(5 + i * 0.7);
     b(P.ink, x, y - 1, 1, 3);
     b(P.brass[3], x, y);
   }
@@ -663,6 +606,24 @@ function paintBasin(ctx, P, state, frame) {
     }
     b(GLINT, 5, 4, 2, 2);
   }
+}
+
+/** Shoulders, neck and cap of an upright bottle, seen down through the top of the box. */
+function paintCradled(b, ink, x, y, frame) {
+  b(ink, x + 4, y, 6, 6);
+  b(ink, x + 1, y + 5, 12, 8);
+  b('#e8743e', x + 5, y + 1, 4, 2);
+  b('#ffb070', x + 5, y + 1, 2, 1);
+  b('#2fb068', x + 5, y + 3, 4, 3);
+  b('#2fb068', x + 2, y + 6, 10, 7);
+  b('#17794a', x + 10, y + 6, 2, 7);
+  b('#8df5b4', x + 2, y + 6, 2, 7);
+  b('#c8ffd0', x + 5, y + 3, 1, 3);
+  b('#fdf4dc', x + 2, y + 9, 10, 4);
+  b('#a84228', x + 4, y + 10, 6, 1);
+  b('#43302f', x + 5, y + 11, 4, 1);
+  if (frame === 1) b('#ffffff', x + 3, y + 7, 2, 1);
+  if (frame === 2) { b('#ffffff', x + 1, y + 7, 5, 1); b('#ffffff', x + 3, y + 5, 1, 5); }
 }
 
 const MICRO = {
@@ -690,7 +651,6 @@ function micro(ctx, text, x, y, color) {
 function paintColdbox(ctx, P, state, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  const open = state === 'open' || state === 'shaft' || state === 'shutter';
   const strap = (x, y, h) => {
     b(P.ink, x - 1, y, 6, h);
     b(P.iron[1], x, y + 1, 4, h - 2);
@@ -698,31 +658,15 @@ function paintColdbox(ctx, P, state, frame) {
     b(P.iron[3], x + 1, y + 2, 1, 1);
     b(P.iron[3], x + 1, y + h - 3, 1, 1);
   };
-  if (open) {
+  if (state !== 'glass') {
     b(P.ink, 0, 3, 40, 14);
     b(s3, 1, 4, 38, 11);
     b(s1, 36, 5, 3, 10);
     b(P.ink, 3, 5, 34, 9);
     if (state === 'open') {
-      b('#143a30', 4, 6, 32, 7);
-      b('#1f6b4c', 8, 6, 24, 7);
-      b(P.ink, 9, 6, 21, 7);
-      b('#2f8f57', 10, 7, 13, 5);
-      b('#6fd68a', 10, 7, 13, 1);
-      b('#c8ffd0', 12, 7, 4 + frame * 2, 1);
-      b('#1a5c3c', 10, 11, 13, 1);
-      b('#2f8f57', 23, 8, 4, 3);
-      b('#6fd68a', 23, 8, 4, 1);
-      b('#a84228', 27, 8, 2, 3);
-      b('#fdf4dc', 14, 8, 6, 3);
-      b('#927457', 15, 9, 4, 1);
-    } else if (state === 'shaft') {
-      b('#07090f', 4, 6, 32, 7);
-      b('#0d1c2a', 7, 7, 26, 6);
-      b('#144a5c', 11, 8, 18, 5);
-      b('#1d7a91', 14, 9, 12, 4);
-      b(frame ? '#4ed8e6' : '#c4fbff', 17, 10, 6, 3);
-      b('#e8c568', 13 + frame * 9, 10, 3, 1);
+      b('#174558', 4, 6, 32, 7);
+      b('#205f70', 10, 6, 20, 7);
+      paintCradled(b, P.ink, 13, 0, frame);
     } else {
       b('#322c36', 4, 6, 32, 7);
       for (let x = 4; x < 36; x += 4) {
@@ -741,51 +685,30 @@ function paintColdbox(ctx, P, state, frame) {
     strap(32, 13, 15);
     return;
   }
-  b(P.ink, 0, 4, 40, 13);
-  b(P.ink, 2, 3, 36, 1);
-  b(s3, 1, 5, 38, 7);
-  b('#fffbe8', 3, 4, 27, 1);
-  b(s3, 30, 4, 7, 1);
-  b(s2, 1, 12, 38, 2);
+  // The lid: a clear pane in a brass rim, with nothing whatever between it and the bottle.
+  b(P.ink, 0, 0, 40, 17);
+  b(s3, 1, 1, 38, 15);
   b(s1, 1, 14, 38, 2);
-  for (const [x, y, n] of [[11, 7, 4], [21, 9, 6], [15, 6, 3], [25, 6, 3]]) b(s2, x, y, n);
+  b(P.ink, 3, 0, 34, 16);
+  b(P.brass[2], 4, 1, 32, 14);
+  b(P.brass[3], 4, 1, 32, 1);
+  b(P.brass[3], 4, 1, 1, 14);
+  b(P.brass[0], 5, 2, 30, 12);
+  b('#174558', 6, 2, 28, 12);
+  b('#2a7484', 11, 2, 18, 12);
+  paintCradled(b, P.ink, 13, 1, [0, 0, 0, 1, 2, 1][frame]);
+  for (let i = 0; i < 11; i++) {
+    b('rgba(255,255,255,0.45)', 11 - (i >> 1), 2 + i, 2, 1);
+    b('rgba(255,255,255,0.3)', 33 - (i >> 1), 2 + i, 1, 1);
+  }
   b(P.ink, 1, 17, 38, 13);
   b(s2, 2, 17, 36, 12);
   b(s0, 2, 17, 36, 1);
   b(s1, 2, 27, 36, 2);
-  strap(4, 3, 14);
-  strap(32, 3, 14);
   b(P.ink, 4, 18, 32, 9);
-  if (state === 'locked') {
-    b(P.brass[1], 5, 19, 30, 7);
-    b(P.brass[2], 5, 19, 30, 1);
-    b(P.brass[0], 8, 22, 13, 1);
-    b(P.ink, 24, 8, 9, 9);
-    b(P.iron[3], 25, 9, 7, 7);
-    b(P.ink, 27, 11, 3, 5);
-    b(P.ink, 22, 14, 13, 13);
-    b(P.brass[2], 23, 15, 11, 11);
-    b(P.brass[3], 23, 15, 11, 2);
-    b(P.brass[3], 23, 15, 2, 9);
-    b(P.brass[1], 32, 17, 2, 9);
-    b(P.sea[2], 24, 23, 3, 2);
-    b(P.ink, 28, 18, 2, 4);
-    b(P.ink, 27, 19, 4, 1);
-    return;
-  }
   b(P.brass[3], 5, 19, 30, 7);
   b('#fff0c0', 5, 19, 30, 1);
   micro(ctx, 'BALLAST', 7, 20, P.brass[0]);
-  const x = state === 'latched' ? 16 : 25;
-  b(P.ink, 14, 11, 18, 5);
-  b(P.iron[0], 15, 12, 16, 3);
-  b(P.iron[2], 15, 12, 16, 1);
-  b(P.ink, x - 1, 9, 9, 9);
-  b(P.brass[2], x, 10, 7, 7);
-  b(P.brass[3], x, 10, 7, 1);
-  b(P.brass[3], x, 10, 1, 6);
-  b(P.ink, x + 2, 12, 3, 3);
-  b(state === 'latched' ? '#d94130' : '#6fd68a', x + 2, 12, 2, 2);
 }
 
 function paintGate(ctx, P, state) {
@@ -1039,6 +962,11 @@ function paintRisingBottle(b, ink, frame) {
   b('#f0962a', -3, -6, 2, 2); // the quince
   b('#3f8a38', 2, -6, 2, 1); // and the rosemary
   b('#3f8a38', 3, -7, 1, 3);
+  // A small glass, standing by it as if it had never been anywhere else.
+  b(ink, 5, -9, 6, 10);
+  b('#cfeeec', 6, -8, 4, 8);
+  b('#ffffff', 6, -8, 1, 6);
+  b('#c0392b', 8, -5, 1, 2);
   // The tag of 1866, on its string, turning a little as it comes.
   b('#f0cc98', -2, -18, 5, 1);
   b(ink, 4, -19, 8, 7);
@@ -4441,6 +4369,38 @@ function iconBellClapper(ctx) {
   b('#fffbe8', 9, 9, 2, 1);
 }
 
+/** Margo's: wide, cut, and thick in the base. */
+function iconBigGlass(ctx) {
+  const b = brush(ctx);
+  b(K, 1, 0, 14, 16);
+  b('#8fb4b8', 2, 1, 12, 14);
+  b('#d6ecea', 2, 1, 10, 10);
+  b('#ffffff', 2, 1, 12, 1);
+  b('#ffffff', 3, 3, 1, 7);
+  for (const [x, y] of [[6, 4], [9, 4], [12, 4], [7, 7], [10, 7], [6, 10], [9, 10], [12, 10]]) {
+    b('#6d98a0', x, y - 1); b('#6d98a0', x - 1, y); b('#6d98a0', x + 1, y); b('#6d98a0', x, y + 1);
+  }
+  b('#5f8790', 2, 12, 12, 3);
+  b('#a9ccce', 3, 13, 6, 1);
+}
+
+/** Cheryl's: narrow and plain, with her initial in it. */
+function iconSmallGlass(ctx, full) {
+  const b = brush(ctx);
+  b(K, 3, 2, 10, 13);
+  b('#b9dcdc', 4, 3, 8, 11);
+  b('#e4f6f2', 5, 3, 6, 9);
+  if (full) {
+    b('#4ea8a8', 5, 4, 6, 8);
+    b('#9bd9d2', 5, 4, 6, 1);
+    b('#ffffff', 6, 2, 3, 1);
+  }
+  b('#7fa8b0', 4, 12, 8, 2);
+  b('#c0392b', 7, 6, 3, 1);
+  b('#c0392b', 6, 7, 1, 3);
+  b('#c0392b', 7, 10, 3, 1);
+}
+
 function iconStopper(ctx) {
   const b = brush(ctx);
   b('#261e24', 3, 3, 10, 4);
@@ -7448,8 +7408,6 @@ export const SPRITES = {
   // M1 Terrace Props
   porch_table: prop(28, 30, 14, 22, (ctx, P) => paintTable(ctx, P, false)),
   porch_table_read: prop(28, 30, 14, 22, (ctx, P) => paintTable(ctx, P, true)),
-  cider_jug: prop(14, 18, 7, 15, (ctx, P) => { ctx.translate(0, 1); paintJug(ctx, P, true); }),
-  cider_jug_open: prop(14, 18, 7, 15, (ctx, P) => { ctx.translate(0, 1); paintJug(ctx, P, false); }),
   fig_planter: prop(30, 55, 15, 47, paintPlanter),
   trellis_post: prop(6, 34, 2, 32, paintTrellisPost),
   shears_on_lip: prop(16, 16, 8, 12, (ctx) => stamp(ctx, SHEARS, ICON_KEY, 0, 0)),
@@ -7457,15 +7415,13 @@ export const SPRITES = {
   vine_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),
   pulley_post: prop(18, 39, 8, 31, paintPost),
   laundry_wire: prop(92, 22, 0, 0, (ctx, P, f) => { ctx.translate(0, 2); paintWire(ctx, P, f); }, TOWEL_FRAMES),
-  hanging_key: prop(12, 18, 5, 0, paintKey, 4),
-  empty_hook: prop(8, 10, 5, 0, paintHook),
-  watering_can: prop(24, 17, 12, 12, (ctx, P) => paintCan(ctx, P, false)),
-  watering_can_full: prop(24, 17, 12, 12, (ctx, P) => paintCan(ctx, P, true)),
+  wire_basket: prop(15, 18, 7, 0, (ctx, P, f) => paintWireBasket(ctx, P, f, false), 4),
+  wire_basket_empty: prop(15, 18, 7, 0, (ctx, P) => paintWireBasket(ctx, P, 0, true)),
   terrace_tap: prop(20, 34, 10, 26, paintTap, 4),
-  ...Object.fromEntries(['open', 'plugged', 'spill', 'filling', 'filled', 'uphill'].map((s) => (
+  ...Object.fromEntries(['filled', 'uphill'].map((s) => (
     [`basin_${s}`, prop(30, 38, 15, 23, (ctx, P, f) => paintBasin(ctx, P, s, f), s === 'filled' ? 4 : 2)]))),
-  ...Object.fromEntries(['locked', 'latched', 'unlatched', 'open', 'shaft', 'shutter'].map((s) => (
-    [`coldbox_${s}`, prop(40, 30, 20, 22, (ctx, P, f) => paintColdbox(ctx, P, s, f), 2)]))),
+  ...Object.fromEntries(['glass', 'open', 'shutter'].map((s) => (
+    [`coldbox_${s}`, prop(40, 30, 20, 22, (ctx, P, f) => paintColdbox(ctx, P, s, f), s === 'glass' ? 6 : 2)]))),
   coldbox_hatch_rise: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, f, true), HATCH.frames),
   // Afterwards the tray stays up, with nothing on it but a little mist.
   coldbox_hatch_empty: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, RISEN + f, false), HATCH.frames - RISEN),
@@ -8069,6 +8025,9 @@ export const SPRITES = {
   ...buildActorSprites(),
 
   // Item icons (M1 + all 11 M2 items + convenience aliases)
+  icon_margo_glass: prop(16, 16, 0, 0, iconBigGlass),
+  icon_cheryl_glass: prop(16, 16, 0, 0, (ctx) => iconSmallGlass(ctx, false)),
+  icon_cheryl_glass_full: prop(16, 16, 0, 0, (ctx) => iconSmallGlass(ctx, true)),
   icon_pruning_shears: prop(16, 16, 0, 0, (ctx) => stamp(ctx, SHEARS, ICON_KEY, 0, 0)),
   icon_rubber_stopper: prop(16, 16, 0, 0, iconStopper),
   icon_watering_can: prop(16, 16, 0, 0, (ctx, P) => iconCan(ctx, P, false)),

@@ -85,6 +85,12 @@ test('main.js boots with a stale save, scales by whole device pixels, and starts
   frames.shift()(1020);
   assert.equal(frames.length, 1);
   assert.notEqual(Buffer.compare(titleSnapshot, Buffer.from(pixels.data)), 0, 'pressing Enter transitions from title to gameplay');
+  // The old save is replaced as soon as the arrival is over.
+  for (let i = 0; i < 1500 && JSON.parse(stored.get('moonshine.save')).inventory.length > 0; i++) {
+    if (i % 4 === 0) winListeners.keydown({ code: 'Enter', repeat: false, preventDefault() {} });
+    if (i % 4 === 2) winListeners.keyup({ code: 'Enter', preventDefault() {} });
+    frames.shift()(1040 + i * 20);
+  }
   assert.equal(removedSave, false);
   assert.deepEqual(JSON.parse(stored.get('moonshine.save')).inventory, []);
 });

@@ -30,11 +30,10 @@ try {
   const u = await peak(1500);
   check(u.peak > 0.005, 'unmute restores it', JSON.stringify(u));
 
-  await look(T + 'porch_table_note');
-  for (const id of ['rubber_stopper', 'watering_can', 'pruning_shears', 'laundry_pulley']) await look(T + id);
+  for (const id of ['garden_coldbox', 'porch_table_note', 'pruning_shears', 'laundry_pulley']) await look(T + id);
   await use(I + 'pruning_shears', T + 'trellis_vine');
   let s = await look(T + 'laundry_pulley');
-  check(s.inv.includes('terrace.coldbox_key'), 'key obtained');
+  check(s.inv.includes(I + 'cheryl_glass'), 'her glass is down off the wire');
 
   // Reload mid-game with sound muted: progress and the mute setting should both survive.
   await mute(); await sleep(200);
@@ -47,13 +46,9 @@ try {
   check(r.peak < 0.001, 'mute survives reload', JSON.stringify(r));
   await mute();
 
-  await use(I + 'coldbox_key', T + 'garden_coldbox');
-  await use(I + 'rubber_stopper', T + 'catch_basin');
-  await use(I + 'watering_can', T + 'terrace_tap');
-  await use(I + 'watering_can', T + 'catch_basin');
-  s = await state();
-  check(!!s.flags['terrace.coldbox_unlatched'], 'box unlatched');
+  await use(I + 'cheryl_glass', T + 'terrace_tap');
   await interact(T + 'garden_coldbox');
+  await read(20000, q => q.overlay === 'bottle_reveal');
   const t0 = await state(), w0 = Date.now();
   await sleep(2500); await shot('scene');
   const t1 = await state();
