@@ -2562,6 +2562,31 @@ function paintStoolScrapes(ctx, P) {
   }
 }
 
+/** A small caged oil lamp on a brass bracket, for the piers of U01. */
+function paintPierLamp(ctx, P, frame) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = P.brass;
+  b(P.ink, 3, 0, 6, 3);
+  b(b2, 4, 1, 4, 1);
+  b(P.ink, 1, 2, 10, 4);
+  b(b1, 2, 3, 8, 2);
+  b(b3, 2, 3, 6, 1);
+  b(P.ink, 2, 6, 8, 7);
+  // Out, the glass is only cold glass: no amber, which in lockdown is a lock's colour.
+  if (frame) {
+    b('#b9601f', 3, 6, 6, 6);
+    b('#f5b04a', 4, 6, 4, 6);
+    b('#fff0c0', 5, 8, 2, 3);
+  } else {
+    b('#26324a', 3, 6, 6, 6);
+    b('#4f6482', 4, 7, 1, 4);
+    b('#1a2233', 7, 6, 2, 6);
+  }
+  b(P.ink, 1, 12, 10, 4);
+  b(b1, 2, 13, 8, 2);
+  b(b0, 2, 14, 8, 1);
+}
+
 /** Pneumatic dispatch tube bank (0-40) mounted against the basalt wall. */
 function paintTubeBank(ctx, P, frame) {
   const b = brush(ctx);
@@ -7033,6 +7058,7 @@ export const SPRITES = {
     b(P.brass[3], 18, 11, 2, 4);
   }),
   hatch_zero: prop(80, 48, 40, 34, paintHatchZero, 4),
+  pier_lamp: prop(12, 16, 6, 16, paintPierLamp, 2), // out, lit
   tube_bank: prop(40, 38, 20, 26, paintTubeBank, 6),
   status_board: prop(36, 44, 10, 28, paintStatusBoard, 16), // a bit for each lamp, over one of blink
   status_board_lockdown: prop(36, 44, 10, 28, paintLockdownBoard, 16),

@@ -3112,6 +3112,65 @@ function bakeCavern(ctx, atlas, at, P) {
   });
 }
 
+/** U01: a runner let into the floor, from the ladder to Hatch #0 and no farther. The board points on from there. */
+function inlayRelayRunner(ctx, P) {
+  const b = brush(ctx);
+  const [b0, b1, b2] = P.brass;
+  // Down from the ladder, then along to the hatch: each layer is the same L, drawn in a little more.
+  const layer = (color, inset) => {
+    b(color, 50 + inset, 48, 28 - inset * 2, 41 - inset);
+    b(color, 50 + inset, 68 + inset, 158 - inset * 2, 21 - inset * 2);
+  };
+  layer(P.ink, 0);
+  layer(b1, 1);
+  layer('#2a191d', 2);
+  layer(b0, 4);
+  layer('#2a191d', 5);
+  b(b2, 77, 69, 130, 1);
+  for (let x = 88; x < 200; x += 16) {
+    for (let i = 0; i < 3; i++) b(i ? b0 : b1, x - 2 + i, 78 - i, 5 - i * 2, 1 + i * 2);
+  }
+}
+
+/** U01: copper dispatch tubes along the north wall, from the ladder to Hatch #0, the bank, and the mezzanine. */
+function bakeRelayTubes(ctx, P) {
+  const b = brush(ctx);
+  const [dark, mid, light, shine] = ['#4a2418', '#8a4a2c', '#b86c40', '#e0a070'];
+  const across = (x0, x1, y) => {
+    b(P.shadow, x0, y + 7, x1 - x0, 2);
+    b(P.ink, x0, y, x1 - x0, 7);
+    b(mid, x0, y + 1, x1 - x0, 5);
+    b(light, x0, y + 2, x1 - x0, 2);
+    b(shine, x0, y + 2, x1 - x0, 1);
+    b(dark, x0, y + 5, x1 - x0, 1);
+  };
+  const down = (x, y0, y1) => {
+    b(P.ink, x - 3, y0, 7, y1 - y0);
+    b(mid, x - 2, y0, 5, y1 - y0);
+    b(light, x - 1, y0, 2, y1 - y0);
+    b(shine, x - 1, y0, 1, y1 - y0);
+    b(dark, x + 2, y0, 1, y1 - y0);
+  };
+  const collar = (x, y, wide) => {
+    const [w, h] = wide ? [11, 4] : [4, 9];
+    b(P.ink, x - (w >> 1), y, w, h);
+    b(P.brass[2], x - (w >> 1) + 1, y + 1, w - 2, h - 2);
+    b(P.brass[3], x - (w >> 1) + 1, y + 1, wide ? w - 2 : 1, wide ? 1 : h - 2);
+  };
+  const [high, low] = [5, 14];
+  // Drops first, so that each run closes over the top of its own.
+  for (const [x, y0, y1] of [[40, high + 2, 45], [440, high + 2, 45], [56, low + 2, 31], [312, low + 2, 45], [155, low + 2, 24], [213, low + 2, 24]]) down(x, y0, y1);
+  across(37, 444, high);
+  across(53, 316, low);
+  // Rounded shoulders where a run turns down.
+  for (const [x, y] of [[37, high], [443, high], [53, low], [315, low]]) b(P.basalt[1], x, y, 1, 1);
+  for (const x of [112, 184, 272, 336, 400]) collar(x, high - 1, false);
+  for (const x of [84, 128, 184, 264]) collar(x, low - 1, false);
+  for (const x of [40, 440, 312]) collar(x, 42, true);
+  collar(56, 28, true);
+  for (const x of [155, 213]) collar(x, 21, true);
+}
+
 /** Recessed brass conduit lines & optical cyan floor strips in Selenostat halls. */
 function decorateSelenostat(ctx, at, P) {
   const b = brush(ctx);
@@ -3793,6 +3852,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
 
   if (at.cols > 20) scatterCourt(ctx, atlas, at, room, P);
   if (room.id === 'calavero.city') decorateCityPipes(ctx, P);
+  if (room.id === 'selenostat.u01') inlayRelayRunner(ctx, P);
 
   for (const box of regions(kindGrid(room.overhead, room.legend), 'trellis')) {
     drawDapple(ctx, box.c0 * TILE, box.r0 * TILE, (box.c1 - box.c0 + 1) * TILE, (box.r1 - box.r0 + 1) * TILE + 8, P);
@@ -3844,6 +3904,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
       inlayLiftLanding(ctx, P);
     }
     bakeCavern(ctx, atlas, at, P);
+    if (room.id === 'selenostat.u01') bakeRelayTubes(ctx, P);
   }
 
   // R00 Copper Pipes

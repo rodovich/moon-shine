@@ -1245,7 +1245,24 @@ const BEACON_TURN = 176; // ticks for a lamp to go once round
 /** How far round beacon `i` has turned, 0..1. They follow one another along the rail. */
 const beaconTurn = (tick, i) => ((tick + i * 58) % BEACON_TURN) / BEACON_TURN;
 
+// U01: a lamp on the south face of each pier. They go out in lockdown, where amber means a lock not yet set.
+const PIER_LAMPS = [[144, 177], [144, 305], [352, 225], [352, 305]];
+
+function drawPierLight(ctx, room, state, cam) {
+  if (lockdownOf(room, state)) return;
+  PIER_LAMPS.forEach(([x, y], i) => {
+    const flicker = Math.sin(state.tick / 19 + i * 2.1) * 0.04;
+    drawGlow(ctx, cam, LAMPLIGHT, x, y - 7, 28, 22, 0.55 + flicker);
+    drawGlow(ctx, cam, LAMPLIGHT, x, y + 10, 40, 14, 0.4 + flicker);
+  });
+}
+
 function drawBeacons(ctx, sprites, room, state, cam) {
+  if (room.id === 'selenostat.u01') {
+    for (const [x, y] of PIER_LAMPS) {
+      if (onScreen(x - 6 - cam.x, y - 16 - cam.y, 12, 16)) drawSprite(ctx, sprites, 'pier_lamp', x - cam.x, y - cam.y, lockdownOf(room, state) ? 0 : 1);
+    }
+  }
   const { beacons = [], lettered } = lockdownOf(room, state) ?? {};
   beacons.forEach(([x, y], i) => {
     if (!onScreen(x - 7 - cam.x, y - 16 - cam.y, 14, 27)) return;
@@ -1871,7 +1888,7 @@ function drawVents(ctx, room, state, cam) {
 }
 
 const ROOM_LIGHT = {
-  'selenostat.u01': drawLockdownLight,
+  'selenostat.u01': (...at) => { drawPierLight(...at); drawLockdownLight(...at); },
   'selenostat.u02': drawLockdownLight,
   'selenostat.u03': drawVaultLight,
   'selenostat.u04': drawGalleryLight,
