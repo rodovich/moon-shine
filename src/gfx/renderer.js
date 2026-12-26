@@ -648,11 +648,12 @@ function chordSignRect({ x, y, w, stack = 1, index = 0, anchorY = y }, cam) {
   return [sx, sy];
 }
 
+/** An enamel street plate: cobalt with a cream border, or lit in the colour of its beat, on four brass screws. */
 function drawChordSign(ctx, p, cam) {
   const { sign, frame, lit, w } = p;
-  const [edge, face, ink] = lit
-    ? (frame === 1 ? ['#ffd98a', '#7a4a1c', '#fff6d0'] : ['#c4fbff', '#144a5c', '#ffffff'])
-    : ['#b88a3e', '#1c1428', '#e6dcf4'];
+  const [edge, face, gloss, shade, ink] = lit
+    ? (frame === 1 ? ['#ffd98a', '#8a5218', '#a86a24', '#6a3c10', '#fff6d0'] : ['#c4fbff', '#14607a', '#1f7c98', '#0f4a60', '#ffffff'])
+    : ['#d8cfb4', '#1f3a78', '#2f5096', '#172c5e', '#f4ecd8'];
   const [sx, sy] = chordSignRect(p, cam);
   ctx.drawImage(plate(`sign ${sign} ${lit}`, w, SIGN_H, (c) => {
     const b = brush(c);
@@ -660,6 +661,16 @@ function drawChordSign(ctx, p, cam) {
     b('#0d0a18', 0, 1, w, SIGN_H - 2);
     b(edge, 1, 1, w - 2, SIGN_H - 2);
     b(face, 2, 2, w - 4, SIGN_H - 4);
+    // Fired enamel is domed: it shines along the top and darkens toward the foot.
+    b(gloss, 2, 2, w - 4, 1);
+    b(shade, 2, SIGN_H - 3, w - 4, 1);
+    for (const x of [2, w - 4]) {
+      for (const y of [2, SIGN_H - 4]) {
+        b('#b88a3e', x, y, 2, 2);
+        b('#e8c568', x, y);
+        b('#7a5828', x + 1, y + 1);
+      }
+    }
     drawText(c, sign, 5, 4, ink);
   }), sx, sy);
 }
