@@ -561,38 +561,48 @@ function paintHarmonicSum(ctx, { sum, locked, hasTarget, text }, frame) {
 // The vibroscope that the gauge is set in, and the conduits that run from it down the two gaps between the rails.
 const SCOPE = { x: 148, y: 64, w: 137, h: 112, frame: { x: 15, y: 0, w: 98, h: 39 } };
 
-/** A riveted brass frame let into the floor, piped to the pit on both sides. The reading is laid in it afterwards. */
+/** A recessed brass vibroscope frame let flush into the basalt floor, with sunken conduit grooves to the pit. */
 function paintVibroscope(ctx) {
   const b = brush(ctx);
   const [b0, b1, b2, b3] = RAMPS.brass;
   const ink = '#07090f';
+  const groove = '#0c121e';
+  const lip = '#222d42';
   const { x, y, w, h } = SCOPE.frame;
+  // Recessed floor channels running flush out of the bezel and down between the tracks.
   for (const [px, from, to] of [[1, 5, x], [SCOPE.w - 8, x + w, SCOPE.w - 5]]) {
-    // Out from the frame, round the elbow, and down between the rails.
-    b(ink, from, 16, to - from, 7);
-    b(b1, from, 17, to - from, 5);
-    b(b2, from, 18, to - from, 1);
-    b(ink, px, 16, 7, SCOPE.h - 16);
-    b(b1, px + 1, 17, 5, SCOPE.h - 17);
-    b(b2, px + 2, 18, 1, SCOPE.h - 18);
-    b(b0, px + 5, 18, 1, SCOPE.h - 18);
+    // Horizontal recessed floor groove from the vibroscope bezel to the elbow.
+    b(ink, from, 16, to - from, 6);
+    b(groove, from, 17, to - from, 4);
+    b(b0, from, 18, to - from, 2);
+    b(b1, from, 18, to - from, 1);
+    b(lip, from, 22, to - from, 1);
+    // Vertical recessed floor groove running south to the organ pit.
+    b(ink, px, 16, 6, SCOPE.h - 16);
+    b(groove, px + 1, 17, 4, SCOPE.h - 17);
+    b(b0, px + 2, 18, 2, SCOPE.h - 18);
+    b(b1, px + 2, 18, 1, SCOPE.h - 18);
+    b(lip, px + 6, 17, 1, SCOPE.h - 17);
+    // Flush recessed floor-grate tie bars inside the groove (no raised protruding collars).
     for (const cy of [28, 58, 102]) {
-      b(ink, px - 1, cy, 9, 5);
-      b(b1, px, cy + 1, 7, 3);
-      b(b2, px, cy + 1, 7, 1);
+      b(ink, px + 1, cy, 4, 4);
+      b('#151c2b', px + 1, cy + 1, 4, 2);
+      b(b0, px + 2, cy + 1, 2, 1);
     }
   }
+  // Recessed floor-well lip around the brass vibroscope frame so the glass reads flush in the floor.
   b(ink, x + 1, y, w - 2, h);
   b(ink, x, y + 1, w, h - 2);
-  b(b1, x + 1, y + 1, w - 2, h - 2);
-  b(b2, x + 2, y + 1, w - 4, 1);
-  b(b2, x + 1, y + 2, 1, h - 4);
-  b(b0, x + 2, y + h - 2, w - 4, 1);
-  b(b0, x + w - 2, y + 2, 1, h - 4);
+  b(b0, x + 1, y + 1, w - 2, h - 2);
+  b(b1, x + 2, y + 2, w - 4, h - 4);
+  b(b0, x + 2, y + 2, w - 4, 1);
+  b(b0, x + 2, y + 2, 1, h - 4);
+  b(b2, x + 2, y + h - 3, w - 4, 1);
+  b(b2, x + w - 3, y + 2, 1, h - 4);
   b(b0, x + 2, y + 5, w - 4, 1);
   for (let rx = x + 4; rx < x + w - 3; rx += 11) {
     for (const ry of [y + 3, y + h - 3]) {
-      b(b3, rx, ry);
+      b(b2, rx, ry);
       b(b0, rx + 1, ry);
     }
   }
@@ -2234,38 +2244,39 @@ function paintFarFlask(ctx, cx, foot, tall) {
   b('#5fae4c', lx + w - 5, row + 2, 3, 1);
 }
 
-/** One fig leaf, five-lobed, `r` long from its stalk at (x, y) and pointing along `turn` radians. */
-function figLeaf(ctx, x, y, r, turn, [dark, mid, lit, vein]) {
+/** One slender, pointed 16-bit fig leaf, `len` long by `halfW` half-wide from its stalk at (x, y). */
+function figLeaf(ctx, x, y, len, halfW, turn, [dark, mid, lit, vein]) {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const [cx, cy] = [x + cos * r * 0.42, y + sin * r * 0.42]; // the middle of the blade
   const inside = (px, py) => {
-    const [dx, dy] = [px + 0.5 - cx, py + 0.5 - cy];
-    const a = Math.atan2(dy * cos - dx * sin, dx * cos + dy * sin); // from the tip, either way round
-    if (Math.abs(a) > 2.75) return false; // the notch at the stalk
-    return Math.hypot(dx, dy) < r * 0.68 * (0.5 + 0.5 * Math.abs(Math.cos(a * 2.3)) ** 0.6) * (1.08 - Math.abs(a) * 0.13);
+    const [dx, dy] = [px + 0.5 - x, py + 0.5 - y];
+    const u = (dx * cos + dy * sin) / len; // 0 at stalk, 1 at sharp tip
+    if (u <= 0.05 || u >= 1) return false;
+    const v = Math.abs(dy * cos - dx * sin) / halfW;
+    // Fullest near the lower third, tapering gracefully to a crisp pointed tip with gentle fig-leaf notches.
+    const taper = Math.sin(u * Math.PI) * (1.28 - u * 0.82);
+    const notch = 0.88 + 0.14 * Math.sin(u * Math.PI * 2.5);
+    return v < taper * notch;
   };
   const b = brush(ctx);
-  const n = Math.ceil(r * 0.75);
-  const [mx, my] = [Math.round(cx), Math.round(cy)];
-  for (let py = my - n; py <= my + n; py++) {
-    for (let px = mx - n; px <= mx + n; px++) {
+  const reach = Math.ceil(len + halfW + 2);
+  const [ox, oy] = [Math.round(x), Math.round(y)];
+  for (let py = oy - reach; py <= oy + reach; py++) {
+    for (let px = ox - reach; px <= ox + reach; px++) {
       if (!inside(px, py)) {
         if (inside(px - 1, py) || inside(px + 1, py) || inside(px, py - 1) || inside(px, py + 1)) b(UI.outline, px, py);
         continue;
       }
-      // One side of the midrib faces the sun.
       const [dx, dy] = [px + 0.5 - x, py + 0.5 - y];
-      const across = dy * cos - dx * sin;
-      const v = (across * (cos > 0 ? -1 : 1)) / r + (dither(px, py) - 0.5) * 0.24;
-      b(v > 0.12 ? lit : v > -0.2 ? mid : dark, px, py);
+      const u = (dx * cos + dy * sin) / len;
+      const across = (dy * cos - dx * sin) / halfW;
+      const litSide = across * (cos > 0 ? -1 : 1) + (0.45 - u) * 0.35;
+      b(litSide > 0.16 ? lit : litSide > -0.22 ? mid : dark, px, py);
     }
   }
-  // Veins, out to the middle of each lobe.
-  for (const [a, reach] of [[0, 0.95], [-0.85, 0.8], [0.85, 0.8]]) {
-    for (let i = 1; i < r * reach; i++) {
-      const [px, py] = [Math.floor(x + Math.cos(turn + a) * i), Math.floor(y + Math.sin(turn + a) * i)];
-      if (inside(px, py)) b(vein, px, py);
-    }
+  // Crisp 1-px central midrib vein running toward the pointed tip.
+  for (let i = 2; i < len * 0.78; i++) {
+    const [px, py] = [Math.round(x + cos * i), Math.round(y + sin * i)];
+    if (inside(px, py)) b(vein, px, py);
   }
 }
 
@@ -2347,7 +2358,7 @@ function paintBottleScene(ctx) {
 
   paintFlask(ctx, cx, top);
   const [lx, ly] = [cx + FLASK.label.x, top + FLASK.label.y];
-  // Condensation.
+  // Condensation, plus a crisp 1-px pixel frost glint on the cold bottle shoulder.
   for (let i = 0; i < 34; i++) {
     const x = cx - 30 + Math.floor(hash(i, 21) * 60);
     const y = top + 52 + Math.floor(hash(i, 22) * 70);
@@ -2355,32 +2366,25 @@ function paintBottleScene(ctx) {
     b('#c8ffd0', x, y);
     b('#1a5c3c', x, y + 1);
   }
+  b('#c8ffd0', cx + 19, top + 52, 3, 1);
+  b('#c8ffd0', cx + 20, top + 51, 1, 3);
+  b('#efffff', cx + 20, top + 52);
 
   paintSunlitRim(ctx);
-  // The fig on the trellis has been leaning over all this for years. Full sun, at two corners.
+  // Slender pointed fig sprigs tucked naturally into the sunlit limestone frame corners.
   const sunny = ['#3f6338', '#6f9954', '#a9c46c', '#e6f0a4'];
   const shady = ['#2b4629', '#3f6338', '#6f9954', '#a9c46c'];
-  for (const [x, y, r, turn, ramp] of [
-    [-6, 30, 30, 0.75, shady], [22, -8, 32, 1.05, shady], [-4, 6, 40, 0.5, sunny],
-    [w + 5, h - 34, 28, 3.75, shady], [w - 28, h + 6, 28, 4.15, shady], [w + 4, h - 2, 36, 3.65, sunny],
-  ]) figLeaf(ctx, x, y, r, turn, ramp);
-}
-
-/** One thread of cold off the shelf beside the bottle, from (x, y) up. It thins out before it reaches the sun. */
-function drawColdWisp(ctx, x, y, t) {
-  const steps = 26;
-  ctx.save();
-  for (let i = 0; i < steps; i++) {
-    const k = i / steps;
-    if ((((i - t / 6) % 9) + 9) % 9 < 1.5) continue; // gaps climb it, and so it seems to climb
-    const px = Math.round(x + Math.sin(i / 3.6 - t / 26) * (1 + k * 7) + k * 5);
-    ctx.globalAlpha = Math.min(1, (i + 2) / 5) * (1 - k) ** 0.8 * 0.75;
-    ctx.fillStyle = i < 9 ? '#e2fbff' : '#a8dcec';
-    ctx.fillRect(px, y - i * 3, k < 0.35 ? 2 : 3, 3);
-    ctx.globalAlpha *= 0.3;
-    ctx.fillRect(px - 3, y - i * 3 + 1, k < 0.35 ? 8 : 10, 2);
+  // Woody corner stems anchoring each sprig to the frame corner.
+  for (let i = 0; i < 8; i++) {
+    b(UI.outline, i, i, 2, 2);
+    b('#5e3a24', i, i);
+    b(UI.outline, w - 2 - i, h - 2 - i, 2, 2);
+    b('#5e3a24', w - 1 - i, h - 1 - i);
   }
-  ctx.restore();
+  for (const [x, y, len, halfW, turn, ramp] of [
+    [3, 5, 22, 5.2, 1.24, shady], [5, 2, 24, 5.4, 0.24, shady], [4, 4, 29, 6.2, 0.74, sunny],
+    [w - 4, h - 6, 21, 5.0, 4.38, shady], [w - 6, h - 3, 23, 5.2, 3.38, shady], [w - 5, h - 5, 28, 6.0, 3.88, sunny],
+  ]) figLeaf(ctx, x, y, len, halfW, turn, ramp);
 }
 
 function drawSparkle(ctx, x, y, size, color = '#ffffff') {
@@ -2408,7 +2412,6 @@ function drawBottleReveal(ctx, t) {
   ctx.drawImage(art, 0, (h - open) >> 1, w, open, x, y, w, open);
   closeUpFrame(ctx, x, y, w, open);
   if (open < h) return;
-  drawColdWisp(ctx, x + 196, y + BOTTLE.top + FLASK.h - 2, t);
   const beats = [[-27, 60, 0], [-6, 20, 22], [24, 50, 40], [8, 4, 58]];
   for (const [dx, dy, at] of beats) {
     const k = (t - 14 - at + 960) % 80;
@@ -3446,13 +3449,17 @@ function paintToast(ctx) {
   for (const x of [25, 32]) { c(UI.outline, x - 1, -18, 5, 4); c('#d08a50', x, -17, 3, 3); }
   c(UI.outline, 26, -9, 3, 1); c(UI.outline, 32, -9, 3, 1); c('#f0a088', 29, -7, 2, 1);
   for (let i = 0; i < 12; i++) c(i % 4 < 2 ? '#a8623c' : '#d08a50', 58 + i, -2 - Math.round(Math.sin(i / 4) * 2), 2, 3);
-  const u = brush(ctx, 92, foot - 15);
+  // Umberto sits clear to the right of the Cheryl dialog nameplate (x = 72..123), with a crisp moonlit rim.
+  const u = brush(ctx, 127, foot - 15);
   u(UI.outline, 1, 0, 7, 8); u(UI.outline, 3, 4, 15, 9); u(UI.outline, 15, 6, 6, 4);
-  u('#8a9ab2', 2, 1, 5, 6); u('#6aa88c', 3, 5, 5, 3); u('#a9b8cc', 4, 6, 12, 5); u('#6d7f9a', 9, 7, 9, 2); u('#e6a84c', -1, 3, 3, 1); u(UI.outline, 3, 2, 1, 1); u('#d96b43', 8, 13, 1, 2); u('#d96b43', 11, 13, 1, 2);
+  u('#8a9ab2', 2, 1, 5, 6); u('#6aa88c', 3, 5, 5, 3); u('#a9b8cc', 4, 6, 12, 5); u('#6d7f9a', 9, 7, 9, 2);
+  // Bright moonlit rim along the west-facing crown, breast and back so the silhouette pops against the town.
+  u('#eef8ff', 2, 1, 4, 1); u('#eef8ff', 2, 2, 1, 4); u('#d6e8fa', 4, 6, 1, 4); u('#d6e8fa', 7, 5, 9, 1);
+  u('#e6a84c', -1, 3, 3, 1); u('#fff0c0', 0, 3, 1, 1); u(UI.outline, 3, 2, 1, 1); u('#d96b43', 8, 13, 1, 2); u('#d96b43', 11, 13, 1, 2);
 
   paintToastingCheryl(ctx);
   // Only the windows that nothing on the parapet stands in front of: cat, pigeon, Cheryl, bottle.
-  const standing = [[20, 118, 52, 20], [90, 122, 24, 16], [212, 30, 88, 108], [318, 94, 38, 44]];
+  const standing = [[20, 118, 52, 20], [125, 122, 24, 16], [212, 30, 88, 108], [318, 94, 38, 44]];
   return windows.filter(([x, y]) => y + 2 < COPING && !standing.some(([sx, sy, w, h]) => x + 1 >= sx && x - 1 < sx + w && y + 1 >= sy && y - 2 < sy + h));
 }
 

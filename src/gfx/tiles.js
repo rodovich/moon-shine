@@ -3878,6 +3878,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   });
 
   if (at.cols > 20) scatterCourt(ctx, atlas, at, room, P);
+  if (inCity) blendCobbleEdges(ctx, atlas, at, P);
   if (room.id === 'calavero.city') decorateCityPipes(ctx, P);
   if (room.id === 'selenostat.u01') inlayRelayRunner(ctx, P);
 
@@ -3995,7 +3996,6 @@ const WEEDY = new Set([
 /** Flat dressing for open paving: weeds in the joints, fallen leaves, a mosaic. */
 function scatterCourt(ctx, atlas, at, room, P) {
   if (/\.r00$/.test(room.id)) {
-    paintLeafShade(ctx, P);
     paintRosetteKerb(ctx, P);
     cell(ctx, atlas, 'rosette', ROSETTE.x - 28, ROSETTE.y - 28);
   }
@@ -4015,47 +4015,107 @@ function scatterCourt(ctx, atlas, at, room, P) {
   });
 }
 
-const ROSETTE = { x: 152, y: 206 }; // its middle, in R00
-
-/** Shade of the fig next door, on the warm stone of R00's southwest corner: three boughs of it, thinning out into the court. */
-function paintLeafShade(ctx, P) {
-  const shade = new Set(); // each pixel once, so that leaf over leaf is no darker
-  const [left, bottom] = [27, 300];
-  const put = (x, y) => { if (x >= left && y < bottom) shade.add(y * 1024 + x); };
-  /** A five-lobed leaf about (cx, cy), its tip toward `turn`. */
-  const leaf = (cx, cy, r, turn) => {
-    for (let y = -r; y <= r; y++) {
-      for (let x = -r; x <= r; x++) {
-        const a = Math.atan2(y + 0.5, x + 0.5) - turn;
-        const lobe = 0.45 + 0.55 * Math.abs(Math.cos(Math.atan2(Math.sin(a), Math.cos(a)) * 2.3)) ** 0.6;
-        // The light comes in low, and draws every leaf out along the ground.
-        if (Math.hypot(x + 0.5, (y + 0.5) * 1.25) < r * lobe) put(cx + x, cy + y);
+/** Feather cobbled-lane edges and diagonal corners organically into adjacent brick paving. */
+function blendCobbleEdges(ctx, atlas, at, P) {
+  const b = brush(ctx);
+  const [p0, p1, p2, p3] = P.paving;
+  const stones = [[p1, p2], [p2, p3], [P.stone[2], P.stone[3]]];
+  const isC = (c, r) => at(c, r) === 'cobble_court';
+  const isP = (c, r) => at(c, r) === 'paving';
+  const paveCopy = (c, r, sx, sy, w, h) => {
+    const src = atlas.cells.paving;
+    ctx.drawImage(atlas.canvas, src.x + ((c * TILE) % src.w) + sx, src.y + ((r * TILE) % src.h) + sy, w, h, c * TILE + sx, r * TILE + sy, w, h);
+  };
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'cobble_court') return;
+    const [x0, y0] = [c * TILE, r * TILE];
+    const [nP, sP, wP, eP] = [isP(c, r - 1), isP(c, r + 1), isP(c - 1, r), isP(c + 1, r)];
+    // Round convex corners so diagonal lane steps taper organically instead of stair-stepping.
+    for (const [vx, vy, cond] of [
+      [0, 0, nP && wP], [1, 0, nP && eP], [0, 1, sP && wP], [1, 1, sP && eP],
+    ]) {
+      if (!cond) continue;
+      for (let i = 0; i < 6; i++) {
+        const w = 6 - i;
+        const sx = vx ? TILE - w : 0;
+        const sy = vy ? TILE - 1 - i : i;
+        paveCopy(c, r, sx, sy, w, 1);
+      }
+      // One small border cobble stepping neatly along the bevel.
+      const bx = x0 + (vx ? TILE - 6 : 3);
+      const by = y0 + (vy ? TILE - 5 : 3);
+      b(p0, bx, by, 4, 3);
+      b(p2, bx + 1, by, 2, 2);
+      b(p3, bx + 1, by, 2, 1);
+    }
+    // Irregular stepping stones along straight edges so cobbles feather into the brick paving.
+    if (eP) {
+      for (let row = 0; row < 4; row++) {
+        const n = hash(c, r * 4 + row, 861);
+        const y = y0 + row * 4;
+        if (n < 0.45) paveCopy(c, r, 13, row * 4, 3, 4);
+        else if (n > 0.72) {
+          const [face, lit] = stones[Math.floor(hash(c, r, 862 + row) * 3)];
+          b(p0, x0 + 15, y, 4, 4);
+          b(face, x0 + 15, y + 1, 3, 2);
+          b(lit, x0 + 15, y + 1, 2, 1);
+        }
       }
     }
-  };
-  [[-1.2, 66], [-0.72, 92], [-0.24, 88]].forEach(([way, length], bough) => {
-    for (let d = 0; d < length; d++) {
-      const bend = way + Math.sin(d / 30 + bough) * 0.12;
-      const [x, y] = [Math.round(left + Math.cos(bend) * d), Math.round(bottom - 6 + Math.sin(bend) * d)];
-      put(x, y);
-      if (d < length * 0.6) put(x, y + 1);
-      if (d % 9 !== 4) continue;
-      for (const side of [-1, 1]) {
-        const n = hash(d, bough * 2 + side, 224);
-        const r = Math.round(9 - (d / length) * 3 + n * 2);
-        leaf(Math.round(x + Math.cos(way + side * 1.1) * r * 0.9), Math.round(y + Math.sin(way + side * 1.1) * r * 0.9), r, way + side * (0.7 + n * 0.5));
+    if (wP) {
+      for (let row = 0; row < 4; row++) {
+        const n = hash(c, r * 4 + row, 863);
+        const y = y0 + row * 4;
+        if (n < 0.45) paveCopy(c, r, 0, row * 4, 3, 4);
+        else if (n > 0.72) {
+          const [face, lit] = stones[Math.floor(hash(c, r, 864 + row) * 3)];
+          b(p0, x0 - 3, y, 4, 4);
+          b(face, x0 - 2, y + 1, 3, 2);
+          b(lit, x0 - 2, y + 1, 2, 1);
+        }
+      }
+    }
+    if (sP) {
+      for (let col = 0; col < 4; col++) {
+        const n = hash(c * 4 + col, r, 865);
+        const x = x0 + col * 4;
+        if (n < 0.45) paveCopy(c, r, col * 4, 13, 4, 3);
+        else if (n > 0.72) {
+          const [face, lit] = stones[Math.floor(hash(c, r, 866 + col) * 3)];
+          b(p0, x, y0 + 15, 4, 4);
+          b(face, x + 1, y0 + 15, 2, 3);
+          b(lit, x + 1, y0 + 15, 1, 2);
+        }
+      }
+    }
+    if (nP) {
+      for (let col = 0; col < 4; col++) {
+        const n = hash(c * 4 + col, r, 867);
+        if (n < 0.45) paveCopy(c, r, col * 4, 0, 4, 3);
       }
     }
   });
-  ctx.fillStyle = P.shadow;
-  for (const at of shade) ctx.fillRect(at % 1024, Math.floor(at / 1024), 1, 1);
-  const b = brush(ctx);
-  for (let i = 0; i < 6; i++) { // and a few that have come down
-    const [x, y] = [34 + Math.floor(hash(i, 222) * 66), 246 + Math.floor(hash(i, 223) * 42)];
-    b(P.leaf[i % 3 ? 2 : 3], x, y, 3, 1);
-    b(P.leaf[1], x + 1, y + 1, 2, 1);
-  }
+  // Soften inner concave corners where two orthogonal cobble tiles meet a paving tile.
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'paving') return;
+    const [x0, y0] = [c * TILE, r * TILE];
+    for (const [vx, vy, cond] of [
+      [0, 0, isC(c, r - 1) && isC(c - 1, r)],
+      [1, 0, isC(c, r - 1) && isC(c + 1, r)],
+      [0, 1, isC(c, r + 1) && isC(c - 1, r)],
+      [1, 1, isC(c, r + 1) && isC(c + 1, r)],
+    ]) {
+      if (!cond) continue;
+      const sx = x0 + (vx ? TILE - 5 : 1);
+      const sy = y0 + (vy ? TILE - 5 : 1);
+      b(p0, sx, sy, 4, 4);
+      b(p2, sx + 1, sy + 1, 2, 2);
+      b(p3, sx + 1, sy + 1, 2, 1);
+    }
+  });
 }
+
+const ROSETTE = { x: 152, y: 206 }; // its middle, in R00
 
 /** A soft kerb round the mosaic, flush with the paving, and low herbs at its four corners. All of it can be walked on. */
 function paintRosetteKerb(ctx, P) {
@@ -4070,10 +4130,12 @@ function paintRosetteKerb(ctx, P) {
   });
   const b = brush(ctx);
   for (let corner = 0; corner < 4; corner++) {
-    const middle = (corner + 0.5) * (Math.PI / 2);
+    // Nudge the top-right (corner 3) tuft clear of the orange cat's paws at (184, 176).
+    const ne = corner === 3;
+    const middle = (corner + 0.5) * (Math.PI / 2) + (ne ? 0.12 : 0);
     for (let i = 0; i < 9; i++) {
-      const a = middle + (i - 4) * 0.095;
-      const out = 35 + (i % 2) * 3 - Math.abs(i - 4) * 0.5;
+      const a = middle + (i - 4) * (ne ? 0.088 : 0.095);
+      const out = (ne ? 33 : 35) + (i % 2) * (ne ? 2 : 3) - Math.abs(i - 4) * 0.5;
       const [x, y] = [Math.round(cx + Math.cos(a) * out), Math.round(cy + Math.sin(a) * out)];
       const green = corner % 2 ? P.leaf : P.olive; // thyme, and lavender across from it
       b(P.shadow, x - 2, y + 2, 5, 1);
@@ -4083,7 +4145,7 @@ function paintRosetteKerb(ctx, P) {
       b(green[3], x - 1, y - 2);
       if (i % 2 === 0) {
         const bloom = corner % 2 ? P.bloom[3] : P.lavender[2];
-        b(bloom, x, y - 4, 1, 2);
+        b(bloom, x, y - (ne ? 3 : 4), 1, ne ? 1 : 2);
         b(bloom, x + 2, y - 2);
       }
     }

@@ -798,11 +798,11 @@ function paintTommaso(ctx, mood) {
   mass(ctx, [[12, 11, 14], [18, 11, 13]], () => hair[1]);
   mass(ctx, [[12, 34, 37], [18, 35, 37]], () => hair[0]);
   b(SKIN[4], 17, 15, 6, 1);
-  // Round cheeks, pink from the oven.
+  // Round cheeks, pink from the oven, with a soft warm dusting of flour.
   for (const [x, w] of [[12, 6], [30, 6]]) { b('#e88a78', x, 24, w, 2); b('#f8b2a0', x + 1, 23, w - 3, 1); }
-  b('#fffdf2', 13, 26, 3, 1);
-  b('#fffdf2', 12, 25, 2, 1);
-  b('#fffdf2', 33, 22, 2, 1);
+  b('#f4e4c1', 13, 26, 3, 1);
+  b('#f4e4c1', 12, 25, 2, 1);
+  b('#f4e4c1', 33, 22, 2, 1);
 
   const browY = loaves ? 14 : 16;
   for (const x of [15, 26]) { b(hair[0], x + 1, browY, 5, 1); b(hair[0], x + (x < 20 ? 0 : 5), browY + 1, 2, 1); }
@@ -838,9 +838,9 @@ function paintTommaso(ctx, mood) {
   mass(ctx, [[7, 17, 39], [12, 12, 35]], cloth(white, 0.55, 0.82));
   for (const x of [18, 23, 28, 33]) { b(white[0], x, 8, 1, 2); b(white[0], x - 1, 10, 1, 2); }
   b(INK, 13, 13, 22, 1);
-  // Flour, still coming off it.
-  for (const [x, y] of [[8, 9], [6, 14], [41, 15], [43, 21], [5, 22], [39, 12]]) b('#f4e4c1', x, y);
-  for (const [x, y] of [[9, 15], [42, 26]]) b('#fffdf2', x, y, 2, 1);
+  // Subtle flour dusting right on his linen shoulder so nothing reads as stray backdrop pixels.
+  b('#f4e4c1', 6, 38, 3, 1);
+  b('#f4e4c1', 38, 37, 2, 1);
 }
 
 const BELLINI = { hair: ['#1f1a24', '#383042', '#564c64'], coat: ['#785d3c', '#a88658', '#d4b282'], cap: ['#3a3228', '#6b5a45', '#9e8660'] };
@@ -890,9 +890,12 @@ function paintBellini(ctx, mood) {
   b(SKIN[3], 22, 26, 2, 2);
   b(SKIN[0], 22, 28, 4, 1);
   if (dodging) {
-    b(INK, 24, 30, 3, 3);
-    b('#8e3f3a', 25, 31);
-    b(SKIN[1], 21, 30, 1, 2);
+    // Clean, centered startled mouth clearly separated from the nose.
+    b(INK, 22, 30, 5, 3);
+    b('#7a1f1b', 23, 31, 3, 1);
+    b('#fffdf2', 23, 30, 3, 1);
+    b(INK, 21, 31);
+    b(INK, 27, 31);
   } else {
     b(INK, 21, 31, 7, 1);
     b(INK, 20, 32);
@@ -1222,13 +1225,119 @@ function paintNina(ctx, mood) {
   if (grin) for (const [x, y, sw, sh] of [[43, 4, 1, 2], [38, 11, 2, 1], [39, 6, 1, 1], [40, 7, 1, 1], [47, 6, 1, 1]]) w('#ffe082', x, y, sw, sh);
 }
 
+const WIDOW = {
+  hair: ['#6e6870', '#a6a0a8', '#e2dce4'],
+  cloak: ['#241c2c', '#3c2e48', '#5a466b'],
+  straw: ['#a87434', '#d9a44a', '#f6dc8a'],
+};
+
+/** Aristocratic, chin slightly up, draped in a plum cloak under a wide straw sunhat with two plump pigeons. */
+function paintWidow(ctx) {
+  const b = brush(ctx);
+  const { hair, cloak, straw } = WIDOW;
+  backdrop(ctx, '#5c4232', ['#8c6648', '#bc9264']);
+
+  // Sweeping high-collared plum cloak across her shoulders.
+  mass(ctx, [[34, 15, 33], [36, 9, 39], [40, 4, 44], [47, 1, 47]], cloth(cloak, 0.16, 0.72));
+  // Draped cloak folds & plum lapel highlights.
+  for (const [x, y, h] of [[8, 39, 8], [13, 41, 6], [35, 40, 7], [40, 39, 8]]) b('#241c2c', x, y, 1, h);
+  for (const [x, y, h] of [[6, 40, 7], [11, 41, 5]]) b('#7e6694', x, y, 1, h);
+
+  // Sculpted neck and high ivory lace jabot with antique gold cameo brooch.
+  mass(ctx, [[30, 19, 29], [37, 19, 29]], (x, y, t) => SKIN[y < 33 ? 0 : t < 0.35 ? 2 : 1]);
+  mass(ctx, [[34, 15, 20], [38, 16, 22], [41, 18, 23]], () => '#5a466b');
+  mass(ctx, [[34, 28, 33], [38, 26, 32], [41, 25, 30]], () => '#3c2e48');
+  mass(ctx, [[36, 20, 28], [41, 19, 29], [47, 18, 30]], (x, y, t) => (t < 0.3 ? '#fffdf2' : t < 0.75 ? '#f4e4c1' : '#d8cbb4'));
+  for (let y = 39; y < 47; y += 3) b('#d8cbb4', 20, y, 8, 1);
+  // Cameo brooch at the throat.
+  disc(ctx, 24, 41, 4, 4, INK);
+  disc(ctx, 24, 41, 3, 3, '#e8c568');
+  disc(ctx, 24, 41, 2, 2, '#9a78a8');
+  b('#fffdf2', 23, 40);
+
+  // Coiffed silver waves tucked behind her ears and cheeks.
+  mass(ctx, [[15, 11, 37], [21, 10, 38], [28, 11, 37], [32, 13, 35]], combed(hair, 24, 14, 9));
+  // Pearl drop earrings peeking from the silver waves.
+  for (const [ex, ey] of [[12, 26], [35, 26]]) {
+    b(INK, ex - 1, ey - 1, 4, 4);
+    b('#f2eef2', ex, ey, 2, 2);
+    b('#ffffff', ex, ey);
+  }
+
+  // Refined oval face, chin held lightly up.
+  mass(ctx, [[14, 15, 33], [20, 14, 34], [25, 15, 33], [30, 17, 31], [34, 21, 27]], flesh(17, 32, 0.36, 0.78));
+  b(SKIN[4], 18, 17, 5, 1);
+  b(SKIN[4], 16, 25, 3, 1);
+  b('#e89a8c', 16, 26, 3, 1);
+  b('#e89a8c', 29, 26, 3, 1);
+  // Silver waves framing her temples under the brim.
+  mass(ctx, [[15, 13, 18], [18, 13, 16]], combed(hair, 22, 13, 6));
+  mass(ctx, [[15, 30, 35], [18, 32, 35]], combed(hair, 26, 13, 6));
+
+  // Expressive severe/imperious arched brows & poised eyes.
+  b(hair[0], 16, 19, 5, 1);
+  b(hair[0], 15, 20);
+  b(hair[0], 26, 18, 5, 1);
+  b(hair[0], 25, 19, 2, 1);
+  b(hair[0], 31, 19);
+  eye(b, 16, 21, 5, 'stern', '#3b5868');
+  eye(b, 27, 21, 5, 'stern', '#3b5868');
+
+  // Aquiline nose & amused aristocratic half-smirk.
+  b(SKIN[4], 23, 21, 1, 6);
+  b(SKIN[1], 24, 22, 1, 5);
+  b(SKIN[0], 22, 27, 4, 1);
+  b('#8e3f3a', 20, 30, 7, 1);
+  b('#c4665a', 21, 31, 5, 1);
+  b(INK, 27, 29, 2, 1);
+  b(SKIN[1], 22, 33, 4, 1);
+
+  // Wide woven straw sunhat with plum ribbon and gently curving brim.
+  mass(ctx, [[5, 15, 33], [7, 12, 36], [11, 11, 37]], (x, y, t) => ((x + y) % 3 === 0 ? straw[0] : t < 0.45 ? straw[2] : straw[1]));
+  mass(ctx, [[10, 11, 37], [12, 11, 37]], cloth(cloak, 0.2, 0.72));
+  // Broad curved brim spanning almost the full width of the portrait.
+  for (let x = 2; x < 46; x++) {
+    const dip = Math.round(((x - 24) / 22) ** 2 * 2);
+    const y0 = 12 + dip;
+    b(INK, x, y0 - 1, 1, 6);
+    b(x < 28 ? straw[2] : straw[1], x, y0, 1, 1);
+    b((x + y0) % 4 === 0 ? straw[0] : straw[1], x, y0 + 1, 1, 2);
+    b(straw[0], x, y0 + 3, 1, 1);
+  }
+  b(INK, 1, 14, 1, 4);
+  b(INK, 46, 14, 1, 4);
+  // Subtle brim shadow across the brow.
+  b(SKIN[0], 15, 16, 18, 1);
+
+  // Two lifelike plump pigeons perched proudly on the sunhat brim!
+  const pigeon = (ox, oy, flip) => {
+    const px = (color, x, y, w = 1, h = 1) => b(color, flip ? ox + 12 - x - w : ox + x, oy + y, w, h);
+    // Body & folded wing.
+    px(INK, 1, 3, 9, 6);
+    px(INK, 0, 5, 3, 3);
+    px(INK, 5, 0, 5, 5);
+    px('#8f9bb0', 2, 4, 7, 4);
+    px('#dce4ec', 2, 4, 5, 2);
+    px('#4c5868', 1, 6, 4, 2); // tail & wing bar
+    px('#4c5868', 3, 5, 3, 1);
+    // Iridescent green-violet neck sheen.
+    px('#5fa88c', 6, 4, 3, 2);
+    px('#9a78a8', 6, 6, 3, 1);
+    // Head, amber eye & golden beak.
+    px('#9aa8ba', 6, 1, 3, 3);
+    px('#dce4ec', 6, 1, 2, 1);
+    px('#ffb84a', 8, 2);
+    px(INK, 10, 2, 2, 2);
+    px('#f2a838', 10, 2, 2, 1);
+    // Tiny coral feet gripping the straw brim.
+    px('#c8523a', 5, 9, 1, 1);
+    px('#c8523a', 7, 9, 1, 1);
+  };
+  pigeon(5, 3, false);  // left pigeon, facing inward
+  pigeon(31, 2, true);  // right pigeon, perched slightly higher on the crown slope
+}
+
 const CAST_CONFIGS = {
-  widow: {
-    bg: ['#5c4232', '#8c6648', '#bc9264'],
-    hair: ['#6e6870', '#a6a0a8', '#dcd6dc'],
-    coat: ['#241c2c', '#3c2e48', '#5a466b'],
-    backHair: true, brow: 'severe', mouth: 'smirk', hat: 'sunhat_pigeons',
-  },
   laundry_auntie: {
     bg: ['#2c586e', '#42809a', '#68aac2'],
     hair: ['#36201c', '#5c3830', '#865446'],
@@ -1351,6 +1460,7 @@ const PAINTERS = {
   ...Object.fromEntries(Object.entries(PRINCIPALS).flatMap(([id, [paint, mood]]) => [
     [id, (ctx) => paint(ctx, null)], [`${id}_${mood}`, (ctx) => paint(ctx, mood)],
   ])),
+  widow: (ctx) => paintWidow(ctx),
   ...Object.fromEntries(Object.entries(CAST_CONFIGS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
   ...Object.fromEntries(Object.entries(CAST_MOODS).map(([id, cfg]) => [id, (ctx) => paintCastPortrait(ctx, cfg)])),
   vane: (ctx) => paintVane(ctx),

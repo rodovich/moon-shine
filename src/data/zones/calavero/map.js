@@ -18,7 +18,7 @@ export const CITY_GROUND = [
   '~~~~<..#ii#k##VVk##ffiffffffV####GG.............uuuu.............................##........###~~',
   '~~~~<..Viifffffffffffifffffff#k..................uuuu............................ee........###~~',
   '~~~~<...iifffffffffffiffffff......................uuuu.............#.............ee........###~~',
-  '~~~~<...iifffffffffffiffff.............kkk..........uuu.......#######............##........###~~',
+  '~~~~<...iifffffffffffiffff.............kkk.........uuuu.......#######............##........###~~',
   '~~~~<...iifffffffffffiffff.........................VSSS################.........###cBBBc######~~',
   '~~~~<...iiiiiifffiiiiifffVk####..........###########SSS##################SSS#######cBBBcTTTTT#~~',
   '~~~~<..#iiiiiifffiiiiifffff#################cBBBc###........RRRRc########SSScTTTTTccBBBcTTTTT#~~',

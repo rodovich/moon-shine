@@ -5339,7 +5339,7 @@ const BELLINI = {
 // A bell of green skirt under a cream shawl, and a round hat on the back of her head. e/E straw, G/g/d smock, y lemon.
 const VERA = {
   key: {
-    k: '#261e24', E: '#f4e4c1', e: '#c8a870', i: '#e6e0da', h: '#b0aaa8', L: '#f6cda0', s: '#e6ab82', S: '#c98662',
+    k: '#261e24', E: '#f4e4c1', e: '#c8a870', b: '#8f6c3a', i: '#e6e0da', h: '#8f888c', L: '#f6cda0', s: '#e6ab82', S: '#c47e58',
     w: '#fffbe8', W: '#dfc394', G: '#6f9954', g: '#3f6338', d: '#2b4629', y: '#f2d020', a: '#b88a3e',
   },
   poses: {
@@ -5348,17 +5348,17 @@ const VERA = {
         '.....kkkkkk.....',
         '...kkEEEEEEkk...',
         '..kEEeeeeeeEEk..',
-        '..kEeiiihhheEk..',
+        '..kEbiihhhbeEk..',
         '..kEiiiiihhhek..',
-        '..kEiiLLLLhhek..',
-        '...kiLLLLLshk...',
-        '...kiakLLkahk...',
-        '...kSLLLssaSk...',
-        '....kLLSSsSk....',
-        '....kkkSSkkk....',
+        '..kEhLLLLLshbk..',
+        '...khsLLLsShk...',
+        '...kakLLkakhk...',
+        '...kskLLkssSk...',
+        '....kLsSSsSk....',
+        '....kkSssSkk....',
       ],
       body: [
-        '..kkwwLssSwWkk..',
+        '..kkwwkSSkWWkk..',
         '.kwGwGwwswwwWWk.',
         '.kwwyywwwwwwWWk.',
         '.kwGyyGwaawWWWk.',
@@ -5410,18 +5410,18 @@ const VERA = {
         '......kkkkk.....',
         '....kkEEEEEkk...',
         '....kEeeeeEEEk..',
-        '....kiihhheEEEk.',
-        '...kiiihhhheEEk.',
-        '...kLLLihhheEEk.',
-        '...kLLLLihhhEek.',
-        '..kLkaLaaihhek..',
-        '..kLLLLsShhkk...',
+        '....kiihhbeEEEk.',
+        '...kiiihhhbeEEk.',
+        '...kLLhihhbeEEk.',
+        '...kLLLkihhhEek.',
+        '..kLkaLkaihhek..',
+        '..kLLkLsShhkk...',
         '...kSLssSkihhk..',
-        '...kLLssk.khhk..',
-        '....kkLsSk.kk...',
+        '...kLsSsk.khhk..',
+        '....kkSSsk.kk...',
       ],
       body: [
-        '....kwLsswWk....',
+        '....kwkSSwWk....',
         '...kwwwsswWWk...',
         '..kwGywwwwWWWk..',
         '..kwyywwwwwWWk..',
@@ -5439,7 +5439,7 @@ const VERA = {
   },
   extra(px, facing, frame) {
     // Idle, she turns her glasses to the light.
-    if (frame === 3 && facing === 'down') { px('#fffbe8', 5, 8); px('#fffbe8', 10, 8); }
+    if (frame === 3 && facing === 'down') { px('#fffbe8', 4, 8); px('#fffbe8', 11, 8); }
     if (frame === 3 && facing === 'left') px('#fffbe8', 4, 8);
   },
 };
@@ -5681,14 +5681,127 @@ const NINA = {
   },
 };
 
-const PRINCIPALS = { npc_tommaso: TOMMASO, npc_bellini: BELLINI, npc_vera: VERA, npc_aldo: ALDO, npc_nina: NINA };
+// Top-heavy wide pigeon-trimmed straw hat & draped plum-purple cloak tapering to a slender skirt.
+// Silhouette is a crisp wide-top T/inverted-triangle, opposite to Vera's bottom-heavy bell skirt.
+const WIDOW = {
+  key: {
+    k: '#261e24', E: '#f6dc8a', e: '#e6a84c', b: '#a87434',
+    g: '#dce4ec', G: '#8f9bb0', d: '#4c5868', o: '#f2a838',
+    i: '#dcd6dc', h: '#9a94a0', H: '#6a6470',
+    L: '#f6cda0', s: '#e6ab82', S: '#c47e58',
+    P: '#7e6694', p: '#4e3c60', v: '#322440', D: '#20182a',
+    w: '#fffdf2', W: '#dfc394', y: '#e8c568',
+  },
+  poses: {
+    down: {
+      head: [
+        '.kkk........kkk.',
+        'kGggk.kkkk.kggGk',
+        'kGdoKEEEEEkoGdGk',
+        'kkkpEEEEEEEkpkkk',
+        'kEEEEeeeeeeEEEEk',
+        'kkbbbbbbbbbbbbkk',
+        '...khiiLLiihk...',
+        '...kiLkLLkLhk...',
+        '...kiLkLLkLhk...',
+        '...kHLssssSHk...',
+        '....kkLssSkk....',
+        '....kkwyywkk....',
+      ],
+      body: [
+        '..kkPPwWWwppkk..',
+        '.kPPPPPwwppppvk.',
+        '.kPPpPPwwppvpvk.',
+        '.kPPpPppppvvpvk.',
+        '.kPPpPppppvvpvk.',
+        '..kkLkvvvvkskk..',
+        '...kkvvvvvvkk...',
+        '....kvpvvDvk....',
+      ],
+      legs: [
+        ['....kvpvvDvk....', '....kvvvvDvk....', '....kDDkkDDk....', '....kkkkkkkk....'],
+        ['....kvpvvDvk....', '....kvvvvDvk....', '...kDDk..kDDk...', '...kkkk..kkkk...'],
+        ['....kvpvvDvk....', '....kvvvvDvk....', '....kDDkkDDk....', '....kkkk.kkk....'],
+      ],
+    },
+    up: {
+      head: [
+        '.kkk........kkk.',
+        'kGggk.kkkk.kggGk',
+        'kGddKEEEEEkddGGk',
+        'kkkpEEEEEEEkpkkk',
+        'kEEEEeeeeeeEEEEk',
+        'kkbbbbbbbbbbbbkk',
+        '...kiiiiihhhk...',
+        '...kiiiihhhHk...',
+        '...khhiiihHHk...',
+        '...kHhhhhHHHk...',
+        '....kkhhHHkk....',
+        '....kkppppkk....',
+      ],
+      body: [
+        '..kkPPPppppvkk..',
+        '.kPPPPPppppvvvk.',
+        '.kPPpPPpppvvvvk.',
+        '.kPPpPppppvvvvk.',
+        '.kPPpPppppvvvvk.',
+        '..kkPkvvvvkDkk..',
+        '...kkvvvvvvkk...',
+        '....kvpvvDvk....',
+      ],
+      legs: [
+        ['....kvpvvDvk....', '....kvvvvDvk....', '....kDDkkDDk....', '....kkkkkkkk....'],
+        ['....kvpvvDvk....', '....kvvvvDvk....', '...kDDk..kDDk...', '...kkkk..kkkk...'],
+        ['....kvpvvDvk....', '....kvvvvDvk....', '....kDDkkDDk....', '....kkkk.kkk....'],
+      ],
+    },
+    left: {
+      head: [
+        '..kkk......kkk..',
+        '.kggGk.kk.kGggk.',
+        'okGddKEEEkGdddGk',
+        'kkkpEEEEEEEkpkkk',
+        'kEEEEeeeeeeEEEEk',
+        'kkbbbbbbbbbbbbkk',
+        '....kLLiiihhk...',
+        '...kLLkLiiihHk..',
+        '...kLLkLiihhHk..',
+        '...kssLLShhhk...',
+        '....kkssSkhhk...',
+        '....kwysskkpk...',
+      ],
+      body: [
+        '...kkwwPPpppkk..',
+        '..kwwPPPPPpppvk.',
+        '..kWPPpPPpppvvk.',
+        '...kPPpPpppvvk..',
+        '...kPPpPpppvvk..',
+        '...kLskvvvvvkk..',
+        '....kkvvvvvvkk..',
+        '.....kvpvvDvk...',
+      ],
+      legs: [
+        ['.....kvpvvDvk...', '.....kvvvvDvk...', '....kDDkkDDk....', '....kkkkkkkk....'],
+        ['.....kvpvvDvk...', '....kvvk.kDvk...', '...kDDk...kDDk..', '...kkkk...kkkk..'],
+        ['.....kvpvvDvk...', '.....kvvvvDvk...', '.....kDDkDDk....', '.....kkkkkkk....'],
+      ],
+    },
+  },
+  extra(px, facing, frame) {
+    // On idle, the right-hand pigeon ruffles its wing on the sunhat brim.
+    if (frame === 3) {
+      const rx = facing === 'left' ? 11 : 12;
+      px('#261e24', rx - 1, 0, 4, 2);
+      px('#dce4ec', rx, 0, 2, 1);
+      px('#8f9bb0', rx, 1, 2, 1);
+    }
+  },
+};
+
+const PRINCIPALS = { npc_tommaso: TOMMASO, npc_bellini: BELLINI, npc_vera: VERA, npc_aldo: ALDO, npc_nina: NINA, npc_widow: WIDOW };
 
 const NPC_CONFIGS = {
-  // 12 Unnamed Quirky Locals
-  npc_widow: {
-    hair: ['#6e6870', '#a6a0a8', '#dcd6dc'], top: ['#2c2234', '#463852', '#645274'],
-    skirt: true, pants: ['#261e2c', '#3c3044'], hat: 'sunhat_pigeons',
-  },
+  // 11 Unnamed Quirky Locals (Widow is hand-crafted in PRINCIPALS above)
   npc_laundry_auntie: {
     hair: ['#3b2420', '#623e34', '#8a5c4c'], top: ['#286f82', '#4ea8a8', '#9bd9d2'],
     accent: ['#f4e4c1', '#e2bd80'], apron: true, skirt: true, hat: 'kerchief', pants: ['#3b3648', '#564e66'],
@@ -6904,8 +7017,13 @@ function paintBob(ctx, P, bright) {
     if (bright) return l > 0.95 ? '#ffffff' : l > 0.5 ? '#e4f6ff' : l > 0.12 ? '#9fc6d8' : l > -0.3 ? '#5a86a0' : '#2f5068';
     return l > 0.98 ? '#fffbe8' : l > 0.55 ? P.brass[3] : l > 0.1 ? P.brass[2] : l > -0.35 ? P.brass[1] : P.brass[0];
   });
-  // Moonlight coming back up off the dial.
+  // Moonlight coming back up off the dial, plus a subtle 1-px cyan rim along the upper edge where the beams converge.
   for (let x = -9; x < 10; x++) b(P.lunar[2], 18 + x, 22 + Math.round(Math.sqrt(1 - (x / 16) ** 2) * 14), 1, 1);
+  for (let x = -11; x <= 11; x++) {
+    if (Math.abs(x) < 3) continue; // clear of the brass suspension collar
+    const ry = 22 - Math.round(Math.sqrt(1 - (x / 16) ** 2) * 14);
+    b(Math.abs(x) > 7 ? P.lunar[2] : P.lunar[3], 18 + x, ry, 1, 1);
+  }
   b(P.ink, 15, 36, 6, 4);
   b(P.brass[2], 16, 36, 4, 3);
   b(P.ink, 16, 39, 4, 5);
