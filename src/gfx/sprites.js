@@ -7350,10 +7350,13 @@ export function getSpriteAtlas(P = PALETTES.surface) {
     }
   }
   const { canvas, ctx } = createSurface(ATLAS_W, y + shelf);
+  const scratch = createSurface(Math.max(...jobs.map(([s]) => s.w)), Math.max(...jobs.map(([s]) => s.h)));
   for (const [s, f, cx, cy] of jobs) {
-    const cell = createSurface(s.w, s.h);
-    s.paint(cell.ctx, P, f);
-    ctx.drawImage(cell.canvas, cx, cy);
+    scratch.ctx.clearRect(0, 0, s.w, s.h);
+    scratch.ctx.save();
+    s.paint(scratch.ctx, P, f);
+    scratch.ctx.restore();
+    ctx.drawImage(scratch.canvas, 0, 0, s.w, s.h, cx, cy, s.w, s.h);
   }
   const atlas = { canvas, cells };
   atlases.set(P.name, atlas);

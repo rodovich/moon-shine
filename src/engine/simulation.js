@@ -2,8 +2,8 @@
 import { CARDINALS, DIRECTIONS, createState, random } from './state.js';
 import {
   BODY, CELL, REFUSALS, bodiesTouch, buildCollisionGrid, cameraFor, currentRoom, evaluateCondition, findEntity, getFootprint,
-  getHitRect, getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs, isSolidCell, isWalker,
-  musicFor, outOfReachScript, rectCenter, solidWalkers, targetAt,
+  getHitRect, getItem, getVisibleEntities, inRect, isBodyFree, isDoorOpen, isInteractive, isNpc, isOnStairs,
+  isSolidCell, isSolidEntity, isWalker, musicFor, outOfReachScript, rectCenter, solidWalkers, targetAt,
 } from './world.js';
 import { facingToward, findPath, findPathToEntity, reachPoints, reachableNear, walkToward } from './pathfinding.js';
 import {
@@ -34,6 +34,7 @@ const REACH_RADIUS = 8; // from an authored reach point
 const TOUCH_RANGE = 14; // from her body to a footprint in front of her
 const TOUCH_SLACK = 3; // how far to one side of her body still counts as in front
 const NEAR_RANGE = 16; // from her feet to a footprint only roughly in front of her
+const TARGET_RANGE = Math.max(NEAR_RANGE, TOUCH_RANGE + BODY + TOUCH_SLACK);
 const NEAR_CONE = 0.6428; // cosine of the 50 degrees either side within which that may be
 const BESIDE_RANGE = 8; // from the side of her body to a footprint she stands shoulder to shoulder with
 const PROBE = 8; // from her feet to the spot she is attending to
@@ -460,30 +461,42 @@ function stepPlay(ctx, intents) {
   else if (intents.cancel) state.path = null;
 
   const isPressed = hit?.area === 'prompt' && !isSpent;
+  let visible;
   if (intents.interact || isPressed) {
-    const target = nearbyTarget(state, world);
+    visible = getVisibleEntities(currentRoom(state, world), state, world);
+    const target = nearbyTarget(state, world, visible);
     // On her way somewhere the prompt names that, and then pressing it means that and not what she is passing.
-    const labelled = isPressed ? resolveTarget(state, world, state.ui.hoverTarget) : null;
+    const labelled = isPressed ? resolveTarget(state, world, state.ui.hoverTarget, visible) : null;
     if (labelled && labelled.id !== target?.id) {
       headFor(ctx, labelled, intents.run);
     } else if (target) {
       interactWith(ctx, target);
       if (state.mode !== 'play') return;
+      visible = undefined;
     } else {
-      const walker = ambientAhead(state, world);
-      if (walker) triggerAmbientEmote(ctx, walker);
+      const walker = ambientAhead(state, world, visible);
+      if (walker) {
+        triggerAmbientEmote(ctx, walker);
+        visible = undefined;
+      }
     }
   }
   if (intents.click && !hit && !isSpent) {
     clickWorld(ctx, intents.click, intents.run, isWalkingOff ? state.ui.focusTarget : null);
     if (state.mode !== 'play') return;
+    visible = undefined;
   }
 
-  // Walkers are compared body to body. Cells would let her into whatever part of theirs she already touched.
-  const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
-  grid.walkers = solidWalkers(state, world);
   const { x, y } = state.cheryl;
   const move = onward(state, intents.move);
+  let grid;
+  if (move.x || move.y || state.path) {
+    // Walkers are compared body to body. Cells would let her into whatever part of theirs she already touched.
+    const room = currentRoom(state, world);
+    visible ??= getVisibleEntities(room, state, world);
+    grid = buildCollisionGrid(room, state, world, isWalker, visible);
+    grid.walkers = solidWalkers(state, world, visible);
+  }
   const heading = headingOf(state, move);
   let arrived = null;
   let nudgeBlocker = null;
@@ -501,10 +514,13 @@ function stepPlay(ctx, intents) {
     state.notices.lastInteracted = null;
     syncMusic(ctx);
   }
-  updatePush(ctx, grid, state.cheryl.x === x && state.cheryl.y === y ? heading : null, nudgeBlocker);
+  const blockedHeading = state.cheryl.x === x && state.cheryl.y === y ? heading : null;
+  updatePush(ctx, grid, blockedHeading, nudgeBlocker);
+  if (blockedHeading) visible = undefined; // A bump can change a walker's state.
   if (checkDoors(ctx, move, arrived)) return;
   if (checkTriggers(ctx)) return;
   if (arrived) {
+    visible = undefined;
     if (arrived.outOfReach) {
       const target = resolveTarget(state, world, arrived.outOfReach);
       if (target?.kind === 'entity') {
@@ -522,7 +538,7 @@ function stepPlay(ctx, intents) {
       }
     }
   }
-  updateRoutines(ctx);
+  updateRoutines(ctx, visible);
   updateMovers(ctx);
 }
 
@@ -660,11 +676,11 @@ function nudge(grid, at, ahead, here, isInDoorway) {
 // Paths -----------------------------------------------------------------------------------
 
 /** The door or entity with this id, if it is present now. */
-function resolveTarget(state, world, id) {
+function resolveTarget(state, world, id, visible) {
   if (id === null) return null;
   const door = (currentRoom(state, world).doors ?? []).find((d) => d.id === id);
   if (door) return { kind: 'door', id, door };
-  const entity = findEntity(state, world, id);
+  const entity = visible ? visible.find((e) => e.id === id) : findEntity(state, world, id);
   return entity && isInteractive(entity) ? { kind: 'entity', id, entity } : null;
 }
 
@@ -940,7 +956,7 @@ function isInFront(at, dir, rect) {
  * roughly in front, so that standing a little to one side of it is no miss. Failing that too, it is
  * whoever or whatever she stands shoulder to shoulder with, but never a door, which she must face.
  */
-export function nearbyTarget(state, world) {
+export function nearbyTarget(state, world, visible) {
   const { cheryl } = state;
   const room = currentRoom(state, world);
   const at = [cheryl.x, cheryl.y];
@@ -1000,14 +1016,25 @@ export function nearbyTarget(state, world) {
   };
 
   // An object in front of a door, such as a gate's chain, is the thing to look at first.
-  const entities = getVisibleEntities(room, state, world).filter((entity) => isInteractive(entity) && !entity.ambient);
+  visible ??= getVisibleEntities(room, state, world);
+  const entities = [];
+  for (const entity of visible) {
+    if (!isInteractive(entity) || entity.ambient) continue;
+    const rect = getFootprint(entity, world);
+    const [x, y, w, h] = rect;
+    // Authored reach points can put something in range even when its footprint is far away.
+    if ((x - at[0] > TARGET_RANGE || at[0] - x - w > TARGET_RANGE ||
+         y - at[1] > TARGET_RANGE || at[1] - y - h > TARGET_RANGE) &&
+        (!entity.reach || !reachPoints(entity).some(([rx, ry]) => lengthOf(rx - at[0], ry - at[1]) <= REACH_RADIUS))) continue;
+    entities.push({ entity, rect });
+  }
   const among = (test, choose = pick) => choose(entities
-    .map((entity) => test({ kind: 'entity', id: entity.id, entity }, entity, getFootprint(entity, world))));
+    .map(({ entity, rect }) => test({ kind: 'entity', id: entity.id, entity }, entity, rect)));
   return among(consider) ??
     pick((room.doors ?? []).map((door) => consider({ kind: 'door', id: door.id, door }, door, door.rect))) ??
     among(considerNear) ??
       // A passer-by in front of her is who she is facing, though there is nothing to say to them.
-      (ambientAhead(state, world) ? null : among(considerBeside, closest));
+      (ambientAhead(state, world, visible) ? null : among(considerBeside, closest));
 }
 
 /** Use the selected item on a target, or examine it empty-handed. */
@@ -1045,12 +1072,12 @@ export const ambientAt = (state, world, wx, wy) => ambientIn(state, world)
   .reduce((front, entity) => (front && front.y >= entity.y ? front : entity), null);
 
 /** The nearest passer-by in front of Cheryl and close enough to touch, or null. */
-function ambientAhead(state, world) {
+function ambientAhead(state, world, visible) {
   const { cheryl } = state;
   const at = [cheryl.x, cheryl.y];
   const away = (entity) => distanceTo(getFootprint(entity, world), at);
-  return ambientIn(state, world)
-    .filter((entity) => isInFront(at, DIRECTIONS[cheryl.facing], getFootprint(entity, world)))
+  return (visible ?? getVisibleEntities(currentRoom(state, world), state, world))
+    .filter((entity) => entity.ambient && isInFront(at, DIRECTIONS[cheryl.facing], getFootprint(entity, world)))
     .reduce((near, entity) => (near && away(near) <= away(entity) ? near : entity), null);
 }
 
@@ -1072,6 +1099,35 @@ function turnToCheryl({ cheryl, npcStates }, { id, x, y }) {
   npcStates[id] = { ...npcStates[id], facing, moving: false, moveTicks: 0 };
 }
 
+const hoverReachability = new WeakMap();
+
+/** Check the inputs of the last hover search, including the resolved effects of state conditions. */
+function isHoverUnreachable(state, world, room, visible, entity) {
+  const { x, y } = state.cheryl;
+  const cx = Math.floor(x / CELL);
+  const cy = Math.floor(y / CELL);
+  const footprint = getFootprint(entity, world);
+  // Door passability and resolved footprints capture flag, control, inventory and NPC changes
+  // that affect collision. Walkers are omitted from the hover grid, but the target's reach can move.
+  const inputs = [...footprint];
+  for (const [rx, ry] of reachPoints(entity)) inputs.push(rx, ry);
+  inputs.push(null);
+  for (const door of room.doors ?? []) inputs.push(isDoorOpen(door, state, world), ...door.rect);
+  for (const other of visible) {
+    if (isSolidEntity(other, world) && !isWalker(other)) inputs.push(...getFootprint(other, world));
+  }
+  const last = hoverReachability.get(state);
+  if (last?.world === world && last.room === room && last.phase === state.cityPhase &&
+      last.cx === cx && last.cy === cy && last.id === entity.id &&
+      last.inputs.length === inputs.length && inputs.every((value, i) => value === last.inputs[i])) {
+    return last.unreachable;
+  }
+  const grid = buildCollisionGrid(room, state, world, isWalker, visible);
+  const unreachable = !findPathToEntity(grid, [x, y], { footprint, reach: entity.reach })?.reached;
+  hoverReachability.set(state, { world, room, phase: state.cityPhase, cx, cy, id: entity.id, inputs, unreachable });
+  return unreachable;
+}
+
 /** Work out what to highlight and what the prompt says. */
 function updateHighlights(state, world, { hover }) {
   const { ui } = state;
@@ -1079,7 +1135,9 @@ function updateHighlights(state, world, { hover }) {
   ui.focusTarget = null;
   ui.prompt = null;
   if (state.mode !== 'play' || state.screen.overlay !== null) return;
-  const near = nearbyTarget(state, world);
+  const room = currentRoom(state, world);
+  const visible = getVisibleEntities(room, state, world);
+  const near = nearbyTarget(state, world, visible);
   ui.focusTarget = near?.id ?? null;
   if (state.notices.lastInteracted !== ui.focusTarget) state.notices.lastInteracted = null;
 
@@ -1088,19 +1146,17 @@ function updateHighlights(state, world, { hover }) {
   if (near) ui.prompt = promptFor(state, world, near);
   if (hover && !hitTestUI(hover.x, hover.y, state, world)) {
     const camera = cameraFor(state, world);
-    shown = targetAt(state, world, hover.x + camera.x, hover.y + camera.y) ?? near;
+    shown = targetAt(state, world, hover.x + camera.x, hover.y + camera.y, visible) ?? near;
   }
   // A walk in progress shows where it is going, which is the only cue on a touch screen.
-  if (state.path?.target) shown = resolveTarget(state, world, state.path.target) ?? shown;
-  else if (state.path?.outOfReach) shown = resolveTarget(state, world, state.path.outOfReach) ?? shown;
+  if (state.path?.target) shown = resolveTarget(state, world, state.path.target, visible) ?? shown;
+  else if (state.path?.outOfReach) shown = resolveTarget(state, world, state.path.outOfReach, visible) ?? shown;
   ui.hoverTarget = shown?.id ?? null;
   ui.prompt = null;
   if (shown) {
     let unreachable = Boolean(state.path?.outOfReach && shown.id === state.path.outOfReach);
     if (!unreachable && shown.kind === 'entity' && shown.id !== near?.id && shown.id !== state.path?.target) {
-      const grid = buildCollisionGrid(currentRoom(state, world), state, world, isWalker);
-      const place = { ...shown.entity, footprint: getFootprint(shown.entity, world) };
-      unreachable = !findPathToEntity(grid, [state.cheryl.x, state.cheryl.y], place)?.reached;
+      unreachable = isHoverUnreachable(state, world, room, visible, shown.entity);
     }
     ui.prompt = promptFor(state, world, shown, unreachable);
   }
@@ -1124,9 +1180,9 @@ function promptFor(state, world, target, unreachable = false) {
  * Loop each NPC in the room through its `routine`: `{ to: [x, y] }`, `{ wait: ticks }` or
  * `{ face: dir }` steps. Progress is kept in `npcStates` as `routineAt` and `routineWait`.
  */
-function updateRoutines(ctx) {
+function updateRoutines(ctx, visible) {
   const { state, world } = ctx;
-  for (const npc of getVisibleEntities(currentRoom(state, world), state, world)) {
+  for (const npc of visible ?? getVisibleEntities(currentRoom(state, world), state, world)) {
     if (!npc.routine?.length || state.movers[npc.id] || (isWalker(npc) && isAttending(state, npc.id))) continue;
     const own = (state.npcStates[npc.id] ??= {});
     if (own.routineWait > 0) {

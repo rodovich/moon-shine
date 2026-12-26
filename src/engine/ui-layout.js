@@ -149,26 +149,44 @@ export function promptRect(text, state = null, world = null) {
   const camera = cameraFor(state, world);
   const onScreen = ([x, y, rw, rh]) => rect(x - camera.x, y - camera.y, rw, rh);
   const room = currentRoom(state, world);
-  const doorways = (room.doors ?? []).filter((door) => isDoorOpen(door, state, world))
-    .map((door) => [onScreen(door.rect), onScreen(door.hitRect ?? door.rect)]);
-  const others = getVisibleEntities(room, state, world)
-    .filter((entity) => isInteractive(entity) && entity.id !== state.ui.focusTarget)
-    .map((entity) => onScreen(getHitRect(entity, world)));
+  const view = rect(0, 0, VIEW_W, VIEW_H);
+  const doorways = [];
+  for (const door of room.doors ?? []) {
+    if (!isDoorOpen(door, state, world)) continue;
+    const body = onScreen(door.rect);
+    const hit = door.hitRect ? onScreen(door.hitRect) : body;
+    if (overlaps(view, body) || overlaps(view, hit)) doorways.push([body, hit]);
+  }
+  const others = [];
+  for (const entity of getVisibleEntities(room, state, world)) {
+    if (!isInteractive(entity) || entity.id === state.ui.focusTarget) continue;
+    const hit = onScreen(getHitRect(entity, world));
+    if (overlaps(view, hit)) others.push(hit);
+  }
   const [x, y] = [state.cheryl.x - camera.x, state.cheryl.y - camera.y];
   // The ground south of her and Cheryl herself. Low on the screen there is more ground to the north, so that too.
   const laneTop = y >= LOW_ON_SCREEN ? 0 : y - 28;
   const lane = rect(x - LANE_HALF, laneTop, LANE_HALF * 2, VIEW_H - laneTop);
 
   const hides = (r, { x: left, y: top, w: across, h: down }) => contains(r, left + across / 2, top + down / 2);
-  const cost = (r) => [
-    doorways.filter(([, hit]) => hides(r, hit)).length + others.filter((e) => hides(r, e)).length,
-    doorways.filter((rects) => rects.some((d) => overlaps(r, d))).length,
-    others.filter((e) => overlaps(r, e)).length,
-    overlapArea(r, lane),
-    doorways.reduce((sum, rects) => sum + Math.max(...rects.map((d) => overlapArea(r, d))), 0) +
-      others.reduce((sum, e) => sum + overlapArea(r, e), 0),
-    area.y - r.y,
-  ];
+  const cost = (r) => {
+    let hidden = 0;
+    let doorsCovered = 0;
+    let othersCovered = 0;
+    let doorArea = 0;
+    let otherArea = 0;
+    for (const [body, hit] of doorways) {
+      if (hides(r, hit)) hidden++;
+      if (overlaps(r, body) || overlaps(r, hit)) doorsCovered++;
+      doorArea += Math.max(overlapArea(r, body), overlapArea(r, hit));
+    }
+    for (const hit of others) {
+      if (hides(r, hit)) hidden++;
+      if (overlaps(r, hit)) othersCovered++;
+      otherArea += overlapArea(r, hit);
+    }
+    return [hidden, doorsCovered, othersCovered, overlapArea(r, lane), doorArea + otherArea, area.y - r.y];
+  };
   const isBetter = (a, b) => {
     const i = a.findIndex((n, at) => n !== b[at]);
     return i >= 0 && a[i] < b[i];

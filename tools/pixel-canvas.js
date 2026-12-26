@@ -42,14 +42,7 @@ function parseUncached(css) {
   throw new Error(`PixelCanvas: unsupported colour ${JSON.stringify(css)}`);
 }
 
-// Porter-Duff factors [source, destination] from source and destination alpha.
-const PORTER_DUFF = {
-  'source-over': (as) => [1, 1 - as],
-  'source-atop': (as, ab) => [ab, 1 - as],
-  'destination-over': (as, ab) => [1 - ab, 1],
-  'destination-out': (as) => [0, 1 - as],
-  lighter: () => [1, 1],
-};
+const PORTER_DUFF = new Set(['source-over', 'source-atop', 'destination-over', 'destination-out', 'lighter']);
 // Separable blend functions on 0..1 channels, composited with source-over.
 const BLEND = {
   multiply: (cb, cs) => cb * cs,
@@ -88,7 +81,7 @@ export class PixelContext {
 
   get globalCompositeOperation() { return this.#composite; }
   set globalCompositeOperation(op) {
-    if (!Object.hasOwn(PORTER_DUFF, op) && !Object.hasOwn(BLEND, op)) {
+    if (!PORTER_DUFF.has(op) && !Object.hasOwn(BLEND, op)) {
       throw new Error(`PixelCanvas: unsupported globalCompositeOperation "${op}"`);
     }
     this.#composite = op;
@@ -183,6 +176,33 @@ export class PixelContext {
     const src = image === this.canvas ? image.data.slice() : image.data;
     const { sx: kx, sy: ky, tx, ty } = this.#t;
     const r = intersect(this.#clip, this.#deviceRect(dx, dy, dw, dh));
+    if (kx === 1 && ky === 1 && dw === sw && dh === sh && dw > 0 && dh > 0 &&
+        this.#composite === 'source-over' && this.#alpha === 1 &&
+        [sx, sy, sw, sh, dx, dy, tx, ty, image.width, image.height].every(Number.isInteger)) {
+      const offsetX = sx - dx - tx;
+      const offsetY = sy - dy - ty;
+      const x0 = Math.max(r.x0, -offsetX);
+      const y0 = Math.max(r.y0, -offsetY);
+      const x1 = Math.min(r.x1, image.width - offsetX);
+      const y1 = Math.min(r.y1, image.height - offsetY);
+      const { data, width } = this.canvas;
+      for (let py = y0; py < y1; py++) {
+        let i = ((py + offsetY) * image.width + x0 + offsetX) * 4;
+        let out = (py * width + x0) * 4;
+        for (let px = x0; px < x1; px++, i += 4, out += 4) {
+          const a = src[i + 3];
+          if (a === 255) {
+            data[out] = src[i];
+            data[out + 1] = src[i + 1];
+            data[out + 2] = src[i + 2];
+            data[out + 3] = 255;
+          } else if (a !== 0) {
+            this.#blend(out, src[i], src[i + 1], src[i + 2], a);
+          }
+        }
+      }
+      return;
+    }
     for (let py = r.y0; py < r.y1; py++) {
       const v = Math.floor(sy + (((py + 0.5 - ty) / ky - dy) / dh) * sh);
       if (v < 0 || v >= image.height || v < Math.floor(sy) || v >= sy + sh) continue;
@@ -190,7 +210,7 @@ export class PixelContext {
         const u = Math.floor(sx + (((px + 0.5 - tx) / kx - dx) / dw) * sw);
         if (u < 0 || u >= image.width || u < Math.floor(sx) || u >= sx + sw) continue;
         const i = (v * image.width + u) * 4;
-        this.#blend(px, py, src[i], src[i + 1], src[i + 2], src[i + 3]);
+        this.#blend((py * this.canvas.width + px) * 4, src[i], src[i + 1], src[i + 2], src[i + 3]);
       }
     }
   }
@@ -225,14 +245,15 @@ export class PixelContext {
   #fill(x, y, w, h, style) {
     const [cr, cg, cb, ca] = parseColor(style);
     const r = intersect(this.#clip, this.#deviceRect(x, y, w, h));
+    const { width } = this.canvas;
     for (let py = r.y0; py < r.y1; py++) {
-      for (let px = r.x0; px < r.x1; px++) this.#blend(px, py, cr, cg, cb, ca);
+      let i = (py * width + r.x0) * 4;
+      for (let px = r.x0; px < r.x1; px++, i += 4) this.#blend(i, cr, cg, cb, ca);
     }
   }
 
-  #blend(px, py, r, g, b, a) {
-    const { data, width } = this.canvas;
-    const i = (py * width + px) * 4;
+  #blend(i, r, g, b, a) {
+    const { data } = this.canvas;
     const as = (a / 255) * this.#alpha;
     if (as === 0) return;
     const op = this.#composite;
@@ -245,11 +266,17 @@ export class PixelContext {
     }
     const ab = data[i + 3] / 255;
     const blend = BLEND[op];
-    const [fs, fb] = (PORTER_DUFF[op] ?? PORTER_DUFF['source-over'])(as, ab);
+    let fs = 1;
+    let fb = 1 - as;
+    switch (op) {
+      case 'source-atop': fs = ab; break;
+      case 'destination-over': fs = 1 - ab; fb = 1; break;
+      case 'destination-out': fs = 0; break;
+      case 'lighter': fb = 1; break;
+    }
     const ao = Math.min(1, as * fs + ab * fb);
-    const src = [r, g, b];
     for (let c = 0; c < 3; c++) {
-      let cs = src[c] / 255;
+      let cs = (c === 0 ? r : c === 1 ? g : b) / 255;
       const cd = data[i + c] / 255;
       if (blend) cs = (1 - ab) * cs + ab * blend(cd, cs);
       // Uint8ClampedArray rounds and clamps on assignment.

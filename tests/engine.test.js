@@ -1788,6 +1788,46 @@ test('Issue #53: tapping an unreachable entity runs outOfReach (array, line stri
   }
 });
 
+test('hover reachability follows door conditions while Cheryl and the pointer stay still', () => {
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    yard.ground = yard.ground.map((row, r) => (r === 4 ? '#'.repeat(30) : row));
+    yard.entities.push({
+      id: 'lab.yard.shelf', name: 'High shelf', verb: 'Take', x: 80, y: 32, solid: true, interact: 'lab.sign.look',
+    });
+    yard.doors.push({
+      id: 'lab.yard.gate', rect: [80, 64, 16, 16], to: 'lab.hall', spawn: 'south',
+      when: { all: [{ flag: 'lab.gate_open' }, { control: 'lab.dial', equals: 'right' }, { item: 'lab.key' }] },
+    });
+  });
+  const state = playState(world);
+  place(state, 80, 120, 'up');
+  const cam = cameraFor(state, world);
+  const hover = { x: 80 - cam.x, y: 32 - cam.y };
+  state.flags['lab.gate_open'] = true;
+  state.controls['lab.dial'] = 'right';
+  state.inventory = ['lab.key'];
+  const check = (prompt) => {
+    step(state, world, { hover });
+    assert.equal(state.ui.hoverTarget, 'lab.yard.shelf');
+    assert.equal(state.ui.prompt, prompt);
+  };
+  check('Take High shelf');
+  check('Take High shelf');
+  state.flags['lab.gate_open'] = false;
+  check('Look at High shelf');
+  state.flags['lab.gate_open'] = true;
+  check('Take High shelf');
+  state.controls['lab.dial'] = 'left';
+  check('Look at High shelf');
+  state.controls['lab.dial'] = 'right';
+  check('Take High shelf');
+  state.inventory[0] = 'lab.can';
+  check('Look at High shelf');
+  state.inventory[0] = 'lab.key';
+  check('Take High shelf');
+});
+
 test('Issue #53: tapping U01 raised-deck entities from the lower floor gives the folded-ladder clue and truthful prompts', () => {
   const world = createWorld(CONTENT);
   const deckTargets = [
