@@ -56,19 +56,21 @@ export function createWorld(content) {
     scripts[id] = Array.isArray(spec) ? spec : [{ say: String(spec) }];
     outOfReachScripts.set(key, id);
   };
-  const scanOutOfReach = (entity) => {
+  const registerEntity = (entity) => {
     if (!entity) return;
+    // Visible entities can share this template when no state overrides apply.
+    Object.freeze(entity);
     registerOutOfReach(entity.outOfReach);
     for (const variant of entity.spriteStates ?? []) registerOutOfReach(variant.outOfReach);
   };
   const npcs = index(content.npcs, 'npc');
   for (const room of Object.values(rooms)) {
-    for (const entity of room.entities ?? []) scanOutOfReach(entity);
+    for (const entity of room.entities ?? []) registerEntity(entity);
     for (const variant of Object.values(room.variants ?? {})) {
-      for (const entity of variant?.entities ?? []) scanOutOfReach(entity);
+      for (const entity of variant?.entities ?? []) registerEntity(entity);
     }
   }
-  for (const npc of Object.values(npcs)) scanOutOfReach(npc);
+  for (const npc of Object.values(npcs)) registerEntity(npc);
   const start = { room: Object.keys(rooms)[0], ...content.start };
   return {
     rooms,

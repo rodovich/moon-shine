@@ -38,6 +38,30 @@ const center = (r) => ({ click: { x: r.x + r.w / 2, y: r.y + r.h / 2 } });
 /** Place Cheryl directly. Unit tests of one mechanism only; playthroughs use the driver. */
 const place = (state, x, y, facing = 'down') => Object.assign(state.cheryl, { x, y, facing });
 
+test('visible room, phase and NPC templates reject writes and preserve world coordinates', () => {
+  const world = makeWorld((content) => {
+    const yard = content.rooms['lab.yard'];
+    yard.variants.changed.entities = [{ ...yard.entities[0], x: 96 }];
+  });
+  const yard = world.rooms['lab.yard'];
+  for (const [roomId, phase, template] of [
+    ['lab.yard', 'normal', yard.entities[0]],
+    ['lab.yard', 'changed', yard.variants.changed.entities[0]],
+    ['lab.hall', 'normal', world.npcs['lab.pat']],
+  ]) {
+    const state = playState(world, { room: roomId });
+    state.cityPhase = phase;
+    const room = getRoom(world, roomId, phase);
+    const lookup = () => getVisibleEntities(room, state, world).find(({ id }) => id === template.id);
+    const entity = lookup();
+    const originalX = template.x;
+    assert.equal(entity, template);
+    assert.throws(() => { entity.x = originalX + 16; }, TypeError);
+    assert.equal(template.x, originalX);
+    assert.equal(lookup().x, originalX);
+  }
+});
+
 test('music zones use first match, resolve phase changes, and reset across rooms', () => {
   const world = makeWorld((content) => {
     const yard = content.rooms['lab.yard'];
