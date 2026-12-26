@@ -635,6 +635,79 @@ function paintBaffleTrack(ctx, P) {
   }
 }
 
+/** The pit under U02's forks, in room pixels. */
+export const ORGAN_PIT = { x: 96, y: 192, w: 224, h: 64 };
+/** Bell mouths in front of the pipes: [centre x, centre y, half-width, half-height]. */
+const ORGAN_BELLS = [[29, 50, 14, 6], [77, 51, 12, 5], [120, 52, 10, 5], [158, 54, 9, 4], [192, 55, 7, 3]];
+
+/**
+ * The gallery's resonators, sunk in its pit: a rank of bronze pipes, long in the west and short in the
+ * east, behind five bell mouths. `lit` paints only the cyan that the true chord raises on their lips.
+ */
+export function paintOrganPit(ctx, lit = false) {
+  const { w: pitW, h: pitH } = ORGAN_PIT;
+  const b = brush(ctx);
+  const [deep, dark, mid, bright, lip] = ['#140f0e', '#241a12', '#3a2a18', '#553f22', '#745730'];
+  if (!lit) {
+    b('#05070c', 0, 0, pitW, pitH);
+    b('#0c121e', 0, 0, pitW, 4); // the far wall of the pit, under its rail
+    b('#090e18', 0, 4, pitW, 2);
+    for (const y of [22, 44]) b('#0b121e', 0, y, pitW, 2);
+  }
+  for (let x = 5; x < pitW - 8;) {
+    const k = x / pitW;
+    const w = 2 * Math.round(8 - 4 * k);
+    const top = Math.round(9 + 27 * k);
+    const mouth = top + 11 + Math.round(5 * (1 - k));
+    if (lit) {
+      b('#4ed8e6', x + 2, top - 2, w - 4, 1);
+      b('#1d7a91', x + 1, top - 1, 1, 2);
+      b('#1d7a91', x + w - 2, top - 1, 1, 2);
+      for (let y = top + 3; y < pitH - 14; y++) if (dither(x, y) > (y - top) / 40) b('#1d7a91', x + 2, y);
+      b('#1d7a91', x + 3, mouth + 3, w - 6, 1);
+    } else {
+      for (let y = top; y < pitH; y++) {
+        for (let i = 0; i < w; i++) {
+          // Round in section, and lost in the dark on the way down.
+          const u = (i + 0.5) / w;
+          const tone = 3.4 - Math.abs(u - 0.3) * 5 - ((y - top) / (pitH - top)) * 1.7 + (dither(x + i, y) - 0.5) * 0.7;
+          b(tone > 2.6 ? bright : tone > 1.5 ? mid : tone > 0.3 ? dark : deep, x + i, y);
+        }
+      }
+      disc(ctx, x + w / 2, top, w / 2, 3, lip);
+      disc(ctx, x + w / 2, top, w / 2 - 1, 2, '#05070c');
+      b('#05070c', x + 2, mouth, w - 4, 3); // the speaking mouth, with its lower lip
+      b(lip, x + 3, mouth + 3, w - 6, 1);
+    }
+    x += w + 3;
+  }
+  for (const [cx, cy, rx, ry] of ORGAN_BELLS) {
+    if (lit) {
+      disc(ctx, cx, cy, rx, ry, (x, y) => ((x / rx) ** 2 + (y / ry) ** 2 > 0.72 && y < 0 ? '#4ed8e6' : null));
+      continue;
+    }
+    for (let y = cy; y < pitH; y++) {
+      const half = Math.max(3, Math.round(rx - (y - cy) * 1.4));
+      b('#05070c', cx - half - 1, y, half * 2 + 2, 1);
+      b(dark, cx - half, y, half * 2, 1);
+      b(mid, cx - half + 1, y, Math.round(half * 0.7), 1);
+    }
+    disc(ctx, cx, cy, rx + 1, ry + 1, '#05070c');
+    disc(ctx, cx, cy, rx, ry, (x, y) => (x + y * 2 < 0 ? lip : bright));
+    disc(ctx, cx, cy, rx - 2, ry - 1, dark);
+    disc(ctx, cx, cy + 1, rx - 4, Math.max(1, ry - 3), '#05070c');
+  }
+}
+
+/** Lay the resonators in U02's pit, and take its cells off the live list so that they stay in view. */
+function bakeOrganPit(ctx, at, live) {
+  const { x, y, w, h } = ORGAN_PIT;
+  const pit = createSurface(w, h);
+  paintOrganPit(pit.ctx);
+  ctx.drawImage(pit.canvas, x, y);
+  forEachCell(at, (k, c, r) => { if (k === 'deep_shaft') live[r * at.cols + c] = 0; });
+}
+
 /** Polished basalt rotunda floor. The brass rings are laid over it once the room is known. */
 function paintOpticalFloor(ctx, P) {
   const b = brush(ctx);
@@ -2919,6 +2992,94 @@ function inlayCoreCompass(ctx, at, P) {
   }
 }
 
+const CORE_GEAR = { x: 288, y: 208, inner: 176, outer: 206, tooth: 8, teeth: 52, spokes: 8 };
+
+/** The great wheel under U07 at a point `dx, dy` from its hub, or null where there is only the dark. */
+function coreGearTone(dx, dy, x, y) {
+  const { inner, outer, tooth, teeth, spokes } = CORE_GEAR;
+  const [dark, mid, bright, lip] = ['#241a12', '#3a2a18', '#5c4424', '#7d6034'];
+  const d = Math.hypot(dx, dy);
+  const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 1;
+  const lit = -dx - dy > 0; // the light is from the north-west, as on the dial
+  if (d >= outer + tooth) return null;
+  if (d >= outer) {
+    const u = (turn * teeth) % 1;
+    if (u > 0.56) return null;
+    return u < 0.05 || u > 0.51 || d > outer + tooth - 1 ? lip : d > outer + 2 ? bright : mid;
+  }
+  if (d >= outer - 2) return lit ? lip : bright;
+  if (d >= outer - 7) return mid;
+  if (d >= outer - 9) return '#090c13';
+  if (d >= inner + 6) {
+    // The iron web, riveted through every five degrees.
+    const off = Math.abs(((turn * 72) % 1) - 0.5) * (Math.PI * 2 * d) / 72;
+    const rivet = Math.hypot(off, d - 189);
+    if (rivet < 2) return rivet < 1 ? lip : bright;
+    if (rivet < 3) return '#090c13';
+    return dither(x, y) > 0.75 ? '#222b3b' : '#1a2130';
+  }
+  if (d >= inner + 4) return '#090c13';
+  if (d >= inner + 1) return mid;
+  if (d >= inner) return lit ? bright : lip;
+  const arm = Math.abs((((turn * spokes) % 1) - 0.5) * Math.PI * 2 * d) / spokes; // px from the middle of a spoke
+  if (arm < 9) return arm > 7.6 ? bright : arm > 5 ? mid : arm > 4 ? '#090c13' : dark;
+  return null;
+}
+
+/**
+ * One gear wider than the room, seen through U07's four outer pits. Their cells come off the live list
+ * so that it stays in view. Returns its rim as light for each pit, for the renderer to lay on at the lock.
+ */
+function bakeCoreGear(ctx, at, live) {
+  const { x: gx, y: gy, inner, outer } = CORE_GEAR;
+  const b = brush(ctx);
+  const rims = [];
+  for (const { c0, r0, c1, r1 } of regions(at, 'deep_shaft')) {
+    if (c0 * TILE <= gx && (c1 + 1) * TILE >= gx) continue; // the pendulum's own well
+    const [left, top] = [c0 * TILE, r0 * TILE];
+    const rim = createSurface((c1 - c0 + 1) * TILE, (r1 - r0 + 1) * TILE);
+    const shine = brush(rim.ctx, -left, -top);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (at(c, r) !== 'deep_shaft') continue;
+        live[r * at.cols + c] = 0;
+        const [x0, y0] = [c * TILE, r * TILE];
+        const under = at(c, r - 1) !== 'deep_shaft';
+        b('#070a12', x0, y0, TILE, TILE);
+        for (let y = y0; y < y0 + TILE; y++) {
+          for (let x = x0; x < x0 + TILE; x++) {
+            if (under && y < y0 + 4) continue; // in the shade of the kerb
+            const [dx, dy] = [x + 0.5 - gx, y + 0.5 - gy];
+            const tone = coreGearTone(dx, dy, x, y);
+            if (tone) b(tone, x, y);
+            const d = Math.hypot(dx, dy);
+            if (Math.abs(d - outer + 0.6) < 0.55) shine('#d6f4fa', x, y);
+            else if (Math.abs(d - inner - 0.5) < 0.55) shine('#1d7a91', x, y);
+          }
+        }
+      }
+    }
+    rims.push({ canvas: rim.canvas, x: left, y: top });
+  }
+  return rims;
+}
+
+/** The lift's landing: a basalt slab with a brass border, let in flush round its foot. */
+function inlayLiftLanding(ctx, P) {
+  const b = brush(ctx, 368, 353);
+  const [b0, b1, b2, b3] = P.brass;
+  b(P.ink, 0, 0, 64, 30);
+  b(b1, 1, 1, 62, 28);
+  b(b2, 1, 1, 62, 1);
+  b(b0, 1, 28, 62, 1);
+  b(P.ink, 3, 3, 58, 24);
+  b('#1c2537', 4, 4, 56, 22);
+  b('#26324a', 4, 4, 56, 1);
+  for (const x of [22, 41]) b(P.basalt[0], x, 4, 1, 22); // three slabs
+  b(b0, 7, 22, 50, 1);
+  for (const x of [2, 61]) for (const y of [2, 14, 27]) b(b3, x, y);
+}
+
 /** Limestone faces over the vault floor, a ragged ledge down the sides, and tide-worn thresholds. */
 function bakeCavern(ctx, atlas, at, P) {
   forEachCell(at, (k, c, r) => {
@@ -2949,6 +3110,65 @@ function bakeCavern(ctx, atlas, at, P) {
       if (!wall(at(c - 1, r))) { b(P.ink, 0, i); b(HONEY[2], 1, i, m, 1); b(HONEY[0], 1 + m, i); }
     }
   });
+}
+
+/** U01: a runner let into the floor, from the ladder to Hatch #0 and no farther. The board points on from there. */
+function inlayRelayRunner(ctx, P) {
+  const b = brush(ctx);
+  const [b0, b1, b2] = P.brass;
+  // Down from the ladder, then along to the hatch: each layer is the same L, drawn in a little more.
+  const layer = (color, inset) => {
+    b(color, 50 + inset, 48, 28 - inset * 2, 41 - inset);
+    b(color, 50 + inset, 68 + inset, 158 - inset * 2, 21 - inset * 2);
+  };
+  layer(P.ink, 0);
+  layer(b1, 1);
+  layer('#2a191d', 2);
+  layer(b0, 4);
+  layer('#2a191d', 5);
+  b(b2, 77, 69, 130, 1);
+  for (let x = 88; x < 200; x += 16) {
+    for (let i = 0; i < 3; i++) b(i ? b0 : b1, x - 2 + i, 78 - i, 5 - i * 2, 1 + i * 2);
+  }
+}
+
+/** U01: copper dispatch tubes along the north wall, from the ladder to Hatch #0, the bank, and the mezzanine. */
+function bakeRelayTubes(ctx, P) {
+  const b = brush(ctx);
+  const [dark, mid, light, shine] = ['#4a2418', '#8a4a2c', '#b86c40', '#e0a070'];
+  const across = (x0, x1, y) => {
+    b(P.shadow, x0, y + 7, x1 - x0, 2);
+    b(P.ink, x0, y, x1 - x0, 7);
+    b(mid, x0, y + 1, x1 - x0, 5);
+    b(light, x0, y + 2, x1 - x0, 2);
+    b(shine, x0, y + 2, x1 - x0, 1);
+    b(dark, x0, y + 5, x1 - x0, 1);
+  };
+  const down = (x, y0, y1) => {
+    b(P.ink, x - 3, y0, 7, y1 - y0);
+    b(mid, x - 2, y0, 5, y1 - y0);
+    b(light, x - 1, y0, 2, y1 - y0);
+    b(shine, x - 1, y0, 1, y1 - y0);
+    b(dark, x + 2, y0, 1, y1 - y0);
+  };
+  const collar = (x, y, wide) => {
+    const [w, h] = wide ? [11, 4] : [4, 9];
+    b(P.ink, x - (w >> 1), y, w, h);
+    b(P.brass[2], x - (w >> 1) + 1, y + 1, w - 2, h - 2);
+    b(P.brass[3], x - (w >> 1) + 1, y + 1, wide ? w - 2 : 1, wide ? 1 : h - 2);
+  };
+  const [high, low] = [5, 14];
+  // Drops first, so that each run closes over the top of its own.
+  for (const [x, y0, y1] of [[40, high + 2, 45], [440, high + 2, 45], [56, low + 2, 31], [312, low + 2, 45], [155, low + 2, 24], [213, low + 2, 24]]) down(x, y0, y1);
+  across(37, 444, high);
+  across(53, 316, low);
+  // Rounded shoulders where a run turns down.
+  for (const [x, y] of [[37, high], [443, high], [53, low], [315, low]]) b(P.basalt[1], x, y, 1, 1);
+  for (const x of [112, 184, 272, 336, 400]) collar(x, high - 1, false);
+  for (const x of [84, 128, 184, 264]) collar(x, low - 1, false);
+  for (const x of [40, 440, 312]) collar(x, 42, true);
+  collar(56, 28, true);
+  for (const x of [155, 213]) collar(x, 21, true);
 }
 
 /** Recessed brass conduit lines & optical cyan floor strips in Selenostat halls. */
@@ -3632,6 +3852,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
 
   if (at.cols > 20) scatterCourt(ctx, atlas, at, room, P);
   if (room.id === 'calavero.city') decorateCityPipes(ctx, P);
+  if (room.id === 'selenostat.u01') inlayRelayRunner(ctx, P);
 
   for (const box of regions(kindGrid(room.overhead, room.legend), 'trellis')) {
     drawDapple(ctx, box.c0 * TILE, box.r0 * TILE, (box.c1 - box.c0 + 1) * TILE, (box.r1 - box.r0 + 1) * TILE + 8, P);
@@ -3664,6 +3885,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     bakeCliffs(ctx, atlas, at, P);
   }
 
+  let rims = []; // light on U07's great gear, for the renderer to lay on
   // Selenostat Basalt Walls
   forEachCell(at, (k, c, r) => {
     if (k !== 'basalt_wall') return;
@@ -3674,9 +3896,15 @@ export function bakeRoom(room, P = PALETTES.surface) {
   });
   if (room.tileset === 'selenostat') {
     decorateSelenostat(ctx, at, P);
+    if (room.id === 'selenostat.u02') bakeOrganPit(ctx, at, live);
     inlayRotunda(ctx, at, P);
     inlayCoreCompass(ctx, at, P);
+    if (room.id === 'selenostat.u07') {
+      rims = bakeCoreGear(ctx, at, live);
+      inlayLiftLanding(ctx, P);
+    }
     bakeCavern(ctx, atlas, at, P);
+    if (room.id === 'selenostat.u01') bakeRelayTubes(ctx, P);
   }
 
   // R00 Copper Pipes
@@ -3718,7 +3946,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
   const over = createSurface(width, height);
   bakeOverhead(over.ctx, room, P);
 
-  const baked = { ground: ground.canvas, overhead: over.canvas, spans, shore, life, live, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
+  const baked = { ground: ground.canvas, overhead: over.canvas, spans, shore, life, live, rims, cols: at.cols, tileRows: at.rows, width, height, rows: room.ground, over: room.overhead };
   roomCache.set(key, baked);
   return baked;
 }

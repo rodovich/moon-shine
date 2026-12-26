@@ -4,7 +4,7 @@
 // still layers are one cropped copy each, and animated cells and props are culled.
 import { createSurface, VIEW_W, VIEW_H } from './surface.js';
 import { PALETTES, RAMPS, UI, VAPOUR, paletteFor } from './palette.js';
-import { STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash } from './tiles.js';
+import { ORGAN_PIT, STREET_GRATES, TILE, bakeRoom, brush, disc, dither, drawWaterCell, foliage, getTileAtlas, hash, paintOrganPit } from './tiles.js';
 import { PILLAR, READOUT, REPEATER, SPRITES, SYMPTOMS, VERNIER, actorFrame, cherylFrame, drawSprite, getSpriteAtlas } from './sprites.js';
 import { drawText, measureText } from './font.js';
 import { drawBeaconsEye } from './beacons-eye.js';
@@ -558,17 +558,67 @@ function paintHarmonicSum(ctx, { sum, locked, hasTarget, text }, frame) {
   }
 }
 
-/** The Harmonic Sum gauge, hung over the forks from the Change on and lit cyan by the lock. */
+// The vibroscope that the gauge is set in, and the conduits that run from it down the two gaps between the rails.
+const SCOPE = { x: 148, y: 64, w: 137, h: 112, frame: { x: 15, y: 0, w: 98, h: 39 } };
+
+/** A riveted brass frame let into the floor, piped to the pit on both sides. The reading is laid in it afterwards. */
+function paintVibroscope(ctx) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const ink = '#07090f';
+  const { x, y, w, h } = SCOPE.frame;
+  for (const [px, from, to] of [[1, 5, x], [SCOPE.w - 8, x + w, SCOPE.w - 5]]) {
+    // Out from the frame, round the elbow, and down between the rails.
+    b(ink, from, 16, to - from, 7);
+    b(b1, from, 17, to - from, 5);
+    b(b2, from, 18, to - from, 1);
+    b(ink, px, 16, 7, SCOPE.h - 16);
+    b(b1, px + 1, 17, 5, SCOPE.h - 17);
+    b(b2, px + 2, 18, 1, SCOPE.h - 18);
+    b(b0, px + 5, 18, 1, SCOPE.h - 18);
+    for (const cy of [28, 58, 102]) {
+      b(ink, px - 1, cy, 9, 5);
+      b(b1, px, cy + 1, 7, 3);
+      b(b2, px, cy + 1, 7, 1);
+    }
+  }
+  b(ink, x + 1, y, w - 2, h);
+  b(ink, x, y + 1, w, h - 2);
+  b(b1, x + 1, y + 1, w - 2, h - 2);
+  b(b2, x + 2, y + 1, w - 4, 1);
+  b(b2, x + 1, y + 2, 1, h - 4);
+  b(b0, x + 2, y + h - 2, w - 4, 1);
+  b(b0, x + w - 2, y + 2, 1, h - 4);
+  b(b0, x + 2, y + 5, w - 4, 1);
+  for (let rx = x + 4; rx < x + w - 3; rx += 11) {
+    for (const ry of [y + 3, y + h - 3]) {
+      b(b3, rx, ry);
+      b(b0, rx + 1, ry);
+    }
+  }
+}
+
+/** The Harmonic Sum gauge, set flush in the floor behind the forks from the Change on and lit cyan by the lock. */
 function drawHarmonicSum(ctx, room, state, cam) {
-  if (room.id !== 'selenostat.u02' || state.cityPhase !== 'changed') return;
+  if (room.id !== 'selenostat.u02') return;
+  // The resonators stay dark until all three voices are true: one fork moving them would give its notch away.
+  const pit = [ORGAN_PIT.x - cam.x, ORGAN_PIT.y - cam.y];
+  if (flagged(state, 'selenostat.act3_acoustic_locked') && onScreen(...pit, ORGAN_PIT.w, ORGAN_PIT.h)) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + Math.sin(state.tick / 38) * 0.12;
+    ctx.drawImage(plate('organ sheen', ORGAN_PIT.w, ORGAN_PIT.h, (c) => paintOrganPit(c, true)), ...pit);
+    ctx.restore();
+  }
+  if (state.cityPhase !== 'changed') return;
   const { x, y, w, h, frames } = GAUGE;
   const [left, top] = [x - (w >> 1) - cam.x, y - cam.y];
-  if (!onScreen(left, top, w, h)) return;
+  if (!onScreen(SCOPE.x - cam.x, SCOPE.y - cam.y, SCOPE.w, SCOPE.h)) return;
   const reading = harmonicSum(state);
   const frame = Math.floor(state.tick / (reading.locked ? 9 : 5)) % frames;
   ctx.save();
   if (reading.locked) drawGlow(ctx, cam, MOON, x, y + (h >> 1), 62, 30, 0.8);
   ctx.globalAlpha = 1;
+  ctx.drawImage(plate('vibroscope', SCOPE.w, SCOPE.h, paintVibroscope), SCOPE.x - cam.x, SCOPE.y - cam.y);
   ctx.drawImage(plate(`${reading.text} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
   ctx.restore();
 }
@@ -1202,7 +1252,24 @@ const BEACON_TURN = 176; // ticks for a lamp to go once round
 /** How far round beacon `i` has turned, 0..1. They follow one another along the rail. */
 const beaconTurn = (tick, i) => ((tick + i * 58) % BEACON_TURN) / BEACON_TURN;
 
+// U01: a lamp on the south face of each pier. They go out in lockdown, where amber means a lock not yet set.
+const PIER_LAMPS = [[144, 177], [144, 305], [352, 225], [352, 305]];
+
+function drawPierLight(ctx, room, state, cam) {
+  if (lockdownOf(room, state)) return;
+  PIER_LAMPS.forEach(([x, y], i) => {
+    const flicker = Math.sin(state.tick / 19 + i * 2.1) * 0.04;
+    drawGlow(ctx, cam, LAMPLIGHT, x, y - 7, 28, 22, 0.55 + flicker);
+    drawGlow(ctx, cam, LAMPLIGHT, x, y + 10, 40, 14, 0.4 + flicker);
+  });
+}
+
 function drawBeacons(ctx, sprites, room, state, cam) {
+  if (room.id === 'selenostat.u01') {
+    for (const [x, y] of PIER_LAMPS) {
+      if (onScreen(x - 6 - cam.x, y - 16 - cam.y, 12, 16)) drawSprite(ctx, sprites, 'pier_lamp', x - cam.x, y - cam.y, lockdownOf(room, state) ? 0 : 1);
+    }
+  }
   const { beacons = [], lettered } = lockdownOf(room, state) ?? {};
   beacons.forEach(([x, y], i) => {
     if (!onScreen(x - 7 - cam.x, y - 16 - cam.y, 14, 27)) return;
@@ -1496,6 +1563,13 @@ function drawArchLight(ctx, room, state, cam) {
   });
 }
 
+/** The edge of U07's great gear, silver once the vernier is true. */
+function drawCoreRims(ctx, { rims }, cam) {
+  for (const { canvas, x, y } of rims) {
+    if (onScreen(x - cam.x, y - cam.y, canvas.width, canvas.height)) ctx.drawImage(canvas, x - cam.x, y - cam.y);
+  }
+}
+
 /** U07: beams A, B and C come down through the vault and meet where the bob hangs. */
 function drawCoreLight(ctx, room, state, cam) {
   const { tick } = state;
@@ -1505,10 +1579,11 @@ function drawCoreLight(ctx, room, state, cam) {
   const [cx, cy] = [bob.x, bob.y - 20];
   const table = entityAt(room, 'lunar_ephemeris');
   const rays = [[cx - 170, 34, cx, cy], [cx + 170, 34, cx, cy], [cx, 0, cx, cy]];
-  for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.8 + breathe, 9);
+  for (const ray of rays) drawRay(ctx, cam, MOON, ...ray, 0.62 + breathe, 9);
   const fused = flagged(state, 'selenostat.vernier_aligned');
-  drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.8 + breathe);
-  drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.38 + breathe);
+  // Kept low: the light is on the bob, which is drawn again over it, and must not swallow it.
+  drawGlow(ctx, cam, fused ? GOLD : MOON, cx, cy, 62, 54, 0.38 + breathe * 0.5);
+  drawGlow(ctx, cam, MOON, cx, bob.y + 6, 110, 74, 0.2 + breathe * 0.5);
   if (table) drawGlow(ctx, cam, MOON, table.x + READOUT.x + (READOUT.w >> 1), table.y + READOUT.y + (READOUT.h >> 1), 32, 20, 0.24 + breathe * 0.4);
   const lift = entityAt(room, 'epilogue_lift');
   if (lift) drawGlow(ctx, cam, LAMPLIGHT, lift.x, lift.y - 20, 42, 36, 0.55 + breathe);
@@ -1820,7 +1895,7 @@ function drawVents(ctx, room, state, cam) {
 }
 
 const ROOM_LIGHT = {
-  'selenostat.u01': drawLockdownLight,
+  'selenostat.u01': (...at) => { drawPierLight(...at); drawLockdownLight(...at); },
   'selenostat.u02': drawLockdownLight,
   'selenostat.u03': drawVaultLight,
   'selenostat.u04': drawGalleryLight,
@@ -3627,9 +3702,11 @@ function drawWorld(ctx, state, world, cam, view) {
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
   if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
+  drawHarmonicSum(ctx, room, state, cam); // in the floor, so under everyone
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
   drawBeacons(ctx, sprites, room, state, cam);
   if (room.id === 'selenostat.u03') drawReceivers(ctx, state, cam);
+  if (coreLocked(state) || flagged(state, 'selenostat.vernier_aligned')) drawCoreRims(ctx, baked, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
   const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
@@ -3649,10 +3726,11 @@ function drawWorld(ctx, state, world, cam, view) {
     else drawVents(ctx, glowing, state, cam);
   }
   drawRoomLight(ctx, glowing, state, cam);
+  // The bob hangs in the crossing of the beams: brass in front of light, not a white blot in it.
+  if (room.id === 'selenostat.u07') drawHigh(high.filter((p) => /^(foucault_pendulum|core_crosshair)/.test(p.name)));
   if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
   drawHigh(high.filter((p) => p.above));
-  drawHarmonicSum(ctx, room, state, cam);
   drawHighlight(ctx, room, state, world, cam);
 }
 
