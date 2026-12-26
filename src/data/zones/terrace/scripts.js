@@ -19,7 +19,7 @@ const balance = (offer) => ({
 });
 
 const MARGOS_LETTER = [
-  { by: 'terrace.margo', say: 'Cheryl -- If you are reading this, I am done arguing with my knees and the house is yours. The \'74 is in the cold-box; it is particular about who it opens for.' },
+  { by: 'terrace.margo', say: "Cheryl -- I am done arguing with my knees, and the cottage is yours. The '74 is in the cold-box: one glass for you, one for me." },
   { by: 'terrace.margo', say: "Your glass is up the wire, out of the gulls' reach. I kept it in use. Love, M." },
 ];
 
@@ -33,9 +33,9 @@ export const scripts = {
     { sfx: 'door' },
     { fade: 0, ticks: 24, async: true },
     { walk: 'cheryl', to: [104, 104], dir: 'right' },
-    { say: 'Thirty years of municipal code, and one quiet week to settle the estate.' },
+    { say: "Thirty years of municipal code, and one quiet week to settle my great-aunt's cottage." },
     { camera: [344, 216], ticks: 54 },
-    { say: "The notary wrote 'the late Great-Aunt Margo' four times -- leaving me the cottage, the cat, and the 1974 bottle I helped cork at age eight." },
+    { say: 'Margo passed in March. She left me the house, the cat, and the 1974 bottle I helped cork at age eight.' },
     { camera: null, ticks: 36 },
   ],
   'terrace.porch_table_note.read': [
@@ -72,6 +72,15 @@ export const scripts = {
       { say: 'A fig shoot has wound itself round the pulley wire. A quick snip would save a great deal of tugging.' },
     ] },
   ],
+  // With the shears on her there is no need to get them out first.
+  'terrace.trellis_vine.snip': [
+    { if: { all: [{ item: 'terrace.pruning_shears' }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
+      { run: 'terrace.trellis_vine.cut' },
+    ], else: [
+      { run: 'terrace.trellis_vine.look' },
+    ] },
+  ],
+  // By hand on the vine, or on the fig that it grows from.
   'terrace.trellis_vine.cut': [
     { if: { flag: 'terrace.pulley_freed' }, then: [
       { run: 'terrace.trellis_vine.look' },
@@ -367,13 +376,9 @@ export const scripts = {
     { end: true, success: false },
   ],
   'terrace.use.refuse': [
-    // The right tool at the wrong end of the wire, or on the wrong part of the fig.
+    // The right tool at the wrong end of the wire.
     { if: { all: [{ tried: ['terrace.pruning_shears', 'terrace.r00.laundry_pulley'] }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
       { say: 'Right shears, wrong end of the wire. The snag is that fig vine, wound round the left wheel up on the trellis. One snip there.' },
-      { end: true, success: false },
-    ] },
-    { if: { all: [{ tried: ['terrace.pruning_shears', 'terrace.r00.fig_planter'] }, { not: { flag: 'terrace.pulley_freed' } }] }, then: [
-      { say: 'The tree can keep its figure. The trouble is the vine just above it, wound round the left wheel on the trellis. That is what wants a snip.' },
       { end: true, success: false },
     ] },
     { say: "I can put that to better use somewhere else. Margo's things generally give you a clue where." },
@@ -412,15 +417,28 @@ export const scripts = {
     { set: 'terrace.coldbox_shutter_closed' },
     { anim: 'terrace.r00.garden_coldbox', play: 'shutter_close' },
     { sfx: 'shutter_slam' },
+    { anim: 'cheryl', play: 'empty_hands' },
+    { shake: 0.4 },
+    { wrongness: 0, ticks: 24, async: true },
+    { wait: 12 },
+    { shake: 0 },
+    { wait: 30 },
+    // The box, shut, is still in view above the line. It has both of them, and she has neither.
+    { say: 'It just took the bottle. And my glass. Straight down into the rock.', mood: 'startled' },
+    // The jolt goes down the steps to the gate and has the chain off it, with nothing said over the top.
     { camera: [328, 312], ticks: 30, async: true },
-    { wait: 18 },
+    { anim: 'terrace.r00.terrace_gate', play: 'jolt' },
+    { sfx: 'weight_clunk' },
+    { shake: 0.3 },
+    { wait: 44 },
     { anim: 'terrace.r00.terrace_gate', play: 'chain_snap' },
     { sfx: 'chain_snap' },
     { wait: 12 },
+    { shake: 0 },
+    { wait: 24 },
     { set: 'terrace.terrace_gate_open' },
-    { wait: 60 },
-    // The gate has had its moment and the picture is steady, so she can take as long as she likes.
-    { wrongness: 0 },
+    { wait: 80 },
+    { say: 'That jolt shook the rusted chain right off the terrace gate.' },
     { say: '...Right. So much for a quiet afternoon.' },
     { camera: null },
     { overlay: null },

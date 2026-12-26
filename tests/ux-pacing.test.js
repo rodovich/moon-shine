@@ -522,20 +522,22 @@ test('Issue #67: wherever she stands, the prompt keeps to its two rows, and by p
 
 // --- #69: prompt avoids interactive targets and never steals taps from them -------------------
 
-test('Issue #69: after using shears on the Fig tree the prompt is gone, tapping the vine cuts it, and new hands bring a new prompt', () => {
+test('Issue #69: using the shears on the Fig tree or on the vine cuts the vine, and new hands bring a new prompt', () => {
   const FIG = 'terrace.r00.fig_planter';
   const d = createDriver(world, { input: 'pointer', seed: 3 });
   d.start();
   d.read();
   d.interact('terrace.r00.pruning_shears');
   d.read();
-  d.use(SHEARS, FIG);
-  assert.match(d.read().join(' '), /vine.*left wheel.*trellis/);
   const { state } = d;
-  assert.deepEqual([state.mode, state.equippedItem, state.ui.focusTarget, state.notices.lastInteracted], ['play', SHEARS, FIG, FIG]);
+
+  // The tree itself still answers, and the prompt goes for as long as she stands there.
+  d.interact(FIG);
+  d.read();
+  assert.deepEqual([state.mode, state.ui.focusTarget, state.notices.lastInteracted], ['play', FIG, FIG]);
   assert.equal(isPromptVisible(state), false, 'at once');
   run(state, 90);
-  assert.equal(isPromptVisible(state), false, 'and for as long as she stands there');
+  assert.equal(isPromptVisible(state), false);
 
   // Tapping straight south below Cheryl walks south.
   const camera = cameraFor(state, world);
@@ -544,31 +546,28 @@ test('Issue #69: after using shears on the Fig tree the prompt is gone, tapping 
   assert.equal(southWalk.mode, 'play');
   assert.ok(southWalk.path && southWalk.path.points.at(-1)[1] > southWalk.cheryl.y, 'tapping straight south walks south');
 
-  // The tree itself still answers.
-  tapThing(structuredClone(state), FIG);
-
-  // Putting the shears away, and taking them up again, each brings its own prompt.
+  // Taking the shears up brings a prompt of its own, and so does putting them away.
   const hands = structuredClone(state);
-  step(hands, world, { click: middleOf(UI_LAYOUT.hud.equipped) });
-  assert.deepEqual([isPromptVisible(hands), hands.ui.prompt], [true, 'Examine Fig tree']);
-  tapThing(hands, FIG);
-  finish(hands, 'pointer');
-  assert.equal(isPromptVisible(hands), false);
   step(hands, world, { click: middleOf(UI_LAYOUT.hud.bag) });
   step(hands, world, { click: middleOf(layout.inventorySlotRect(hands.inventory.indexOf(SHEARS))) });
   assert.deepEqual([hands.equippedItem, isPromptVisible(hands), hands.ui.prompt], [SHEARS, true, 'Use Rust-Spotted Pruning Shears on Fig tree']);
+  const away = structuredClone(hands);
+  step(away, world, { click: middleOf(UI_LAYOUT.hud.equipped) });
+  assert.deepEqual([isPromptVisible(away), away.ui.prompt], [true, 'Examine Fig tree']);
 
-  // No pixel of the vine is under anything, and tapping it walks over and cuts it.
-  const [vx, vy, vw, vh] = worldModule.getHitRect(findEntity(state, world, 'terrace.r00.trellis_vine'), world);
+  // No pixel of the vine is under anything. Tapping the tree, or the vine, with the shears or with empty hands: snip.
+  const VINE = 'terrace.r00.trellis_vine';
+  const [vx, vy, vw, vh] = worldModule.getHitRect(findEntity(state, world, VINE), world);
   for (let y = vy; y < vy + vh; y += 2) {
     for (let x = vx; x < vx + vw; x += 2) assert.equal(layout.hitTestUI(x - camera.x, y - camera.y, state, world), null, `${x},${y}`);
   }
-  tapAt(state, vx + (vw >> 1), vy + (vh >> 1));
-  assert.equal(state.path?.target, 'terrace.r00.trellis_vine');
-  for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
-  assert.equal(state.mode, 'script');
-  readOn(state);
-  assert.equal(state.flags['terrace.pulley_freed'], true);
+  for (const [from, id, equipped] of [[hands, FIG, null], [hands, VINE, null], [state, VINE, null]]) {
+    const snipped = structuredClone(from);
+    tapThing(snipped, id);
+    readOn(snipped);
+    assert.deepEqual([snipped.flags['terrace.pulley_freed'], snipped.equippedItem], [true, equipped], id);
+    assert.ok(snipped.inventory.includes(SHEARS), 'and the shears are hers to keep');
+  }
 });
 
 test('Issue #69: across every room, by pointer the center of any other interactive entity or open doorway is never under the prompt pill', () => {
@@ -863,25 +862,34 @@ test('Issue #63: no chord sign gives the answer away while the harbor drains', (
 });
 
 for (const input of ['keyboard', 'pointer']) {
-  test(`Act 0: shears on the pulley or the fig point at the vine, by ${input}`, () => {
-    const d = createDriver(world, { input, seed: 3 });
-    d.start();
-    d.read();
+  test(`Act 0: shears on the pulley point at the vine, and on the fig cut it, by ${input}`, () => {
     const at = (slug) => `${T}r00.${slug}`;
-    d.interact(at('pruning_shears'));
-    d.read();
-    for (const slug of ['laundry_pulley', 'fig_planter']) {
-      d.use(SHEARS, at(slug));
-      assert.match(d.read().join(' '), /vine.*left wheel.*trellis/, slug);
-      assert.equal(d.state.equippedItem, SHEARS, 'still in hand for the vine');
-    }
+    const withShears = () => {
+      const d = createDriver(world, { input, seed: 3 });
+      d.start();
+      d.read();
+      d.interact(at('pruning_shears'));
+      d.read();
+      return d;
+    };
+    const d = withShears();
+    d.use(SHEARS, at('laundry_pulley'));
+    assert.match(d.read().join(' '), /vine.*left wheel.*trellis/);
+    assert.equal(d.state.equippedItem, SHEARS, 'still in hand for the vine');
     d.interact(at('cottage_door'));
     assert.doesNotMatch(d.read().join(' '), /vine/, 'elsewhere it is an ordinary refusal');
-    d.use(SHEARS, at('trellis_vine'));
-    d.read();
+    d.use(SHEARS, at('fig_planter'));
+    assert.match(d.read().join(' '), /There\. The wire has a little give now/);
     assert.equal(d.state.flags['terrace.pulley_freed'], true);
-    d.use(SHEARS, at('laundry_pulley'));
-    assert.doesNotMatch(d.read().join(' '), /vine/, 'nor once it is cut');
+    for (const slug of ['laundry_pulley', 'fig_planter']) {
+      d.use(SHEARS, at(slug));
+      assert.doesNotMatch(d.read().join(' '), /left wheel|little give/, 'nor once it is cut');
+    }
+
+    const other = withShears();
+    other.interact(at('trellis_vine')); // empty-handed, with the shears in the satchel
+    assert.match(other.read().join(' '), /There\. The wire has a little give now/);
+    assert.equal(other.state.flags['terrace.pulley_freed'], true);
   });
 }
 

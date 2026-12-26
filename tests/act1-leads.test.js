@@ -36,7 +36,7 @@ test('the terrace hints that the cold-box is no porch cooler, and keeps the bott
   d.choose('(Wave politely)');
   d.read();
   const letter = walkThrough(d, T + 'porch_table_note');
-  assert.match(letter, /particular about who it opens for/);
+  assert.match(letter, /in the cold-box: one glass for you, one for me/);
   walkThrough(d, T + 'pruning_shears');
   use(d, 'terrace.pruning_shears', T + 'trellis_vine');
   walkThrough(d, T + 'laundry_pulley');

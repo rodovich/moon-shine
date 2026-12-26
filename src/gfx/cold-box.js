@@ -1,6 +1,6 @@
 // "The Second Glass", drawn: Margo's bottle in its well behind a brass guard, and the arm that carries it.
 // A cutaway from the front. The bottle, the arm and the saucer are one piece, so they move as one.
-import { LEVEL, LID_TICKS, SAUCER, TRAY, WELL } from '../engine/cold-box.js';
+import { LEVEL, LID_TICKS, SAUCER, TRAY, WELL, isReady } from '../engine/cold-box.js';
 import { drawText, measureText } from './font.js';
 import {
   BRASS, BRASS_DARK, BRASS_LIGHT, BRASS_MID, brassFrame, brassKey, brassPlate, centredText, drawHints, drawStepBack,
@@ -20,7 +20,7 @@ const ARM = { left: BOTTLE_X + 8 - PIVOT.x, right: 92 };
 const PAN = { w: SAUCER.w, drum: 23, rise: 9 }; // `rise` from the end of the arm to the foot of the drum
 const RAIL = { x: 4, y: FLOOR + 2, w: 376, h: 13 };
 const PIPE = { x: 34, y: RAIL.y + RAIL.h, w: 30 };
-const MOTTO = 'NOTHING SENT, NOTHING RETURNED';
+const MOTTO = 'MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH';
 
 const LABELS = { margo_glass: "Margo's", cheryl_glass: 'Mine, empty', cheryl_glass_full: 'Mine, full', pruning_shears: 'Shears' };
 const nameOf = (slug, isFull) => (slug === 'cheryl_glass' && isFull ? 'cheryl_glass_full' : slug);
@@ -197,7 +197,7 @@ function paintGuard(ctx) {
   }
 }
 
-/** Under the works: the rail with the Commission's manners on it, and the pipe that has no business in a porch. */
+/** Under the works: the rail with the maker's instructions on it, and the pipe that has no business in a porch. */
 function paintBase(ctx) {
   const b = brush(ctx);
   b(UI.outline, PIPE.x - 1, PIPE.y, PIPE.w + 2, 40);
@@ -344,7 +344,7 @@ const hintFor = (isPointer) => (isPointer
  * own bottle, so that it is the same one wherever it is met.
  */
 export function drawColdBox(ctx, data, tick, { plate, paintBottle, isPointer = false }) {
-  const { on, isFull, level, lid, resting = false, closing = false } = data;
+  const { on, isFull, level, lid } = data;
   ctx.drawImage(plate('cold_box:case', VIEW_W, VIEW_H, paintCase), 0, 0);
   // Jammed, it goes on straining.
   const rattle = level === LEVEL.jammed ? [0, 1, 0, 0, on === 'pruning_shears' ? 1 : 0, 0][Math.floor(tick / 3) % 6] : 0;
@@ -378,8 +378,9 @@ export function drawColdBox(ctx, data, tick, { plate, paintBottle, isPointer = f
 
   drawLid(ctx, lid / LID_TICKS);
   if (level === LEVEL.true && on) drawGlint(ctx, tick);
-  drawTray(ctx, data, getSpriteAtlas());
-  if (!resting && !closing) {
+  // Nothing to press is shown until pressing it would do something.
+  if (isReady(data)) {
+    drawTray(ctx, data, getSpriteAtlas());
     if (data.cursor === data.items.length) {
       const b = brush(ctx);
       b(UI.cursor, 11, 171, 90, 31);

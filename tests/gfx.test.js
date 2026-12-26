@@ -205,6 +205,8 @@ test('props show each state of the puzzle', () => {
   assert.deepEqual(names('garden_coldbox', playing('garden_coldbox', 'lid_lift')), ['coldbox_open']);
   assert.deepEqual(names('garden_coldbox', { flags: flags('coldbox_shutter_closed') }), ['coldbox_shutter']);
   assert.deepEqual(names('terrace_gate'), ['gate_chained']);
+  const snapping = (age) => names('terrace_gate', { tick: 100 + age, npcStates: { [id('terrace_gate')]: { anim: 'chain_snap', animTick: 100 } } });
+  assert.deepEqual([0, 15, 30].flatMap(snapping), ['gate_burst', 'gate_ajar', 'gate_open']);
   const openGate = terrace.entities.find((e) => e.id === id('open_gate'));
   assert.deepEqual(propsFor(openGate, makeState()).map((p) => p.name), ['gate_open']);
 });
@@ -280,6 +282,25 @@ test('the cold-box draws on whole pixels at every tick of every weighing, by key
     d.read();
     assert.equal(d.state.mode, 'play');
     assert.ok(pictures.size > 60, `${pictures.size} different frames`);
+  }
+});
+
+test('the jolt and the chain are drawn on the steps and nowhere else, whole pixels all the way', () => {
+  const gate = id('terrace_gate');
+  const at = { mode: 'script', camera: { x: 328, y: 312 }, cheryl: { x: 344, y: 200, facing: 'down', moving: false } };
+  for (const [anim, length] of [['jolt', 44], ['chain_snap', 60]]) {
+    let changed = 0;
+    for (let age = 0; age < length; age += 2) {
+      const still = frame({ ...at, tick: 100 + age });
+      const moving = frame({ ...at, tick: 100 + age, npcStates: { [gate]: { anim, animTick: 100 } } });
+      for (let i = 0; i < still.length; i += 4) {
+        if (still[i] === moving[i] && still[i + 1] === moving[i + 1] && still[i + 2] === moving[i + 2]) continue;
+        const [x, y] = [(i >> 2) % VIEW_W + 64, Math.floor((i >> 2) / VIEW_W) + 104];
+        assert.ok(x > 270 && x < 402 && y > 210, `${anim} ${age}: ${x},${y}`);
+        changed++;
+      }
+    }
+    assert.ok(changed > 2000, `${anim}: ${changed}`);
   }
 });
 

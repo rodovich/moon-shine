@@ -111,8 +111,11 @@ export default {
       x: 296, y: 72, reach: [[280, 72]], solid: false,
       hitRect: [284, 51, 25, 25],
       sprite: 'trellis_vine',
-      spriteStates: [{ when: { flag: 'terrace.pulley_freed' }, sprite: 'trellis_vine_cut' }],
-      interact: 'terrace.trellis_vine.look',
+      spriteStates: [
+        { when: { flag: 'terrace.pulley_freed' }, sprite: 'trellis_vine_cut' },
+        { when: { item: 'terrace.pruning_shears' }, sprite: 'trellis_vine', verb: 'Snip' },
+      ],
+      interact: 'terrace.trellis_vine.snip',
       use: { 'terrace.pruning_shears': 'terrace.trellis_vine.cut' },
       useAny: 'terrace.trellis_vine.look',
     },
@@ -185,7 +188,10 @@ export default {
       id: 'terrace.r00.fig_planter', name: 'Fig tree',
       x: 296, y: 88, reach: [[312, 88]], solid: true,
       sprite: 'fig_planter', hitRect: [282, 88, 20, 8],
-      interact: 'terrace.fig_planter.look', useAny: 'terrace.use.refuse',
+      interact: 'terrace.fig_planter.look',
+      // The vine is a shoot of it, and an easy thing to take for it.
+      use: { 'terrace.pruning_shears': 'terrace.trellis_vine.cut' },
+      useAny: 'terrace.use.refuse',
     },
     {
       // Leaning over from next door. Cheryl talks from two tiles back, so as not to stand in front of her.

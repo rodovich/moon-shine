@@ -20,7 +20,10 @@ export const SAUCER = { x: 284, y: 26, w: 88, h: 98 }; // everywhere it rides, f
 export const TRAY = [0, 1, 2].map((i) => ({ x: 106 + i * 90, y: 142, w: 84, h: 54 }));
 
 export const LID_TICKS = 14;
-const DUCK_PAUSE = 10; // the lid is up and the bottle considers its position
+const DUCK_PAUSE = 10; // the first time, the lid is up and the bottle considers its position
+const QUICK_LID = 2; // after that it is no news, and lid and bottle are done with it together in about nine ticks
+const QUICK_DROP = 8;
+const READY_TICKS = 10; // so that a press meant for the line before does not set anything down
 const HOLD_TICKS = 12; // at rest before Cheryl passes judgment
 
 const inside = (click, { x, y, w, h }) =>
@@ -32,6 +35,13 @@ export function restingLevel(on, isFull) {
   if (on !== 'cheryl_glass') return LEVEL.jammed;
   return isFull ? LEVEL.true : LEVEL.short;
 }
+
+/**
+ * Whether everything is still and a key or a tap would be acted on. The painter shows the tray, Step back and
+ * the hint only then, so that nothing on show is ever dead. Escape alone works sooner.
+ */
+export const isReady = (data) => !data.resting && !data.closing && !data.isFirst && !data.offer && data.pause === 0 &&
+  data.lid === LID_TICKS && data.age >= READY_TICKS && data.level === restingLevel(data.on, data.isFull) && (data.on === null || data.judged);
 
 const carried = (state) => BALLAST.filter((slug) => state.inventory.includes(`terrace.${slug}`));
 
@@ -45,6 +55,7 @@ export function settledBox(state) {
 export const coldBox = {
   // Stepping back shuts the lid first, and the bottle comes home to it.
   handlesCancel: true,
+  guardTicks: 0, // isReady does it
 
   /** `offer` on the stage step is an item she had in her hand when she opened the lid. */
   init(state, world, { offer = null } = {}) {
@@ -59,7 +70,9 @@ export const coldBox = {
       // Shut, the bottle stands exactly where she wants it.
       level: isOpen ? restingLevel(on, isFull) : LEVEL.true,
       lid: isOpen ? LID_TICKS : 0,
-      pause: isOpen ? 0 : DUCK_PAUSE,
+      quick: !isFirst && !isOpen,
+      pause: isFirst ? DUCK_PAUSE : 0,
+      age: 0,
       cursor: Math.max(0, items.indexOf(offer ?? on)), // an index into `items`, or its length for Step back
       hold: 0, judged: isOpen, closing: false,
     };
@@ -67,6 +80,10 @@ export const coldBox = {
 
   step(data, { nav, interact, cancel, click }, { state, sfx }) {
     if (data.closing) return shut(data, sfx);
+    const wasReady = isReady(data); // as it was last drawn
+    data.age++;
+    if (cancel && !data.isFirst) return leave(data, state, sfx);
+    if (data.quick) return dropAtOnce(data, sfx);
     if (data.lid < LID_TICKS) {
       if (data.lid === 0) sfx('lever_latch');
       data.lid++;
@@ -83,7 +100,8 @@ export const coldBox = {
     const verdict = settle(data, sfx);
     if (verdict || data.isFirst) return verdict; // nobody can look away from the first one
 
-    if (cancel || inside(click, STEP_BACK)) return leave(data, state, sfx);
+    if (!wasReady) return null;
+    if (inside(click, STEP_BACK)) return leave(data, state, sfx);
     const slots = data.items.length + 1;
     const move = nav.x || nav.y;
     if (move) {
@@ -101,6 +119,18 @@ export const coldBox = {
     return null;
   },
 };
+
+/** Every opening but the first: no pause and no joke. */
+function dropAtOnce(data, sfx) {
+  if (data.lid === 0) sfx('lever_latch');
+  data.lid = Math.min(LID_TICKS, data.lid + QUICK_LID);
+  data.level = Math.max(LEVEL.sunk, data.level - QUICK_DROP);
+  if (data.lid === LID_TICKS && data.level === LEVEL.sunk) {
+    data.quick = false;
+    sfx('weight_clunk');
+  }
+  return null;
+}
 
 function setDown(data, item, state, sfx) {
   data.on = item;

@@ -1,10 +1,12 @@
 // "The Second Glass" (issue #88): what the opening tells everybody, and the balance in Margo's cold-box.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CONTENT } from '../src/data/index.js';
-import { LEVEL, SAUCER, TRAY } from '../src/engine/cold-box.js';
+import { LEVEL, SAUCER, TRAY, isReady } from '../src/engine/cold-box.js';
 import { createState, deserialize, serialize } from '../src/engine/state.js';
 import { STEP_BACK } from '../src/engine/stage-frame.js';
+import { UI_LAYOUT } from '../src/engine/ui-layout.js';
 import { createWorld } from '../src/engine/world.js';
 import { createDriver } from './helpers/driver.js';
 import { T, enterCity, finishTerrace, use, walkThrough } from './helpers/story.js';
@@ -24,10 +26,10 @@ function onTerrace({ input = 'keyboard', items = [], flags = ['coldbox_ducked'] 
 }
 const ALL = ['margo_glass', 'cheryl_glass', 'pruning_shears'];
 
-/** Open the lid and wait until the arm is still. */
+/** Open the lid and wait until it can be used. */
 function open(d) {
   d.interact(BOX);
-  d.idle(80);
+  d.until(() => d.state.script.stage && isReady(d.state.script.stage.data), undefined, 'the box');
   return d.state.script.stage.data;
 }
 
@@ -47,13 +49,13 @@ for (const input of INPUTS) {
     finishTerrace(d); // nothing optional in it
     const story = said.join(' ');
     for (const fact of [
-      /Thirty years of municipal code, and one quiet week to settle the estate/,
-      /late Great-Aunt Margo.*leaving me the cottage, the cat, and the 1974 bottle I helped cork at age eight/,
+      /Thirty years of municipal code, and one quiet week to settle my great-aunt's cottage/,
+      /Margo passed in March\. She left me the house, the cat, and the 1974 bottle I helped cork at age eight/,
       /every Sunday right up to March.*Two glasses on the porch, one for her and one for the girl.*I never did see a girl\./,
-      /the house is yours.*Your glass is up the wire.*I kept it in use/,
+      /the cottage is yours.*one glass for you, one for me.*Your glass is up the wire.*I kept it in use/,
       /I was eight, got a lecture, and evidently she kept the evidence/,
       /exact size of a child's glass\. Every Sunday/,
-      /So much for a quiet afternoon/,
+      /It just took the bottle\. And my glass\. Straight down into the rock\. That jolt shook the rusted chain right off the terrace gate\. \.\.\.Right\. So much for a quiet afternoon/,
     ]) assert.match(story, fact);
     assert.deepEqual(d.state.inventory, [I + 'pruning_shears']);
     assert.equal(d.state.flags[I + 'terrace_gate_open'], true);
@@ -100,17 +102,56 @@ test('by touch: the tray sets down, the saucer gives back, and Step back shuts t
   const data = open(d);
   d.click(...middle(TRAY[1]));
   assert.equal(data.on, 'cheryl_glass');
-  d.click(...middle(SAUCER));
-  assert.equal(data.on, null, 'off again before it has settled');
-  d.idle(60);
-  assert.deepEqual([data.level, d.state.script.stage.id], [LEVEL.sunk, 'cold_box']);
-  d.click(...middle(TRAY[1]));
-  d.click(...middle(TRAY[1]));
-  assert.equal(data.on, null, 'and a second tap in the tray does the same');
+  for (const at of [SAUCER, TRAY[1], STEP_BACK]) d.click(...middle(at));
+  assert.ok(data.on === 'cheryl_glass' && !data.closing, 'while it moves there is nothing on show to tap, and nothing to hit');
+  for (const at of [SAUCER, TRAY[1]]) { // either gives it back
+    d.read(({ data: now }) => isReady(now));
+    const { data: now } = d.state.script.stage;
+    assert.equal(now.on, 'cheryl_glass');
+    d.click(...middle(at));
+    assert.equal(now.on, null);
+    d.until(() => isReady(now), undefined, 'the arm');
+    assert.equal(now.level, LEVEL.sunk);
+    d.click(...middle(TRAY[1]));
+    d.until(() => !d.state.script.stage, undefined, 'the verdict');
+  }
+  d.read(({ data: now }) => isReady(now));
+  const { data: last } = d.state.script.stage;
   d.click(...middle(STEP_BACK));
-  assert.ok(data.closing);
+  assert.ok(last.closing);
   d.idle(40);
   assert.equal(d.state.mode, 'play');
+});
+
+test('the first opening takes its time, and every one after it is ready within a dozen ticks', () => {
+  for (const input of INPUTS) {
+    const d = onTerrace({ input, items: ALL, flags: [] });
+    const openings = [0, 1].map(() => {
+      d.interact(BOX);
+      d.until(() => d.state.script?.stage, undefined, 'the box');
+      const { stage } = d.state.script;
+      let ticks = 0;
+      while (d.state.script.stage === stage && !isReady(stage.data)) { d.tick(); ticks++; }
+      d.read();
+      return ticks;
+    });
+    assert.ok(openings[0] > 45, `the joke: ${openings[0]}`);
+    assert.ok(openings[1] <= 12, `and after: ${openings[1]}`);
+  }
+});
+
+test('the first press after the tray appears always counts, and none before it does', () => {
+  for (const early of [false, true]) {
+    const d = onTerrace({ items: ALL });
+    d.interact(BOX);
+    d.until(() => d.state.script?.stage, undefined, 'the box');
+    const { data } = d.state.script.stage;
+    while (!isReady(data)) d.tick(early ? { interact: true } : {});
+    assert.equal(data.on, null);
+    d.tick();
+    d.tick({ interact: true });
+    assert.equal(data.on, 'margo_glass');
+  }
 });
 
 test('with an empty satchel there is nothing to do in the box but shut it', () => {
@@ -150,7 +191,7 @@ test("nobody gets the small glass without Margo's letter, and the table gives le
   assert.ok(!d.state.inventory.includes(I + 'cheryl_glass'));
   for (const slug of ['porch_table_note', 'margo_glass']) {
     const other = onTerrace();
-    assert.match(walkThrough(other, T + slug), /Yep\. Definitely Margo\. Cheryl -- If you are reading this/);
+    assert.match(walkThrough(other, T + slug), /Yep\. Definitely Margo\. Cheryl -- I am done arguing/);
     assert.deepEqual(other.state.inventory, [I + 'margo_glass']);
     assert.match(walkThrough(other, T + 'porch_table_note'), /^Cheryl --/, 'it can be read again');
     assert.equal(other.state.inventory.length, 1);
@@ -174,6 +215,37 @@ test('the arrival plays for a new game, once, and not for Continue', () => {
 
 // --- Saves from before the balance ----------------------------------------------------------------
 
+// Written by that build, after each step of two ways through it: see tools/make-act0-saves.mjs.
+const OLD_SAVES = JSON.parse(readFileSync(new URL('../tools/act0-saves.json', import.meta.url), 'utf8'));
+
+for (const [name, save] of Object.entries(OLD_SAVES)) {
+  test(`an old save resumes and is finished -- ${name}`, () => {
+    for (const input of INPUTS) {
+      const d = resumeFrom(JSON.stringify(save), input);
+      assert.deepEqual(d.state.inventory, save.inventory, 'nothing she had is lost');
+      const has = (flag) => Boolean(d.state.flags[I + flag]);
+      if (!has('act0_complete')) {
+        if (d.state.equippedItem && input === 'keyboard') d.press('cancel'); // whatever she was holding, away with it
+        else if (d.state.equippedItem) d.clickRect(UI_LAYOUT.hud.equipped);
+        walkThrough(d, BOX);
+        assert.ok(has('coldbox_ducked'));
+        walkThrough(d, T + 'porch_table_note');
+        if (!has('got_shears')) walkThrough(d, T + 'pruning_shears');
+        if (!has('pulley_freed')) use(d, I + 'pruning_shears', T + 'trellis_vine');
+        walkThrough(d, T + 'laundry_pulley');
+        use(d, I + 'cheryl_glass', T + 'terrace_tap');
+        use(d, I + 'cheryl_glass', BOX);
+      }
+      assert.ok(has('act0_complete') && has('terrace_gate_open'));
+      const { inventory } = d.state;
+      assert.ok(inventory.includes(I + 'pruning_shears'));
+      assert.ok(inventory.every((id) => [I + 'pruning_shears', I + 'watering_can'].includes(id)), inventory.join());
+      assert.deepEqual(d.state.notebook.filter(({ done }) => !done).map(({ id }) => id), ['terrace.note.under_calavero']);
+      enterCity(d); // where the can has always been left behind
+    }
+  });
+}
+
 /** A save as the last build wrote it, by the flags and items that it used. */
 function oldSave({ flags, items, notebook = [], ...patch }) {
   const state = createState(world, { startMode: 'play' });
@@ -189,30 +261,6 @@ function resumeFrom(save, input) {
   assert.equal(d.state.mode, 'play');
   return d;
 }
-
-test('a save from the middle of the old Act 0 loads and can be finished', () => {
-  const OLD = ['got_stopper', 'got_can', 'got_shears'];
-  for (const input of INPUTS) {
-    for (const [flags, items] of [
-      [OLD, ['pruning_shears', 'watering_can', 'rubber_stopper']],
-      [[...OLD, 'margo_note_read', 'pulley_freed', 'got_key', 'watering_can_full'], ['pruning_shears', 'watering_can', 'rubber_stopper', 'coldbox_key']],
-      [[...OLD, 'margo_note_read', 'pulley_freed', 'got_key', 'coldbox_padlock_open', 'basin_plugged', 'basin_filled', 'coldbox_unlatched'], ['pruning_shears', 'watering_can']],
-    ]) {
-      const notebook = flags.includes('margo_note_read') ? [{ id: 'terrace.note.coldbox_key', done: false }] : [];
-      const d = resumeFrom(oldSave({ flags, items, notebook }), input);
-      walkThrough(d, BOX);
-      walkThrough(d, T + 'porch_table_note');
-      if (!d.state.flags[I + 'pulley_freed']) use(d, I + 'pruning_shears', T + 'trellis_vine');
-      walkThrough(d, T + 'laundry_pulley');
-      use(d, I + 'cheryl_glass', T + 'terrace_tap');
-      use(d, I + 'cheryl_glass', BOX);
-      assert.equal(d.state.flags[I + 'act0_complete'], true);
-      assert.deepEqual(d.state.inventory, [I + 'pruning_shears', I + 'watering_can']);
-      assert.deepEqual(d.state.notebook.filter(({ done }) => !done).map(({ id }) => id), ['terrace.note.under_calavero']);
-      enterCity(d); // where the can has always been left behind
-    }
-  }
-});
 
 test('a save from after the old Act 0 finds the terrace as it left it, shuttered and with nothing new to pick up', () => {
   const flags = ['margo_note_read', 'got_stopper', 'got_can', 'got_shears', 'got_key', 'pulley_freed', 'coldbox_padlock_open', 'basin_plugged',

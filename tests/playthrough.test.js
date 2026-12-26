@@ -78,7 +78,16 @@ for (const input of ['keyboard', 'pointer']) {
     d.use(I + 'cheryl_glass', `${T}garden_coldbox`);
     const from = readToClimax(d, input);
     d.until(() => d.state.script.dialog, undefined, "Cheryl's line");
-    assert.equal(d.state.tick - from, 390);
+    assert.equal(d.state.tick - from, 342);
+    assert.match(d.state.script.dialog.lines.join(' '), /It just took the bottle\. And my glass\./);
+    assert.ok(!has('terrace_gate_open'), 'the gate has not had its turn yet');
+    // Then nothing is said until the chain is off, the gate is open and she has had a good look at it.
+    while (d.state.script.dialog) d.confirm();
+    let held = 0;
+    d.until(() => d.state.script.dialog, () => { held += has('terrace_gate_open') ? 1 : 0; return {}; }, 'the gate');
+    assert.ok(held >= 75, `held for ${held} ticks`);
+    assert.match(d.state.script.dialog.pages.flat().join(' '), /That jolt shook the rusted chain right off the terrace gate\./);
+    while (!d.state.script.dialog?.pages.flat().join(' ').includes('...Right.')) d.confirm();
     // The gate is open and in view, and her line stays up until the player moves on. The camera
     // is aimed at the gate, and stops at the corner of the room.
     d.idle(600);

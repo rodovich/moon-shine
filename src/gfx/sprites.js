@@ -714,7 +714,7 @@ function paintColdbox(ctx, P, state, frame) {
 function paintGate(ctx, P, state) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  const open = state === 'open';
+  const open = state === 'open' || state === 'ajar';
   b(P.leaf[0], 9, 12, 34, 24);
   for (let i = 0; i < 40; i++) {
     b(P.leaf[1 + (i % 3 === 0)], 9 + ((i * 7) % 33), 14 + ((i * 5) % 21), 2, 1);
@@ -750,6 +750,14 @@ function paintGate(ctx, P, state) {
       b(P.ink, x + inner, 25, 1, 8);
       b(P.brass[2], x + 1, 9, 3, 2);
     }
+    if (state === 'ajar') { // on their way: the bars still show, bunched up
+      for (const x of [15, 18, 21, 30, 33, 36]) {
+        b(P.ink, x - 1, 10, 3, 25);
+        b(P.iron[2], x, 11, 1, 23);
+      }
+      for (const x of [14, 29]) for (const y of [14, 31]) b(P.ink, x, y, 9, 2);
+      return;
+    }
     for (let i = 0; i < 7; i++) {
       const y = 19 + [0, 1, 1, 0, 1, 2, 1][i];
       b(P.ink, 18 + i * 2, y - 1, 3, 4);
@@ -768,6 +776,15 @@ function paintGate(ctx, P, state) {
     b(P.ink, 10, y - 1, 32, 4);
     b(P.iron[3], 10, y, 32, 1);
     b(P.iron[1], 10, y + 1, 32, 1);
+  }
+  if (state === 'burst') { // two loose ends, and nothing between them
+    for (const [x, s] of [[14, 1], [36, -1]]) {
+      for (let i = 0; i < 6; i++) {
+        b(P.ink, x + s * (i >> 1) - 1, 17 + i * 2, 4, 4);
+        b(i & 1 ? '#a84228' : '#d98a55', x + s * (i >> 1), 18 + i * 2, 2, 2);
+      }
+    }
+    return;
   }
   const links = [];
   for (let i = 0; i < 10; i++) {
@@ -7426,6 +7443,8 @@ export const SPRITES = {
   // Afterwards the tray stays up, with nothing on it but a little mist.
   coldbox_hatch_empty: prop(HATCH.w, HATCH.h, HATCH.x + 20, HATCH.y + 22, (ctx, P, f) => paintHatchRise(ctx, P, RISEN + f, false), HATCH.frames - RISEN),
   gate_chained: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'chained')),
+  gate_burst: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'burst')),
+  gate_ajar: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'ajar')),
   gate_open: prop(52, 36, 26, 28, (ctx, P) => paintGate(ctx, P, 'open')),
 
   neighbor_wall: prop(34, 26, 17, 8, paintNeighbor, 5),
@@ -8142,7 +8161,7 @@ export function iconName(item, id = '', flags = {}) {
 
 /** Cheryl's frame for this tick: walk cycle, silent beats, or idle breathing with a blink. */
 export function cherylFrame(tick, moving, anim) {
-  if (anim === 'reach' || anim === 'hold_up') return 5;
+  if (anim === 'reach' || anim === 'hold_up' || anim === 'empty_hands') return 5;
   if (anim === 'hands_on_hips') return 6;
   if (anim === 'nod') return Math.floor(tick / 10) % 2 ? 7 : 0;
   if (anim === 'eyebrow') return 8;

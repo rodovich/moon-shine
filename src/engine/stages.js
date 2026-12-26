@@ -9,6 +9,7 @@ const stages = new Map();
  * Register a stage with init(state, world, scriptStep) and step(data, input, { state, world, sfx }).
  * Keep progress in the JSON object returned by init. Input has a discrete nav
  * vector, interact and cancel flags, and a screen-space click or null.
+ * Interact is ignored for the first guardTicks ticks, 20 unless the stage says otherwise.
  * Return null to stay open or { outcome } to select an on branch. Set
  * handlesCancel to true to receive Esc in step. By default Esc selects back.
  */

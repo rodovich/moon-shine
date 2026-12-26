@@ -427,20 +427,27 @@ test('the glass on the letter and the letter under it are told apart, and come t
   assert.deepEqual(Object.keys(find('garden_coldbox').use).sort(), BALLAST.map((slug) => `terrace.${slug}`).sort());
 });
 
-test('the Act 0 climax covers the authored beats in 390 ticks, then waits for the player to read her line', () => {
+test('the Act 0 climax keeps its time: the loss, her line, the jolt, the chain, a long look, and only then her last word', () => {
   const steps = scripts['terrace.act0.climax'];
+  const at = {};
+  const lines = [];
   let tick = 0;
   for (const step of steps.slice(steps.findIndex(step => step.camera))) {
-    if (step.overlay === 'bottle_reveal') assert.equal(tick, 0);
-    if (step.sfx === 'wrongness_thrum') assert.equal(tick, 60);
-    if (step.overlay === 'shaft_view') assert.equal(tick, 120);
-    if (step.sfx === 'shutter_slam') assert.equal(tick, 300);
-    if (step.set === 'terrace.terrace_gate_open') assert.equal(tick, 330);
-    if (step.say) assert.deepEqual([tick, step.ticks], [390, undefined]);
-    if (step.camera === null) assert.ok(steps.indexOf(step) > steps.findIndex(({ say }) => say), 'the camera stays for the line');
-    if (step.set === 'terrace.act0_complete') assert.equal(tick, 390);
+    const what = step.overlay ?? step.sfx ?? step.set ?? (step.anim === 'terrace.r00.terrace_gate' ? step.play : null);
+    if (what) at[what] = tick;
+    if (step.say) {
+      assert.equal(step.ticks, undefined, 'she can take as long as she likes');
+      lines.push([tick, step.say]);
+    }
+    if (step.camera === null) assert.equal(lines.length, 3, 'the camera stays for the lines');
     assert.ok(!Object.hasOwn(step, 'goto'), 'The shaft is a view inside R00');
-    tick += step.wait ?? (step.async ? 0 : step.ticks ?? 0);
+    tick += step.async ? 0 : step.wait ?? step.ticks ?? 0;
   }
-  assert.equal(tick, 390);
+  assert.deepEqual([at.bottle_reveal, at.wrongness_thrum, at.shaft_view, at.shutter_slam], [0, 60, 120, 300]);
+  assert.deepEqual([at.jolt, at.chain_snap, at['terrace.terrace_gate_open'], at['terrace.act0_complete']], [342, 386, 422, 502]);
+  assert.deepEqual(lines, [
+    [342, 'It just took the bottle. And my glass. Straight down into the rock.'],
+    [502, 'That jolt shook the rusted chain right off the terrace gate.'],
+    [502, '...Right. So much for a quiet afternoon.'],
+  ]);
 });

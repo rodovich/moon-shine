@@ -415,7 +415,7 @@ const STEPS = {
     if (!def) throw new Error(`Unknown stage: ${id}`);
     const held = intents?.moveKeys?.held ?? keysForMove(intents?.move ?? state.ui.nav);
     state.script.stage = {
-      id, tick: 0, guardTicks: STAGE_GUARD_TICKS,
+      id, tick: 0, guardTicks: def.guardTicks ?? STAGE_GUARD_TICKS,
       held: held.length ? [...held] : null,
       data: def.init(state, world, step),
     };

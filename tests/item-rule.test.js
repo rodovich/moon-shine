@@ -132,10 +132,10 @@ for (const [target, item, flag, how, { after = 0, ...setup } = {}] of WORKS) {
   });
 }
 
-test('No. 4 Terrace still teaches the satchel: nothing there helps itself', () => {
+test('No. 4 Terrace still teaches the satchel: only the vine and the cold-box help themselves', () => {
   for (const [target, item] of [
-    // The cold-box is the exception: it has a tray of its own. See second-glass.test.js.
-    ['trellis_vine', SHEARS], ['laundry_pulley', SHEARS], ['catch_basin', 'terrace.cheryl_glass'], ['terrace_tap', 'terrace.cheryl_glass'],
+    // The cold-box has a tray of its own: see second-glass.test.js. The vine is snipped in ux-pacing.test.js.
+    ['laundry_pulley', SHEARS], ['catch_basin', 'terrace.cheryl_glass'], ['terrace_tap', 'terrace.cheryl_glass'],
   ]) {
     const d = createDriver(world, { startMode: 'play' });
     d.state.inventory.push(item);

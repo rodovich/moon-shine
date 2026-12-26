@@ -23,7 +23,7 @@ Start at tile (6,6) facing up. The later return spawn from R01 is at (20,17) fac
 | `porch_table_note` | (6,4) | (6,5) | Solid table with Margo's heavy cut glass standing on her black-edged letter. Reading the letter gives the glass. |
 | `margo_glass` | (6,4) | (7,4) | The glass itself, on the same table. Taking it reads the letter. |
 | `pruning_shears` | (18,5) | (18,6) | Rust-spotted shears visible on the near lip of the solid planter. Pick up directly. |
-| `trellis_vine` | (18,4) | (17,4) | Snag in the fig vine, reachable from the west. Use shears to clear the snag. |
+| `trellis_vine` | (18,4) | (17,4) | Snag in the fig vine, reachable from the west. Snipped by the shears, in hand or in the satchel. |
 | `laundry_pulley` | (24,5) | (24,6) | Solid brass post with the wire. Pull it, once it is freed, to bring the basket down. |
 | `hanging_basket` | (22,4) | (22,5) | Woven basket on the wire with Cheryl's glass glinting in it. Out of reach. |
 | `terrace_tap` | (26,8) | (25,8) | Tap on a solid stone stand with visible drips. Fill Cheryl's glass here. |
@@ -42,7 +42,7 @@ All flags below are owned by `terrace` and start absent. Remember each initial p
 | First opening of the cold-box | The bottle sinks out of reach as the lid rises: "I have been avoided by experts. That was very good." Set `coldbox_ducked`. The neighbor, unasked, hears the clunk: every Sunday up to March, two glasses on the porch, and never a girl. Cheryl only raises an eyebrow. This happens once and cannot be skipped, whatever she is holding. |
 | Read letter or take glass | Set `margo_note_read` and `got_margo_glass`, give `margo_glass`, add the lead about the high wire. |
 | Pull jammed pulley | The basket shivers and stays put. Say that a vine has wedged itself into the far wheel. |
-| Cut vine | Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
+| Cut vine | By the shears on the vine or on the fig tree, or by interacting with the vine while carrying them. Set `pulley_freed`. Swap the snag sprite for a cut stem. Keep the shears for later acts. |
 | Pull freed pulley | Without the letter, a luggage tag says LETTER FIRST. PORCH TABLE. With it, slide the basket down the wire, grant `cheryl_glass` once and complete the lead. |
 | Use Cheryl's glass at tap | Set `cheryl_glass_full`. The item shows as full from then on. |
 | Later openings of the cold-box | Open the balance (below). |
@@ -52,7 +52,9 @@ Successful item use deselects the item. Failed uses of unrelated items preserve 
 
 ### The balance
 
-`src/engine/cold-box.js` is the `cold_box` stage and `src/gfx/cold-box.js` draws it. The bottle stands on one end of a brass arm under a guard with a single notch for its neck. The other end carries a saucer stamped BALLAST -- MERIDIAN 1866, and the frame is engraved NOTHING SENT, NOTHING RETURNED. The satchel's three candidates are keys along the bottom: Left and Right choose, Z or a tap sets one down or takes it back, and Escape or Step back shuts the lid, which brings the bottle up again. An item used on the box from the hand goes straight into the saucer.
+`src/engine/cold-box.js` is the `cold_box` stage and `src/gfx/cold-box.js` draws it. The bottle stands on one end of a brass arm under a guard with a single notch for its neck. The other end carries a saucer stamped BALLAST -- MERIDIAN 1866, and the frame is engraved MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH. The satchel's three candidates are keys along the bottom: Left and Right choose, Z or a tap sets one down or takes it back, and Escape or Step back shuts the lid, which brings the bottle up again. An item used on the box from the hand goes straight into the saucer.
+
+The tray, Step back and the hint are drawn only while `isReady` holds, which is exactly when a key or a tap is acted on. The first opening has the full duck. Every later one is ready in about ten ticks.
 
 | In the saucer | The bottle | Cheryl |
 | --- | --- | --- |
@@ -70,17 +72,20 @@ The mechanism is a small copy of the trim balance in U04 (PZL-203).
 
 ## Cutscene and end of slice
 
-Run one modal script (`terrace.act0.climax`) once the bottle is level. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks and sum to 390 ticks before Cheryl's line, which waits for the player.
+Run one modal script (`terrace.act0.climax`) once the bottle is level. Clear queued movement and paths on entry. Cheryl stays at the lid reach point facing down. Timings are elapsed fixed ticks. Cheryl's three lines each wait for the player and add nothing to them.
 
 | Ticks | Picture and state |
 | --- | --- |
 | 0-59 | Pan to the box with Cheryl in frame. Show the green bottle and "MOONSHINE '74" label close up, and her hand coming in through the notch to close on its neck. |
 | 60-119 | Begin the tremor. Animate the bird bath's water running uphill along the pipe and ferrous fittings snapping, with a low shake and brief sound if audio is available. |
-| 120-299 | Bottle and small glass drop together, and a folded paper taped under the bottle shows for a moment. `cheryl_glass` is taken, and Margo's glass goes back on her letter. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
-| 300-329 | Iron shutter closes over the shaft. Pan toward the south gate as the chain snaps. |
-| 330-389 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
-| 390, until Z or tap | Clear the Wrongness, then show Cheryl's thought over the gate: "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
-| After the line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
+| 120-299 | Bottle and small glass drop together, side by side and close at first, with a folded paper taped under the bottle and Cheryl's empty hand reaching after them. `cheryl_glass` is taken, and Margo's glass goes back on her letter. Show an inset view through the open shaft with spinning brass gyroscopes and cyan relay lamps for 180 ticks. This is an authored cutscene view inside R00, with no U01 room transition. |
+| 300-341 | Iron shutter slams over the shaft and the Wrongness clears. The shut box stays in view. |
+| 342, until Z or tap | "It just took the bottle. And my glass. Straight down into the rock." |
+| 342-385 | The jolt runs down the steps to the gate, which rattles as it arrives. No dialog from here until 502. |
+| 386-421 | The chain bursts, links and padlock fly, and the gate swings open. |
+| 422-501 | Set `terrace_gate_open`. Hold on the open gate and exposed descending stairs. |
+| 502, until Z or tap | "That jolt shook the rusted chain right off the terrace gate." Then "...Right. So much for a quiet afternoon." Once the player moves on, return the camera, set `act0_complete`, complete the bottle lead, and add "Find Margo's bottle and see what's under Calavero." |
+| After the last line | End the script and autosave. M1 renders "To Be Continued in Calavero..." over the revealed gate. Confirm by Z or tap returns to the title. The terminal card is derived from `act0_complete` for M1, including on resume. Play Again starts a fresh state. M2 restores playable control and the R01 exit after the reveal. |
 
 Visual cues carry every beat. Use the canvas effects in Architecture. Autosave only stable states, so a reload during the cutscene restores the previous playable checkpoint.
 

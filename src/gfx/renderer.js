@@ -55,6 +55,9 @@ export function createViewState() {
   return { muted: false, room: null, district: null, bannerName: null, bannerTick: 0, glides: {}, pressure: null };
 }
 
+/** How long the jolt from the shutter takes to run down the steps to the gate. */
+const JOLT_TICKS = 40;
+
 // --- Props -----------------------------------------------------------------------
 // Each slug maps the state to what is drawn. `high` props hang above Cheryl's head.
 const WIRE = { x0: 300, x1: 392, y: 64 };
@@ -227,7 +230,13 @@ const PROPS = {
     if (anim.anim === 'hatch_rise' && anim.age >= 0) return [hatchRise(state, anim.age)];
     return [{ name, frame: Math.floor(tick / 10), shadow: 'large' }];
   },
-  terrace_gate: ({ flag }) => [{ name: flag('terrace_gate_open') || flag('act0_complete') ? 'gate_open' : 'gate_chained' }],
+  terrace_gate: ({ flag, entity, anim: { anim, age } }) => {
+    if (flag('terrace_gate_open') || flag('act0_complete')) return [{ name: 'gate_open' }];
+    if (anim === 'chain_snap') return [{ name: age < 12 ? 'gate_burst' : age < 22 ? 'gate_ajar' : 'gate_open' }];
+    // It rattles as the jolt gets to it.
+    const rattle = anim === 'jolt' && age > JOLT_TICKS - 14 ? [0, 1, 0, -1][Math.floor(age / 2) % 4] : 0;
+    return [{ name: 'gate_chained', x: entity.x + rattle }];
+  },
 
   // E8: All new city and Selenostat hooks keyed by FULL entity ID so slugs never clash with R00.
   'calavero.city.widow_branch': ({ hasFlag }) => [{ name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true }],
@@ -2011,6 +2020,55 @@ function drawTerraceNight(ctx, cam, tick) {
 // The last is the neighbor's candle, over the garden wall.
 const TERRACE_LAMPS = [[111, 47, 28, 24, 0.6], [168, 47, 28, 24, 0.6], [60, 46, 16, 18, 0.7], [126, 78, 84, 20, 0.5], [251, 9, 24, 20, 0.6]];
 
+const STEPS = { x: 320, w: 32, y0: 226, y1: 300 };
+const GATE_LOCK = { x: 336, y: 309 };
+
+/** The jolt off the slammed shutter, running down the steps, and what it does to the chain. */
+function drawJolt(ctx, state, cam) {
+  const { anim, age } = animOf(state, 'terrace.r00.terrace_gate');
+  if (anim === 'jolt' && age <= JOLT_TICKS + 6) {
+    const b = brush(ctx, STEPS.x - cam.x, -cam.y);
+    const front = Math.round(STEPS.y0 + (STEPS.y1 - STEPS.y0) * clamp(age / JOLT_TICKS, 0, 1));
+    // Three ridges, bowed the way they are going, each fainter than the one in front.
+    ['#fffdf2', '#e8c568', '#b59264'].forEach((color, i) => {
+      const y = front - i * 9;
+      if (y < STEPS.y0) return;
+      for (let x = -6; x < STEPS.w + 6; x += 2) {
+        const bow = Math.round(5 * (1 - ((x - STEPS.w / 2) / (STEPS.w / 2 + 6)) ** 2));
+        b(UI.outline, x, y + bow - 1, 2, 4);
+        b(color, x, y + bow, 2, 2);
+      }
+    });
+    // Grit thrown up at the edges.
+    for (let i = 0; i < 14; i++) {
+      const y = STEPS.y0 + i * 6;
+      const k = (front - y) / 26;
+      if (k < 0 || k > 1) continue;
+      const side = i % 2 ? STEPS.w + 5 : -8;
+      const out = Math.round(k * 9) * (i % 2 ? 1 : -1);
+      const up = Math.round(Math.sin(k * Math.PI) * 10);
+      b(UI.outline, side + out - 1, y - up - 1, 5, 5);
+      b(i % 3 ? '#dfc394' : '#f4e4c1', side + out, y - up, 3, 3);
+    }
+  }
+  if (anim !== 'chain_snap' || age > 44) return;
+  const b = brush(ctx, GATE_LOCK.x - cam.x, GATE_LOCK.y - cam.y);
+  if (age < 8) {
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      for (let r = 4; r < 12 + age * 2; r++) for (const s of [1, -1]) b(r % 3 ? '#fff6d0' : '#ffffff', dx * r * s, dy * r * s, 2, 2);
+    }
+    disc(ctx, GATE_LOCK.x - cam.x, GATE_LOCK.y - cam.y, 7, 7, '#ffffff');
+  }
+  // Links and padlock, off in every direction and down again.
+  for (let i = 0; i < 12; i++) {
+    const across = Math.round((i - 5.5) * age * 0.34);
+    const y = Math.round(-(2.2 + hash(i, 3, 5) * 1.4) * age + 0.11 * age * age);
+    const size = i === 6 ? 7 : 3;
+    b(UI.outline, across - 1, y - 1, size + 2, size + 2);
+    b(i % 2 ? '#a84228' : '#d98a55', across, y, size, size);
+  }
+}
+
 /** Brief, gentle cold steam wisps rising from Hatch #0 on the saved night until opened. */
 function drawColdboxSteam(ctx, room, tick, cam) {
   const coldbox = entityAt(room, 'garden_coldbox');
@@ -2686,6 +2744,7 @@ function paintPorthole(ctx) {
 }
 
 const SHAFT_TICKS = 180;
+const FALL_TICKS = 108; // of them, with the bottle and the glass still in sight
 
 function drawShaftView(ctx, t) {
   const cx = VIEW_W >> 1;
@@ -2722,17 +2781,18 @@ function drawShaftView(ctx, t) {
   ctx.drawImage(small, 0, 0, 108, 108, cx + 24, cy - 46, 36, 36);
   ctx.drawImage(gyroArt, cx - 54, cy - 54);
 
-  // Margo's bottle, leaving.
-  if (t < 64) {
-    const k = 1 - t / 64;
-    const bw = Math.max(1, Math.round(26 * k * k + 1));
-    const bh = Math.max(2, Math.round(78 * k * k + 2));
-    const wob = Math.round(Math.sin(t / 5) * 5 * k);
-    ctx.drawImage(plate('bottle-small', 26, 78, paintSmallBottle), cx - (bw >> 1) + wob, cy - (bh >> 1), bw, bh);
-    const [gw, gh] = [Math.max(1, Math.round(17 * k * k)), Math.max(1, Math.round(22 * k * k))];
-    const glass = plate(`glass-small${Math.floor(t / 6) % 2}`, 17, 22, (c) => paintFallingGlass(c, Math.floor(t / 6) % 2));
-    ctx.drawImage(glass, cx + Math.round(34 * k) - (gw >> 1) - wob, cy + Math.round(20 * k) - (gh >> 1), gw, gh);
-  }
+  // Margo's bottle and Cheryl's glass, leaving side by side, near enough at first to know them both.
+  if (t < FALL_TICKS) {
+    const k = 1 - t / FALL_TICKS;
+    const near = 1.7 * k ** 1.6;
+    const wob = Math.round(Math.sin(t / 7) * 6 * k);
+    const [bw, bh] = [Math.max(1, Math.round(27 * near)), Math.max(2, Math.round(78 * near))];
+    ctx.drawImage(plate('bottle-falling', 46, 132, paintFallingBottle), cx - Math.round(24 * near) - (bw >> 1) + wob, cy - (bh >> 1), bw, bh);
+    const [gw, gh] = [Math.max(1, Math.round(28 * near)), Math.max(1, Math.round(36 * near))];
+    const flipped = Math.floor(t / 14) % 2;
+    const glass = plate(`glass-falling${flipped}`, 48, 62, (c) => paintFallingGlass(c, flipped));
+    ctx.drawImage(glass, cx + Math.round(26 * near) - (gw >> 1) - wob, cy + Math.round(16 * near) - (gh >> 1), gw, gh);
+  } else if (t < FALL_TICKS + 14) drawSparkle(ctx, cx, cy, 14 - (t - FALL_TICKS));
   // Iron shutter leaves meet with a jolt just before the view ends.
   const shut = clamp((t - (SHAFT_TICKS - 18)) / 12, 0, 1);
   if (shut > 0) {
@@ -2746,50 +2806,50 @@ function drawShaftView(ctx, t) {
     ctx.restore();
   }
   ctx.drawImage(plate('porthole', VIEW_W, VIEW_H, paintPorthole), 0, 0);
+  // Her hand, after them, with nothing in it. It is a while before she takes it back.
+  drawReachingHand(ctx, cx + 72, cy - 42, 0.98 * clamp((FALL_TICKS + 34 - t) / 30, 0, 1), VIEW_W);
   if (t < 6) {
     ctx.fillStyle = `rgba(196,251,255,${((6 - t) / 8).toFixed(2)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 }
 
-function paintSmallBottle(ctx) {
+/** The '74, on its way down, with the folded paper that is taped underneath it. */
+function paintFallingBottle(ctx) {
   const b = brush(ctx);
-  b(UI.outline, 7, 0, 12, 24);
-  b(UI.outline, 1, 22, 24, 46);
-  b(UI.outline, 4, 18, 18, 6);
-  b('#d96b43', 8, 1, 10, 6);
-  b('#2f8f57', 9, 7, 8, 14);
-  b('#2f8f57', 5, 19, 16, 5);
-  b('#2f8f57', 2, 23, 22, 44);
-  b('#1a5c3c', 19, 23, 5, 44);
-  b('#6fd68a', 3, 24, 3, 40);
-  b('#c8ffd0', 10, 8, 2, 11);
-  b('#fdf4dc', 2, 33, 22, 20);
-  b('#dfc394', 20, 33, 4, 20);
-  b('#a84228', 5, 38, 14, 2);
-  b('#43302f', 9, 43, 6, 5);
-  b('#f0962a', 4, 44, 4, 4); // quince
-  b('#3f8a38', 18, 42, 2, 7); // rosemary
-  // A folded paper, taped underneath. She sees it for about a second.
-  b(UI.outline, 4, 66, 18, 12);
-  b('#fffdf2', 5, 67, 16, 10);
-  b('#dfc394', 5, 72, 16, 1);
-  b('#dfc394', 13, 67, 1, 10);
-  b('#e8b04a', 3, 65, 6, 3);
-  b('#e8b04a', 17, 65, 6, 3);
+  paintFarFlask(ctx, 23, 114, 112);
+  b(UI.outline, 14, 1, 18, 14); // red wax
+  b('#d96b43', 15, 2, 16, 12);
+  b('#f0a070', 15, 2, 4, 12);
+  b('#a84228', 28, 2, 3, 12);
+  b(UI.outline, 3, 60, 40, 36);
+  b('#fdf4dc', 4, 61, 38, 34);
+  b('#dfc394', 39, 61, 3, 34);
+  for (const y of [63, 91]) b('#a84228', 6, y, 34, 2);
+  drawText(ctx, "'74", 23 - (measureText("'74") >> 1), 74, '#43302f');
+  disc(ctx, 11, 80, 3, 3, '#f0962a'); // quince
+  for (const [x, y] of [[34, 82], [35, 79], [36, 76]]) b('#3f8a38', x, y, 2, 3); // rosemary
+  b(UI.outline, 9, 113, 28, 19);
+  b('#fffdf2', 10, 114, 26, 17);
+  b('#dfc394', 10, 122, 26, 1);
+  b('#dfc394', 23, 114, 1, 17);
+  for (const x of [7, 32]) b('#e8b04a', x, 111, 8, 5);
 }
 
-/** Her glass, going after it end over end. */
+/** Her glass, full, going after it end over end. */
 function paintFallingGlass(ctx, flipped) {
-  const b = (color, x, y, w, h) => brush(ctx)(color, x, flipped ? 22 - y - h : y, w, h);
-  b(UI.outline, 0, 0, 17, 22);
-  b('#b9dcdc', 1, 1, 15, 20);
-  b('#4ea8a8', 2, 6, 13, 11);
-  b('#dff4ee', 2, 1, 13, 4);
-  b('#ffffff', 3, 2, 2, 14);
-  b('#c0392b', 7, 9, 4, 1);
-  b('#c0392b', 6, 10, 1, 3);
-  b('#c0392b', 7, 13, 4, 1);
+  const b = (color, x, y, w, h) => brush(ctx)(color, x, flipped ? 62 - y - h : y, w, h);
+  b(UI.outline, 0, 0, 48, 62);
+  b('#b9dcdc', 2, 2, 44, 58);
+  b('#dff4ee', 5, 2, 38, 13);
+  b('#4ea8a8', 5, 15, 38, 34);
+  b('#286f82', 37, 15, 6, 34);
+  b('#9bd9d2', 5, 15, 38, 3);
+  b('#94bcc0', 5, 52, 38, 6);
+  b('#ffffff', 8, 6, 4, 38);
+  b('#c0392b', 20, 23, 12, 4);
+  b('#c0392b', 17, 26, 4, 14);
+  b('#c0392b', 20, 39, 12, 4);
 }
 
 function paintShutter(ctx) {
@@ -3858,6 +3918,7 @@ function drawWorld(ctx, state, world, cam, view) {
     const isNight = state.cityPhase === 'saved';
     if (calm) drawButterflies(ctx, sprites, cam, state.tick, isNight ? MOTHS : BUTTERFLIES);
     if (!isNight) drawSmoke(ctx, sprites, cam, state.tick); // the stove has been out for hours
+    drawJolt(ctx, state, cam);
     if (state.cityPhase === 'saved' && !state.flags['terrace.epilogue_moonshine_claimed'] && animOf(state, 'terrace.r00.garden_coldbox').anim !== 'hatch_rise') {
       drawColdboxSteam(ctx, room, state.tick, cam);
     }

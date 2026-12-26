@@ -50,7 +50,7 @@
 
 Using the right item from the hand works everywhere, on the first try. What happens **without** it in hand depends only on where Cheryl is and what she is facing:
 
-- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the shears or the glass in hand and use it. The cold-box's balance is the exception, with a tray of its own to choose from.
+- **A. No. 4 Terrace teaches the Satchel.** Nothing helps itself: take the glass in hand and use it. The exceptions are the vine, which she snips if she has the shears, and the cold-box's balance, with a tray of its own to choose from.
 - **B. From Act 1 on, a lock, slot, machine or tool job takes what plainly belongs to it.** Examining it with the part in the satchel either puts it in (Annex gate, pier bell, plinth, zenith mirror, U02 baffles, U04 console and trim pan, U05 gear) or asks first with a gesture (`(Unlock the cellar)`, `(Snip the branch)`, `(Cut the vines)`, `(Oil the crank)`). The last pull or turn is always hers.
 - **C. People, and props that are a puzzle to match, explain themselves first.** The first meeting only states the need. From then on, talking or examining offers what she carries as a silent gesture, with wrong ideas beside the right one (`offerItem` in `calavero/shared.js`). The flagstone, the terriers and the Dog-Walker count as one meeting, and so do the stools and the Tavern-Keeper. People she already knows (Aldo with the tooth or prism, Bellini at the barricade, the Fisherman with his boot) offer as soon as they have had their say.
 
@@ -72,9 +72,9 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
 - **Multi-Step Solution:**
   1. Open the Garden Cold-Box: the bottle sinks (`coldbox_ducked = true`), and the neighbor remarks on the two glasses Margo poured every Sunday.
   2. Read Margo's letter, or take the glass standing on it: either does both (`margo_note_read`, `got_margo_glass`).
-  3. Pick up `pruning_shears` and use them on the fig vine (`pulley_freed = true`).
+  3. Pick up `pruning_shears` and snip the vine (`pulley_freed = true`): use them on it or on the fig tree, or just interact with the vine.
   4. Pull the Brass Laundry Pulley → the basket slides down with `cheryl_glass`. Before the letter is read, a luggage tag sends her back to it.
-- **Clues / Signposting:** The letter says *"Your glass is up the wire, out of the gulls' reach. I kept it in use."* The jammed pulley blames the vine.
+- **Clues / Signposting:** The letter says *"one glass for you, one for me. Your glass is up the wire, out of the gulls' reach. I kept it in use."* The jammed pulley blames the vine.
 - **Flags Checked / Set:** The pulley checks `pulley_freed` and `got_margo_glass`. Steps 1 to 3 work in any order.
 
 #### `PZL-002` — The Second Glass
@@ -84,13 +84,13 @@ Authored scripts may also use local flags for pickups, one-time rewards and inst
   1. Fill `cheryl_glass` at the Terrace Tap (`cheryl_glass_full = true`).
   2. Set it in the saucer, by using it on the cold-box or from the tray in the close-up.
 - **Clues / Signposting:** The arm is visible: too heavy overshoots and jams, too light stops an inch short. The saucer has a ring worn in it the size of a child's glass. *"An inch short. It wants something in it."*
-- **Foreshadowing:** The saucer is stamped BALLAST -- MERIDIAN 1866, and the frame NOTHING SENT, NOTHING RETURNED. `PZL-203` is the same balance at full size.
+- **Foreshadowing:** The saucer is stamped BALLAST -- MERIDIAN 1866, and the frame MERIDIAN 1866 -- LEVEL TO CLEAR THE NOTCH. `PZL-203` is the same balance at full size.
 - **Flags Checked / Set:** Wrong weights cost nothing and take nothing. The first opening always ducks, even with the full glass in hand.
 
 #### `PZL-003` — The First Glimpse of Wrongness (Act 0 Climax)
 - **Trigger / Goal:** Claim Aunt Margo's 1974 Moonshine!
 - **Locations / NPCs / Items:** `R00` → opens gate to `R01`.
-- **Solution:** Runs by itself once the bottle is level. Cheryl reaches through the notch, and a deep subterranean tremor shakes the terrace! The bird bath's water surges briefly uphill, and bottle and small glass plummet together down Pneumatic Dispatch Hatch #0, with a folded paper taped under the bottle, past 3 seconds of spinning brass gyroscopes and cyan light beams before an iron shutter slams closed. The tremor snaps the rusted chain off the terrace gate.
+- **Solution:** Runs by itself once the bottle is level. Cheryl reaches through the notch, and a deep subterranean tremor shakes the terrace! The bird bath's water surges briefly uphill, and bottle and small glass plummet together down Pneumatic Dispatch Hatch #0, with a folded paper taped under the bottle, past 3 seconds of spinning brass gyroscopes and cyan light beams before an iron shutter slams closed. Cheryl says what she has lost, and the jolt runs down the steps and snaps the rusted chain off the terrace gate.
 - **Clues / Signposting:** Unmissable visual & audio spectacle; Cheryl's Notebook logs *"Find Margo's bottle and see what's under Calavero."*
 - **Flags Checked / Set:** Sets `act0_complete`, `terrace_gate_open`. Takes both glasses, and the shears stay with her.
 
