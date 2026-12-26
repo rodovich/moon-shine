@@ -194,27 +194,54 @@ function paintGarden(ctx, P) {
   }
 }
 
-/** Bay water, one of four frames. Swell lines drift and break into glints. */
+/** A hex colour `t` of the way from one to another. */
+const tint = (from, to, t) => `#${[1, 3, 5].map((i) => {
+  const [a, b] = [from, to].map((color) => parseInt(color.slice(i, i + 2), 16));
+  return Math.round(a + (b - a) * t).toString(16).padStart(2, '0');
+}).join('')}`;
+
+// Row, start and length of each swell, staggered so that no two neighbours line up.
+const SWELLS = [
+  [2, 5, 27], [5, 41, 14], [10, 24, 35], [14, 3, 12], [18, 46, 24], [22, 14, 18], [27, 33, 30],
+  [31, 6, 15], [35, 52, 26], [39, 22, 20], [44, 40, 33], [47, 12, 11], [52, 58, 28], [56, 29, 16], [60, 48, 13],
+];
+// Row, start, length and brightest frame of each glint.
+const GLINTS = [[3, 14, 3, 0], [11, 49, 2, 2], [19, 58, 4, 1], [28, 40, 2, 3], [36, 1, 3, 2], [45, 60, 2, 0], [53, 10, 4, 3], [57, 36, 2, 1]];
+
+/** Bay water, one of four frames. Long low swells rock a pixel or two each way, and a few catch the light. */
 function paintWater(ctx, P, frame) {
   const b = brush(ctx);
   const [deep, mid, lit, foam] = P.sea;
+  // The copper sea of the Change has colours further apart than the others, so it is held closer to its middle.
+  const calm = P.name === 'changed' ? 0.5 : 1;
+  const trough = tint(mid, deep, 0.5 * calm);
+  const crest = tint(mid, lit, 0.5 * calm);
+  const glint = tint(mid, foam, 0.75 * calm);
+  // Whatever runs off the east edge of the macro tile comes back on the west, so that no seam shows.
+  const run = (color, x, y, w) => {
+    const left = x % MACRO;
+    const first = Math.min(w, MACRO - left);
+    b(color, left, y % MACRO, first);
+    if (w > first) b(color, 0, y % MACRO, w - first);
+  };
   b(mid, 0, 0, MACRO, MACRO);
-  for (let y = 0; y < MACRO; y++) {
-    const swell = Math.sin(((y + frame * 2) / MACRO) * Math.PI * 16);
-    for (let x = 0; x < MACRO; x++) {
-      const v = swell + 0.7 * Math.sin((x / MACRO) * Math.PI * 6 + Math.floor(y / 4) * 2.1);
-      if (v < -1.35 + dither(x, y) * 0.3) b(deep, x, y);
-      else if (v > 1.5 - dither(x, y) * 0.2) b(lit, x, y);
+  SWELLS.forEach(([y, x, w], i) => {
+    const left = x + [0, 1, 2, 1][(frame + i) % 4];
+    const third = Math.floor(w / 3);
+    if (w < 17) {
+      run(crest, left, y + 1, w);
+      run(trough, left + 3, y + 2, w - 4);
+      return;
     }
-  }
-  for (let i = 0; i < 26; i++) {
-    const phase = (Math.floor(hash(i, 61) * 4) + frame) % 4;
-    if (phase === 3) continue;
-    const x = Math.floor(hash(i, 62) * (MACRO - 6));
-    const y = Math.floor(hash(i, 63) * MACRO);
-    const w = [2, 5, 3][phase];
-    b(phase === 1 ? foam : lit, x + (phase === 1 ? 0 : 1), y, w, 1);
-    if (phase === 1 && i % 3 === 0) b('#fffbe8', x + 2, y, 2, 1);
+    run(crest, left, y + 1, third);
+    run(crest, left + third, y, w - third * 2);
+    run(crest, left + w - third, y + 1, third);
+    run(trough, left + third - 1, y + 2, w - third);
+    if (w > 22) run(trough, left + third + 4, y + 3, third);
+  });
+  for (const [y, x, w, on] of GLINTS) {
+    if (frame === on) run(glint, x, y, w);
+    else if (frame === (on + 1) % 4) run(glint, x + 1, y, 1);
   }
 }
 
