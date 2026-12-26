@@ -2794,10 +2794,10 @@ function paintWheelDoor(ctx, P, wheel) {
   }
 }
 
-/** Twin hammered-bronze ceiling/wall acoustic stethoscope horns in U02. */
+/** Twin hammered-bronze ceiling/wall acoustic stethoscope horns flanking U02's wall-mounted vibroscope. */
 function paintHornCluster(ctx, P, frame) {
   const b = brush(ctx);
-  for (const hx of [12, 34]) {
+  for (const hx of [11, 137]) {
     b(P.ink, hx - 3, 0, 6, 18);
     b(P.brass[1], hx - 2, 0, 4, 17);
     b(P.brass[3], hx - 1, 0, 2, 16);
@@ -7905,7 +7905,7 @@ export const SPRITES = {
   baffle_low: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 0, f), 4),
   baffle_mid: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 1, f), 4),
   baffle_high: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 2, f), 4),
-  horn_cluster: prop(48, 34, 24, 22, paintHornCluster, 2),
+  horn_cluster: prop(148, 34, 78, 22, paintHornCluster, 2),
 
   // M3 Underground: U03 Optical Prism Vault
   ...Object.fromEntries([

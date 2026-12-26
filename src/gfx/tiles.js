@@ -3139,13 +3139,13 @@ function bakeCavern(ctx, atlas, at, P) {
   });
 }
 
-/** U01: a runner let into the floor, from the ladder to Hatch #0 and no farther. The board points on from there. */
+/** U01: a runner let into the floor, starting cleanly below the ladder threshold markers and leading to Hatch #0. */
 function inlayRelayRunner(ctx, P) {
   const b = brush(ctx);
   const [b0, b1, b2] = P.brass;
-  // Down from the ladder, then along to the hatch: each layer is the same L, drawn in a little more.
+  // Starts cleanly at y = 62 below the ladder threshold beacons, then turns east to Hatch #0.
   const layer = (color, inset) => {
-    b(color, 50 + inset, 48, 28 - inset * 2, 41 - inset);
+    b(color, 50 + inset, 62 + inset, 28 - inset * 2, 27 - inset * 2);
     b(color, 50 + inset, 68 + inset, 158 - inset * 2, 21 - inset * 2);
   };
   layer(P.ink, 0);
@@ -3153,13 +3153,14 @@ function inlayRelayRunner(ctx, P) {
   layer('#2a191d', 2);
   layer(b0, 4);
   layer('#2a191d', 5);
+  b(b2, 51, 63, 26, 1);
   b(b2, 77, 69, 130, 1);
   for (let x = 88; x < 200; x += 16) {
     for (let i = 0; i < 3; i++) b(i ? b0 : b1, x - 2 + i, 78 - i, 5 - i * 2, 1 + i * 2);
   }
 }
 
-/** U01: copper dispatch tubes along the north wall, from the ladder to Hatch #0, the bank, and the mezzanine. */
+/** U01: copper dispatch tubes along the north wall, terminating cleanly at a bolted flange left of the HUD mute button. */
 function bakeRelayTubes(ctx, P) {
   const b = brush(ctx);
   const [dark, mid, light, shine] = ['#4a2418', '#8a4a2c', '#b86c40', '#e0a070'];
@@ -3186,14 +3187,24 @@ function bakeRelayTubes(ctx, P) {
   };
   const [high, low] = [5, 14];
   // Drops first, so that each run closes over the top of its own.
-  for (const [x, y0, y1] of [[40, high + 2, 45], [440, high + 2, 45], [56, low + 2, 31], [312, low + 2, 45], [155, low + 2, 24], [213, low + 2, 24]]) down(x, y0, y1);
-  across(37, 444, high);
+  for (const [x, y0, y1] of [[40, high + 2, 45], [56, low + 2, 31], [312, low + 2, 45], [155, low + 2, 24], [213, low + 2, 24]]) down(x, y0, y1);
+  // Top pipe ends cleanly at x = 342 (16 px left of the HUD mute button at x = 358) in a riveted wall flange.
+  across(37, 342, high);
   across(53, 316, low);
+  // Riveted brass wall flange terminating the right end of the top pipe.
+  b(P.ink, 340, high - 2, 9, 11);
+  b(P.brass[1], 341, high - 1, 7, 9);
+  b(P.brass[2], 341, high - 1, 5, 8);
+  b(P.brass[3], 342, high, 2, 6);
+  for (const fy of [high, high + 6]) {
+    b(P.brass[3], 346, fy);
+    b(P.brass[0], 347, fy);
+  }
   // Rounded shoulders where a run turns down.
-  for (const [x, y] of [[37, high], [443, high], [53, low], [315, low]]) b(P.basalt[1], x, y, 1, 1);
-  for (const x of [112, 184, 272, 336, 400]) collar(x, high - 1, false);
+  for (const [x, y] of [[37, high], [53, low], [315, low]]) b(P.basalt[1], x, y, 1, 1);
+  for (const x of [112, 184, 272, 318]) collar(x, high - 1, false);
   for (const x of [84, 128, 184, 264]) collar(x, low - 1, false);
-  for (const x of [40, 440, 312]) collar(x, 42, true);
+  for (const x of [40, 312]) collar(x, 42, true);
   collar(56, 28, true);
   for (const x of [155, 213]) collar(x, 21, true);
 }
@@ -3212,11 +3223,14 @@ function decorateSelenostat(ctx, at, P) {
         b(P.brass[0], x + 2, y + 7, 12, 2);
         b(P.brass[2], x + 2, y + 7, 12, 1);
       }
-      // Subtle cyan optical floor guide strip leading to doorways
+      // Recessed cyan optical floor guide strip set neatly into a riveted dark-brass bezel
       if (at(c + 1, r) === 'door_recess_dark' || at(c - 1, r) === 'door_recess_dark'
         || at(c, r - 1) === 'door_recess_dark' || at(c, r + 1) === 'door_recess_dark') {
-        b(P.lunar[1], x + 4, y + 6, 8, 4);
-        b(P.lunar[2], x + 5, y + 7, 6, 2);
+        b(P.ink, x + 3, y + 5, 10, 6);
+        b(P.brass[1], x + 4, y + 6, 8, 4);
+        b(P.brass[2], x + 4, y + 6, 8, 1);
+        b(P.lunar[1], x + 5, y + 7, 6, 2);
+        b(P.lunar[2], x + 6, y + 7, 4, 2);
       }
     }
     // Mezzanine brass edge trim where mezzanine meets rail or air

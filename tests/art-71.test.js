@@ -216,12 +216,25 @@ test('Bottle Reveal removes detached smudge wisp while keeping frost glint and c
   assert.ok(countColor(glint, '#efffff') >= 1 && countColor(glint, '#c8ffd0') >= 3, 'crisp frost glint on bottle shoulder');
 });
 
-test('U02 recessed vibroscope conduits and U07 pendulum bob upper cyan rim highlight', () => {
-  // U02 renders within budget and its recessed conduit channels omit bright raised brass[2] stanchion lines.
+test('U02 wall-mounted vibroscope, recessed floor conduits, U07 bob upper cyan rim, U01 runner/pipe, and chord signs clear of Cheryl', () => {
+  // U02 north corridor: SUM vibroscope is mounted flush on the north wall (y = 10..39), NOT in the walkable floor (y = 65..99).
+  const isTraceRed = (r, g, b) => r === 0xe6 && g === 0x46 && b === 0x30;
+  const countPred = (canvas, [x0, y0, w, h], pred) => {
+    const d = canvas.getContext('2d').getImageData(x0, y0, w, h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (pred(d[i], d[i + 1], d[i + 2])) n++;
+    return n;
+  };
+  const u02North = renderFrame('selenostat.u02', { phase: 'changed', x: 216, y: 88 });
+  const camNorth = worldModule.cameraFor(stateIn('selenostat.u02', { phase: 'changed', x: 216, y: 88 }), REAL);
+  assert.ok(countPred(u02North, [166 - camNorth.x, 10, 92, 29], isTraceRed) > 60, 'U02 north wall carries the live SUM trace');
+  assert.equal(countPred(u02North, [166 - camNorth.x, 66, 92, 34], isTraceRed), 0, 'U02 walkable north floor has no SUM trace under Cheryl');
+
+  // U02 at bass & treble forks: SUM vibroscope stays readable and recessed floor channels omit raised bright brass[2].
   const u02 = renderFrame('selenostat.u02', { phase: 'changed', x: 232, y: 168 });
   const [br2r, br2g, br2b] = rgb(RAMPS.brass[2]);
-  // Check vertical channel strips at mid-height (left channel x=148..155, right channel x=276..284 in room coords).
   const cam = worldModule.cameraFor(stateIn('selenostat.u02', { phase: 'changed', x: 232, y: 168 }), REAL);
+  assert.ok(countPred(u02, [166 - cam.x, 10, 92, 29], isTraceRed) > 60, 'U02 SUM trace stays visible from tuning forks');
   const chanX = 148 + 1 - cam.x;
   const chanY = 64 + 34 - cam.y;
   const strip = u02.getContext('2d').getImageData(chanX, chanY, 6, 40).data;
@@ -230,6 +243,37 @@ test('U02 recessed vibroscope conduits and U07 pendulum bob upper cyan rim highl
     if (strip[i] === br2r && strip[i + 1] === br2g && strip[i + 2] === br2b) brightStanchion++;
   }
   assert.equal(brightStanchion, 0, 'U02 floor channel uses recessed dark tones rather than raised bright brass');
+
+  // U01 polish: burgundy runner starts below ladder threshold markers (y >= 62), and top copper pipe stops left of mute (x < 354).
+  const u01Baked = bakeRoom(worldModule.getRoom(REAL, 'selenostat.u01', 'normal'), PALETTES.underground);
+  const [rugR, rugG, rugB] = rgb('#2a191d');
+  const thresholdBand = u01Baked.ground.getContext('2d').getImageData(50, 52, 28, 8).data;
+  let rugUnderBeacons = 0;
+  for (let i = 0; i < thresholdBand.length; i += 4) {
+    if (thresholdBand[i] === rugR && thresholdBand[i + 1] === rugG && thresholdBand[i + 2] === rugB) rugUnderBeacons++;
+  }
+  assert.equal(rugUnderBeacons, 0, 'U01 burgundy runner does not sit underneath the ladder threshold cyan beacons');
+  const [pipeR, pipeG, pipeB] = rgb('#b86c40');
+  const muteZone = u01Baked.ground.getContext('2d').getImageData(354, 4, 28, 12).data;
+  let pipeIntoMute = 0;
+  for (let i = 0; i < muteZone.length; i += 4) {
+    if (muteZone[i] === pipeR && muteZone[i + 1] === pipeG && muteZone[i + 2] === pipeB) pipeIntoMute++;
+  }
+  assert.equal(pipeIntoMute, 0, 'U01 top copper pipe terminates cleanly left of the HUD mute button');
+
+  // Street enamel chord signs never overlap Cheryl's sprite box at either Rain Culvert or Whispering Cistern.
+  const enamelCols = new Set(['#1f3a78', '#2f5096', '#14607a', '#8a5218'].map((h) => rgb(h).join()));
+  for (const [label, x, y] of [['Upper Terraces culvert', 760, 104], ['Market Square cistern', 752, 520]]) {
+    const state = stateIn('calavero.city', { phase: 'changed', x, y, tick: 1244 });
+    const canvas = renderFrame('calavero.city', { phase: 'changed', x, y, tick: 1244 });
+    const c = worldModule.cameraFor(state, REAL);
+    const cherylBox = canvas.getContext('2d').getImageData(x - 8 - c.x, y - 23 - c.y, 16, 24).data;
+    let overlap = 0;
+    for (let i = 0; i < cherylBox.length; i += 4) {
+      if (enamelCols.has(`${cherylBox[i]},${cherylBox[i + 1]},${cherylBox[i + 2]}`)) overlap++;
+    }
+    assert.equal(overlap, 0, `${label}: chord sign does not overlap Cheryl (${overlap} px)`);
+  }
 
   // U07 pendulum bob has cyan rim highlight along its upper arc as well as its lower arc.
   const bob = cellOf('foucault_pendulum', 0, PALETTES.underground);

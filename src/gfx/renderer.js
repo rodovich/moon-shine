@@ -558,58 +558,77 @@ function paintHarmonicSum(ctx, { sum, locked, hasTarget, text }, frame) {
   }
 }
 
-// The vibroscope that the gauge is set in, and the conduits that run from it down the two gaps between the rails.
-const SCOPE = { x: 148, y: 64, w: 137, h: 112, frame: { x: 15, y: 0, w: 98, h: 39 } };
+// Wall-mounted 1866 brass vibroscope housing (flush on U02's north wall, docking cleanly at screen y = 6 when scrolled south)
+// and recessed basalt floor conduit channels connecting the north wall down between the fork tracks to the organ pit.
+const SCOPE_WALL = { x: 163, y: 6, w: 98, h: 37 }; // riveted brass housing around GAUGE (166..258, 10..39)
+const SCOPE_FLOOR = { x: 148, y: 44, w: 137, h: 132 }; // wall-foot sockets + recessed floor grooves down to y = 176
 
-/** A recessed brass vibroscope frame let flush into the basalt floor, with sunken conduit grooves to the pit. */
-function paintVibroscope(ctx) {
+/** Slim brass wall-foot sockets and dark recessed basalt floor grooves running to the organ pit. */
+function paintVibroscopeFloor(ctx) {
   const b = brush(ctx);
-  const [b0, b1, b2, b3] = RAMPS.brass;
+  const [b0, b1, b2] = RAMPS.brass;
   const ink = '#07090f';
   const groove = '#0c121e';
   const lip = '#222d42';
-  const { x, y, w, h } = SCOPE.frame;
-  // Recessed floor channels running flush out of the bezel and down between the tracks.
-  for (const [px, from, to] of [[1, 5, x], [SCOPE.w - 8, x + w, SCOPE.w - 5]]) {
-    // Horizontal recessed floor groove from the vibroscope bezel to the elbow.
-    b(ink, from, 16, to - from, 6);
-    b(groove, from, 17, to - from, 4);
-    b(b0, from, 18, to - from, 2);
-    b(b1, from, 18, to - from, 1);
-    b(lip, from, 22, to - from, 1);
-    // Vertical recessed floor groove running south to the organ pit.
-    b(ink, px, 16, 6, SCOPE.h - 16);
-    b(groove, px + 1, 17, 4, SCOPE.h - 17);
-    b(b0, px + 2, 18, 2, SCOPE.h - 18);
-    b(b1, px + 2, 18, 1, SCOPE.h - 18);
-    b(lip, px + 6, 17, 1, SCOPE.h - 17);
-    // Flush recessed floor-grate tie bars inside the groove (no raised protruding collars).
-    for (const cy of [28, 58, 102]) {
-      b(ink, px + 1, cy, 4, 4);
-      b('#151c2b', px + 1, cy + 1, 4, 2);
-      b(b0, px + 2, cy + 1, 2, 1);
-    }
-  }
-  // Recessed floor-well lip around the brass vibroscope frame so the glass reads flush in the floor.
-  b(ink, x + 1, y, w - 2, h);
-  b(ink, x, y + 1, w, h - 2);
-  b(b0, x + 1, y + 1, w - 2, h - 2);
-  b(b1, x + 2, y + 2, w - 4, h - 4);
-  b(b0, x + 2, y + 2, w - 4, 1);
-  b(b0, x + 2, y + 2, 1, h - 4);
-  b(b2, x + 2, y + h - 3, w - 4, 1);
-  b(b2, x + w - 3, y + 2, 1, h - 4);
-  b(b0, x + 2, y + 5, w - 4, 1);
-  for (let rx = x + 4; rx < x + w - 3; rx += 11) {
-    for (const ry of [y + 3, y + h - 3]) {
-      b(b2, rx, ry);
-      b(b0, rx + 1, ry);
+  // Left & right slim brass drops leaving the bottom of the north-wall housing (room x = 174, 250 -> local x = 26, 102)
+  // down the lower wall lip (local y = 0..10), then recessed floor grooves jogging out to the rail gaps (local x = 1, 130).
+  for (const [dropX, railX, hFrom, hTo] of [[26, 1, 2, 31], [102, 129, 102, 134]]) {
+    // Slim brass pipe drop from wall-mounted vibroscope into a bolted floor socket.
+    b(ink, dropX, 0, 6, 11);
+    b(b1, dropX + 1, 0, 4, 10);
+    b(b2, dropX + 1, 0, 1, 10);
+    b(b0, dropX + 4, 0, 1, 10);
+    b(ink, dropX - 1, 8, 8, 4);
+    b(b1, dropX, 9, 6, 2);
+    b(b2, dropX, 9, 5, 1);
+    // Horizontal recessed floor groove along the wall foot out to the track gap.
+    b(ink, hFrom, 12, hTo - hFrom, 6);
+    b(groove, hFrom, 13, hTo - hFrom, 4);
+    b(b0, hFrom, 14, hTo - hFrom, 2);
+    b(b1, hFrom, 14, hTo - hFrom, 1);
+    b(lip, hFrom, 18, hTo - hFrom, 1);
+    // Vertical recessed floor groove running south between the fork tracks to the organ pit.
+    b(ink, railX, 12, 6, SCOPE_FLOOR.h - 12);
+    b(groove, railX + 1, 13, 4, SCOPE_FLOOR.h - 13);
+    b(b0, railX + 2, 14, 2, SCOPE_FLOOR.h - 14);
+    b(b1, railX + 2, 14, 1, SCOPE_FLOOR.h - 14);
+    b(lip, railX + 6, 13, 1, SCOPE_FLOOR.h - 13);
+    // Flush recessed floor-grate tie bars inside the channel.
+    for (const cy of [44, 78, 122]) {
+      b(ink, railX + 1, cy, 4, 4);
+      b('#151c2b', railX + 1, cy + 1, 4, 2);
+      b(b0, railX + 2, cy + 1, 2, 1);
     }
   }
 }
 
-/** The Harmonic Sum gauge, set flush in the floor behind the forks from the Change on and lit cyan by the lock. */
-function drawHarmonicSum(ctx, room, state, cam) {
+/** Riveted 1866 brass vibroscope bezel mounted flush on U02's north wall (with bottom conduit collars). */
+function paintVibroscopeHousing(ctx) {
+  const b = brush(ctx);
+  const [b0, b1, b2, b3] = RAMPS.brass;
+  const ink = '#07090f';
+  const { w, h } = SCOPE_WALL;
+  b(ink, 1, 0, w - 2, h);
+  b(ink, 0, 1, w, h - 2);
+  b(b1, 1, 1, w - 2, h - 2);
+  b(b3, 2, 1, w - 4, 1);
+  b(b2, 1, 2, 1, h - 4);
+  b(b2, 2, 2, w - 4, 1);
+  b(b0, 2, h - 2, w - 4, 1);
+  b(b0, w - 2, 2, 1, h - 4);
+  // Corner mounting lugs & brass rivets around the 1866 instrument bezel.
+  for (let rx = 4; rx < w - 3; rx += 11) {
+    for (const ry of [2, h - 3]) {
+      b(b3, rx, ry);
+      b(b0, rx + 1, ry);
+    }
+  }
+  // Recessed dark glass aperture behind the live SUM display.
+  b(ink, 3, 4, w - 6, h - 8);
+}
+
+/** U02 floor layer: organ pit sheen (when locked) and recessed floor conduit grooves (drawn under actors). */
+function drawHarmonicFloor(ctx, room, state, cam) {
   if (room.id !== 'selenostat.u02') return;
   // The resonators stay dark until all three voices are true: one fork moving them would give its notch away.
   const pit = [ORGAN_PIT.x - cam.x, ORGAN_PIT.y - cam.y];
@@ -620,15 +639,28 @@ function drawHarmonicSum(ctx, room, state, cam) {
     ctx.restore();
   }
   if (state.cityPhase !== 'changed') return;
-  const { x, y, w, h, frames } = GAUGE;
-  const [left, top] = [x - (w >> 1) - cam.x, y - cam.y];
-  if (!onScreen(SCOPE.x - cam.x, SCOPE.y - cam.y, SCOPE.w, SCOPE.h)) return;
+  if (!onScreen(SCOPE_FLOOR.x - cam.x, SCOPE_FLOOR.y - cam.y, SCOPE_FLOOR.w, SCOPE_FLOOR.h)) return;
+  ctx.drawImage(plate('vibroscope floor', SCOPE_FLOOR.w, SCOPE_FLOOR.h, paintVibroscopeFloor), SCOPE_FLOOR.x - cam.x, SCOPE_FLOOR.y - cam.y);
+}
+
+/**
+ * The Harmonic Sum vibroscope: mounted flush on U02's north wall (y = 6..43) between the speaking horns so
+ * Cheryl never walks over or obscures it, docking cleanly at screen y = 6 when scrolled south to the forks.
+ */
+function drawHarmonicSum(ctx, room, state, cam) {
+  if (room.id !== 'selenostat.u02' || state.cityPhase !== 'changed') return;
+  const { x, w, h, frames } = GAUGE;
+  const housingX = SCOPE_WALL.x - cam.x;
+  const housingY = Math.max(SCOPE_WALL.y, SCOPE_WALL.y - cam.y);
+  const left = x - (w >> 1) - cam.x;
+  const top = housingY + 4;
+  if (!onScreen(housingX, housingY, SCOPE_WALL.w, SCOPE_WALL.h)) return;
   const reading = harmonicSum(state);
   const frame = Math.floor(state.tick / (reading.locked ? 9 : 5)) % frames;
   ctx.save();
-  if (reading.locked) drawGlow(ctx, cam, MOON, x, y + (h >> 1), 62, 30, 0.8);
+  if (reading.locked) drawGlow(ctx, { x: 0, y: 0 }, MOON, left + (w >> 1), top + (h >> 1), 62, 26, 0.72);
   ctx.globalAlpha = 1;
-  ctx.drawImage(plate('vibroscope', SCOPE.w, SCOPE.h, paintVibroscope), SCOPE.x - cam.x, SCOPE.y - cam.y);
+  ctx.drawImage(plate('vibroscope housing', SCOPE_WALL.w, SCOPE_WALL.h, paintVibroscopeHousing), housingX, housingY);
   ctx.drawImage(plate(`${reading.text} ${reading.locked} ${frame}`, w, h, (c) => paintHarmonicSum(c, reading, frame)), left, top);
   ctx.restore();
 }
@@ -646,25 +678,52 @@ const signWidth = (text) => measureText(text) + 10;
 const CHORD_HUD_TOP = 32; // safely below the top-right HUD buttons (y = 4..26)
 const CHORD_HUD_LEFT = 258; // safely left of the equipped/bag HUD row (x = 262..380)
 
-/** Screen top-left of a chord sign, clamped clear of the HUD row while its landmark is on screen. */
-function chordSignRect({ x, y, w, stack = 1, index = 0, anchorY = y }, cam) {
-  let sx = clamp(x - (w >> 1) - cam.x, 4, VIEW_W - w - 4);
+/** Screen top-left of a chord sign, clamped clear of the HUD row and nudged clear of Cheryl's sprite box. */
+function chordSignRect({ x, y, w, stack = 1, index = 0, stackW = w, anchorY = y }, cam, state) {
+  const stackH = stack * SIGN_H + (stack - 1);
+  let stackX = clamp(x - (stackW >> 1) - cam.x, 4, VIEW_W - stackW - 4);
   const naturalStackTop = y - (stack - 1 - index) * (SIGN_H + 1) - SIGN_H - cam.y;
-  const stackTop = naturalStackTop < CHORD_HUD_TOP && anchorY - cam.y >= 44
+  let stackTop = naturalStackTop < CHORD_HUD_TOP && anchorY - cam.y >= 44
     ? CHORD_HUD_TOP
     : naturalStackTop;
+  if (stackTop < CHORD_HUD_TOP && stackX + stackW > CHORD_HUD_LEFT) stackX = Math.max(4, CHORD_HUD_LEFT - stackW);
+
+  // Nudge the whole enamel sign stack clear of Cheryl's sprite (with 2-px breathing room) while staying below the HUD.
+  if (state?.cheryl && !state.isCherylAway) {
+    const cx0 = Math.round(state.cheryl.x) - 10 - cam.x;
+    const cy0 = Math.round(state.cheryl.y) - 25 - cam.y;
+    const [cx1, cy1] = [cx0 + 20, cy0 + 28];
+    const hits = (bx, by) => bx < cx1 && bx + stackW > cx0 && by < cy1 && by + stackH > cy0;
+    const valid = (bx, by) => bx >= 4 && bx + stackW <= VIEW_W - 4 && by >= CHORD_HUD_TOP && by + stackH <= VIEW_H - 4
+      && !(by < CHORD_HUD_TOP && bx + stackW > CHORD_HUD_LEFT);
+    if (hits(stackX, stackTop)) {
+      const candidates = [
+        [stackX, cy0 - stackH],
+        [cx1, stackTop],
+        [cx0 - stackW, stackTop],
+        [stackX, cy1],
+        [cx1, cy0 - stackH],
+        [cx0 - stackW, cy0 - stackH],
+      ].filter(([bx, by]) => valid(bx, by) && !hits(bx, by));
+      if (candidates.length) {
+        candidates.sort(([ax, ay], [bx, by]) => Math.hypot(ax - stackX, ay - stackTop) - Math.hypot(bx - stackX, by - stackTop));
+        [stackX, stackTop] = candidates[0];
+      }
+    }
+  }
+
+  const sx = stackX + ((stackW - w) >> 1);
   const sy = stackTop + (stack - 1 - index) * (SIGN_H + 1);
-  if (sy < CHORD_HUD_TOP && sx + w > CHORD_HUD_LEFT) sx = Math.max(4, CHORD_HUD_LEFT - w);
   return [sx, sy];
 }
 
 /** An enamel street plate: cobalt with a cream border, or lit in the colour of its beat, on four brass screws. */
-function drawChordSign(ctx, p, cam) {
+function drawChordSign(ctx, p, cam, state) {
   const { sign, frame, lit, w } = p;
   const [edge, face, gloss, shade, ink] = lit
     ? (frame === 1 ? ['#ffd98a', '#8a5218', '#a86a24', '#6a3c10', '#fff6d0'] : ['#c4fbff', '#14607a', '#1f7c98', '#0f4a60', '#ffffff'])
     : ['#d8cfb4', '#1f3a78', '#2f5096', '#172c5e', '#f4ecd8'];
-  const [sx, sy] = chordSignRect(p, cam);
+  const [sx, sy] = chordSignRect(p, cam, state);
   ctx.drawImage(plate(`sign ${sign} ${lit}`, w, SIGN_H, (c) => {
     const b = brush(c);
     b('#0d0a18', 1, 0, w - 2, SIGN_H);
@@ -698,10 +757,11 @@ function chordCue(entity, state, { dy, top, beats }) {
   const rings = !beats.includes(beat) ? [] : [0, 14].filter((late) => age >= late && age - late < 32)
     .map((late) => ({ name: 'chord_ring', frame: Math.floor((age - late) / 4), y: entity.y + dy, floor: true }));
   if (showsChange(state)) return rings;
+  const stackW = Math.max(...beats.map((i) => signWidth(CHORD_SIGNS[i])));
   // One above another, HIGH over LOW, and all of them over the arrow that marks the landmark.
   return [...rings, ...beats.map((i, n) => ({
     name: 'chord_sign', lit: i === beat, frame: i, sign: CHORD_SIGNS[i], w: signWidth(CHORD_SIGNS[i]), h: SIGN_H,
-    y: entity.y + top - n * (SIGN_H + 1), stack: beats.length, index: n, anchorY: entity.y, high: true, above: true,
+    y: entity.y + top - n * (SIGN_H + 1), stack: beats.length, index: n, stackW, anchorY: entity.y, high: true, above: true,
   }))];
 }
 
@@ -3720,14 +3780,14 @@ function drawWorld(ctx, state, world, cam, view) {
   // Over the flowerbeds but behind everyone: never across a face.
   if (room.id === 'calavero.city' && P.name === 'surface') drawButterflies(ctx, sprites, cam, state.tick, lifeOf(baked).butterflies);
   if (drain) drawEbb(ctx, getTileAtlas(P), P, room, world, cam, drain, state.tick);
-  drawHarmonicSum(ctx, room, state, cam); // in the floor, so under everyone
+  drawHarmonicFloor(ctx, room, state, cam); // recessed grooves & organ sheen in the floor, under everyone
   if (room.id === VAULT) drawRepeater(ctx, sprites, room, state, cam, view);
   drawBeacons(ctx, sprites, room, state, cam);
   if (room.id === 'selenostat.u03') drawReceivers(ctx, state, cam);
   if (coreLocked(state) || flagged(state, 'selenostat.vernier_aligned')) drawCoreRims(ctx, baked, cam);
   const high = drawActors(ctx, sprites, room, state, world, cam, baked.spans, view, drain);
   copyLayer(ctx, baked.overhead, cam, baked.width, baked.height);
-  const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
+  const drawHigh = (list) => { for (const p of list) p.sign ? drawChordSign(ctx, p, cam, state) : drawSprite(ctx, sprites, p.name, p.x - cam.x, p.y - cam.y, p.frame); };
   drawHigh(high.filter((p) => !p.above));
   if (onTerrace) {
     const isNight = state.cityPhase === 'saved';
@@ -3748,6 +3808,7 @@ function drawWorld(ctx, state, world, cam, view) {
   if (room.id === 'selenostat.u07') drawHigh(high.filter((p) => /^(foucault_pendulum|core_crosshair)/.test(p.name)));
   if (drain) drawArchBeat(ctx, room, drain, cam);
   drawAtmosphere(ctx, P, cam, state.tick);
+  drawHarmonicSum(ctx, room, state, cam); // wall-mounted brass vibroscope above actors & corridor
   drawHigh(high.filter((p) => p.above));
   drawHighlight(ctx, room, state, world, cam);
 }
