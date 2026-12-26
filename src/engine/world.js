@@ -56,19 +56,21 @@ export function createWorld(content) {
     scripts[id] = Array.isArray(spec) ? spec : [{ say: String(spec) }];
     outOfReachScripts.set(key, id);
   };
-  const scanOutOfReach = (entity) => {
+  const registerEntity = (entity) => {
     if (!entity) return;
+    // Visible entities can share this template when no state overrides apply.
+    Object.freeze(entity);
     registerOutOfReach(entity.outOfReach);
     for (const variant of entity.spriteStates ?? []) registerOutOfReach(variant.outOfReach);
   };
   const npcs = index(content.npcs, 'npc');
   for (const room of Object.values(rooms)) {
-    for (const entity of room.entities ?? []) scanOutOfReach(entity);
+    for (const entity of room.entities ?? []) registerEntity(entity);
     for (const variant of Object.values(room.variants ?? {})) {
-      for (const entity of variant?.entities ?? []) scanOutOfReach(entity);
+      for (const entity of variant?.entities ?? []) registerEntity(entity);
     }
   }
-  for (const npc of Object.values(npcs)) scanOutOfReach(npc);
+  for (const npc of Object.values(npcs)) registerEntity(npc);
   const start = { room: Object.keys(rooms)[0], ...content.start };
   return {
     rooms,
@@ -109,15 +111,20 @@ const CONDITIONS = {
 /** A missing condition is true. Anything malformed throws, so typos cannot pass as false. */
 export function evaluateCondition(cond, state, world) {
   if (cond === undefined || cond === null) return true;
-  const keys = Object.keys(cond).filter((k) => k !== 'equals');
-  if (keys.length !== 1 || !Object.hasOwn(CONDITIONS, keys[0])) {
-    throw new Error(`Unknown condition: ${JSON.stringify(cond)}`);
+  let kind;
+  for (const key in cond) {
+    if (key === 'equals' || !Object.hasOwn(cond, key)) continue;
+    if (kind !== undefined || !Object.hasOwn(CONDITIONS, key)) {
+      throw new Error(`Unknown condition: ${JSON.stringify(cond)}`);
+    }
+    kind = key;
   }
-  const takesEquals = keys[0] === 'flag' || keys[0] === 'control';
-  if ('equals' in cond ? !takesEquals : keys[0] === 'control') {
+  if (kind === undefined) throw new Error(`Unknown condition: ${JSON.stringify(cond)}`);
+  const takesEquals = kind === 'flag' || kind === 'control';
+  if ('equals' in cond ? !takesEquals : kind === 'control') {
     throw new Error(`Misused equals in condition: ${JSON.stringify(cond)}`);
   }
-  return CONDITIONS[keys[0]](cond, state, world);
+  return CONDITIONS[kind](cond, state, world);
 }
 
 export function controlValue(state, world, id) {
@@ -129,7 +136,7 @@ export function controlValue(state, world, id) {
 /** Merge the first entry of `states` whose condition holds over the definition. */
 function applyStates(def, states, state, world) {
   const match = states?.find((s) => evaluateCondition(s.when, state, world));
-  if (!match) return { ...def };
+  if (!match) return def;
   const { when, ...patch } = match;
   return { ...def, ...patch };
 }
@@ -138,7 +145,8 @@ function applyStates(def, states, state, world) {
 export function getItem(world, id, state) {
   const item = world.items[id];
   if (!item) throw new Error(`Unknown item: ${id}`);
-  return applyStates(item, item.states, state, world);
+  const resolved = applyStates(item, item.states, state, world);
+  return resolved === item ? { ...item } : resolved;
 }
 
 // --- Rooms and entities --------------------------------------------------------
@@ -181,23 +189,29 @@ export function roomSize(room) {
 
 export const isNpc = (world, id) => Object.hasOwn(world.npcs, id);
 
-/** Entities and NPCs present in `room`, with sprite states and runtime overrides applied. */
+/** Read-only entities and NPCs present in `room`, with sprite states and runtime overrides applied. */
 export function getVisibleEntities(room, state, world) {
   const out = [];
   const add = (def) => {
     const override = state.npcStates[def.id];
     if (override?.hidden || (override?.room ?? def.room ?? room.id) !== room.id) return;
     if (!evaluateCondition(def.when, state, world)) return;
-    out.push({ ...applyStates(def, def.spriteStates, state, world), ...override });
+    const entity = applyStates(def, def.spriteStates, state, world);
+    out.push(override ? { ...entity, ...override } : entity);
   };
-  const own = new Set();
+  let own;
   for (const entity of room.entities ?? []) {
-    own.add(entity.id);
-    add(isNpc(world, entity.id) ? { ...world.npcs[entity.id], room: undefined, ...entity } : entity);
+    if (isNpc(world, entity.id)) {
+      (own ??= new Set()).add(entity.id);
+      add({ ...world.npcs[entity.id], room: undefined, ...entity });
+    } else {
+      add(entity);
+    }
   }
   for (const npc of Object.values(world.npcs)) {
     // NPC entries without a home room only describe a speaker.
-    if (!own.has(npc.id) && (npc.room || state.npcStates[npc.id]?.room)) add(npc);
+    const home = state.npcStates[npc.id]?.room;
+    if ((home || npc.room) && (home ?? npc.room) === room.id && !own?.has(npc.id)) add(npc);
   }
   return out;
 }
@@ -251,11 +265,11 @@ export function isDoorOpen(door, state, world) {
 }
 
 /** What a click at room position (x, y) lands on: an entity, a door, or null for ground. */
-export function targetAt(state, world, x, y) {
+export function targetAt(state, world, x, y, visible) {
   const room = currentRoom(state, world);
   const area = (e) => getHitRect(e, world)[2] * getHitRect(e, world)[3];
   // Small parts win over the object they sit on; otherwise the one in front does.
-  const [entity] = getVisibleEntities(room, state, world)
+  const [entity] = (visible ?? getVisibleEntities(room, state, world))
     .filter((e) => isInteractive(e) && inRect(getHitRect(e, world), x, y))
     .sort((a, b) => area(a) - area(b) || b.y - a.y);
   if (entity) return { kind: 'entity', id: entity.id, entity };
@@ -327,12 +341,12 @@ function fillRect(grid, [x, y, w, h], value) {
  * `ignore` leaves out one actor by id, for planning that actor's own walk, or every entity
  * that a function picks out.
  */
-export function buildCollisionGrid(room, state, world, ignore = null) {
+export function buildCollisionGrid(room, state, world, ignore = null, visible = getVisibleEntities(room, state, world)) {
   const base = buildTileGrid(room, world);
   const grid = { ...base, solid: base.solid.slice() };
   const isIgnored = typeof ignore === 'function' ? ignore : ({ id }) => id === ignore;
   for (const door of room.doors ?? []) fillRect(grid, door.rect, isDoorOpen(door, state, world) ? 0 : 1);
-  for (const entity of getVisibleEntities(room, state, world)) {
+  for (const entity of visible) {
     if (isSolidEntity(entity, world) && !isIgnored(entity)) fillRect(grid, getFootprint(entity, world), 1);
   }
   return grid;
@@ -342,7 +356,7 @@ export function buildCollisionGrid(room, state, world, ignore = null) {
 export const blockBody = (grid, { x, y }) => fillRect(grid, [x - BODY, y - BODY, BODY * 2, BODY * 2], 1);
 
 /** Everyone in the current room who walks about and cannot be walked through. */
-export const solidWalkers = (state, world) => getVisibleEntities(currentRoom(state, world), state, world)
+export const solidWalkers = (state, world, visible = getVisibleEntities(currentRoom(state, world), state, world)) => visible
   .filter((entity) => isWalker(entity) && isSolidEntity(entity, world));
 
 /** Whether the ground at (x, y) is a flight of stairs. Tiles say so with `stairs: true`. */

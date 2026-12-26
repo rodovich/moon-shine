@@ -3132,6 +3132,11 @@ function bakeSeaBed(ctx, at, P) {
 
 const SHORE_REACH = 3; // tiles either side of a cell that bend the waterline through it
 export const SHORE_FRAMES = 3;
+const SHORE_SLOPE_OFFSET = 4;
+const shoreWeights = Float64Array.from(
+  { length: SHORE_REACH * TILE + TILE / 2 + SHORE_SLOPE_OFFSET + 1 },
+  (_, d) => Math.exp(-(d * d) / 512),
+);
 
 /**
  * Where the last of the bay still laps. The map puts water and silt side by side in whole tiles; this
@@ -3163,7 +3168,7 @@ function bakeShore(at, P) {
   const depthAt = (near, x, y) => {
     let [bed, all] = [0, 0];
     for (const [nx, ny, isDry] of near) {
-      const w = Math.exp(-((x - nx) ** 2 + (y - ny) ** 2) / 512);
+      const w = shoreWeights[Math.abs(x - nx)] * shoreWeights[Math.abs(y - ny)];
       all += w;
       if (isDry) bed += w;
     }
@@ -3189,14 +3194,27 @@ function bakeShore(at, P) {
     if (depth < 0.23) return (depth - 0.15) / 0.08 > d ? knee[tone] : ankle[tone];
     return (depth - 0.23) / 0.11 > d ? null : knee[tone];
   };
+  const depths = new Float32Array(TILE * TILE);
   for (const { k, c, r, near } of cells) {
+    const x0 = c * TILE;
+    const y0 = r * TILE;
+    for (let py = 0; py < TILE; py++) {
+      for (let px = 0; px < TILE; px++) depths[py * TILE + px] = depthAt(near, x0 + px, y0 + py);
+    }
+    // Samples beyond the tile still use this tile's shore stencil.
+    const sample = (px, py) => px >= 0 && px < TILE && py >= 0 && py < TILE
+      ? depths[py * TILE + px] : depthAt(near, x0 + px, y0 + py);
+    const offset = SHORE_SLOPE_OFFSET;
     for (let py = 0; py < TILE; py++) {
       for (let px = 0; px < TILE; px++) {
-        const [x, y] = [c * TILE + px, r * TILE + py];
-        const depth = depthAt(near, x, y);
+        const x = x0 + px;
+        const y = y0 + py;
+        const depth = depths[py * TILE + px];
         if (depth > 0.34) continue;
         // Where the bottom is level the back-wash has no edge to draw.
-        const isSloping = depth > 0.12 && depth < 0.22 && Math.hypot(depthAt(near, x + 4, y) - depthAt(near, x - 4, y), depthAt(near, x, y + 4) - depthAt(near, x, y - 4)) > 0.09;
+        const isSloping = depth > 0.12 && depth < 0.22 &&
+          Math.hypot(sample(px + offset, py) - sample(px - offset, py),
+            sample(px, py + offset) - sample(px, py - offset)) > 0.09;
         surfaces.forEach(({ ctx }, frame) => {
           const color = colorAt(k, x, y, depth, frame, isSloping);
           if (!color) return;

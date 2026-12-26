@@ -38,6 +38,30 @@ const center = (r) => ({ click: { x: r.x + r.w / 2, y: r.y + r.h / 2 } });
 /** Place Cheryl directly. Unit tests of one mechanism only; playthroughs use the driver. */
 const place = (state, x, y, facing = 'down') => Object.assign(state.cheryl, { x, y, facing });
 
+test('visible room, phase and NPC templates reject writes and preserve world coordinates', () => {
+  const world = makeWorld((content) => {
+    const yard = content.rooms['lab.yard'];
+    yard.variants.changed.entities = [{ ...yard.entities[0], x: 96 }];
+  });
+  const yard = world.rooms['lab.yard'];
+  for (const [roomId, phase, template] of [
+    ['lab.yard', 'normal', yard.entities[0]],
+    ['lab.yard', 'changed', yard.variants.changed.entities[0]],
+    ['lab.hall', 'normal', world.npcs['lab.pat']],
+  ]) {
+    const state = playState(world, { room: roomId });
+    state.cityPhase = phase;
+    const room = getRoom(world, roomId, phase);
+    const lookup = () => getVisibleEntities(room, state, world).find(({ id }) => id === template.id);
+    const entity = lookup();
+    const originalX = template.x;
+    assert.equal(entity, template);
+    assert.throws(() => { entity.x = originalX + 16; }, TypeError);
+    assert.equal(template.x, originalX);
+    assert.equal(lookup().x, originalX);
+  }
+});
+
 test('music zones use first match, resolve phase changes, and reset across rooms', () => {
   const world = makeWorld((content) => {
     const yard = content.rooms['lab.yard'];
@@ -1786,6 +1810,46 @@ test('Issue #53: tapping an unreachable entity runs outOfReach (array, line stri
     assert.equal(state.script.dialog.pages.flat().join(' '), expectedLine);
     if (id === 'lab.yard.arr_far') assert.equal(state.flags['lab.tried_far'], true);
   }
+});
+
+test('hover reachability follows door conditions while Cheryl and the pointer stay still', () => {
+  const world = makeWorld((c) => {
+    const yard = c.rooms['lab.yard'];
+    yard.ground = yard.ground.map((row, r) => (r === 4 ? '#'.repeat(30) : row));
+    yard.entities.push({
+      id: 'lab.yard.shelf', name: 'High shelf', verb: 'Take', x: 80, y: 32, solid: true, interact: 'lab.sign.look',
+    });
+    yard.doors.push({
+      id: 'lab.yard.gate', rect: [80, 64, 16, 16], to: 'lab.hall', spawn: 'south',
+      when: { all: [{ flag: 'lab.gate_open' }, { control: 'lab.dial', equals: 'right' }, { item: 'lab.key' }] },
+    });
+  });
+  const state = playState(world);
+  place(state, 80, 120, 'up');
+  const cam = cameraFor(state, world);
+  const hover = { x: 80 - cam.x, y: 32 - cam.y };
+  state.flags['lab.gate_open'] = true;
+  state.controls['lab.dial'] = 'right';
+  state.inventory = ['lab.key'];
+  const check = (prompt) => {
+    step(state, world, { hover });
+    assert.equal(state.ui.hoverTarget, 'lab.yard.shelf');
+    assert.equal(state.ui.prompt, prompt);
+  };
+  check('Take High shelf');
+  check('Take High shelf');
+  state.flags['lab.gate_open'] = false;
+  check('Look at High shelf');
+  state.flags['lab.gate_open'] = true;
+  check('Take High shelf');
+  state.controls['lab.dial'] = 'left';
+  check('Look at High shelf');
+  state.controls['lab.dial'] = 'right';
+  check('Take High shelf');
+  state.inventory[0] = 'lab.can';
+  check('Look at High shelf');
+  state.inventory[0] = 'lab.key';
+  check('Take High shelf');
 });
 
 test('Issue #53: tapping U01 raised-deck entities from the lower floor gives the folded-ladder clue and truthful prompts', () => {

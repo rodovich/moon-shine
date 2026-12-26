@@ -35,11 +35,12 @@ const released = {
   'selenostat.u03_door_open': true,
 };
 
-function layout(id, flags, spawn, phase = 'normal') {
+function layout(id, flags, spawn, phase = 'normal', npcStates) {
   const room = getRoom(world, id, phase);
   const state = createState(world, { room: id, spawn, startMode: 'play' });
   state.cityPhase = phase;
   Object.assign(state.flags, flags);
+  Object.assign(state.npcStates, npcStates);
   return {
     room, state, grid: buildCollisionGrid(room, state, world),
     entities: getVisibleEntities(room, state, world),
@@ -639,8 +640,8 @@ const everyFlag = {};
 })(CONTENT.scripts);
 
 /** What is drawn over each of `ids`, pixel by pixel, in the renderer's own order: `[who, what, pixels]`. */
-function hiddenBehind(roomId, phase, flags, ids) {
-  const { room, state, entities } = layout(roomId, flags, undefined, phase);
+function hiddenBehind(roomId, phase, flags, ids, npcStates) {
+  const { room, state, entities } = layout(roomId, flags, undefined, phase, npcStates);
   const palette = paletteFor(phase, room.tileset);
   const atlas = getSpriteAtlas(palette);
   const baked = bakeRoom(room, palette);
@@ -701,16 +702,11 @@ for (const phase of ['normal', 'changed', 'saved']) {
 
 test('the visibility audit would have caught the lantern that hid the dog-walker', () => {
   setCanvasFactory(createPixelCanvas);
-  const lantern = getRoom(world, CITY, 'saved').entities.find(({ id }) => id === CITY + '.bell_lantern');
-  const { x, y } = lantern;
-  try {
-    [lantern.x, lantern.y] = center(78, 15);
-    const [[who, what, pixels]] = hiddenBehind(CITY, 'saved', {}, [N + 'dog_walker']);
-    assert.deepEqual([who, what], [N + 'dog_walker', lantern.id]);
-    assert.ok(pixels > 100, `${pixels} pixels`);
-  } finally {
-    Object.assign(lantern, { x, y });
-  }
+  const lantern = CITY + '.bell_lantern';
+  const [x, y] = center(78, 15);
+  const [[who, what, pixels]] = hiddenBehind(CITY, 'saved', {}, [N + 'dog_walker'], { [lantern]: { x, y } });
+  assert.deepEqual([who, what], [N + 'dog_walker', lantern]);
+  assert.ok(pixels > 100, `${pixels} pixels`);
 });
 
 // --- Finding the way (client issue 6) ---------------------------------------------------
