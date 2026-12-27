@@ -34,16 +34,18 @@ const control = (...args) => {
   return { ...base, useAny: base.interact, spriteStates: LATCHED };
 };
 
-/** A valve answers a tap anywhere on it, from the top of the red wheel to the bottom of its letter plate. */
-const valve = (...args) => {
-  const base = control(...args);
-  return { ...base, hitRect: [base.x - 17, base.y - 33, 34, 44] };
-};
+/** A valve centered at (x, y) under its pillar, answering taps from the top of the wheel to the bottom of its plate. */
+const valve = (slug, name, verb, x, y, sprite, script) => ({
+  id: `selenostat.u06.${slug}`, name, verb, x, y,
+  footprint: [x - 8, y - 8, 16, 16], hitRect: [x - 17, y - 33, 34, 44], solid: true,
+  reach: [[x, y + 16], [x, y - 16], [x - 16, y], [x + 16, y]],
+  sprite, interact: script, useAny: script, spriteStates: LATCHED,
+});
 
 export default {
   id: 'selenostat.u06',
   name: 'Limestone Arch Vault',
-  saveLayout: 'side-vane-lectern',
+  saveLayout: 'u06-symmetric-valves',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.deep_arch', 'music.selenostat_changed'),
@@ -93,14 +95,16 @@ export default {
       footprint: [144, 144, 48, 32], reach: [[168, 184], [168, 136], [136, 168], [200, 168]],
     },
     {
-      // On the west side walkway, cleanly clear of Pillar B's moonlight shaft and Cheryl at Valve M.
-      ...fixture('vane_log_4', "Vane's Final Log", 'Read', [6, 13], 'vane_log_4', 'selenostat.u06.vane_log_4.read'),
-      footprint: [96, 208, 16, 16], hitRect: [88, 184, 32, 41],
+      // On the west side walkway, cleanly clear of the arch_stone lip, Pillar B's moonlight shaft, and Valve L.
+      id: 'selenostat.u06.vane_log_4', name: "Vane's Final Log", verb: 'Read',
+      x: 112, y: 216, footprint: [104, 208, 16, 16], hitRect: [96, 184, 32, 41], solid: true,
+      reach: [[112, 232], [112, 200], [96, 216], [128, 216]],
+      sprite: 'vane_log_4', interact: 'selenostat.u06.vane_log_4.read',
     },
-    valve('valve_l', 'Valve L', 'Pull', [10, 14], 'pressure_valve', 'selenostat.u06.valve_l.pull'),
-    valve('valve_m', 'Valve M', 'Pull', [15, 14], 'pressure_valve', 'selenostat.u06.valve_m.pull'),
-    valve('valve_r', 'Valve R', 'Pull', [21, 14], 'pressure_valve', 'selenostat.u06.valve_r.pull'),
-    { ...control('reset_chain', 'Reset Chain', 'Pull', [26, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'), hitRect: [412, 142, 24, 50] },
+    valve('valve_l', 'Valve L', 'Pull', 160, 232, 'pressure_valve', 'selenostat.u06.valve_l.pull'),
+    valve('valve_m', 'Valve M', 'Pull', 256, 232, 'pressure_valve', 'selenostat.u06.valve_m.pull'),
+    valve('valve_r', 'Valve R', 'Pull', 352, 232, 'pressure_valve', 'selenostat.u06.valve_r.pull'),
+    { ...control('reset_chain', 'Reset Chain', 'Pull', [25, 11], 'reset_chain', 'selenostat.u06.reset_chain.pull'), hitRect: [391, 142, 24, 50] },
     {
       id: 'selenostat.u06.fig_roots', name: 'Fig Tree Roots',
       x: 264, y: 56, hitRect: [240, 10, 48, 32], solid: false, high: true, reach: [[264, 72], [248, 56], [280, 56]],

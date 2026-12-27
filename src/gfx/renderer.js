@@ -490,12 +490,12 @@ function irisOpen(state) {
 
 /** The stops of Mirrors B and C: West, Center and East on the floor, in the order of the sprite's frames. */
 const SWING = ['left', 'center', 'right'];
-const TICK_Y = 244; // the row of ticks south of each mirror, clear of the choice bar from any side
-const TICK_REACH = 44; // from the Center tick out to West and East
+const TICK_Y = 239; // the row of ticks south of each mirror, strictly on solid optical_floor
+export const TICK_REACH = 32; // from the Center tick out to West and East, keeping all discs & labels on optical_floor
 /** Mirrors B and C by beam: where each stands, its stop to begin with, the stop with its receiver, and its port on the comparator. */
 const RECEIVERS = {
-  1: { side: 'b', x: 408, rest: 0, home: 2, port: [293, 212] },
-  2: { side: 'c', x: 136, rest: 2, home: 0, port: [251, 212] },
+  1: { side: 'b', x: 408, rest: 0, home: 2, port: [293, 201] },
+  2: { side: 'c', x: 136, rest: 2, home: 0, port: [251, 201] },
 };
 /** The stop that Mirror B (1) or C (2) is at. The lock holds it on its receiver, whatever an older save says. */
 function swingOf(state, i) {
@@ -597,17 +597,29 @@ function paintVibroscopeFloor(ctx) {
     b(b0, hFrom, 14, hTo - hFrom, 2);
     b(b1, hFrom, 14, hTo - hFrom, 1);
     b(lip, hFrom, 18, hTo - hFrom, 1);
-    // Vertical recessed floor groove running south between the fork tracks to the organ pit.
-    b(ink, railX, 12, 6, SCOPE_FLOOR.h - 12);
-    b(groove, railX + 1, 13, 4, SCOPE_FLOOR.h - 13);
-    b(b0, railX + 2, 14, 2, SCOPE_FLOOR.h - 14);
-    b(b1, railX + 2, 14, 1, SCOPE_FLOOR.h - 14);
-    b(lip, railX + 6, 13, 1, SCOPE_FLOOR.h - 13);
+    // Vertical recessed floor groove running south between the fork tracks to a bolted brass floor collar at y = 174.
+    b(ink, railX, 12, 6, SCOPE_FLOOR.h - 16);
+    b(groove, railX + 1, 13, 4, SCOPE_FLOOR.h - 17);
+    b(b0, railX + 2, 14, 2, SCOPE_FLOOR.h - 18);
+    b(b1, railX + 2, 14, 1, SCOPE_FLOOR.h - 18);
+    b(lip, railX + 6, 13, 1, SCOPE_FLOOR.h - 18);
     // Flush recessed floor-grate tie bars inside the channel.
-    for (const cy of [44, 78, 122]) {
+    for (const cy of [44, 78, 114]) {
       b(ink, railX + 1, cy, 4, 4);
       b('#151c2b', railX + 1, cy + 1, 4, 2);
       b(b0, railX + 2, cy + 1, 2, 1);
+    }
+    // Bolted brass floor collar capping the south conduit end cleanly at room y = 170..175 (clear of the pit rail).
+    const capX = Math.max(0, Math.min(SCOPE_FLOOR.w - 8, railX - 1));
+    const capY = SCOPE_FLOOR.h - 6;
+    b(ink, capX, capY, 8, 6);
+    b(b1, capX + 1, capY + 1, 6, 4);
+    b(b2, capX + 1, capY + 1, 6, 2);
+    b(RAMPS.brass[3], capX + 2, capY + 1, 4, 1);
+    b(b0, capX + 2, capY + 4, 4, 1);
+    for (const bx of [capX + 1, capX + 6]) {
+      b(RAMPS.brass[3], bx, capY + 1);
+      b(b0, bx, capY + 4);
     }
   }
 }
@@ -655,13 +667,15 @@ function drawHarmonicFloor(ctx, room, state, cam) {
 
 /**
  * The Harmonic Sum vibroscope: mounted flush on U02's north wall (y = 6..43) between the speaking horns so
- * Cheryl never walks over or obscures it, docking cleanly at screen y = 6 when scrolled south to the forks.
+ * Cheryl never walks over or obscures it, docking cleanly at screen y = 6 while tuning the forks and capping
+ * at room y = 66 (bottom y = 103) so it NEVER clips baffle_mid's upper prongs when scrolled south.
  */
 function drawHarmonicSum(ctx, room, state, cam) {
   if (room.id !== 'selenostat.u02' || state.cityPhase !== 'changed') return;
   const { x, w, h, frames } = GAUGE;
   const housingX = SCOPE_WALL.x - cam.x;
-  const housingY = Math.max(SCOPE_WALL.y, SCOPE_WALL.y - cam.y);
+  const roomY = clamp(cam.y + SCOPE_WALL.y, SCOPE_WALL.y, 66);
+  const housingY = roomY - cam.y;
   const left = x - (w >> 1) - cam.x;
   const top = housingY + 4;
   if (!onScreen(housingX, housingY, SCOPE_WALL.w, SCOPE_WALL.h)) return;
@@ -1279,14 +1293,44 @@ function watchPressure(view, state) {
   return { bars, transfer: within(now.from, TRANSFER_TICKS), refusal: within(now.refused, REFUSAL_TICKS) };
 }
 
-/** Channels A, B and C in the floor over the L, M and R wheels. */
+/** Channels A, B and C in the floor over the L, M and R wheels, plus continuous cross-manifold & riser pipes. */
 function drawRepeater(ctx, sprites, room, state, cam, view) {
   const stations = VALVES.map((ch) => entityAt(room, `valve_${ch}`)?.x);
   if (stations.some((x) => x === undefined)) return;
+  const valveY = entityAt(room, 'valve_m')?.y ?? 232;
   const { bars, transfer, refusal } = watchPressure(view, state);
   const b = brush(ctx, -cam.x, -cam.y);
   const { w, h, tube, arrow } = REPEATER;
   const left = stations.map((x) => x - (w >> 1));
+
+  // Vertical brass riser pipes connecting each pillar (y = 126) through its repeater plate down to its valve (y = 232).
+  for (const sx of stations) {
+    b(UI.outline, sx - 3, 126, 7, valveY - 126);
+    b(RAMPS.brass[1], sx - 2, 126, 5, valveY - 126);
+    b(RAMPS.brass[2], sx - 2, 126, 3, valveY - 126);
+    b(RAMPS.brass[3], sx - 1, 126, 1, valveY - 126);
+    // Bolted brass floor anchor collars where each riser clears the repeater plate and grating kerb.
+    for (const cy of [132, STRIP_Y - 4, STRIP_Y + h, 206]) {
+      b(UI.outline, sx - 5, cy, 11, 4);
+      b(RAMPS.brass[2], sx - 4, cy + 1, 9, 2);
+      b(RAMPS.brass[3], sx - 4, cy + 1, 7, 1);
+    }
+  }
+
+  // Continuous horizontal brass cross-manifold linking Valve L -- Valve M -- Valve R cleanly across the grating.
+  const [mLeft, mRight, mY] = [stations[0], stations[2], valveY - 2];
+  b(UI.outline, mLeft, mY, mRight - mLeft, 9);
+  b(RAMPS.brass[0], mLeft, mY + 7, mRight - mLeft, 1);
+  b(RAMPS.brass[1], mLeft, mY + 1, mRight - mLeft, 6);
+  b(RAMPS.brass[2], mLeft, mY + 1, mRight - mLeft, 4);
+  b(RAMPS.brass[3], mLeft, mY + 2, mRight - mLeft, 1);
+  // Riveted manifold coupling flanges along each inter-valve span.
+  for (const cx of [stations[0] + 32, stations[0] + 64, stations[1] + 32, stations[1] + 64]) {
+    b(UI.outline, cx - 2, mY - 1, 5, 11);
+    b(RAMPS.brass[2], cx - 1, mY, 3, 9);
+    b(RAMPS.brass[3], cx - 1, mY, 1, 9);
+    b(RAMPS.brass[0], cx + 1, mY + 1, 1, 7);
+  }
 
   // One pipe runs behind all three plates. A slug of light goes out along it each way from the source.
   const [from, to] = [left[0] + w, left[2]];
@@ -1753,7 +1797,7 @@ function drawNightLamps(ctx, room, cam, tick) {
 const WELL_A = [272, 106, 13];
 const WELL_B = [408, 202, 9];
 const WELL_C = [136, 202, 9];
-const RELAY = [184, 104];
+const RELAY = [168, 104];
 const HUB = [272, 184]; // the comparator's quartz spire
 
 /** The ticks that Mirrors B and C sweep, laid in brass: a plain bar at two of them and the prism receiver at the third. */
@@ -1777,8 +1821,8 @@ function paintReceiver(ctx, i, lit) {
     }
     const letter = 'WCE'[stop];
     const left = x - (measureText(letter) >> 1);
-    drawText(ctx, letter, left + 1, 24, '#0d0a18');
-    drawText(ctx, letter, left, 23, stop === home && lit ? '#c4fbff' : bright);
+    drawText(ctx, letter, left + 1, 22, '#0d0a18');
+    drawText(ctx, letter, left, 21, stop === home && lit ? '#c4fbff' : bright);
   }
 }
 

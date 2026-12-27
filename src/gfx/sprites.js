@@ -3352,9 +3352,17 @@ function paintShaftPlaque(ctx, P, clear) {
   b(clear ? '#e2ffe4' : P.vermilion[3], 15, 5, 1, 1);
 }
 
-/** Twin-weight diagram on the shaft rail. */
+/** Twin-weight diagram on a riveted brass pedestal stanchion, standing cleanly on basalt floor. */
 function paintWeightsPlaque(ctx, P) {
   const b = brush(ctx);
+  // Grounded brass pedestal foot & stanchion column.
+  disc(ctx, 13, 23, 8, 3, P.ink);
+  disc(ctx, 13, 22, 7, 2, P.brass[1]);
+  b(P.brass[3], 9, 21, 6, 1);
+  b(P.ink, 11, 14, 4, 9);
+  b(P.brass[2], 12, 14, 2, 8);
+  b(P.brass[3], 12, 14, 1, 8);
+  // Twin-weight diagram plaque mounted atop the stanchion.
   b(P.ink, 0, 0, 26, 15);
   b(P.brass[1], 1, 1, 24, 13);
   b(P.brass[2], 1, 1, 24, 11);
@@ -3564,23 +3572,23 @@ const DROP_FRAMES = 6;
 function paintCounterweight(ctx, P, frame) {
   const b = brush(ctx);
   const k = frame / (DROP_FRAMES - 1);
-  const top = Math.round(27 + k * 36);
+  const top = Math.round(36 + k * 24);
   const w = Math.round(46 - k * 8);
-  const h = Math.round(54 - k * 12);
+  const h = Math.round(48 - k * 8);
   const x = 28 - (w >> 1);
-  // Head-frame beam and sheaves.
-  b(P.ink, 0, 1, 56, 8);
-  b(P.basalt[2], 1, 2, 54, 6);
-  b(P.basalt[3], 1, 2, 54, 1);
-  for (let i = 4; i < 54; i += 8) b(P.brass[2], i, 5, 2, 1);
+  // Head-frame gantry beam seated strictly inside the shaft (visually clear below the row 5 pit handrail).
+  b(P.ink, 0, 18, 56, 8);
+  b(P.basalt[2], 1, 19, 54, 6);
+  b(P.basalt[3], 1, 19, 54, 1);
+  for (let i = 4; i < 54; i += 8) b(P.brass[2], i, 22, 2, 1);
   for (const cx of [16, 40]) {
-    disc(ctx, cx, 11, 7, 7, P.ink);
-    disc(ctx, cx, 11, 6, 6, P.brass[2]);
-    disc(ctx, cx, 11, 4, 4, P.brass[0]);
-    disc(ctx, cx, 11, 2, 2, P.brass[3]);
+    disc(ctx, cx, 27, 7, 7, P.ink);
+    disc(ctx, cx, 27, 6, 6, P.brass[2]);
+    disc(ctx, cx, 27, 4, 4, P.brass[0]);
+    disc(ctx, cx, 27, 2, 2, P.brass[3]);
     // Heavy brass links.
-    for (let y = 16; y < top + 3; y += 4) {
-      const flat = ((y - 16) >> 2) % 2;
+    for (let y = 32; y < top + 3; y += 4) {
+      const flat = ((y - 32) >> 2) % 2;
       b(P.ink, cx - (flat ? 2 : 3), y, flat ? 4 : 6, 5);
       b(P.brass[flat ? 1 : 2], cx - (flat ? 1 : 2), y, flat ? 2 : 4, 4);
       b(P.brass[3], cx - (flat ? 1 : 2), y, 1, 3);
@@ -7281,30 +7289,30 @@ function paintPressureValve(ctx, P, turn, latched) {
   disc(ctx, 17, 13, 3, 3, P.brass[3]);
 }
 
-/** The reset: a chain over a pulley, with a ring big enough for a panicking hand. */
+/** The reset: a chain over a west-facing cantilever pulley, staying strictly on basalt floor clear of arch_stone. */
 function paintResetChain(ctx, P) {
   const b = brush(ctx);
-  b(P.ink, 3, 1, 5, 48);
-  b(P.basalt[3], 4, 2, 1, 46);
-  b(P.basalt[2], 5, 2, 2, 46);
-  b(P.ink, 0, 46, 16, 5);
-  b(P.basalt[2], 1, 47, 14, 3);
-  b(P.ink, 3, 1, 21, 5);
-  b(P.basalt[3], 4, 2, 19, 1);
-  b(P.basalt[2], 4, 3, 19, 2);
-  disc(ctx, 20, 7, 5, 5, P.ink);
-  disc(ctx, 20, 7, 4, 4, P.brass[2]);
-  disc(ctx, 20, 7, 2, 2, P.brass[0]);
-  for (let y = 11; y < 32; y += 4) { b(P.ink, 18, y - 1, 5, 5); b(P.brass[3], 19, y, 1, 3); b(P.brass[2], 21, y, 1, 3); b(P.brass[1], 19, y + 2, 3, 1); }
-  tiltRing(ctx, 19, 36, 5, 5, 0, [P.vermilion[0], '#a8302a', P.vermilion[1], '#f6a08a'], P.ink);
-  b(P.ink, 3, 20, 23, 9);
-  b(P.brass[3], 4, 21, 21, 7);
-  micro(ctx, 'RESET', 5, 22, P.ink);
+  b(P.ink, 18, 1, 5, 48);
+  b(P.basalt[3], 19, 2, 1, 46);
+  b(P.basalt[2], 20, 2, 2, 46);
+  b(P.ink, 10, 46, 16, 5);
+  b(P.basalt[2], 11, 47, 14, 3);
+  b(P.ink, 2, 1, 21, 5);
+  b(P.basalt[3], 3, 2, 19, 1);
+  b(P.basalt[2], 3, 3, 19, 2);
+  disc(ctx, 6, 7, 5, 5, P.ink);
+  disc(ctx, 6, 7, 4, 4, P.brass[2]);
+  disc(ctx, 6, 7, 2, 2, P.brass[0]);
+  for (let y = 11; y < 32; y += 4) { b(P.ink, 3, y - 1, 5, 5); b(P.brass[3], 4, y, 1, 3); b(P.brass[2], 6, y, 1, 3); b(P.brass[1], 4, y + 2, 3, 1); }
+  tiltRing(ctx, 5, 36, 5, 5, 0, [P.vermilion[0], '#a8302a', P.vermilion[1], '#f6a08a'], P.ink);
+  b(P.ink, 0, 20, 23, 9);
+  b(P.brass[3], 1, 21, 21, 7);
+  micro(ctx, 'RESET', 2, 22, P.ink);
 }
 
 // The repeater strip let into the floor above the valves: one plate to a pillar, its tube lying on its
 // side. Ten bar is one lamp of twelve, so a level can be counted as well as seen.
-export const REPEATER = { w: 72, h: 15, tube: { x: 14, y: 3, step: 4, lamp: 3, h: 7 }, arrow: { x: 65, y: 3 } };
+export const REPEATER = { w: 64, h: 15, tube: { x: 9, y: 3, step: 4, lamp: 3, h: 7 }, arrow: { x: 57, y: 3 } };
 
 function paintRepeaterPlate(ctx, P, frame) {
   const b = brush(ctx);
@@ -7313,7 +7321,10 @@ function paintRepeaterPlate(ctx, P, frame) {
   b(P.basalt[1], 1, 1, w - 2, h - 2);
   b(P.basalt[3], 1, 1, w - 2, 1);
   b(P.ink, tube.x - 1, tube.y - 1, 12 * tube.step + 1, tube.h + 2);
-  plateText(ctx, P, 'ABC'[frame], 1, 2, 11);
+  b(P.brass[2], 1, 2, 7, 11);
+  b(P.brass[3], 1, 2, 7, 1);
+  b(P.brass[1], 1, 12, 7, 1);
+  drawText(ctx, 'ABC'[frame], 2, 4, P.ink);
 }
 
 /** The lamps lit for a level of `frame` times ten bar, with the notch that marks forty. */
@@ -7677,13 +7688,17 @@ function paintPhaselock(ctx, P, down, ready) {
   pilot(ctx, P, 20, 50, 2, down ? LAMP_GREEN : ready ? ['#b88a3e', '#ffe082', '#ffffff'] : [P.vermilion[0], P.vermilion[1], P.vermilion[3]]);
 }
 
-/** A brass birdcage of a lift, warm inside, with the way up over its door. */
+/** A brass birdcage of a lift, warm inside, with a closed riveted brass coupling crown over its dome. */
 function paintLift(ctx, P, frame) {
   const b = brush(ctx);
-  // Shaft and cables.
-  b(P.ink, 24, 0, 8, 12);
-  b(P.basalt[3], 26, 0, 1, 12);
-  b(P.basalt[3], 29, 0, 1, 12);
+  // Closed riveted brass hoist coupling cupola & shackle ring flush on the dome crown (no severed cable stubs).
+  disc(ctx, 28, 4, 4, 3, P.ink);
+  disc(ctx, 28, 4, 3, 2, P.brass[2]);
+  b(P.brass[3], 26, 2, 3, 1);
+  b('#090e18', 27, 4, 2, 1);
+  b(P.ink, 22, 6, 12, 4);
+  b(P.brass[1], 23, 7, 10, 2);
+  b(P.brass[3], 23, 7, 7, 1);
   disc(ctx, 28, 17, 25, 11, P.ink);
   disc(ctx, 28, 17, 24, 10, (x, y) => (y > 1 ? null : Math.abs((x + 40) % 8) < 1 ? P.brass[0] : -x - y * 2 > 9 ? P.brass[3] : x > 10 ? P.brass[1] : P.brass[2]));
   b(P.ink, 3, 17, 50, 47);
@@ -8348,7 +8363,7 @@ export const SPRITES = {
     stamp(ctx, ICON_GEAR_TOOTH, ICON_KEY, 0, 0);
     if (f) brush(ctx)('#ffffff', 6, 3, 2, 2);
   }, 2),
-  ladder_foot: prop(32, 34, 8, 22, (ctx, P) => {
+  ladder_foot: prop(32, 34, 16, 22, (ctx, P) => {
     const b = brush(ctx);
     // Folded iron ladder high up out of reach
     b(P.ink, 5, 2, 22, 16);
@@ -8357,7 +8372,7 @@ export const SPRITES = {
     for (let y = 5; y < 16; y += 4) b(P.brass[2], 9, y, 14, 2);
     b(P.vermilion[2], 14, 14, 4, 3);
   }),
-  mezz_ladder: prop(32, 22, 8, 12, (ctx, P) => {
+  mezz_ladder: prop(32, 22, 16, 12, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 4, 4, 24, 12);
     b(P.brass[2], 5, 5, 22, 10);
@@ -8365,15 +8380,15 @@ export const SPRITES = {
     b(P.vermilion[1], 12, 7, 8, 6);
     b(P.vermilion[3], 13, 8, 6, 2);
   }),
-  ladder_down: prop(32, 38, 8, 22, (ctx, P) => {
+  ladder_down: prop(32, 32, 16, 24, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 5, 0, 5, 38);
-    b(P.ink, 22, 0, 5, 38);
-    b(P.brass[2], 6, 0, 3, 38);
-    b(P.brass[3], 6, 0, 1, 38);
-    b(P.brass[2], 23, 0, 3, 38);
-    b(P.brass[3], 23, 0, 1, 38);
-    for (let y = 3; y < 36; y += 5) {
+    b(P.ink, 5, 0, 5, 32);
+    b(P.ink, 22, 0, 5, 32);
+    b(P.brass[2], 6, 0, 3, 32);
+    b(P.brass[3], 6, 0, 1, 32);
+    b(P.brass[2], 23, 0, 3, 32);
+    b(P.brass[3], 23, 0, 1, 32);
+    for (let y = 3; y < 30; y += 5) {
       b(P.ink, 9, y, 14, 3);
       b(P.basalt[3], 10, y + 1, 12, 1);
     }
@@ -8480,7 +8495,7 @@ export const SPRITES = {
 
   // M3 Underground: U04 Counterweight Shaft & Control Gallery
   counterweight: prop(56, 112, 28, 56, paintCounterweight, DROP_FRAMES),
-  weights_plaque: prop(26, 15, 12, 8, paintWeightsPlaque),
+  weights_plaque: prop(26, 26, 13, 18, paintWeightsPlaque),
   trim_pan: prop(40, 37, 20, 29, (ctx, P) => paintTrimPan(ctx, P, false)),
   trim_pan_level: prop(40, 37, 20, 29, (ctx, P) => paintTrimPan(ctx, P, true)),
   clutch_gauge: prop(30, 39, 15, 31, (ctx, P, f) => paintClutchGauge(ctx, P, false, f), 2),
@@ -8557,7 +8572,7 @@ export const SPRITES = {
   brass_letter: prop(11, 11, 5, 5, (ctx, P, f) => plateText(ctx, P, 'ABCLMR'[f], 0, 0, 11), 6),
   pressure_valve: prop(34, 42, 17, 33, (ctx, P, f) => paintPressureValve(ctx, P, f, false), 4),
   pressure_valve_latched: prop(34, 42, 17, 33, (ctx, P) => paintPressureValve(ctx, P, 0, true)),
-  reset_chain: prop(26, 52, 13, 43, paintResetChain),
+  reset_chain: prop(26, 52, 18, 43, paintResetChain),
   arch_gauge_board: prop(50, 45, 25, 36, paintGaugeBoard),
   board_bar: prop(7, 18, 0, 0, (ctx, P, f) => {
     const b = brush(ctx);

@@ -29,6 +29,7 @@ const baffle = (slug, name, west, rest) => {
 export default {
   id: 'selenostat.u02',
   name: 'Acoustic Dampener Gallery',
+  saveLayout: 'u02-lever-clear',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: 'music.selenostat',
@@ -81,7 +82,7 @@ export default {
   entities: [
     {
       id: 'selenostat.u02.bulkhead_lever', name: 'Bulkhead lever', verb: 'Pull',
-      x: 456, y: 104, reach: [[456, 120]], solid: true, sprite: 'bulkhead_lever',
+      x: 440, y: 200, reach: [[440, 184], [456, 200], [440, 216]], solid: true, sprite: 'bulkhead_lever',
       spriteStates: [{ when: { flag: 'calavero.u02_bulkhead_open' }, verb: 'Examine' }],
       interact: 'selenostat.bulkhead.release', useAny: 'selenostat.bulkhead.release',
     },

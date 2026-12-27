@@ -305,7 +305,7 @@ export const act3Scripts = {
       { if: not(flag(VERNIER_ALIGNED)), then: [
         { set: VERNIER_ALIGNED },
         { sfx: 'lever_latch' },
-        { walk: 'cheryl', to: [280, 360], dir: 'up' },
+        { walk: 'cheryl', to: [288, 360], dir: 'up' },
         { say: 'Three beams, one white-gold crosshair on the bob. And the Phase-Lock Lever has let go of its catch.' },
       ] },
     ], else: [

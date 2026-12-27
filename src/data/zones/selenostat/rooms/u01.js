@@ -17,7 +17,7 @@ export default {
     '#................=zzzzzzzzzzzz##',
     '#................=zzzzzzzzzzzz##',
     '#................======ll======#',
-    '#................=#####ll#######',
+    '#................######ll#######',
     '#.......##.....................#',
     '#.......##.ggggggggg...........#',
     '#..........ggggggggg...........#',
@@ -99,7 +99,7 @@ export default {
     {
       id: 'selenostat.u01.ladder_foot', name: 'Raised ladder',
       x: 384, y: 136, reach: [[376, 152], [392, 152]], solid: true,
-      footprint: [368, 128, 32, 16], hitRect: [368, 122, 36, 22], sprite: 'ladder_foot',
+      footprint: [368, 128, 32, 16], hitRect: [368, 122, 32, 22], sprite: 'ladder_foot',
       when: { not: { flag: 'calavero.u01_mezzanine_ladder_down' } },
       interact: 'selenostat.ladder_foot.look',
     },

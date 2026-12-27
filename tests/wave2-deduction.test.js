@@ -8,7 +8,7 @@ import { CONTENT } from '../src/data/index.js';
 import { deserialize, serialize } from '../src/engine/state.js';
 import * as layout from '../src/engine/ui-layout.js';
 import * as worldModule from '../src/engine/world.js';
-import { beamLanding, beamsHome, configureRenderer, createViewState, harmonicSum, propsFor, receiverAt, render } from '../src/gfx/renderer.js';
+import { TICK_REACH, beamLanding, beamsHome, configureRenderer, createViewState, harmonicSum, propsFor, receiverAt, render } from '../src/gfx/renderer.js';
 import { VIEW_H, VIEW_W, createSurface, setCanvasFactory } from '../src/gfx/surface.js';
 import { createDriver } from './helpers/driver.js';
 import { CITY, U02, U03, masterLocks, phaseLock, pick, walkThrough } from './helpers/story.js';
@@ -275,7 +275,7 @@ for (const input of INPUTS) {
         const lit = picture(d.state);
         const dark = picture({ ...d.state, flags: { ...d.state.flags, [BEAMS[i]]: false } });
         for (const [, tick, at] of STOPS) {
-          const tx = x + at * 44 - cam.x;
+          const tx = x + at * TICK_REACH - cam.x;
           if (tx - 6 < 0 || tx + 6 > VIEW_W) continue;
           assert.equal(changed(lit, dark, [tx - 6, sy - 5, 12, 10]) > 60, tick === text, `light on the ${tick} tick at ${text}`);
         }
@@ -316,7 +316,7 @@ for (const { i, letter, home, name } of MIRRORS) {
         // Of the three ticks on the floor, the one with the answer has the most brass on it.
         const cam = worldModule.cameraFor(d.state, world);
         const brass = STOPS.map(([, , side]) => {
-          const [rx, ry] = [receiverAt(i)[0] + (side - (home === 'right' ? 1 : -1)) * 44 - cam.x, receiverAt(i)[1] - cam.y];
+          const [rx, ry] = [receiverAt(i)[0] + (side - (home === 'right' ? 1 : -1)) * TICK_REACH - cam.x, receiverAt(i)[1] - cam.y];
           return count(picture(d.state), [rx - 7, ry - 7, 14, 14], (r, g, b) => r > 150 && r > b + 60);
         });
         const at = STOPS.findIndex(([stop]) => stop === home);
@@ -381,7 +381,7 @@ test('an older save that only knows it has the whole chord still has every clue'
 test('the ticks of U03 are laid on open floor, clear of everything solid', () => {
   const { entities } = getRoom(world, U03, 'changed');
   for (const { i, x } of MIRRORS) {
-    for (const dx of [-44, 0, 44]) {
+    for (const dx of [-TICK_REACH, 0, TICK_REACH]) {
       const [tx, ty] = [x + dx, receiverAt(i)[1]];
       for (const e of entities.filter(({ solid }) => solid)) {
         const [fx, fy, fw, fh] = worldModule.getFootprint(e, world);

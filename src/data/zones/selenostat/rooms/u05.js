@@ -5,6 +5,7 @@ import { SELENOSTAT_LEGEND } from '../tileset.js';
 const room = {
   id: 'selenostat.u05',
   name: 'Tidal Intake Siphon',
+  saveLayout: 'u05-bay-and-plaques',
   tileset: 'selenostat',
   legend: SELENOSTAT_LEGEND,
   music: trackOr('music.deep_arch', 'music.selenostat_changed'),
@@ -22,7 +23,7 @@ const room = {
     '##..kk...=vvvvvvvvvvvv=...kkkk...D',
     '##..kk...=vvvvvvvvvvvv=...kkkk...D',
     '##..kk...=vvvvvvvvvvvv=...kk....cc',
-    '##..kk...==============...kk....cc',
+    '##..kk...=======vv=====...kk....cc',
     '##...kkkk................kkkk...cc',
     '###..kkkk................kkkk..#cc',
     '####....gggggg......gggggg....##cc',
@@ -76,13 +77,13 @@ const room = {
     },
     {
       id: 'selenostat.u05.siphon_plaque', name: 'Siphon Plaque', verb: 'Read',
-      x: 168, y: 88, solid: true, reach: [[168, 104], [168, 72], [152, 88], [184, 88]],
+      x: 168, y: 104, solid: true, reach: [[168, 88], [152, 104], [184, 104]],
       sprite: 'shaft_plaque',
       interact: 'selenostat.u05.siphon_plaque.look',
     },
     {
       id: 'selenostat.u05.siphon_log', name: 'Tidal Logbook', verb: 'Read',
-      x: 376, y: 88, solid: true, reach: [[376, 104], [376, 72], [360, 88], [392, 88]],
+      x: 376, y: 104, solid: true, reach: [[376, 120], [376, 88], [360, 104], [392, 104]],
       sprite: 'siphon_log',
       interact: 'calavero.siphon_log.read',
     },

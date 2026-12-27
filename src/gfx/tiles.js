@@ -722,20 +722,12 @@ function paintMezzanine(ctx, P) {
   }
 }
 
-/** Heavy riveted iron & brass industrial catwalk railing. */
-function paintCatwalkRail(ctx, P, vertical) {
+/** Heavy riveted iron & brass industrial catwalk railing (4-bit mask: N=1, E=2, S=4, W=8). */
+function paintCatwalkRail(ctx, P, mask) {
+  const m = typeof mask === 'boolean' ? (mask ? 5 : 10) : (mask & 15);
   const b = brush(ctx);
   b(P.basalt[0], 0, 0, 16, 16);
-  if (vertical) {
-    b(P.ink, 5, 0, 6, 16);
-    b(P.basalt[2], 6, 0, 4, 16);
-    b(P.brass[2], 7, 0, 2, 16);
-    b(P.brass[3], 7, 0, 1, 16);
-    for (const y of [2, 10]) {
-      b(P.ink, 4, y, 8, 3);
-      b(P.basalt[3], 5, y + 1, 6, 1);
-    }
-  } else {
+  if (m === 10) {
     b(P.basalt[1], 0, 0, 16, 16);
     b(P.ink, 0, 2, 16, 5);
     b(P.brass[3], 0, 3, 16, 1);
@@ -746,22 +738,85 @@ function paintCatwalkRail(ctx, P, vertical) {
       b(P.ink, x, 2, 3, 13);
       b(P.basalt[3], x + 1, 3, 1, 11);
     }
+    return;
+  }
+  if (m === 5) {
+    b(P.ink, 5, 0, 6, 16);
+    b(P.basalt[2], 6, 0, 4, 16);
+    b(P.brass[2], 7, 0, 2, 16);
+    b(P.brass[3], 7, 0, 1, 16);
+    for (const y of [2, 10]) {
+      b(P.ink, 4, y, 8, 3);
+      b(P.basalt[3], 5, y + 1, 6, 1);
+    }
+    return;
+  }
+  const [n, e, s, w] = [Boolean(m & 1), Boolean(m & 2), Boolean(m & 4), Boolean(m & 8)];
+  // Connected vertical arms (stopping flush at the center post).
+  if (n) {
+    b(P.ink, 5, 0, 6, 11);
+    b(P.basalt[2], 6, 0, 4, 10);
+    b(P.brass[2], 7, 0, 2, 10);
+    b(P.brass[3], 7, 0, 1, 10);
+  }
+  if (s) {
+    b(P.ink, 5, 5, 6, 11);
+    b(P.basalt[2], 6, 6, 4, 10);
+    b(P.brass[2], 7, 6, 2, 10);
+    b(P.brass[3], 7, 6, 1, 10);
+  }
+  // Connected horizontal arms (stopping flush at the center post — never overshooting!).
+  if (w) {
+    b(P.ink, 0, 2, 11, 5);
+    b(P.brass[3], 0, 3, 10, 1);
+    b(P.brass[2], 0, 4, 10, 2);
+    b(P.ink, 0, 10, 11, 3);
+    b(P.basalt[3], 0, 11, 10, 1);
+  }
+  if (e) {
+    b(P.ink, 5, 2, 11, 5);
+    b(P.brass[3], 6, 3, 10, 1);
+    b(P.brass[2], 6, 4, 10, 2);
+    b(P.ink, 5, 10, 11, 3);
+    b(P.basalt[3], 6, 11, 10, 1);
+  }
+  // Center riveted newel post / stanchion joining any corner, T-junction, or terminal end.
+  b(P.ink, 5, 2, 6, s ? 14 : 12);
+  b(P.basalt[2], 6, 6, 4, s ? 10 : 7);
+  b(P.basalt[3], 7, 6, 2, s ? 10 : 6);
+  if (s) {
+    b(P.brass[2], 7, 6, 2, 10);
+    b(P.brass[3], 7, 6, 1, 10);
+  }
+  // Brass corner/end cap on the stanchion crown, merging cleanly into horizontal & north rails.
+  b(P.brass[3], 6, 3, 4, 1);
+  b(P.brass[2], 6, 4, 4, 2);
+  if (n) { b(P.brass[2], 7, 0, 2, 6); b(P.brass[3], 7, 0, 1, 5); }
+  if (w) { b(P.brass[3], 0, 3, 8, 1); b(P.brass[2], 0, 4, 8, 2); }
+  if (e) { b(P.brass[3], 8, 3, 8, 1); b(P.brass[2], 8, 4, 8, 2); }
+  b(P.brass[3], 7, 3, 1, 1);
+  b(P.brass[0], 8, 5, 1, 1);
+  // Lower bracket collar where a horizontal bar meets the stanchion.
+  if (w || e) {
+    b(P.ink, 4, 10, 8, 3);
+    b(P.basalt[3], 5, 11, 6, 1);
   }
 }
 
-/** Ladder well gap in mezzanine rail with dark iron rungs. */
+/** Empty recessed ladder well in mezzanine lip (no pre-baked rungs; outer caution lips added per-room). */
 function paintLadderWell(ctx, P) {
   const b = brush(ctx);
   b(P.basalt[0], 0, 0, 16, 16);
-  b(P.basalt[1], 2, 0, 12, 16);
-  // Side brass caution lips
-  b(P.brass[2], 0, 0, 2, 16);
-  b(P.brass[2], 14, 0, 2, 16);
-  // Recessed iron rungs
-  for (let y = 2; y < 16; y += 4) {
-    b(P.ink, 3, y, 10, 3);
-    b(P.basalt[3], 4, y, 8, 1);
-    b(P.brass[2], 4, y + 1, 8, 1);
+  b('#090e18', 0, 2, 16, 14);
+  // Top deck threshold lip & recessed drop shadow inside the empty well.
+  b(P.basalt[2], 0, 0, 16, 2);
+  b(P.basalt[3], 0, 0, 16, 1);
+  b('#05070c', 0, 3, 16, 13);
+  b('#0c121e', 1, 4, 14, 10);
+  // Recessed wall-bracket sockets on the back face waiting for the folded ladder to drop.
+  for (const bx of [3, 11]) {
+    b(P.basalt[1], bx, 5, 2, 3);
+    b(P.basalt[2], bx, 5, 1, 2);
   }
 }
 
@@ -1298,6 +1353,7 @@ export function getTileAtlas(P = PALETTES.surface) {
   put('arch_stone', 128, 384, 64, 64, (c) => paintArchStone(c, P));
   put('core_compass', 192, 384, 64, 64, (c) => paintCoreCompass(c, P));
   for (let v = 0; v < 4; v++) put(`cavern_front${v}`, 256 + v * 16, 384, 16, WALL_H, (c) => paintCavernFront(c, P, v));
+  for (let m = 0; m < 16; m++) put(`catwalk_rail_${m}`, 320 + (m & 7) * 16, 384 + (m >> 3) * 16, 16, 16, (c) => paintCatwalkRail(c, P, m));
 
   // Calavero's terraces, walls and stairs
   put('scrub', 256, 160, 64, 64, (c) => paintScrub(c, P));
@@ -3146,12 +3202,12 @@ function inlayCoreCompass(ctx, at, P) {
               else if (d > R - 10 && near(5) < 0.6) b(b2, x, y);
             } else if (Math.abs(d - (R - 38)) < 1) b(lit ? b2 : b1, x, y);
             else if (d < R - 18 && d > R - 38) {
-              // Eight medallions, new moon to new moon.
+              // Seven visible lunar-phase medallions (6:00, k === 2, is cleared cleanly under Vernier Console).
               const k = Math.round(deg / 45) % 8;
               const mx = Math.cos((k * Math.PI) / 4) * (R - 28);
               const my = Math.sin((k * Math.PI) / 4) * (R - 28);
               const mr = Math.hypot(dx - mx, dy - my);
-              if (mr < 7) {
+              if (k !== 2 && mr < 7) {
                 const shadow = ((k - 4) / 4) * 13;
                 const inLight = k === 0 ? false : Math.hypot(dx - mx - shadow, dy - my) > 6.4 || k === 4;
                 b(mr > 6 ? b3 : (k === 4 || inLight) ? P.lunar[3] : P.lunar[0], x, y);
@@ -3373,16 +3429,31 @@ function bakeRelayTubes(ctx, P) {
 /** Recessed brass conduit lines & optical cyan floor strips in Selenostat halls. */
 function decorateSelenostat(ctx, at, P) {
   const b = brush(ctx);
+  const isWallFront = (cc, rr) => {
+    if (at(cc, rr) !== 'basalt_wall') return false;
+    const south = at(cc, rr + 1);
+    return Boolean(south && south !== 'basalt_wall' && south !== 'deep_shaft' && south !== 'cavern_wall');
+  };
   forEachCell(at, (k, c, r) => {
     const x = c * TILE;
     const y = r * TILE;
-    // Recessed brass conduit channel running beside grating & along corridors
+    // Directional recessed brass conduit channels running strictly parallel to adjacent iron_grating borders.
     if (k === 'basalt_floor') {
-      const nearGrate = at(c - 1, r) === 'iron_grating' || at(c + 1, r) === 'iron_grating'
-        || at(c, r - 1) === 'iron_grating' || at(c, r + 1) === 'iron_grating';
-      if (nearGrate) {
-        b(P.brass[0], x + 2, y + 7, 12, 2);
-        b(P.brass[2], x + 2, y + 7, 12, 1);
+      if (at(c, r - 1) === 'iron_grating') {
+        b(P.brass[0], x + 2, y + 2, 12, 2);
+        b(P.brass[2], x + 2, y + 2, 12, 1);
+      }
+      if (at(c, r + 1) === 'iron_grating') {
+        b(P.brass[0], x + 2, y + 12, 12, 2);
+        b(P.brass[2], x + 2, y + 12, 12, 1);
+      }
+      if (at(c - 1, r) === 'iron_grating') {
+        b(P.brass[0], x + 2, y + 2, 2, 12);
+        b(P.brass[2], x + 2, y + 2, 1, 12);
+      }
+      if (at(c + 1, r) === 'iron_grating') {
+        b(P.brass[0], x + 12, y + 2, 2, 12);
+        b(P.brass[2], x + 12, y + 2, 1, 12);
       }
       // Recessed cyan optical floor guide strip set neatly into a riveted dark-brass bezel
       if (at(c + 1, r) === 'door_recess_dark' || at(c - 1, r) === 'door_recess_dark'
@@ -3392,6 +3463,34 @@ function decorateSelenostat(ctx, at, P) {
         b(P.brass[2], x + 4, y + 6, 8, 1);
         b(P.lunar[1], x + 5, y + 7, 6, 2);
         b(P.lunar[2], x + 6, y + 7, 4, 2);
+      }
+    }
+    // Outer brass caution jambs on ladder_well spans (never splitting a 2-tile well down the center).
+    if (k === 'ladder_well') {
+      if (at(c - 1, r) !== 'ladder_well') {
+        b(P.ink, x, y, 3, 16);
+        b(P.brass[2], x + 1, y, 2, 16);
+        b(P.brass[3], x + 1, y, 1, 16);
+      }
+      if (at(c + 1, r) !== 'ladder_well') {
+        b(P.ink, x + 13, y, 3, 16);
+        b(P.brass[2], x + 13, y, 2, 16);
+        b(P.brass[1], x + 14, y, 1, 16);
+      }
+    }
+    // Clean riveted corner pilaster trim where a basalt wall cap meets an adjacent exposed basalt wall face.
+    if (k === 'basalt_wall' && !isWallFront(c, r)) {
+      if (isWallFront(c + 1, r)) {
+        b(P.ink, x + 13, y, 3, 16);
+        b(P.basalt[2], x + 14, y, 2, 16);
+        b(P.brass[2], x + 14, y + 2, 2, 12);
+        b(P.brass[3], x + 14, y + 2, 1, 12);
+      }
+      if (isWallFront(c - 1, r)) {
+        b(P.ink, x, y, 3, 16);
+        b(P.basalt[2], x, y, 2, 16);
+        b(P.brass[2], x, y + 2, 2, 12);
+        b(P.brass[3], x, y + 2, 1, 12);
       }
     }
     // Mezzanine brass edge trim where mezzanine meets rail or air
@@ -3414,6 +3513,97 @@ function decorateSelenostat(ctx, at, P) {
       });
     }
   });
+}
+
+/** Feather kelp_silt tile borders and corners organically into adjacent basalt_floor (zero boxy 16x16 seams). */
+function blendKelpSiltEdges(ctx, atlas, at, P) {
+  const b = brush(ctx);
+  const isK = (c, r) => at(c, r) === 'kelp_silt';
+  const isB = (c, r) => at(c, r) === 'basalt_floor';
+  const basaltCopy = (c, r, sx, sy, w, h) => {
+    const src = atlas.cells.basalt_floor;
+    ctx.drawImage(atlas.canvas, src.x + ((c * TILE) % src.w) + sx, src.y + ((r * TILE) % src.h) + sy, w, h, c * TILE + sx, r * TILE + sy, w, h);
+  };
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'kelp_silt') return;
+    const [x0, y0] = [c * TILE, r * TILE];
+    const [nB, sB, wB, eB] = [isB(c, r - 1), isB(c, r + 1), isB(c - 1, r), isB(c + 1, r)];
+    // Round convex corners so silt drifts curve organically instead of meeting basalt at 90-degree corners.
+    for (const [vx, vy, cond] of [
+      [0, 0, nB && wB], [1, 0, nB && eB], [0, 1, sB && wB], [1, 1, sB && eB],
+    ]) {
+      if (!cond) continue;
+      for (let i = 0; i < 6; i++) {
+        const w = 6 - i;
+        const sx = vx ? TILE - w : 0;
+        const sy = vy ? TILE - 1 - i : i;
+        basaltCopy(c, r, sx, sy, w, 1);
+        b(WET_SILT[0], x0 + (vx ? TILE - w - 1 : w), y0 + sy, 1, 1);
+      }
+    }
+    // Wavy dithered ebb-tide edge feathering along straight borders into basalt_floor.
+    if (nB) {
+      for (let px = 0; px < TILE; px++) {
+        const cut = 2 + Math.floor(hash(x0 + px, r, 761) * 3) + Math.round(Math.sin((x0 + px) * 0.45));
+        const d = Math.max(1, Math.min(5, cut));
+        basaltCopy(c, r, px, 0, 1, d);
+        b(WET_SILT[0], x0 + px, y0 + d, 1, 1);
+        if (hash(x0 + px, r, 762) > 0.72) b(WET_SILT[1], x0 + px, y0 - 1, 1, 2);
+        if (hash(x0 + px, r, 763) > 0.88) b(KELP[1], x0 + px, y0 - 2, 2, 1);
+      }
+    }
+    if (sB) {
+      for (let px = 0; px < TILE; px++) {
+        const cut = 2 + Math.floor(hash(x0 + px, r, 764) * 3) + Math.round(Math.sin((x0 + px) * 0.45 + 1.2));
+        const d = Math.max(1, Math.min(5, cut));
+        basaltCopy(c, r, px, TILE - d, 1, d);
+        b(WET_SILT[0], x0 + px, y0 + TILE - d - 1, 1, 1);
+        if (hash(x0 + px, r, 765) > 0.72) b(WET_SILT[1], x0 + px, y0 + TILE - 1, 1, 2);
+        if (hash(x0 + px, r, 766) > 0.88) b(KELP[1], x0 + px, y0 + TILE + 1, 2, 1);
+      }
+    }
+    if (wB) {
+      for (let py = 0; py < TILE; py++) {
+        const cut = 2 + Math.floor(hash(c, y0 + py, 767) * 3) + Math.round(Math.sin((y0 + py) * 0.45 + 0.7));
+        const d = Math.max(1, Math.min(5, cut));
+        basaltCopy(c, r, 0, py, d, 1);
+        b(WET_SILT[0], x0 + d, y0 + py, 1, 1);
+        if (hash(c, y0 + py, 768) > 0.72) b(WET_SILT[1], x0 - 1, y0 + py, 2, 1);
+        if (hash(c, y0 + py, 769) > 0.88) b(KELP[1], x0 - 2, y0 + py, 1, 2);
+      }
+    }
+    if (eB) {
+      for (let py = 0; py < TILE; py++) {
+        const cut = 2 + Math.floor(hash(c, y0 + py, 770) * 3) + Math.round(Math.sin((y0 + py) * 0.45 + 2.1));
+        const d = Math.max(1, Math.min(5, cut));
+        basaltCopy(c, r, TILE - d, py, d, 1);
+        b(WET_SILT[0], x0 + TILE - d - 1, y0 + py, 1, 1);
+        if (hash(c, y0 + py, 771) > 0.72) b(WET_SILT[1], x0 + TILE - 1, y0 + py, 2, 1);
+        if (hash(c, y0 + py, 772) > 0.88) b(KELP[1], x0 + TILE + 1, y0 + py, 1, 2);
+      }
+    }
+  });
+  // Soften inner concave corners where two orthogonal silt tiles meet a basalt tile.
+  forEachCell(at, (k, c, r) => {
+    if (k !== 'basalt_floor') return;
+    const [x0, y0] = [c * TILE, r * TILE];
+    for (const [vx, vy, cond] of [
+      [0, 0, isK(c, r - 1) && isK(c - 1, r)],
+      [1, 0, isK(c, r - 1) && isK(c + 1, r)],
+      [0, 1, isK(c, r + 1) && isK(c - 1, r)],
+      [1, 1, isK(c, r + 1) && isK(c + 1, r)],
+    ]) {
+      if (!cond) continue;
+      for (let i = 0; i < 5; i++) {
+        const w = 5 - i;
+        const sx = x0 + (vx ? TILE - w : 0);
+        const sy = y0 + (vy ? TILE - 1 - i : i);
+        b(i === 4 ? WET_SILT[0] : WET_SILT[1], sx, sy, w, 1);
+      }
+      b(KELP[1], x0 + (vx ? TILE - 3 : 1), y0 + (vy ? TILE - 3 : 1), 2, 1);
+    }
+  });
+  void P;
 }
 
 /** Subtle copper conduit seam set into Calavero's paving (ACT-1 3.1). */
@@ -3980,9 +4170,15 @@ export function bakeRoom(room, P = PALETTES.surface) {
       const ew = at(c - 1, r) === 'mezzanine_deck' || at(c + 1, r) === 'mezzanine_deck';
       cell(ctx, atlas, ew ? 'basalt_steps_ew' : 'basalt_steps_ns', x, y);
     } else if (k === 'catwalk_rail') {
-      const vert = at(c, r - 1) === 'catwalk_rail' || at(c, r + 1) === 'catwalk_rail';
-      const horiz = at(c - 1, r) === 'catwalk_rail' || at(c + 1, r) === 'catwalk_rail';
-      cell(ctx, atlas, vert && !horiz ? 'catwalk_rail_v' : 'catwalk_rail_h', x, y);
+      const isRail = (cc, rr) => at(cc, rr) === 'catwalk_rail';
+      const isWall = (cc, rr) => at(cc, rr) === 'basalt_wall' || at(cc, rr) === 'cavern_wall';
+      const [rN, rE, rS, rW] = [isRail(c, r - 1), isRail(c + 1, r), isRail(c, r + 1), isRail(c - 1, r)];
+      const n = rN || (isWall(c, r - 1) && (rS || (!rE && !rW)));
+      const s = rS || (isWall(c, r + 1) && (rN || (!rE && !rW)));
+      const e = rE || (isWall(c + 1, r) && (rW || (!rN && !rS)));
+      const w = rW || (isWall(c - 1, r) && (rE || (!rN && !rS)));
+      const mask = (n ? 1 : 0) | (e ? 2 : 0) | (s ? 4 : 0) | (w ? 8 : 0);
+      cell(ctx, atlas, `catwalk_rail_${mask}`, x, y);
     } else if (k === 'basalt_wall') {
       macroTile(ctx, atlas, 'basalt_floor', c, r, x, y);
     } else {
@@ -4080,6 +4276,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     else cell(ctx, atlas, `basalt_top${variant(c, r, 4)}`, c * TILE, r * TILE);
   });
   if (room.tileset === 'selenostat') {
+    blendKelpSiltEdges(ctx, atlas, at, P);
     decorateSelenostat(ctx, at, P);
     if (room.id === 'selenostat.u02') bakeOrganPit(ctx, at, live);
     inlayRotunda(ctx, at, P);

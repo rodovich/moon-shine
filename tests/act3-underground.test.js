@@ -649,7 +649,7 @@ for (const input of ['keyboard', 'pointer']) {
     const text0 = d.read().join(' ');
     assert.match(text0, /white-gold crosshair.*Phase-Lock Lever has let go/);
     for (const [slug, , target] of RINGS) assert.equal(value(d, slug), target);
-    assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [280, 360, 'up'], 'in front of the lever');
+    assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [288, 360, 'up'], 'in front of the lever');
     d.tick();
     assert.equal(d.state.ui.focusTarget, U07 + '.phaselock_lever');
     assert.equal(d.state.mode, 'play');
