@@ -151,9 +151,9 @@ test('Issue #70: nothing is found behind her or farther off than she could reach
   for (const facing of ['up', 'left', 'up-left', 'up-right', 'down-left']) assert.equal(look(state, 1292, 572, facing), null, facing);
   // At the end of the wide cold-box, turned outwards, she still has a shoulder to it. Turned right away, she has not.
   const terrace = play('terrace.r00');
-  assert.equal(look(terrace, 336, 200, 'down-left')?.id, 'terrace.r00.garden_coldbox');
-  assert.equal(look(terrace, 336, 200, 'up-left'), null);
-  assert.equal(look(terrace, 336, 232, 'down-left'), null);
+  assert.equal(look(terrace, 352, 200, 'down-left')?.id, 'terrace.r00.garden_coldbox');
+  assert.equal(look(terrace, 352, 200, 'up-left'), null);
+  assert.equal(look(terrace, 352, 232, 'down-left'), null);
 });
 
 test('Issue #70: overlapping parts still go to the one with the nearest reach or most squarely ahead, from the side as well', () => {

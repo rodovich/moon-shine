@@ -3,6 +3,7 @@ import { trackOr } from '../../../track-or.js';
 export default {
   id: 'terrace.r00',
   name: 'No. 4 Terrace',
+  saveLayout: 'fix89-terrace-coldbox',
   tileset: 'terrace',
   music: 'music.terrace',
   variants: {
@@ -154,8 +155,8 @@ export default {
     },
     {
       id: 'terrace.r00.garden_coldbox', name: 'Garden cold-box', verb: 'Open',
-      x: 352, y: 216, reach: [[344, 200]], solid: true,
-      footprint: [336, 208, 32, 16], hitRect: [332, 196, 40, 30],
+      x: 368, y: 216, reach: [[360, 200]], solid: true,
+      footprint: [352, 208, 32, 16], hitRect: [348, 196, 40, 30],
       sprite: 'garden_coldbox',
       spriteStates: [
         { when: { phase: 'saved' }, sprite: 'garden_coldbox_shutter' },
@@ -246,8 +247,8 @@ export default {
     {
       // The only pipe in sight: out of the side of the box and down into the bedrock.
       id: 'terrace.r00.brass_pipe', name: 'Brass pipe',
-      x: 378, y: 222, reach: [[392, 216]], solid: true,
-      footprint: [372, 212, 12, 12], hitRect: [372, 198, 14, 28],
+      x: 394, y: 222, reach: [[408, 216]], solid: true,
+      footprint: [388, 212, 12, 12], hitRect: [388, 198, 14, 28],
       sprite: 'brass_pipe',
       interact: 'terrace.brass_pipe.look', useAny: 'terrace.use.refuse',
     },

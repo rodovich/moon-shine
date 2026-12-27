@@ -765,7 +765,7 @@ function paintCatwalkRail(ctx, P, mask) {
     b(P.brass[2], 7, 6, 2, 10);
     b(P.brass[3], 7, 6, 1, 10);
   }
-  // Connected horizontal arms (stopping flush at the center post — never overshooting!).
+  // Connected horizontal arms (stopping flush at the center post -- never overshooting!).
   if (w) {
     b(P.ink, 0, 2, 11, 5);
     b(P.brass[3], 0, 3, 10, 1);
@@ -3529,95 +3529,112 @@ function decorateSelenostat(ctx, at, P) {
   });
 }
 
-/** Feather kelp_silt tile borders and corners organically into adjacent basalt_floor (zero boxy 16x16 seams). */
+const KELP_REACH = 2;
+const kelpWeights = Float64Array.from(
+  { length: KELP_REACH * TILE + TILE + 1 },
+  (_, d) => Math.exp(-(d * d) / 144),
+);
+
+/** Feather kelp_silt organically into adjacent basalt_floor via a continuous density field (zero dotted tile seams). */
 function blendKelpSiltEdges(ctx, atlas, at, P) {
-  const b = brush(ctx);
   const isK = (c, r) => at(c, r) === 'kelp_silt';
   const isB = (c, r) => at(c, r) === 'basalt_floor';
-  const basaltCopy = (c, r, sx, sy, w, h) => {
-    const src = atlas.cells.basalt_floor;
-    ctx.drawImage(atlas.canvas, src.x + ((c * TILE) % src.w) + sx, src.y + ((r * TILE) % src.h) + sy, w, h, c * TILE + sx, r * TILE + sy, w, h);
-  };
+  const srcB = atlas.cells.basalt_floor;
+  const srcK = atlas.cells.kelp_silt;
+  const copyPx = (src, x, y) => ctx.drawImage(atlas.canvas, src.x + (x % src.w), src.y + (y % src.h), 1, 1, x, y, 1, 1);
+
   forEachCell(at, (k, c, r) => {
-    if (k !== 'kelp_silt') return;
+    if (k !== 'kelp_silt' && k !== 'basalt_floor') return;
+    let hasK = k === 'kelp_silt';
+    let hasB = k === 'basalt_floor';
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (isK(c + dc, r + dr)) hasK = true;
+        if (isB(c + dc, r + dr)) hasB = true;
+      }
+    }
+    if (!hasK || !hasB) return;
+    const near = [];
+    for (let dr = -KELP_REACH; dr <= KELP_REACH; dr++) {
+      for (let dc = -KELP_REACH; dc <= KELP_REACH; dc++) {
+        const nk = at(c + dc, r + dr);
+        if (nk === 'kelp_silt' || nk === 'basalt_floor') {
+          near.push([(c + dc) * TILE + 8, (r + dr) * TILE + 8, nk === 'kelp_silt']);
+        }
+      }
+    }
     const [x0, y0] = [c * TILE, r * TILE];
-    const [nB, sB, wB, eB] = [isB(c, r - 1), isB(c, r + 1), isB(c - 1, r), isB(c + 1, r)];
-    // Round convex corners so silt drifts curve organically instead of meeting basalt at 90-degree corners.
-    for (const [vx, vy, cond] of [
-      [0, 0, nB && wB], [1, 0, nB && eB], [0, 1, sB && wB], [1, 1, sB && eB],
-    ]) {
-      if (!cond) continue;
-      for (let i = 0; i < 6; i++) {
-        const w = 6 - i;
-        const sx = vx ? TILE - w : 0;
-        const sy = vy ? TILE - 1 - i : i;
-        basaltCopy(c, r, sx, sy, w, 1);
-        b(WET_SILT[0], x0 + (vx ? TILE - w - 1 : w), y0 + sy, 1, 1);
-      }
-    }
-    // Wavy dithered ebb-tide edge feathering along straight borders into basalt_floor.
-    if (nB) {
+    for (let py = 0; py < TILE; py++) {
+      const y = y0 + py;
       for (let px = 0; px < TILE; px++) {
-        const cut = 2 + Math.floor(hash(x0 + px, r, 761) * 3) + Math.round(Math.sin((x0 + px) * 0.45));
-        const d = Math.max(1, Math.min(5, cut));
-        basaltCopy(c, r, px, 0, 1, d);
-        b(WET_SILT[0], x0 + px, y0 + d, 1, 1);
-        if (hash(x0 + px, r, 762) > 0.72) b(WET_SILT[1], x0 + px, y0 - 1, 1, 2);
-        if (hash(x0 + px, r, 763) > 0.88) b(KELP[1], x0 + px, y0 - 2, 2, 1);
+        const x = x0 + px;
+        let [siltW, totalW] = [0, 0];
+        for (const [nx, ny, silt] of near) {
+          const w = kelpWeights[Math.abs(x - nx)] * kelpWeights[Math.abs(y - ny)];
+          totalW += w;
+          if (silt) siltW += w;
+        }
+        const frac = totalW > 0 ? siltW / totalW : 0;
+        const amp = Math.min(1, frac * 3);
+        const wave = 0.14 * Math.sin(x / 9 + Math.sin(y / 11) * 1.4) + 0.08 * Math.sin(y / 7 - x / 17);
+        const v = frac + wave * amp;
+        const keepSilt = v >= 0.62 || (v > 0.34 && (v - 0.34) / 0.28 > dither(x, y));
+        if (k === 'kelp_silt' && !keepSilt) copyPx(srcB, x, y);
+        else if (k === 'basalt_floor' && keepSilt) copyPx(srcK, x, y);
       }
-    }
-    if (sB) {
-      for (let px = 0; px < TILE; px++) {
-        const cut = 2 + Math.floor(hash(x0 + px, r, 764) * 3) + Math.round(Math.sin((x0 + px) * 0.45 + 1.2));
-        const d = Math.max(1, Math.min(5, cut));
-        basaltCopy(c, r, px, TILE - d, 1, d);
-        b(WET_SILT[0], x0 + px, y0 + TILE - d - 1, 1, 1);
-        if (hash(x0 + px, r, 765) > 0.72) b(WET_SILT[1], x0 + px, y0 + TILE - 1, 1, 2);
-        if (hash(x0 + px, r, 766) > 0.88) b(KELP[1], x0 + px, y0 + TILE + 1, 2, 1);
-      }
-    }
-    if (wB) {
-      for (let py = 0; py < TILE; py++) {
-        const cut = 2 + Math.floor(hash(c, y0 + py, 767) * 3) + Math.round(Math.sin((y0 + py) * 0.45 + 0.7));
-        const d = Math.max(1, Math.min(5, cut));
-        basaltCopy(c, r, 0, py, d, 1);
-        b(WET_SILT[0], x0 + d, y0 + py, 1, 1);
-        if (hash(c, y0 + py, 768) > 0.72) b(WET_SILT[1], x0 - 1, y0 + py, 2, 1);
-        if (hash(c, y0 + py, 769) > 0.88) b(KELP[1], x0 - 2, y0 + py, 1, 2);
-      }
-    }
-    if (eB) {
-      for (let py = 0; py < TILE; py++) {
-        const cut = 2 + Math.floor(hash(c, y0 + py, 770) * 3) + Math.round(Math.sin((y0 + py) * 0.45 + 2.1));
-        const d = Math.max(1, Math.min(5, cut));
-        basaltCopy(c, r, TILE - d, py, d, 1);
-        b(WET_SILT[0], x0 + TILE - d - 1, y0 + py, 1, 1);
-        if (hash(c, y0 + py, 771) > 0.72) b(WET_SILT[1], x0 + TILE - 1, y0 + py, 2, 1);
-        if (hash(c, y0 + py, 772) > 0.88) b(KELP[1], x0 + TILE + 1, y0 + py, 1, 2);
-      }
-    }
-  });
-  // Soften inner concave corners where two orthogonal silt tiles meet a basalt tile.
-  forEachCell(at, (k, c, r) => {
-    if (k !== 'basalt_floor') return;
-    const [x0, y0] = [c * TILE, r * TILE];
-    for (const [vx, vy, cond] of [
-      [0, 0, isK(c, r - 1) && isK(c - 1, r)],
-      [1, 0, isK(c, r - 1) && isK(c + 1, r)],
-      [0, 1, isK(c, r + 1) && isK(c - 1, r)],
-      [1, 1, isK(c, r + 1) && isK(c + 1, r)],
-    ]) {
-      if (!cond) continue;
-      for (let i = 0; i < 5; i++) {
-        const w = 5 - i;
-        const sx = x0 + (vx ? TILE - w : 0);
-        const sy = y0 + (vy ? TILE - 1 - i : i);
-        b(i === 4 ? WET_SILT[0] : WET_SILT[1], sx, sy, w, 1);
-      }
-      b(KELP[1], x0 + (vx ? TILE - 3 : 1), y0 + (vy ? TILE - 3 : 1), 2, 1);
     }
   });
   void P;
+}
+
+/** U07 north-wall 1866 brass optical collimator housings at the left and right cyan beam origins (118,34) and (458,34). */
+function paintCoreEmitters(ctx, P) {
+  const b = brush(ctx);
+  for (const [ex, ey, dir] of [[118, 34, 1], [458, 34, -1]]) {
+    // Vertical brass optical feed conduit descending from the upper vault into the wall turret.
+    const pipeX = ex - dir * 6;
+    b(P.ink, pipeX - 4, 0, 9, ey - 10);
+    b(P.brass[1], pipeX - 3, 0, 7, ey - 10);
+    b(P.brass[2], pipeX - 2, 0, 4, ey - 10);
+    b(P.brass[3], pipeX - 2, 0, 2, ey - 10);
+    for (let cy = 6; cy < ey - 12; cy += 10) {
+      b(P.ink, pipeX - 5, cy, 11, 3);
+      b(P.brass[3], pipeX - 4, cy + 1, 9, 1);
+    }
+    // Riveted octagonal brass wall mounting flange bolted onto U07's north masonry wall.
+    const fx = ex - dir * 5 - 12;
+    const fy = ey - 15;
+    b(P.ink, fx, fy + 2, 24, 20);
+    b(P.ink, fx + 2, fy, 20, 24);
+    b(P.basalt[1], fx + 1, fy + 2, 22, 20);
+    b(P.brass[0], fx + 2, fy + 1, 20, 22);
+    b(P.brass[1], fx + 3, fy + 2, 18, 20);
+    b(P.brass[2], fx + 4, fy + 3, 16, 17);
+    b(P.brass[3], fx + 4, fy + 3, 16, 2);
+    b('#101726', fx + 6, fy + 6, 12, 12);
+    // Corner flange bolts.
+    for (const [rx, ry] of [[fx + 4, fy + 4], [fx + 18, fy + 4], [fx + 4, fy + 18], [fx + 18, fy + 18]]) {
+      b(P.ink, rx, ry, 2, 2);
+      b(P.brass[3], rx, ry, 1, 1);
+    }
+    // Diagonal stepped brass collimator barrel aimed toward the Foucault pendulum core.
+    for (let s = -6; s <= 1; s++) {
+      const bx = ex + dir * s;
+      const by = ey + s;
+      const r = s < -2 ? 6 : 5;
+      disc(ctx, bx, by, r + 1, r + 1, P.ink);
+      disc(ctx, bx, by, r, r, (dx, dy) => (dx * dir + dy < -2 ? P.brass[3] : dx * dir + dy > 2 ? P.brass[0] : P.brass[2]));
+    }
+    // Focusing collar ring near the lens mouth.
+    disc(ctx, ex - dir * 2, ey - 2, 6, 6, P.ink);
+    disc(ctx, ex - dir * 2, ey - 2, 5, 5, (dx, dy) => (dy < 0 ? P.brass[3] : P.brass[1]));
+    // Recessed brass bezel & glowing cyan condenser lens right at the beam origin (ex, ey).
+    disc(ctx, ex, ey, 5, 5, P.ink);
+    disc(ctx, ex, ey, 4, 4, P.brass[2]);
+    disc(ctx, ex, ey, 3, 3, P.lunar[1]);
+    disc(ctx, ex, ey, 2, 2, P.lunar[2]);
+    b('#ffffff', ex - 1, ey - 1, 2, 2);
+  }
 }
 
 /** Subtle copper conduit seam set into Calavero's paving (ACT-1 3.1). */
@@ -3756,7 +3773,7 @@ function bakeSeaBed(ctx, at, P) {
   });
 }
 
-const SHORE_REACH = 3; // tiles either side of a cell that bend the waterline through it
+const SHORE_REACH = 4; // tiles either side of a cell that bend the waterline through it
 export const SHORE_FRAMES = 3;
 const SHORE_SLOPE_OFFSET = 4;
 const shoreWeights = Float64Array.from(
@@ -3799,8 +3816,11 @@ function bakeShore(at, P) {
       if (isDry) bed += w;
     }
     // The line stands a little out to sea of the tiles, so that nobody has to walk on water.
+    // Attenuate wave wobble in deep water so shallows fade smoothly to transparent before SHORE_REACH ends.
+    const bedFrac = bed / all;
+    const waveAmp = Math.min(1, bedFrac * 3.5);
     const ragged = 0.075 * Math.sin(x / 13 + Math.sin(y / 17) * 1.6) + 0.05 * Math.sin(y / 8 + x / 27) + (hash(x >> 1, y >> 1, 803) - 0.5) * 0.02;
-    return 0.3 + ragged - bed / all;
+    return 0.3 + ragged * waveAmp - bedFrac;
   };
   const colorAt = (k, x, y, depth, frame, isSloping) => {
     const lap = depth + (frame - 1) * 0.022;
@@ -3817,8 +3837,8 @@ function bakeShore(at, P) {
     // A second, thinner line where the last lap is running back.
     const back = 0.17 - (frame - 1) * 0.012;
     if (isSloping && Math.abs(depth - back) < 0.013 && hash(x >> 3, y >> 3, 802) > 0.45) return P.sea[3];
-    if (depth < 0.23) return (depth - 0.15) / 0.08 > d ? knee[tone] : ankle[tone];
-    return (depth - 0.23) / 0.11 > d ? null : knee[tone];
+    if (depth < 0.21) return (depth - 0.15) / 0.06 > d ? knee[tone] : ankle[tone];
+    return (depth - 0.21) / 0.075 > d ? null : knee[tone];
   };
   const depths = new Float32Array(TILE * TILE);
   for (const { k, c, r, near } of cells) {
@@ -3836,7 +3856,7 @@ function bakeShore(at, P) {
         const x = x0 + px;
         const y = y0 + py;
         const depth = depths[py * TILE + px];
-        if (depth > 0.34) continue;
+        if (depth > 0.285) continue;
         // Where the bottom is level the back-wash has no edge to draw.
         const isSloping = depth > 0.12 && depth < 0.22 &&
           Math.hypot(sample(px + offset, py) - sample(px - offset, py),
@@ -4298,6 +4318,7 @@ export function bakeRoom(room, P = PALETTES.surface) {
     if (room.id === 'selenostat.u07') {
       rims = bakeCoreGear(ctx, at, live);
       inlayLiftLanding(ctx, P);
+      paintCoreEmitters(ctx, P);
     }
     bakeCavern(ctx, atlas, at, P);
     if (room.id === 'selenostat.u01') bakeRelayTubes(ctx, P);

@@ -124,7 +124,7 @@ test('by pointer the prompt has no keycap, fits its words, and is drawn just whe
 test('switching from keyboard to touch on a visible prompt pill hits the drawn pill instead of walking', () => {
   // Exact regression caught in review: keyboard mode draws a wider pill, and in the middle whatever is there;
   // tapping its center must interact with the cold-box before switching inputMode to pointer.
-  const state = play('terrace.r00', { x: 332, y: 212, facing: 'right' });
+  const state = play('terrace.r00', { x: 348, y: 212, facing: 'right' });
   state.ui.inputMode = 'keyboard';
   step(state, world, {});
   assert.equal(state.ui.prompt, 'Open Garden cold-box');

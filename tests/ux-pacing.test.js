@@ -371,7 +371,7 @@ const U02 = { cityPhase: 'changed', inventory: ['calavero.tuning_spanner'], ...f
 const COLDBOX = flagged('terrace.pulley_freed', 'terrace.coldbox_ducked');
 /** Where Cheryl stands to deal with something. The last few have a wall or a stairwell south of them. */
 const DEALT_WITH = [
-  ['No. 4 cold-box', 'terrace.r00', 'terrace.r00.garden_coldbox', { x: 344, y: 232, facing: 'up' }, COLDBOX],
+  ['No. 4 cold-box', 'terrace.r00', 'terrace.r00.garden_coldbox', { x: 360, y: 232, facing: 'up' }, COLDBOX],
   ["Barber's window", CITY, 'calavero.barber', { x: 312, y: 648, facing: 'up' }, flagged('calavero.arrival_seen')],
   ...['low', 'mid', 'high'].map((slug) => [`U02 ${slug} baffle`, 'selenostat.u02', `selenostat.u02.baffle_${slug}`, null, U02]),
   ['U07 Vernier Console', 'selenostat.u07', 'selenostat.u07.vernier_console', { x: 280, y: 296, facing: 'up' }, { cityPhase: 'changed', ...flagged(...CHANGED, ...LOCKS) }],

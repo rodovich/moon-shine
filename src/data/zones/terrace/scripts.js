@@ -35,7 +35,7 @@ export const scripts = {
     { fade: 0, ticks: 24, async: true },
     { walk: 'cheryl', to: [104, 104], dir: 'right' },
     { say: "Thirty years of municipal code, and one quiet week to settle my great-aunt's cottage." },
-    { camera: [344, 216], ticks: 54 },
+    { camera: [360, 216], ticks: 54 },
     { say: 'Margo passed in March. She left me the house, the cat, and the 1974 bottle I helped cork at age eight.' },
     { camera: null, ticks: 36 },
   ],
@@ -428,9 +428,9 @@ export const scripts = {
   'terrace.act0.climax': [
     // The keyboard can lift the lid from any side. She walks round to the front behind the
     // close-up, and arrives before the reach at tick 60.
-    { walk: 'cheryl', to: [344, 200], dir: 'down', async: true, ticks: 55 },
+    { walk: 'cheryl', to: [360, 200], dir: 'down', async: true, ticks: 55 },
     // Each wait is the span from this beat to the next.
-    { camera: [344, 216], ticks: 30, async: true },
+    { camera: [360, 216], ticks: 30, async: true },
     { anim: 'terrace.r00.garden_coldbox', play: 'lid_lift' },
     // Her hand comes in through the notch and closes on the neck: see drawBottleReveal.
     { overlay: 'bottle_reveal' },
@@ -496,8 +496,8 @@ export const scripts = {
 
   // docs/ACT-3.md section 4.3. Hatch 0 gives back what it took in Act 0.
   'terrace.epilogue.finale': [
-    { camera: [344, 216], ticks: 30, async: true },
-    { walk: 'cheryl', to: [344, 200], dir: 'down' },
+    { camera: [360, 216], ticks: 30, async: true },
+    { walk: 'cheryl', to: [360, 200], dir: 'down' },
     { sfx: 'dispatch_ding' },
     { anim: 'terrace.r00.garden_coldbox', play: 'hatch_rise', ticks: 48 },
     { say: 'CLUNK. HISS. DING.' },

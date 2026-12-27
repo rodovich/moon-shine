@@ -385,3 +385,54 @@ test('Text-vs-Picture phase sprites & underground fixes match their descriptions
   assert.equal(rootsLockedA, 1);
   assert.equal(rootsLockedB, 1);
 });
+
+test('Final polish: Terrace cold-box clears steps, 94542d30/1bddc21 legacy saves load free and finish Act 0, and U07 SE pit rail clears lift', () => {
+  const TERRACE = 'terrace.r00';
+  const base = play(TERRACE, { cityPhase: 'normal' });
+  const box = findEntity(base, world, `${TERRACE}.garden_coldbox`);
+  const pipe = findEntity(base, world, `${TERRACE}.brass_pipe`);
+  assert.deepEqual(worldModule.getFootprint(box, world), [352, 208, 32, 16]);
+  assert.deepEqual(worldModule.getFootprint(pipe, world), [388, 212, 12, 12]);
+  assert.equal(world.rooms[TERRACE].saveLayout, 'fix89-terrace-coldbox');
+
+  // Every legacy 94542d30 / 1bddc21 save standing in [352..384, 208..224] or around the relocated pipe loads free on open patio.
+  for (const legacyLayout of [undefined, 'legacy-1bddc21']) {
+    for (const [cityPhase, flags] of [
+      ['normal', ['terrace.arrival_seen']],
+      ['normal', ['terrace.arrival_seen', 'terrace.got_margo_glass', 'terrace.got_shears', 'terrace.pulley_freed', 'terrace.got_cheryl_glass', 'terrace.cheryl_glass_full', 'terrace.coldbox_ducked']],
+      ['saved', ['terrace.arrival_seen', 'terrace.act0_complete', 'terrace.terrace_gate_open', 'selenostat.act3_complete']],
+    ]) {
+      for (const [x, y] of [[356, 212], [360, 216], [368, 216], [376, 216], [380, 220], [392, 216], [396, 220]]) {
+        const raw = JSON.parse(serialize(play(TERRACE, { cityPhase, flags, x, y, facing: 'down' })));
+        if (legacyLayout === undefined) delete raw.roomLayouts;
+        else raw.roomLayouts = { ...raw.roomLayouts, [TERRACE]: legacyLayout };
+        const loaded = deserialize(JSON.stringify(raw), world);
+        assert.equal(loaded.roomLayouts[TERRACE], world.rooms[TERRACE].saveLayout);
+        assertFree(loaded, [x, y], `Terrace coldbox legacy (${legacyLayout}) ${x},${y} ${cityPhase}`);
+      }
+    }
+  }
+
+  // Verify a legacy save standing right where the cold-box moved can still walk to it and trigger Act 0 climax cleanly.
+  const rawReady = JSON.parse(serialize(play(TERRACE, {
+    cityPhase: 'normal',
+    flags: ['terrace.arrival_seen', 'terrace.got_margo_glass', 'terrace.got_shears', 'terrace.pulley_freed', 'terrace.got_cheryl_glass', 'terrace.cheryl_glass_full', 'terrace.coldbox_ducked'],
+    x: 368, y: 216, facing: 'down',
+  })));
+  delete rawReady.roomLayouts;
+  rawReady.inventory = ['terrace.margo_glass', 'terrace.pruning_shears', 'terrace.cheryl_glass'];
+  const ready = deserialize(JSON.stringify(rawReady), world);
+  assertFree(ready, [368, 216], 'ready legacy Act 0 save');
+  const cam = cameraFor(ready, world);
+  step(ready, world, { click: { x: Math.round(368 - cam.x), y: Math.round(212 - cam.y) } });
+  for (let i = 0; i < 180 && ready.mode === 'play'; i++) step(ready, world, {});
+  assert.deepEqual([ready.mode, ready.notices.lastInteracted], ['script', `${TERRACE}.garden_coldbox`]);
+
+  // U07 SE pit rail clears epilogue_lift (cols 24..26 rows 19..21) and legacy U07 saves around the lift stay free.
+  const u07 = world.rooms[U07];
+  for (const r of [19, 20, 21]) assert.equal(u07.ground[r][26], '.', `U07 row ${r} col 26 clear of lift`);
+  for (const [x, y] of [[376, 360], [392, 344], [408, 344], [424, 344], [424, 360], [408, 376]]) {
+    const loaded = loadLegacy(U07, { cityPhase: 'changed', flags: [...TOWN, 'selenostat.u07_entered'], x, y, facing: 'up' });
+    assertFree(loaded, [x, y], `U07 lift area legacy ${x},${y}`);
+  }
+});

@@ -292,7 +292,7 @@ test('the table, the bird bath and the cold-box offer the part nearest to her', 
   const state = createState(world, { startMode: 'play' });
   for (const [x, y, facing, slug] of [
     [232, 164, 'up', 'catch_basin'], [220, 152, 'right', 'catch_basin'], [232, 140, 'down', 'catch_basin'],
-    [344, 204, 'down', 'garden_coldbox'], [360, 204, 'down', 'garden_coldbox'], [332, 216, 'right', 'garden_coldbox'],
+    [360, 204, 'down', 'garden_coldbox'], [376, 204, 'down', 'garden_coldbox'], [348, 216, 'right', 'garden_coldbox'],
     [296, 100, 'up', 'pruning_shears'], [288, 100, 'up', 'pruning_shears'], [308, 88, 'left', 'fig_planter'],
     [104, 88, 'up', 'porch_table_note'], [120, 72, 'left', 'margo_glass'],
   ]) {
@@ -308,7 +308,7 @@ test('lifting the lid from the far side walks Cheryl round, never through the bo
   look('garden_coldbox');
   fetchGlass(game);
   use('cheryl_glass', 'terrace_tap');
-  approach(d, [352, 244], 0, -1);
+  approach(d, [368, 244], 0, -1);
   assert.equal(d.state.ui.focusTarget, `${T}garden_coldbox`);
   d.press('interact');
   d.weigh('cheryl_glass');
@@ -320,7 +320,7 @@ test('lifting the lid from the far side walks Cheryl round, never through the bo
     assert.ok(Math.abs(x - last.x) <= 1.5 && Math.abs(y - last.y) <= 1.5, `jumped at tick ${i}`);
     last = { x, y };
   }
-  assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [344, 200, 'down']);
+  assert.deepEqual([d.state.cheryl.x, d.state.cheryl.y, d.state.cheryl.facing], [360, 200, 'down']);
   d.read();
   assert.equal(d.state.screen.overlay, null);
   assert.equal(d.state.mode, 'play');

@@ -77,7 +77,8 @@ function assertCitySaveProgress(state, original) {
     assert.deepEqual(state[key], original[key], key);
   }
   assert.equal(state.currentRoom, CITY);
-  assert.deepEqual(state.npcStates['terrace.r00.patio_cat'], original.npcStates['terrace.r00.patio_cat']);
+  assert.equal(state.roomLayouts['terrace.r00'], world.rooms['terrace.r00'].saveLayout);
+  assert.equal(state.npcStates['terrace.r00.patio_cat'].facing, original.npcStates['terrace.r00.patio_cat'].facing);
 }
 
 for (const [name, original] of Object.entries(oldSaves)) {

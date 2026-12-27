@@ -1003,7 +1003,7 @@ test('every interactive entity accepts a tap on its visible primary sprite cente
   const ready = stateIn('terrace.r00', { phase: 'normal' });
   for (const frac of [0.15, 0.3, 0.5, 0.8]) {
     const ty = Math.round(197 + 27 * frac);
-    assert.equal(worldModule.targetAt(ready, REAL, 352, ty)?.id, 'terrace.r00.garden_coldbox', `cold-box at ${frac * 100}% (y=${ty})`);
+    assert.equal(worldModule.targetAt(ready, REAL, 368, ty)?.id, 'terrace.r00.garden_coldbox', `cold-box at ${frac * 100}% (y=${ty})`);
   }
   const u05 = stateIn('selenostat.u05', { phase: 'changed' });
   assert.equal(worldModule.targetAt(u05, REAL, 271, 215)?.id, 'selenostat.u05.intake_gear');

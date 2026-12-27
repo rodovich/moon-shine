@@ -144,7 +144,7 @@ function capstanFrame({ anim, age }, pulled) {
 
 const HATCH_TICKS = 48; // as long as the script gives hatch_rise
 const HATCH_STEP = 3;
-const AT_COLDBOX = 320; // west of this, Cheryl has left the cold-box and has the bottle with her
+const AT_COLDBOX = 336; // west of this, Cheryl has left the cold-box and has the bottle with her
 
 /**
  * Hatch No. 0 bringing the bottle up, then holding it in the mist. Once Cheryl has walked off

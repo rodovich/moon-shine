@@ -1684,10 +1684,10 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
     return state;
   };
 
-  // Standing on the stairs (camera clamped at 64, 104): drawn lid is y=97..106, front is y=107..121.
-  for (const [sx, sy] of [[288, 97], [288, 102], [288, 114], [287, 121]]) {
+  // Standing beside the stairs (camera clamped at 64, 104): drawn lid is y=97..106, front is y=107..121.
+  for (const [sx, sy] of [[304, 97], [304, 102], [304, 114], [303, 121]]) {
     const state = ready();
-    place(state, 340, 232, 'up');
+    place(state, 356, 232, 'up');
     step(state, world, {});
     assert.equal(state.ui.prompt, 'Check Garden cold-box');
     step(state, world, { click: { x: sx, y: sy } });
@@ -1696,10 +1696,10 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
     assert.equal(state.mode, 'script', `tap (${sx},${sy}) reaches and triggers lift`);
   }
 
-  // When Cheryl is north of the box (cam.y=70), tapping the lid & front at (288,131..139) lifts it.
-  for (const [sx, sy] of [[288, 131], [288, 136], [287, 139]]) {
+  // When Cheryl is north of the box (cam.y=70), tapping the lid & front at (304,131..139) lifts it.
+  for (const [sx, sy] of [[304, 131], [304, 136], [303, 139]]) {
     const state = ready();
-    place(state, 340, 178, 'down');
+    place(state, 356, 178, 'down');
     step(state, world, {});
     step(state, world, { click: { x: sx, y: sy } });
     assert.equal(state.path?.target, 'terrace.r00.garden_coldbox', `north view tap (${sx},${sy}) targets cold-box`);
@@ -1707,9 +1707,9 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
     assert.equal(state.mode, 'script', `north view tap (${sx},${sy}) triggers lift`);
   }
 
-  // Standing on the stairs, tapping the visible Lift prompt pill also lifts immediately.
+  // Standing south of the box, tapping the visible Lift prompt pill also lifts immediately.
   const viaPrompt = ready();
-  place(viaPrompt, 340, 232, 'up');
+  place(viaPrompt, 356, 232, 'up');
   step(viaPrompt, world, {});
   assert.equal(viaPrompt.ui.prompt, 'Check Garden cold-box');
   step(viaPrompt, world, { click: { x: 192, y: 201 } });
@@ -1717,7 +1717,7 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
 
   // From the very first visit both ends of it are the one box.
   const fresh = playState(world, { room: 'terrace.r00' });
-  for (const [x, y] of [[360, 218], [340, 204]]) assert.equal(targetAt(fresh, world, x, y)?.id, 'terrace.r00.garden_coldbox');
+  for (const [x, y] of [[376, 218], [356, 204]]) assert.equal(targetAt(fresh, world, x, y)?.id, 'terrace.r00.garden_coldbox');
 });
 
 test('Issue #33: notebookLines supports dynamic note.states while preserving plain notes', () => {
