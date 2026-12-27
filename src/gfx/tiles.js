@@ -3501,15 +3501,29 @@ function decorateSelenostat(ctx, at, P) {
     // Numbered notch markers I, II, III, IV along each 7-tile baffle_track!
     if (k === 'baffle_track' && at(c - 1, r) !== 'baffle_track') {
       const notches = [0, 2, 4, 6];
-      const numerals = ['I', 'II', 'III', 'IV'];
+      const numeralGlyphs = [
+        ['###', '.#.', '.#.', '.#.', '###'], // I
+        ['#####', '.#.#.', '.#.#.', '.#.#.', '#####'], // II
+        ['#######', '.#.#.#.', '.#.#.#.', '.#.#.#.', '#######'], // III
+        ['###.#.#', '.#..#.#', '.#..#.#', '.#..#.#', '###..#.'], // IV
+      ];
       notches.forEach((off, idx) => {
         if (at(c + off, r) !== 'baffle_track') return;
-        const nx = (c + off) * TILE + 6;
+        const cx = (c + off) * TILE + 8;
         const ny = r * TILE + 12;
-        b(P.ink, nx - 1, ny, 6, 4);
-        b(P.brass[3], nx, ny + 1, 4, 2);
-        if (idx === 1 || idx === 2) b(P.lunar[2], nx + 1, ny + 1, 2, 1);
-        void numerals;
+        b(P.ink, cx - 3, ny, 6, 4);
+        b(P.brass[3], cx - 2, ny + 1, 4, 2);
+        if (idx === 1 || idx === 2) b(P.lunar[2], cx - 1, ny + 1, 2, 1);
+        // Crisp brass-rimmed micro-numeral floor plate I-IV directly beneath each notch pip.
+        const glyph = numeralGlyphs[idx];
+        const gw = glyph[0].length;
+        const pw = gw + 4;
+        const px = cx - (pw >> 1);
+        const py = r * TILE + 16;
+        b(P.ink, px, py, pw, 7);
+        b('#0b1220', px + 1, py + 1, pw - 2, 5);
+        b(P.brass[1], px + 1, py, pw - 2, 1);
+        stamp(ctx, glyph, { '#': P.brass[3] }, px + 2, py + 1);
       });
     }
   });

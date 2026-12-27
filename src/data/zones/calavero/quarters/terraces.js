@@ -34,7 +34,7 @@ export const entities = [
   // Overhead lines: `x` is the middle of the wire and `w` its length.
   { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 664, y: 176, w: 164, solid: false, high: true },
   { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 976, y: 228, w: 184, solid: false, high: true },
-  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 362, w: 64, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 506, y: 363, w: 64, solid: false, high: true },
 
   {
     id: 'calavero.city.stroller_hoop', when: BY_DAY, sprite: 'walker_child', ...at(35, 13),
@@ -69,7 +69,7 @@ export const entities = [
     ...at(51, 14), reach: [tile(51, 13), tile(50, 14), tile(52, 14)], solid: true,
     interact: 'calavero.sign_terraces.read', useAny: 'calavero.sign_terraces.read',
   },
-  { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(38, 14), solid: true },
+  { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(37, 14), solid: true },
   { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(50, 15), solid: true },
 ];
 
@@ -239,7 +239,7 @@ export const scripts = {
       { say: 'The town has moved and the arrows have not. I find that steadying.' },
     ),
     { say: 'WEST: GLASS CONSERVATORY. EAST: BELL-TOWER ALLEY. SOUTH, DOWN THE STAIRS: MARKET SQUARE.' },
-    { say: 'Three arrows, three directions, no opinions. The most sensible thing in town.' },
+    { say: 'Three directions, no opinions. The most sensible thing in town.' },
   ],
   'calavero.promenade_bench.look': [
     afterSaved(

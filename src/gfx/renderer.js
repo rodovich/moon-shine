@@ -201,7 +201,9 @@ const PROPS = {
     const away = state.cheryl.x - NEIGHBOR_X;
     return [{ name: 'neighbor_wall', frame: Math.abs(away) < 40 ? 0 : away < 0 ? 1 : 2 }];
   },
-  parapet_gull: ({ tick }) => [{ name: 'parapet_gull', frame: GULL_BEATS[Math.floor(tick / 9) % GULL_BEATS.length] }],
+  parapet_gull: ({ state, tick }) => (state.cityPhase === 'saved'
+    ? [{ name: 'parapet_gull_asleep' }]
+    : [{ name: 'parapet_gull', frame: GULL_BEATS[Math.floor(tick / 9) % GULL_BEATS.length] }]),
   trellis_vine: ({ flag, entity, tick, anim }) => [
     { name: 'laundry_wire', x: entity.x + 4, y: entity.y - 10, frame: Math.floor(tick / 18), high: true },
     // Pulled at from the other end of the wire, it gives a little and holds on.
@@ -247,16 +249,17 @@ const PROPS = {
     { name: 'widow_fig_tree', shadow: 'small' },
     { name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true, base: 14 },
   ],
-  'calavero.city.basket_pulley': ({ anim }) => {
-    let frame = 0;
-    if (anim.anim === 'basket_down') frame = Math.min(4, Math.floor((anim.age / 40) * 4.99));
-    else if (anim.anim === 'basket_up') frame = Math.max(0, 4 - Math.floor((anim.age / 40) * 4.99));
-    else if (anim.anim) frame = 2;
-    return [{ name: 'basket_pulley', frame, shadow: 'small' }];
+  'calavero.city.basket_pulley': ({ anim, state, tick }) => {
+    if (anim.anim === 'basket_down') return [{ name: 'basket_pulley', frame: Math.min(4, Math.floor((anim.age / 40) * 4.99)), shadow: 'small' }];
+    if (anim.anim === 'basket_up') return [{ name: 'basket_pulley', frame: Math.max(0, 4 - Math.floor((anim.age / 40) * 4.99)), shadow: 'small' }];
+    if (anim.anim) return [{ name: 'basket_pulley', frame: 2, shadow: 'small' }];
+    if (state.cityPhase === 'changed') return [{ name: 'basket_pulley_sway', frame: Math.floor(tick / 12) % 4, shadow: 'small' }];
+    if (state.cityPhase === 'saved') return [{ name: 'basket_pulley_saved', frame: 0, shadow: 'small' }];
+    return [{ name: 'basket_pulley', frame: 0, shadow: 'small' }];
   },
-  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: sway(tick), high: true, base: 4 }],
-  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: sway(tick + 20), high: true, base: 16 }],
-  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: sway(tick + 45), high: true, base: 4 }],
+  'calavero.city.laundry_line_west': ({ state, tick }) => [{ name: 'laundry_line_208', frame: state.cityPhase === 'normal' ? sway(tick) : 0, high: true, base: 4 }],
+  'calavero.city.laundry_line_east': ({ state, tick }) => [{ name: 'laundry_line_192', frame: state.cityPhase === 'normal' ? sway(tick + 20) : 0, high: true, base: 16 }],
+  'calavero.city.laundry_line_stair': ({ state, tick }) => [{ name: 'laundry_line_64', frame: state.cityPhase === 'normal' ? sway(tick + 45) : 0, high: true, base: 4 }],
   // Strung between poles that stand in the square, so it sorts by their feet.
   'calavero.city.market_bunting': ({ tick }) => [{ name: 'market_bunting', frame: Math.floor(tick / 11), high: false, base: 36 }],
   'calavero.city.conservatory_dome': ({ hasFlag, anim }) => {
@@ -339,7 +342,12 @@ const PROPS = {
   'calavero.city.skiff_pier_aground': aground('teal'),
   'calavero.city.skiff_east_aground': aground('ochre'),
   'calavero.city.tackle_box': () => [{ name: 'tackle_box' }],
+  'calavero.city.tavern_bar': ({ state, hasFlag }) => [{
+    name: hasFlag('calavero.clapper_given') || state.cityPhase !== 'normal' ? 'tavern_bar_clear' : 'tavern_bar',
+  }],
+  'calavero.city.fish_crates': ({ state }) => [{ name: state.cityPhase === 'saved' ? 'fish_crates' : 'fish_crates_empty' }],
   'calavero.city.wax_kiosk': ({ state, tick }) => {
+    if (state.cityPhase === 'changed') return [{ name: 'wax_kiosk_fallen', shadow: 'small' }];
     const beat = tick % PULSE;
     const frame = beat < 120 && state.cityPhase !== 'saved' ? Math.min(3, Math.floor(beat / 30)) : 0;
     return [{ name: 'wax_kiosk', frame, shadow: 'small' }];
@@ -392,6 +400,7 @@ const PROPS = {
   },
   'selenostat.u01.telemetry_card': ({ tick }) => [{ name: 'telemetry_card', frame: Math.floor(tick / 12) % 4, lift: 4 }],
   'selenostat.u01.gear_tooth': ({ tick }) => [{ name: 'gear_tooth', frame: Math.floor(tick / 16) % 2, lift: 4 }],
+  'selenostat.u02.alcove_bulkhead': () => [{ name: 'alcove_bulkhead_signed' }],
   'selenostat.u02.bulkhead_lever': ({ hasFlag, tick }) => [
     { name: hasFlag('calavero.u02_bulkhead_open') ? 'bulkhead_lever_open' : 'bulkhead_lever', frame: Math.floor(tick / 20) % 2 },
   ],
@@ -437,8 +446,10 @@ const PROPS = {
     hasFlag('calavero.harbor_capstan_pulled')
       ? [{ name: 'clutch_gauge_free', shadow: 'small' }]
       : [{ name: 'clutch_gauge', frame: Math.floor(tick / 9) % 2, shadow: 'small' }]),
+  'selenostat.u05.siphon_plaque': ({ hasFlag }) => [{ name: hasFlag('selenostat.sluice_gear_freed') ? 'siphon_plaque_free' : 'siphon_plaque', shadow: 'small' }],
+  'selenostat.u07.west_pier_plaque': () => [{ name: 'optical_bus_plaque', shadow: 'small' }],
   'selenostat.u07.east_pier_plaque': ({ state, tick }) => (
-    flagged(state, 'selenostat.vernier_aligned') || flagged(state, 'selenostat.act3_complete')
+    flagged(state, 'selenostat.act3_complete')
       ? [{ name: 'tide_gauge_calm', shadow: 'small' }]
       : [{ name: 'tide_gauge', frame: Math.floor(tick / 9) % 2, shadow: 'small' }]),
   'selenostat.u04.interlock_console': ({ entity, state, hasFlag, tick }) => [
@@ -866,7 +877,7 @@ const SPRITE_PROPS = {
     ...PILLARS.map((_, i) => ({ name: 'board_bar', frame: clamp(Math.round(barOf(state, i) / 10), 0, 12), x: entity.x - 20 + i * 11, y: entity.y - 32 })),
   ],
   vane_log_4: () => [{ name: 'vane_log_4', shadow: 'large' }],
-  arch_fig_roots: ({ tick }) => [{ name: 'arch_fig_roots', frame: [1, 2, 1, 0][Math.floor(tick / 46) % 4], high: true }],
+  arch_fig_roots: ({ state, tick }) => [{ name: 'arch_fig_roots', frame: flagged(state, 'selenostat.act3_hydraulic_locked') ? 1 : [1, 2, 1, 0][Math.floor(tick / 46) % 4], high: true }],
   arch_fractures: ({ state, tick }) => (flagged(state, 'selenostat.act3_hydraulic_locked')
     ? [{ name: 'arch_fractures_calm', high: true }]
     : [{ name: 'arch_fractures', frame: Math.floor(tick / 13) % 4, high: true }]),
@@ -1885,22 +1896,26 @@ function drawVaultLight(ctx, room, state, cam) {
       });
       if (open) drawGlow(ctx, cam, MOON, iris.x, iris.y + 6, 46, 26, open * (0.6 + breathe));
     }
-  } else if (state.flags['calavero.awning_retracted'] && shaft < 1) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, -cam.y, VIEW_W, Math.round(WELL_A[1] * shaft));
-    ctx.clip();
-    drawShaftLight(ctx, cam, SUN, WELL_A[0], WELL_A[1], 106, WELL_A[2], 0.85);
-    ctx.restore();
-  } else if (state.flags['calavero.awning_retracted']) {
-    well(WELL_A, SUN, 106, 0.85);
-    // Dust turning over in the sun.
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff6d0';
-    for (let i = 0; i < 9; i++) {
-      const x = WELL_A[0] - 11 + Math.floor(hash(i, 91) * 22) + Math.round(Math.sin(tick / 30 + i) * 2) - cam.x;
-      const y = Math.floor((hash(i, 92) * 100 + tick * (0.08 + hash(i, 93) * 0.1)) % 100) - cam.y;
-      if (Math.sin(tick / 21 + i * 2) > -0.3) ctx.fillRect(x, y, 1, 1);
+  } else {
+    // Faint green daylight filtering down Shaft C from Signora Vera's conservatory.
+    well(WELL_C, GREEN, 118, 0.28);
+    if (state.flags['calavero.awning_retracted'] && shaft < 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, -cam.y, VIEW_W, Math.round(WELL_A[1] * shaft));
+      ctx.clip();
+      drawShaftLight(ctx, cam, SUN, WELL_A[0], WELL_A[1], 106, WELL_A[2], 0.85);
+      ctx.restore();
+    } else if (state.flags['calavero.awning_retracted']) {
+      well(WELL_A, SUN, 106, 0.85);
+      // Dust turning over in the sun.
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff6d0';
+      for (let i = 0; i < 9; i++) {
+        const x = WELL_A[0] - 11 + Math.floor(hash(i, 91) * 22) + Math.round(Math.sin(tick / 30 + i) * 2) - cam.x;
+        const y = Math.floor((hash(i, 92) * 100 + tick * (0.08 + hash(i, 93) * 0.1)) % 100) - cam.y;
+        if (Math.sin(tick / 21 + i * 2) > -0.3) ctx.fillRect(x, y, 1, 1);
+      }
     }
   }
   if (relayBeam(state)) {
@@ -3352,6 +3367,34 @@ function paintPayoff(ctx) {
   disc(ctx, tx + 6, ty + 19, 2, 2, '#74433f');
   doubleText(ctx, '1866', tx + 14, ty + 6, '#4d3518');
   drawText(ctx, 'MERIDIAN', tx + 38 - (measureText('MERIDIAN') >> 1), ty + 24, '#4d3518');
+
+  // Cheryl's small glass sitting rinsed on the right side of the No. 0 brass tray, with a subtle 'C' in its thick foot.
+  const [gx, gy, gw, gh] = [cx + 50, foot - 38, 24, 38];
+  disc(ctx, gx + 14, foot + 1, 15, 3, 'rgba(40,24,30,0.5)');
+  // Outer glass outline and slightly tapered tumbler walls.
+  b(UI.outline, gx, gy + 1, gw, gh - 2);
+  b(UI.outline, gx + 1, gy, gw - 2, gh);
+  // Translucent rinsed glass interior catching warm lamplight on the tray.
+  b('#b9dcdc', gx + 1, gy + 1, gw - 2, gh - 2);
+  b('#7fa8b0', gx + 2, gy + 3, gw - 4, gh - 12);
+  b('#c6ece8', gx + 2, gy + 3, gw - 5, gh - 13);
+  b('#dff6f2', gx + 3, gy + 4, 8, gh - 15);
+  // Warm lamplight rim & open oval mouth at top.
+  b('#ffffff', gx + 2, gy + 1, gw - 4, 2);
+  b('#94bcc0', gx + 3, gy + 3, gw - 6, 1);
+  b('#ffffff', gx + 4, gy + 5, 2, 20);
+  b('#ffe39a', gx + gw - 4, gy + 5, 2, 22);
+  // Thick solid glass foot at the bottom with Cheryl's scratched 'C' in it!
+  b('#94bcc0', gx + 2, gy + gh - 10, gw - 4, 8);
+  b('#dff4ee', gx + 2, gy + gh - 10, gw - 4, 2);
+  b('#6d98a0', gx + 2, gy + gh - 3, gw - 4, 1);
+  // Scratched 'C' in the thick glass foot (dark shadow + bright etched scratch).
+  b('#5a322e', gx + 10, gy + gh - 8, 5, 1);
+  b('#5a322e', gx + 9, gy + gh - 7, 1, 4);
+  b('#5a322e', gx + 10, gy + gh - 3, 5, 1);
+  b('#ffffff', gx + 10, gy + gh - 9, 5, 1);
+  b('#ffffff', gx + 8, gy + gh - 8, 1, 4);
+  b('#ffffff', gx + 10, gy + gh - 4, 4, 1);
 }
 
 function drawPayoff(ctx, t) {

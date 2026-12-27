@@ -175,7 +175,7 @@ const valve = (from) => [
 ];
 
 const inspectPillar = (name) => [
-  { say: `${name}, a brass piston as wide as a bakery oven, with one shoulder under Calavero. The red line on its gauge is at 40 BAR.` },
+  { say: `${name}, a brass piston as wide as a bakery oven, with one shoulder under Calavero. The green line on its gauge is at 40 BAR.` },
   { run: 'selenostat.u06.report_pressures' },
 ];
 
@@ -263,7 +263,7 @@ export const act3Scripts = {
       { if: flag(VANE_LOG_READ), then: [
         { say: 'Forty bar, Doctor, just as you asked. And not a word to anybody.' },
       ], else: [
-        { say: "Under the fig roots, an engraved plate catches the cyan light. Dr. Vane's last." },
+        { say: "Over on the west walkway, an engraved plate sits by the arch wall. Dr. Vane's last." },
         { by: VANE, say: 'A town that fears the stone beneath its feet stops being a home. Tell nobody.' },
         { say: '...Right, Doctor. Not a word.' },
       ] },
@@ -323,7 +323,7 @@ export const act3Scripts = {
     beam: 'calavero.beam_b_locked',
     home: 'right',
     lands: {
-      left: 'The cyan beam runs off to the West wall and misses the brass receiver.',
+      left: 'The cyan beam hits the West floor mark and misses the brass receiver.',
       center: 'The cyan beam runs straight down the middle, short of the brass receiver.',
       right: 'The cyan beam swings East, square onto the brass receiver, and runs on from there into the Phase Comparator.',
     },
@@ -337,7 +337,7 @@ export const act3Scripts = {
     lands: {
       left: 'The cyan beam swings West, square onto the brass receiver, and runs on from there into the Phase Comparator.',
       center: 'The cyan beam runs straight down the middle, short of the brass receiver.',
-      right: 'The cyan beam runs off to the East wall and misses the brass receiver.',
+      right: 'The cyan beam hits the East floor mark and misses the brass receiver.',
     },
     before: 'Gimbal Mirror C, beneath Shaft C (Glass Conservatory). Faint green light filters down from Signora Vera and her lemon trees.',
     dark: 'Gimbal Mirror C, under the Glass Conservatory. Its brass stops have come free, but only a pale shimmer falls from the dome.',
@@ -345,7 +345,7 @@ export const act3Scripts = {
   }),
   'selenostat.u03.phase_comparator.look': [
     { if: { phase: 'changed' }, then: [
-      { say: 'Selenium Phase Comparator. One tracking lamp for each optical well, and a fourth for the lot.' },
+      { say: 'Selenium Phase Comparator. Three tracking lamps -- A, B, and C -- one for each optical well.' },
       beamLamp('A (PLAZA)', 'calavero.beam_a_locked', 'a', 'lunar'),
       beamLamp('B (BEACON)', 'calavero.beam_b_locked', 'b', 'right'),
       beamLamp('C (DOME)', 'calavero.beam_c_locked', 'c', 'left'),

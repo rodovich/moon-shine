@@ -47,7 +47,7 @@ export const entities = [
     sprite: 'p2_chute', when: { flag: 'calavero.p2_tower_chute_open' },
     spriteStates: [
       { when: { phase: 'changed' }, name: 'Tower door', verb: 'Enter' },
-      { when: { phase: 'saved' }, name: 'Tower door' },
+      { when: { phase: 'saved' }, name: 'Tower door', sprite: 'tower_door_shh' },
     ],
     interact: 'calavero.p2_chute.use', useAny: 'calavero.p2_chute.use',
   },

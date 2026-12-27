@@ -531,19 +531,19 @@ export const scripts = {
   'calavero.plaza_rail.look': [
     afterSaved(
       { camera: [1024, 1040], ticks: 60 },
-      { say: 'One red pier, with its feet in the water. The boats are all the right way up, and there is a Moon to every one of them.', ticks: 90 },
+      { say: 'One timber pier, with its feet in the water. The boats are all the right way up, and there is a Moon to every one of them.', ticks: 90 },
       { camera: null, ticks: 60 },
     ),
     afterChange(
       { camera: [1130, 1040], ticks: 60 },
-      { say: "The red pier is standing in nothing at all, and the boats have lain down round it. There's a bronze arch in the seawall that was not there at lunch.", ticks: 90 },
+      { say: "The timber pier is standing in nothing at all, and the boats have lain down round it. There's a bronze arch in the seawall that was not there at lunch.", ticks: 90 },
       { camera: null, ticks: 60 },
     ),
     { camera: [1024, 1040], ticks: 60 },
     { if: { flag: 'calavero.ferryman_awake' }, then: [
-      { say: 'One red pier, four boats, and some machinery with nobody left to hold it up.', ticks: 90 },
+      { say: 'One timber pier, three boats, and some machinery with nobody left to hold it up.', ticks: 90 },
     ], else: [
-      { say: 'One red pier, four boats, and a man asleep against the machinery.', ticks: 90 },
+      { say: 'One timber pier, three boats, and a man asleep against the machinery.', ticks: 90 },
     ] },
     { camera: null, ticks: 60 },
   ],

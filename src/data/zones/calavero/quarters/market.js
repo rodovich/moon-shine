@@ -110,6 +110,8 @@ export const entities = [
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
   { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(57, 29), solid: true },
+  // Directly north of Inspector Bellini's post-Change post so his lamppost assessment has a real lamppost.
+  { id: 'calavero.city.market_bridge_lantern', sprite: 'wall_lantern', ...at(57, 36), solid: true },
 ];
 
 export const changedEntities = [
@@ -346,7 +348,7 @@ export const scripts = {
       { by: 'calavero.postman', say: 'You did the stairs? All of them?' },
       { by: 'calavero.postman', say: "Then take one of the brass ones. Nobody's collecting it, and that's two pounds off my spine." },
     ], else: [
-      { by: 'calavero.postman', say: 'Upper Terraces, east end. Look for the balcony with an opinion.' },
+      { by: 'calavero.postman', say: 'Upper Terraces, east end. Look for the basket pulley with an opinion.' },
     ] },
   ],
 

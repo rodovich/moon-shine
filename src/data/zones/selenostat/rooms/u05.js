@@ -78,7 +78,7 @@ const room = {
     {
       id: 'selenostat.u05.siphon_plaque', name: 'Siphon Plaque', verb: 'Read',
       x: 168, y: 104, solid: true, reach: [[168, 88], [152, 104], [184, 104]],
-      sprite: 'shaft_plaque',
+      sprite: 'siphon_plaque',
       interact: 'selenostat.u05.siphon_plaque.look',
     },
     {
@@ -94,7 +94,7 @@ const room = {
       interact: 'calavero.kelp_drift.look',
     },
     // Art only, under the doors that do the work.
-    { id: 'selenostat.u05.u04_ladder_art', x: 272, y: 40, solid: false, sprite: 'u05_ladder' },
+    { id: 'selenostat.u05.u04_ladder_art', x: 272, y: 40, solid: false, sprite: 'u05_ladder_dry' },
     { id: 'selenostat.u05.p6_arch_art', x: 272, y: 328, solid: false, sprite: 'sluice_arch' },
   ],
   triggers: [],

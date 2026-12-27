@@ -84,7 +84,7 @@ export default {
     {
       id: 'selenostat.u07.west_pier_plaque', name: 'Optical Bus', verb: 'Read',
       x: 152, y: 216, solid: true, reach: [[152, 232], [152, 200], [136, 216], [168, 216]],
-      sprite: 'shaft_plaque',
+      sprite: 'optical_bus_plaque',
       interact: 'selenostat.u07.west_pier_plaque.look',
     },
     {

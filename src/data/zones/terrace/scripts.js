@@ -217,7 +217,7 @@ export const scripts = {
   'terrace.sea_parapet.look': [
     afterSaved({ say: 'The whole bay, back in its place, with the Moon lying on it. The town is asleep and has no idea. I find I like it that way.' }),
     { if: { phase: 'changed' }, then: [
-      { say: 'Copper dusk, wet silt, and a red pier with nothing to stand in. Margo picked this spot for the view. I seem to have mislaid it.' },
+      { say: 'Copper dusk, wet silt, and a timber pier with nothing to stand in. Margo picked this spot for the view. I seem to have mislaid it.' },
       { end: true },
     ] },
     { say: 'Salt in the mortar and little silver seams out on the bay. Margo picked a good spot to be left alone.' },

@@ -159,7 +159,7 @@ export const items = {
   'calavero.sluice_pin': {
     name: 'Sluice pin',
     icon: 'sluice_pin',
-    look: 'A bronze crank pin as thick as my wrist. TIDAL INTAKE U05. It has been holding down a boot.',
+    look: 'A bronze crank pin as thick as my wrist. TIDAL INTAKE U05. It was pinned under a rotten timber beside the tackle-box.',
   },
 };
 

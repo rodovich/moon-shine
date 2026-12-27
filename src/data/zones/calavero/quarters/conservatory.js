@@ -231,7 +231,7 @@ export const scripts = {
       { by: 'calavero.vera_named', say: 'I am naming my new hardy rosemary cultivar Rosmarinus Cherylia. It thrives on neglect and never complains.' },
     ),
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.beam_c_locked' }] }, then: [
-      { by: 'calavero.vera_named', mood: 'fog', say: 'Oh, look at it, dear! Every blossom has opened at once! Do keep the sextant for tonight. I should only lose it under the begonias again.' },
+      { by: 'calavero.vera_named', mood: 'fog', say: 'Oh, look at it, dear! Every blossom has opened at once! Leave the sextant right on the bracket, dear. I should only lose it under the begonias again.' },
       { end: true },
     ] },
     { if: { all: [{ phase: 'changed' }, { flag: 'calavero.sextant_lent' }] }, then: [
@@ -298,18 +298,18 @@ export const scripts = {
     afterSaved(
       { camera: [192, 1000], ticks: 60 },
       { wait: 90 },
-      { say: "Margo's terrace is just up there, and there is a sea under it again. I had got quite used to worrying." },
+      { say: "Margo's terrace looks out on this same bay, and there is a sea under it again. I had got quite used to worrying." },
       { camera: null, ticks: 60 },
     ),
     afterChange(
       { camera: [192, 1000], ticks: 60 },
       { wait: 90 },
-      { say: "Margo's terrace is just up there. Her sea view is now mostly view." },
+      { say: "Margo's terrace looks out on this same bay. Her sea view is now mostly view." },
       { camera: null, ticks: 60 },
     ),
     { camera: [192, 1000], ticks: 60 },
     { wait: 90 },
-    { say: "Margo's terrace is just up there. Same sea, better lemons." },
+    { say: "Margo's terrace looks out on this same bay. Same sea, better lemons." },
     { camera: null, ticks: 60 },
   ],
 };

@@ -358,7 +358,7 @@ for (const input of ['keyboard', 'pointer']) {
     assert.equal(d.state.flags[OPTICAL], undefined);
     walkThrough(d, U03 + '.mirror_b');
     d.choose('West');
-    assert.match(d.read().join(' '), /^The cyan beam runs off to the West wall and misses the brass receiver/);
+    assert.match(d.read().join(' '), /^The cyan beam hits the West floor mark and misses the brass receiver/);
     assert.equal(value(d, 'mirror_b'), 'left');
 
     d.events.length = 0;

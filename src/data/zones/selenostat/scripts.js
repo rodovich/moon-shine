@@ -116,7 +116,7 @@ export const scripts = {
   ],
   'selenostat.relay_lectern.look': [{ say: 'A reading stand for people who read brass.' }],
   'selenostat.ladder_foot.look': [
-    { say: 'A folding ladder, folded. The catch is up on the deck, next to something that glints.' },
+    { say: 'A folding ladder, folded. The catch is up on the deck, and something brass glints on the lectern beyond it.' },
   ],
   'selenostat.east_door.look': [{ say: 'Dogged shut from the far side. No handle here at all.' }],
 
@@ -124,7 +124,9 @@ export const scripts = {
   'selenostat.alcove_bulkhead.look': [
     { say: 'Solid bronze. The sign says RELEASE LEVER, with an arrow. I do like a sign.' },
   ],
-  'selenostat.west_door.look': [{ run: 'selenostat.alcove_bulkhead.look' }],
+  'selenostat.west_door.look': [
+    { say: 'Sealed from the gallery. The release lever is over by the northeast alcove bulkhead.' },
+  ],
   // The renderer draws the ride from the animation, timed to the seams and the landing in the sound.
   // Cheryl herself stands on the landing from the moment she is in the room.
   'selenostat.chute.slide': [

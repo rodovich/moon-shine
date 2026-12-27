@@ -667,6 +667,7 @@ const MICRO = {
   '2': ['##.', '..#', '.#.', '#..', '###'], M: ['#.#', '###', '###', '#.#', '#.#'],
   W: ['#.#', '#.#', '###', '###', '#.#'],
   '0': ['###', '#.#', '#.#', '#.#', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'],
+  '5': ['###', '#..', '###', '..#', '###'],
 };
 
 function micro(ctx, text, x, y, color) {
@@ -1220,8 +1221,13 @@ function paintPlazaAwning(ctx, P) {
 }
 
 function paintAwningShade(ctx) {
-  ctx.fillStyle = 'rgba(26,20,42,0.22)';
-  ctx.fillRect(0, 0, 144, 56);
+  ctx.fillStyle = 'rgba(26,20,42,0.28)';
+  ctx.fillRect(0, 0, 144, 108);
+  // Scalloped south shadow edge echoing the awning valance over the quartz compass.
+  for (let x = 1; x < 143; x += 8) {
+    ctx.fillRect(x + 1, 108, 6, 3);
+    ctx.fillRect(x + 2, 111, 4, 1);
+  }
 }
 
 /** Bistro cafe table with white tablecloth & espresso cup. */
@@ -1264,7 +1270,7 @@ function paintCrank(ctx, P, state, frame) {
 }
 
 /** Wooden polish kiosk with sliding brass-polish wax tin, front paneling, lower shelf & legs. */
-function paintWaxKiosk(ctx, P, frame) {
+function paintWaxKioskBody(ctx, P) {
   const b = brush(ctx);
   // Ground shadow under legs & shelf
   b(P.shadow, 2, 25, 20, 3);
@@ -1292,11 +1298,29 @@ function paintWaxKiosk(ctx, P, frame) {
   b(P.brass[3], 18, 13, 1, 1);
   b(P.brass[3], 5, 18, 1, 1);
   b(P.brass[3], 18, 18, 1, 1);
+}
+
+function paintWaxKiosk(ctx, P, frame) {
+  paintWaxKioskBody(ctx, P);
+  const b = brush(ctx);
   // Sliding red-and-brass polish tin on top!
   const tx = 5 + frame * 3;
   b(P.ink, tx, 3, 6, 5);
   b(P.vermilion[1], tx + 1, 4, 4, 3);
   b(P.brass[3], tx + 1, 4, 4, 1);
+}
+
+/** Changed-phase polish kiosk: empty counter top with the red-and-gold polish tin fallen on the paving beside it. */
+function paintWaxKioskFallen(ctx, P) {
+  paintWaxKioskBody(ctx, P);
+  const b = brush(ctx);
+  b(P.shadow, 23, 25, 8, 3);
+  // Tipped red-and-gold polish tin lying on its side beside the east leg.
+  b(P.ink, 24, 21, 7, 5);
+  b(P.vermilion[1], 25, 22, 4, 3);
+  b(P.vermilion[2], 25, 22, 4, 1);
+  b(P.brass[3], 29, 22, 1, 3);
+  b('#fff0c0', 29, 22, 1, 1);
 }
 
 /** Humming flagstone (vibrating gravel vs muffled with felt mat). */
@@ -1399,6 +1423,43 @@ function paintTerrier(ctx, rows, coat, x, y, { step = 0, wag = 0 } = {}) {
   for (const lx of [6 + step, 14 - step]) { b(coat.k, lx - 1, -4, 4, 4); b(coat.m, lx, -4, 2, 2); b(coat.w, lx, -2, 2, 1); }
 }
 
+// Compact daytime standing terriers (14x11) so all three fit on the Bell-Tower steps with zero overlap.
+const TERRIER_DAY = [
+  '.kk.kk........',
+  'kddkddk.......',
+  'kdmllmdk......',
+  'klemmmmk......',
+  'nnllmmddkkkkk.',
+  'kwlwmmdmddddmk',
+  '.kwwlmmmdddmmk',
+  '..kwkmmmdmmmmk',
+  '...kkmmmmmmmmk',
+  '....kwlklklmmk',
+  '....kkkkkkkkkk',
+];
+const TERRIER_DAY_FLOPPY = [
+  '..............',
+  '..kkkkk.......',
+  '.kmmmddk......',
+  'klemmdddk.....',
+  'nnllmkddkkkkk.',
+  ...TERRIER_DAY.slice(5),
+];
+
+/** Compact standing terrier on the steps, with (x, y) his ground line's left end (17x14 total incl. tail & 4 paws). */
+function paintDayTerrier(ctx, rows, coat, x, y, { step = 0, wag = 0 } = {}) {
+  const b = brush(ctx, x, y);
+  // Far paws (dark), wagging tail, body stamp, near paws (light socks) -- all 4 feet clearly separated on the stone.
+  for (const lx of [6 - step, 10 + step]) { b(coat.k, lx - 1, -3, 3, 3); b(coat.d, lx, -3, 1, 2); }
+  const tip = wag ? 15 : 14;
+  b(coat.k, 12, -10, 3, 4);
+  b(coat.k, tip - 1, -12, 3, 4);
+  b(coat.m, 13, -9, 1, 2);
+  b(coat.l, tip, -11, 1, 3);
+  stamp(ctx, rows, coat, x, y - 13);
+  for (const lx of [4 + step, 12 - step]) { b(coat.k, lx - 1, -3, 3, 3); b(coat.m, lx, -3, 1, 1); b(coat.w, lx, -2, 1, 1); }
+}
+
 /** Three scruffy little terriers: on the stairs all three face west toward the flagstone; later, two sleep and one keeps watch. */
 function paintTerriers(ctx, P, resting, frame) {
   const b = brush(ctx);
@@ -1422,26 +1483,36 @@ function paintTerriers(ctx, P, resting, frame) {
     return;
   }
   const beat = [0, 1, 0, 1][frame];
-  const hop = [0, 1, 2, 0][frame];
-  // Aligned cleanly on the flat stair treads, all three facing west toward the humming flagstone.
-  shade(10, 14, 8); shade(23, 18, 8); shade(11, 24, 8);
-  paintTerrier(ctx, TERRIER_SIDE, brown, 2, 14, { step: beat, wag: frame < 2 ? 0 : 1 });
-  paintTerrier(ctx, TERRIER_SIDE, tan, 15, 18, { step: 1 - beat, wag: 1 - beat });
-  paintTerrier(ctx, TERRIER_FLOPPY, grey, 3, 24 - hop, { step: hop > 0 ? 1 : 0, wag: beat });
-  if (beat) for (const [x, y, n] of [[0, 2, 2], [0, 5, 1], [1, 13, 2]]) b('#fffbe8', x, y, n, 1); // a yap
+  const hop = [0, 1, 1, 0][frame];
+  // Three clearly separated silhouettes across the stair landing with open step cobble between every pair.
+  shade(10, 15, 7); shade(34, 22, 7); shade(12, 32, 7);
+  paintDayTerrier(ctx, TERRIER_DAY, brown, 2, 15, { step: beat, wag: frame < 2 ? 0 : 1 });
+  paintDayTerrier(ctx, TERRIER_DAY, tan, 26, 22, { step: 1 - beat, wag: 1 - beat });
+  paintDayTerrier(ctx, TERRIER_DAY_FLOPPY, grey, 4, 32 - hop, { step: frame === 2 ? 1 : 0, wag: beat });
+  if (beat) for (const [x, y, n] of [[0, 4, 2], [23, 12, 2], [1, 21, 2]]) b('#fffbe8', x, y, n, 1); // crisp yaps
 }
 
-/** Bell-Tower heavy door (closed with DANGER WHALE sign vs open P2 brass chute). */
-function paintTowerDoor(ctx, P, open) {
+/** Bell-Tower heavy door (closed with DANGER WHALE sign, open P2 brass chute, or saved-night SHH. WHALE. sign). */
+function paintTowerDoor(ctx, P, mode) {
   const b = brush(ctx);
   b(P.ink, 2, 2, 32, 30);
   b(P.stone[2], 3, 3, 30, 28);
   b(P.ink, 6, 6, 24, 26);
-  if (!open) {
+  if (mode !== true) {
     b(P.wood[1], 7, 7, 22, 24);
     for (let x = 11; x < 29; x += 4) b(P.wood[0], x, 7, 1, 24);
     b(P.iron[1], 7, 13, 22, 2);
     b(P.iron[1], 7, 24, 22, 2);
+    if (mode === 'shh') {
+      // Saved-night small white hand-lettered note pinned to the closed door: SHH. WHALE.
+      b(P.ink, 10, 14, 16, 10);
+      b('#fffdf2', 11, 15, 14, 8);
+      b('#e6dec8', 11, 22, 14, 1);
+      b(P.brass[3], 17, 14, 2, 1); // brass pin at top
+      b('#2c3c5a', 13, 17, 9, 1);  // SHH.
+      b('#261e24', 12, 20, 11, 1); // WHALE.
+      return;
+    }
     // Hand-lettered wooden sign: DANGER WHALE
     b(P.ink, 10, 14, 16, 9);
     b('#fdf4dc', 11, 15, 14, 7);
@@ -1819,34 +1890,34 @@ function paintSkiff(ctx, P, frame) {
   b(P.sea[2], 29, 11 + dy, 5, 4);
 }
 
-/** Grounded terracotta fig tree beside the Widow's washing line (32x42). */
+/** Grounded terracotta fig tree beside the Widow's washing line (32x42), compact crown clear of pergola post & bench leg. */
 function paintWidowFigTree(ctx, P) {
   const b = brush(ctx);
   const [r0, r1, r2, r3] = P.roof;
   // Grounded terracotta planter pot.
-  b(P.ink, 8, 24, 16, 15);
-  b('#4a2f22', 10, 25, 12, 3);
-  b(P.ink, 7, 26, 18, 5);
-  b(r2, 8, 27, 16, 3);
-  b(r3, 8, 27, 14, 1);
-  b(r1, 8, 29, 16, 1);
-  b(r2, 9, 31, 14, 7);
-  b(r3, 10, 31, 3, 6);
-  b(r1, 19, 31, 4, 7);
-  b(r0, 9, 31, 14, 1);
+  b(P.ink, 8, 25, 16, 15);
+  b('#4a2f22', 10, 26, 12, 3);
+  b(P.ink, 7, 27, 18, 5);
+  b(r2, 8, 28, 16, 3);
+  b(r3, 8, 28, 14, 1);
+  b(r1, 8, 30, 16, 1);
+  b(r2, 9, 32, 14, 7);
+  b(r3, 10, 32, 3, 6);
+  b(r1, 19, 32, 4, 7);
+  b(r0, 9, 32, 14, 1);
   // Gnarled woody fig trunk rising from the pot.
-  for (let y = 14; y < 27; y++) {
+  for (let y = 19; y < 28; y++) {
     const sx = Math.round(Math.sin(y / 4) * 1);
     b(P.ink, 13 + sx, y, 6, 1);
     b(P.wood[2], 14 + sx, y, 4, 1);
     b(P.wood[3], 14 + sx, y, 1, 1);
     b(P.wood[0], 17 + sx, y, 1, 1);
   }
-  // Lush Mediterranean fig canopy with small purple-green figs.
-  foliage(ctx, 4, 6, 13, 12, P, 41);
-  foliage(ctx, 15, 5, 13, 12, P, 43);
-  foliage(ctx, 7, 1, 18, 12, P, 45);
-  for (const [fx, fy] of [[9, 12], [20, 11], [15, 7]]) {
+  // Compact lush Mediterranean fig canopy (top at local y=9 -> world y=143, clear of pergola post & bench leg).
+  foliage(ctx, 5, 12, 11, 10, P, 41);
+  foliage(ctx, 16, 11, 11, 10, P, 43);
+  foliage(ctx, 8, 9, 16, 9, P, 45);
+  for (const [fx, fy] of [[9, 17], [21, 16], [15, 13]]) {
     b(P.ink, fx - 1, fy - 1, 4, 4);
     b('#5c3d5e', fx, fy, 2, 2);
     b('#9a70a0', fx, fy, 1, 1);
@@ -1898,14 +1969,17 @@ function paintWidowBranch(ctx, P, cut) {
 }
 
 /** One hanging piece of laundry pegged to a wire at (ix, top). */
-function paintGarment(ctx, P, ix, top, kind, colors, swing) {
+function paintGarment(ctx, P, ix, top, kind, colors, swing, droop = 0) {
   const b = brush(ctx);
   const iw = [13, 12, 9, 10][kind];
-  const ih = [13, 12, 14, 13][kind];
+  const ih = [13, 12, 14, 13][kind] + droop;
   const [c1, c2, c3] = colors;
   for (let y = 0; y < ih; y++) {
     const dx = Math.round((swing * y) / ih);
-    const spans = kind === 1 && y > 4 ? [[2, iw - 4]] : kind === 3 ? (y < 3 ? [[0, iw]] : [[0, 4], [6, 4]]) : [[0, iw]];
+    const pinch = droop > 0 && y > ih - 4 ? 1 : 0;
+    const spans = kind === 1 && y > 4
+      ? [[2, iw - 4]]
+      : kind === 3 ? (y < 3 ? [[0, iw]] : [[0, 4], [6, 4]]) : [[pinch, iw - pinch * 2]];
     for (const [sx, sw] of spans) {
       const last = y === ih - 1;
       b(P.ink, ix + sx + dx - 1, top + y, sw + 2, 1);
@@ -1921,6 +1995,13 @@ function paintGarment(ctx, P, ix, top, kind, colors, swing) {
   b(P.wood[3], ix + iw - 2, top - 2, 1, 3);
 }
 
+/** Phase-aware laundry behavior: leaning east by day, hanging limp/drooping in changed, dead straight vertical in saved. */
+function laundryPhysics(P, frame, i) {
+  if (P.name === 'changed') return { swing: 0, droop: 2, extraSag: 2 };
+  if (P.name === 'saved') return { swing: 0, droop: 0, extraSag: 0 };
+  return { swing: [2, 3, 4, 3][(frame + i) % 4], droop: 0, extraSag: 0 };
+}
+
 /** R01 West Widow washing line: grounded clothesline post on west, running straight into laundry_post's top brass wheel on east. */
 function paintLaundryLineWest(ctx, P, frame) {
   const b = brush(ctx);
@@ -1930,7 +2011,8 @@ function paintLaundryLineWest(ctx, P, frame) {
   const x0 = 10;
   const x1 = 162;
   const span = x1 - x0;
-  const sag = (x) => Math.round(2 * Math.sin(((x - x0) / span) * Math.PI));
+  const extraSag = P.name === 'changed' ? 2 : 0;
+  const sag = (x) => Math.round((2 + extraSag) * Math.sin(((x - x0) / span) * Math.PI));
   // Continuous taut wire from west pulley wheel (world y=176) straight into laundry_post's top brass wheel (world x=744, y=176)!
   for (let x = x0; x <= x1; x++) {
     const wy = 10 + sag(x);
@@ -1951,8 +2033,8 @@ function paintLaundryLineWest(ctx, P, frame) {
   specs.forEach(([ix, kind, ci], i) => {
     const iw = [13, 12, 9, 10][kind];
     const top = 10 + sag(ix + (iw >> 1)) + 1;
-    const swing = [0, 1, 2, 1][(frame + i) % 4];
-    paintGarment(ctx, P, ix, top, kind, cloth[ci], swing);
+    const { swing, droop } = laundryPhysics(P, frame, i);
+    paintGarment(ctx, P, ix, top, kind, cloth[ci], swing, droop);
   });
 }
 
@@ -1982,7 +2064,8 @@ function paintLaundryLineEast(ctx, P, frame) {
   paintClotheslinePost(ctx, P, 177, 4, 34);
   const x0 = 6;
   const x1 = 178;
-  const sag = (x) => Math.round(3 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
+  const extraSag = P.name === 'changed' ? 2 : 0;
+  const sag = (x) => Math.round((3 + extraSag) * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
   for (let x = x0; x <= x1; x++) {
     const wy = 7 + sag(x);
     b(P.iron[0], x, wy + 1);
@@ -2000,19 +2083,20 @@ function paintLaundryLineEast(ctx, P, frame) {
     const kind = (i * 7 + 3) % 4;
     const iw = [13, 12, 9, 10][kind];
     const top = 7 + sag(ix + (iw >> 1)) + 1;
-    const swing = [0, 1, 2, 1][(frame + i) % 4];
-    paintGarment(ctx, P, ix, top, kind, cloth[(i * 3 + 1) % cloth.length], swing);
+    const { swing, droop } = laundryPhysics(P, frame, i);
+    paintGarment(ctx, P, ix, top, kind, cloth[(i * 3 + 1) % cloth.length], swing, droop);
   }
 }
 
-/** Cistern Stair overhead washing line: grounded iron posts bolted to both flanking masonry stair curbs, high clear of Cheryl. */
+/** Cistern Stair side washing line: grounded posts bolted along the retaining wall immediately east of the stairs, clear of the treads. */
 function paintLaundryLineStair(ctx, P, frame) {
   const b = brush(ctx);
-  paintClotheslinePost(ctx, P, 3, 4, 36);
-  paintClotheslinePost(ctx, P, 56, 4, 36);
-  const x0 = 7;
-  const x1 = 57;
-  const sag = (x) => Math.round(2 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
+  paintClotheslinePost(ctx, P, 8, 4, 36);
+  paintClotheslinePost(ctx, P, 49, 4, 36);
+  const x0 = 12;
+  const x1 = 50;
+  const extraSag = P.name === 'changed' ? 2 : 0;
+  const sag = (x) => Math.round((2 + extraSag) * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
   for (let x = x0; x <= x1; x++) {
     const wy = 7 + sag(x);
     b(P.iron[0], x, wy + 1);
@@ -2022,17 +2106,18 @@ function paintLaundryLineStair(ctx, P, frame) {
     [P.roof[2], P.roof[1], P.roof[3]],
     ['#fffdf2', '#d8cbb4', '#ffffff'],
   ];
-  [[15, 0], [36, 1]].forEach(([ix, ci], i) => {
-    const top = 7 + sag(ix + 5) + 1;
-    const swing = [0, 1, 2, 1][(frame + i) % 4];
-    paintGarment(ctx, P, ix, top, 2, cloth[ci], swing);
+  [[17, 0], [34, 1]].forEach(([ix, ci], i) => {
+    const top = 7 + sag(ix + 4) + 1;
+    const { swing, droop } = laundryPhysics(P, frame, i);
+    paintGarment(ctx, P, ix, top, 2, cloth[ci], swing, droop);
   });
 }
 
 /** Grounded timber-and-brass davit hoist beside Laundry-Auntie with overhead pulley wheel & animated news basket (24x48). */
-function paintBasketHoist(ctx, P, f) {
+function paintBasketHoist(ctx, P, f, mode = 'normal') {
   const b = brush(ctx);
-  const dy = f * 4;
+  const dy = mode === 'normal' ? f * 4 : 0;
+  const dx = mode === 'sway' ? [0, 2, 0, -1][f % 4] : 0;
   // Grounded stone & iron base plinth bolted to paving on the right.
   b(P.shadow, 11, 39, 13, 2);
   b(P.ink, 12, 33, 11, 6);
@@ -2068,21 +2153,38 @@ function paintBasketHoist(ctx, P, f) {
   disc(ctx, 7, 8, 3, 3, P.brass[2]);
   b(P.brass[3], 5, 6, 2, 1);
   b(P.ink, 7, 8, 1, 1);
-  // Taut hemp rope straight down from pulley wheel to basket bail!
-  b(P.ink, 6, 11, 3, 5 + dy);
-  b(P.stucco[3], 7, 11, 1, 5 + dy);
-  // Basket bail & woven wicker basket with folded linen/news inside.
+  // Taut hemp rope from pulley wheel to basket bail (angled during changed-phase autonomous sway).
   const by = 16 + dy;
-  b(P.ink, 3, by - 2, 9, 3);
-  b(P.wood[3], 4, by - 1, 7, 1);
-  b('#fffdf2', 4, by, 7, 2); // folded white sheet / news inside
-  b(P.ink, 1, by + 1, 13, 10);
-  b(P.wood[2], 2, by + 2, 11, 8);
-  b(P.wood[3], 2, by + 2, 11, 1);
-  for (let y = by + 3; y < by + 9; y++) {
-    for (let x = 2 + (y % 2) * 2; x < 12; x += 4) b(y % 2 ? P.wood[3] : P.wood[1], x, y, 2, 1);
+  for (let y = 11; y < by; y++) {
+    const t = (y - 11) / Math.max(1, by - 11);
+    const rx = Math.round(7 + dx * t);
+    b(P.ink, rx - 1, y, 3, 1);
+    b(P.stucco[3], rx, y, 1, 1);
   }
-  b(P.wood[1], 2, by + 9, 11, 1);
+  // Basket bail & woven wicker basket.
+  b(P.ink, 3 + dx, by - 2, 9, 3);
+  b(P.wood[3], 4 + dx, by - 1, 7, 1);
+  if (mode === 'saved') {
+    // Crisp folded white clean sheet resting visibly inside the basket on the saved night!
+    b(P.ink, 2 + dx, by - 2, 11, 4);
+    b('#fffdf2', 3 + dx, by - 1, 9, 3);
+    b('#ffffff', 4 + dx, by - 1, 6, 1);
+    b('#d8cbb4', 3 + dx, by + 1, 9, 1);
+  } else {
+    b(P.wood[0], 3 + dx, by, 9, 2);
+  }
+  b(P.ink, 1 + dx, by + 1, 13, 10);
+  b(P.wood[2], 2 + dx, by + 2, 11, 8);
+  b(P.wood[3], 2 + dx, by + 2, 11, 1);
+  for (let y = by + 3; y < by + 9; y++) {
+    for (let x = 2 + (y % 2) * 2; x < 12; x += 4) b(y % 2 ? P.wood[3] : P.wood[1], x + dx, y, 2, 1);
+  }
+  b(P.wood[1], 2 + dx, by + 9, 11, 1);
+  if (mode === 'saved') {
+    // Corner of the clean white sheet draped neatly over the front lip of the basket.
+    b('#fffdf2', 5 + dx, by + 2, 5, 2);
+    b('#d8cbb4', 6 + dx, by + 4, 3, 1);
+  }
 }
 
 /** Conservatory skylight crank with grounded gearbox AND vertical brass drive shaft up into the glasshouse frame (24x52). */
@@ -2797,6 +2899,19 @@ function drawCrate(ctx, x, y, w, h, P) {
   b(P.iron[0], w - 3, 7);
 }
 
+/** Empty slatted wooden harbor crates before the bream return on the saved night. */
+function paintFishCratesEmpty(ctx, P) {
+  drawCrate(ctx, 10, 0, 17, 14, P);
+  for (const x of [1, 18]) {
+    drawCrate(ctx, x, 12, 17, 17, P);
+    const b = brush(ctx, x, 12);
+    b(P.ink, 1, 1, 15, 6);
+    b(P.wood[0], 2, 2, 13, 4);
+    b('#2a1d18', 3, 3, 11, 3);
+    for (const sx of [5, 9, 12]) b(P.wood[1], sx, 2, 1, 4);
+  }
+}
+
 /** The morning's catch: silver fish on ice in two open crates, an empty one behind. */
 function paintFishCrates(ctx, P) {
   drawCrate(ctx, 10, 0, 17, 14, P);
@@ -2884,33 +2999,39 @@ function paintHatchZero(ctx, P, frame) {
   b(P.lunar[0], 32, 12, 16, 24);
   b(frame % 2 ? P.lunar[1] : P.lunar[2], 34, 13, 12, 22);
   // Brass pedestal carrier inside chamber
-  b(b1, 33, 33, 14, 4);
-  b(b3, 34, 33, 12, 1);
-  // AUNT MARGO'S GLEAMING GREEN 1974 MOONSHINE BOTTLE UPRIGHT INSIDE!
-  // The bottle of the opening close-up, a sixth of the size: long neck, sloping shoulders, square body.
-  b(P.ink, 38, 11, 4, 9);
-  b(P.ink, 37, 19, 6, 1);
-  b(P.ink, 36, 20, 8, 1);
-  b(P.ink, 34, 21, 12, 13);
-  b('#d96b43', 39, 12, 2, 2); // terracotta wax cap!
-  b('#2f8f57', 39, 14, 2, 5);
-  b('#c8ffd0', 39, 14, 1, 5);
-  b('#2f8f57', 38, 19, 4, 1);
-  b('#2f8f57', 37, 20, 6, 1);
-  b('#2f8f57', 35, 21, 10, 12);
-  b('#1a5c3c', 44, 21, 1, 12);
-  b('#6fd68a', 35, 21, 2, 12);
-  b('#c8ffd0', 37, 20, 2, 2);
-  b('#c8ffd0', 35, 21, 1, 3);
-  // Cream '74 label, a quince on the left of the year and a sprig of rosemary on the right. They are
-  // near its top, to clear the head of anyone who has come up to look.
-  b('#fdf4dc', 35, 23, 10, 7);
-  b('#a84228', 35, 23, 10, 1);
-  b('#f0962a', 36, 25, 2, 2);
-  b('#43302f', 39, 25, 2, 2);
-  b('#3f8a38', 43, 24, 1, 3);
-  b('#3f8a38', 42, 25, 1, 1);
-  b('#a84228', 37, 28, 6, 1);
+  b(b1, 32, 33, 16, 4);
+  b(b3, 33, 33, 14, 1);
+  // AUNT MARGO'S GLEAMING GREEN 1974 MOONSHINE BOTTLE UPRIGHT ON LEFT SIDE OF CARRIER!
+  b(P.ink, 35, 11, 4, 9);
+  b(P.ink, 34, 19, 6, 1);
+  b(P.ink, 33, 20, 8, 1);
+  b(P.ink, 32, 21, 11, 13);
+  b('#d96b43', 36, 12, 2, 2); // terracotta wax cap!
+  b('#2f8f57', 36, 14, 2, 5);
+  b('#c8ffd0', 36, 14, 1, 5);
+  b('#2f8f57', 35, 19, 4, 1);
+  b('#2f8f57', 34, 20, 6, 1);
+  b('#2f8f57', 33, 21, 9, 12);
+  b('#1a5c3c', 41, 21, 1, 12);
+  b('#6fd68a', 33, 21, 2, 12);
+  b('#c8ffd0', 34, 20, 2, 2);
+  b('#c8ffd0', 33, 21, 1, 3);
+  // Cream '74 label, a quince on the left of the year and a sprig of rosemary on the right.
+  b('#fdf4dc', 33, 23, 9, 7);
+  b('#a84228', 33, 23, 9, 1);
+  b('#f0962a', 34, 25, 2, 2);
+  b('#43302f', 37, 25, 2, 2);
+  b('#3f8a38', 40, 24, 1, 3);
+  b('#3f8a38', 39, 25, 1, 1);
+  b('#a84228', 35, 28, 5, 1);
+  // Cheryl's small 'C' glass standing right beside Margo's bottle inside the glass chamber!
+  b(P.ink, 43, 25, 6, 9);
+  b('#cfeeec', 44, 26, 4, 7);
+  b('#ffffff', 44, 26, 1, 5);
+  b('#7fa8b0', 44, 32, 4, 1);
+  b('#c0392b', 45, 28, 2, 1);
+  b('#c0392b', 45, 29, 1, 2);
+  b('#c0392b', 45, 31, 2, 1);
   // Diagonal plate-glass specular reflections & animated condensation glint!
   b('rgba(196,251,255,0.55)', 32, 13, 2, 18);
   b('rgba(255,255,255,0.75)', 33, 14, 1, 9);
@@ -2919,6 +3040,42 @@ function paintHatchZero(ctx, P, frame) {
   b(P.ink, 33, 40, 14, 6);
   b(b3, 34, 41, 12, 4);
   micro(ctx, '0', 38, 41, P.ink);
+}
+
+/** Mahogany harbor tavern bar with front paneling, brass footrail, bottles, and optional brass clapper rod on the right. */
+function paintTavernBar(ctx, P, hasClapper) {
+  const b = brush(ctx);
+  // Ground shadow beneath tavern bar
+  b(P.shadow, 1, 24, 62, 2);
+  // Main mahogany counter body & sunlit top slab (starts at y=4, clear below keeper's boots)
+  b(P.ink, 0, 4, 64, 20);
+  b(P.wood[1], 1, 5, 62, 18);
+  b(P.wood[2], 1, 5, 62, 4);
+  b(P.wood[3], 1, 5, 62, 1);
+  b(P.wood[0], 1, 9, 62, 1);
+  // Three recessed wooden front panels with molding
+  for (const px of [4, 23, 44]) {
+    const pw = px === 23 ? 18 : 16;
+    b(P.wood[0], px, 11, pw, 8);
+    b(P.wood[1], px + 1, 12, pw - 2, 6);
+    b(P.wood[2], px + 1, 12, pw - 2, 1);
+  }
+  // Gleaming horizontal brass footrail & support brackets
+  b(P.ink, 3, 20, 58, 3);
+  b(P.brass[2], 4, 21, 56, 1);
+  b(P.brass[3], 4, 21, 44, 1);
+  for (const bx of [10, 31, 52]) b(P.iron[0], bx, 20, 2, 3);
+  // Bottles on left (clear of keeper standing center-right)
+  for (const bx of [7, 13, 21]) {
+    b(P.ink, bx - 1, 0, 5, 6);
+    b('#2f8f57', bx, 1, 3, 5);
+    b('#fffdf2', bx, 3, 3, 2);
+  }
+  // Pier bell clapper rod resting on far right of counter until handed over!
+  if (hasClapper) {
+    b(P.ink, 50, 1, 11, 4);
+    b(P.brass[3], 51, 2, 9, 2);
+  }
 }
 
 /** Four tavern stools arranged in a tidy pair in front of the bar. `frame` is rest, two of jitter, or corked. */
@@ -3200,7 +3357,8 @@ function paintWheelDoor(ctx, P, wheel) {
 /** Twin hammered-bronze ceiling/wall acoustic stethoscope horns flanking U02's wall-mounted vibroscope. */
 function paintHornCluster(ctx, P, frame) {
   const b = brush(ctx);
-  for (const hx of [11, 137]) {
+  const labels = [[11, 'CUL'], [137, 'CIS']];
+  for (const [hx, tag] of labels) {
     b(P.ink, hx - 3, 0, 6, 18);
     b(P.brass[1], hx - 2, 0, 4, 17);
     b(P.brass[3], hx - 1, 0, 2, 16);
@@ -3209,6 +3367,12 @@ function paintHornCluster(ctx, P, frame) {
     disc(ctx, hx, 21, 7, 4, P.brass[0]);
     disc(ctx, hx, 21, 5, 3, '#07090f');
     if (frame === 1) disc(ctx, hx, 28, 7, 2, P.lunar[2]);
+    // Engraved brass collar plate directly below each acoustic horn (CUL / CIS).
+    b(P.ink, hx - 8, 29, 16, 9);
+    b(P.brass[1], hx - 7, 30, 14, 7);
+    b(P.brass[2], hx - 7, 30, 14, 6);
+    b(P.brass[3], hx - 7, 30, 14, 1);
+    micro(ctx, tag, hx - 5, 31, P.ink);
   }
 }
 
@@ -3350,6 +3514,43 @@ function paintShaftPlaque(ctx, P, clear) {
   b(P.ink, 14, 4, 4, 5);
   b(clear ? '#6fd68a' : P.vermilion[1], 15, 5, 2, 3);
   b(clear ? '#e2ffe4' : P.vermilion[3], 15, 5, 1, 1);
+}
+
+/** U05 Tidal Intake Siphon stanchion plaque: U05 + amber load lamp turning green once turbine is freed. */
+function paintSiphonPlaque(ctx, P, free) {
+  const b = brush(ctx);
+  disc(ctx, 12, 23, 7, 3, P.ink);
+  disc(ctx, 12, 22, 6, 2, P.brass[1]);
+  b(P.ink, 10, 13, 4, 10);
+  b(P.brass[2], 11, 13, 2, 9);
+  b(P.ink, 0, 1, 24, 14);
+  b(P.brass[1], 1, 2, 22, 12);
+  b(P.brass[2], 1, 2, 22, 10);
+  b(P.brass[3], 1, 2, 22, 1);
+  micro(ctx, 'U05', 3, 5, P.ink);
+  b(P.ink, 17, 4, 5, 6);
+  b(free ? '#6fd68a' : '#f29f38', 18, 5, 3, 4);
+  b(free ? '#e2ffe4' : '#ffe082', 18, 5, 2, 1);
+}
+
+/** U07 Optical Bus stanchion plaque: OPT + three steady cyan beam indicator dots. */
+function paintOpticalBusPlaque(ctx, P) {
+  const b = brush(ctx);
+  disc(ctx, 12, 23, 7, 3, P.ink);
+  disc(ctx, 12, 22, 6, 2, P.brass[1]);
+  b(P.ink, 10, 13, 4, 10);
+  b(P.brass[2], 11, 13, 2, 9);
+  b(P.ink, 0, 1, 24, 14);
+  b(P.brass[1], 1, 2, 22, 12);
+  b(P.brass[2], 1, 2, 22, 10);
+  b(P.brass[3], 1, 2, 22, 1);
+  micro(ctx, 'OPT', 6, 4, P.ink);
+  // Three steady cyan indicator dots for beams A, B, and C.
+  for (const dx of [5, 11, 17]) {
+    b(P.ink, dx - 1, 10, 4, 3);
+    b(P.lunar[2], dx, 11, 2, 1);
+    b(P.lunar[3], dx, 11, 1, 1);
+  }
 }
 
 /** Twin-weight diagram on a riveted brass pedestal stanchion, standing cleanly on basalt floor. */
@@ -6556,6 +6757,31 @@ const GULL_SITTING = [
   '....kkkkk....',
 ];
 
+/** Saved-night parapet gull: plump round belly, head tucked into wing feathers, fast asleep on one leg. */
+function paintParapetGullAsleep(ctx, P) {
+  const b = brush(ctx);
+  const [white, shade, grey, tip, bill] = ['#fffdf2', '#d3dbe0', '#8a98a8', '#3b4252', '#e6a84c'];
+  // Standing on one leg!
+  b('#a86a2c', 9, 14, 1, 4);
+  b(bill, 8, 17, 3, 1);
+  // Plump, round tucked body.
+  b(P.ink, 14, 8, 4, 4);
+  b(P.ink, 3, 6, 13, 8);
+  b(P.ink, 4, 5, 11, 10);
+  b(white, 4, 7, 11, 6);
+  b(white, 5, 6, 9, 8);
+  b(shade, 5, 13, 9, 1);
+  // Folded grey wing & dark tail tip.
+  b(grey, 8, 8, 7, 4);
+  b(shade, 8, 11, 6, 1);
+  b(tip, 14, 9, 3, 2);
+  // Head tucked back onto shoulder with closed eye & bill nestled into feathers.
+  b(P.ink, 4, 3, 7, 5);
+  b(white, 5, 4, 5, 4);
+  b(P.ink, 7, 5, 2, 1); // closed sleeping eye
+  b(bill, 9, 6, 2, 1);  // tucked beak tip
+}
+
 /** A gull on the parapet, facing the sea. Frames: 0 still, 1 bob, 2 looking back, 3 ruffle. */
 function paintParapetGull(ctx, P, frame) {
   const b = brush(ctx);
@@ -7724,7 +7950,7 @@ function paintLift(ctx, P, frame) {
   b(P.ink, 17, 8, 22, 10);
   b(P.brass[3], 18, 9, 20, 8);
   b(P.ink, 19, 10, 18, 6);
-  micro(ctx, 'R02', 20, 11, frame ? P.lunar[3] : P.lunar[2]);
+  micro(ctx, 'MKT', 20, 11, frame ? P.lunar[3] : P.lunar[2]);
   for (let i = 0; i < 3; i++) b(P.lunar[3], 34 - i, 11 + i, 1 + i * 2, 1);
 }
 
@@ -7968,6 +8194,7 @@ export const SPRITES = {
   neighbor_wall: prop(34, 26, 17, 8, paintNeighbor, 5),
   neighbor_wall_night: prop(42, 26, 17, 8, paintNeighborAtNight, 4),
   parapet_gull: prop(19, 18, 9, 17, paintParapetGull, 4),
+  parapet_gull_asleep: prop(19, 18, 9, 17, paintParapetGullAsleep),
   bay_skiff_red: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.roof[0], P.roof[2], P.roof[3]], f), 4),
   bay_skiff_cream: prop(11, 25, 5, 12, (ctx, P, f) => paintBaySkiff(ctx, P, [P.stone[1], '#f4e4c1', '#fffbe8'], f), 4),
   butterfly_white: prop(9, 7, 4, 3, (ctx, P, f) => paintButterfly(ctx, ['#fffdf2', '#e4e0c4'], f), 3),
@@ -7982,7 +8209,9 @@ export const SPRITES = {
   widow_fig_tree: prop(32, 42, 16, 34, paintWidowFigTree),
   widow_branch: prop(36, 36, 16, 20, (ctx, P) => paintWidowBranch(ctx, P, false)),
   widow_branch_cut: prop(36, 36, 16, 20, (ctx, P) => paintWidowBranch(ctx, P, true)),
-  basket_pulley: prop(24, 48, 7, 36, paintBasketHoist, 5),
+  basket_pulley: prop(24, 48, 7, 36, (ctx, P, f) => paintBasketHoist(ctx, P, f, 'normal'), 5),
+  basket_pulley_sway: prop(24, 48, 7, 36, (ctx, P, f) => paintBasketHoist(ctx, P, f, 'sway'), 4),
+  basket_pulley_saved: prop(24, 48, 7, 36, (ctx, P) => paintBasketHoist(ctx, P, 0, 'saved')),
   rain_culvert: prop(24, 24, 12, 14, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 5, 4, 14, 14);
@@ -7997,12 +8226,25 @@ export const SPRITES = {
   }, 3),
   promenade_bench: prop(32, 20, 16, 14, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 1, 2, 30, 14);
-    b(P.wood[2], 2, 3, 28, 4);
-    b(P.wood[3], 2, 3, 28, 1);
+    b(P.shadow, 2, 18, 28, 2);
+    // Slatted wooden backrest
+    b(P.ink, 2, 1, 28, 8);
+    b(P.wood[2], 3, 2, 26, 2);
+    b(P.wood[3], 3, 2, 26, 1);
+    b(P.wood[1], 3, 4, 26, 1);
+    b(P.wood[2], 3, 5, 26, 2);
+    b(P.wood[3], 3, 5, 26, 1);
+    // Plank bench seat
+    b(P.ink, 1, 8, 30, 6);
     b(P.wood[2], 2, 9, 28, 4);
-    b(P.iron[1], 4, 13, 3, 6);
-    b(P.iron[1], 25, 13, 3, 6);
+    b(P.wood[3], 2, 9, 28, 1);
+    b(P.wood[1], 2, 12, 28, 1);
+    // Symmetric wrought-iron armrests & sturdy left/right legs planted on the cobbles
+    for (const lx of [3, 26]) {
+      b(P.ink, lx, 6, 3, 13);
+      b(P.iron[2], lx + 1, 7, 1, 11);
+      b(P.iron[3], lx + 1, 7, 1, 2);
+    }
   }),
   laundry_post: prop(18, 39, 8, 31, paintPost),
   cellar_door: prop(32, 22, 16, 14, paintCellarDoor),
@@ -8024,7 +8266,7 @@ export const SPRITES = {
     }
   }, 2),
   plaza_awning: prop(144, 46, 72, 44, paintPlazaAwning),
-  plaza_awning_shade: prop(144, 56, 72, 8, paintAwningShade),
+  plaza_awning_shade: prop(144, 112, 72, 8, paintAwningShade),
   plaza_awning_roll: prop(144, 46, 72, 44, paintAwningRoll, AWNING_ROLL.length),
   awning_crank: prop(44, 34, 29, 26, paintAwningCrank, CRANK_FRAMES),
   cafe_table: prop(24, 24, 12, 18, paintCafeTable),
@@ -8053,6 +8295,7 @@ export const SPRITES = {
     }
   }),
   wax_kiosk: prop(24, 28, 12, 20, paintWaxKiosk, 4),
+  wax_kiosk_fallen: prop(32, 28, 12, 20, paintWaxKioskFallen),
   plaza_rail: prop(16, 36, 8, 18, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 4, 0, 8, 36);
@@ -8065,9 +8308,10 @@ export const SPRITES = {
   humming_flagstone: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, false, f), 2),
   humming_flagstone_muffled: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
   humming_flagstone_matted: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
-  terriers: prop(34, 28, 15, 14, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
+  terriers: prop(48, 34, 15, 18, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
   terriers_resting: prop(48, 28, 24, 19, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
   tower_door: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, false)),
+  tower_door_shh: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, 'shh')),
   p2_chute: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, true)),
   tower_plaque: prop(18, 18, 9, 9, (ctx, P) => {
     const b = brush(ctx);
@@ -8206,37 +8450,8 @@ export const SPRITES = {
   p5_grate_sealed: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
   lemon_tree: prop(28, 42, 14, 34, paintLemonTree),
   sea_walk_rail: prop(12, 36, 6, 18, paintSeaWalkRail),
-  tavern_bar: prop(64, 26, 32, 14, (ctx, P) => {
-    const b = brush(ctx);
-    // Ground shadow beneath tavern bar
-    b(P.shadow, 1, 24, 62, 2);
-    // Main mahogany counter body & sunlit top slab (starts at y=4, clear below keeper's boots)
-    b(P.ink, 0, 4, 64, 20);
-    b(P.wood[1], 1, 5, 62, 18);
-    b(P.wood[2], 1, 5, 62, 4);
-    b(P.wood[3], 1, 5, 62, 1);
-    b(P.wood[0], 1, 9, 62, 1);
-    // Three recessed wooden front panels with molding
-    for (const px of [4, 23, 44]) {
-      const pw = px === 23 ? 18 : 16;
-      b(P.wood[0], px, 11, pw, 8);
-      b(P.wood[1], px + 1, 12, pw - 2, 6);
-      b(P.wood[2], px + 1, 12, pw - 2, 1);
-    }
-    // Gleaming horizontal brass footrail & support brackets
-    b(P.ink, 3, 20, 58, 3);
-    b(P.brass[2], 4, 21, 56, 1);
-    b(P.brass[3], 4, 21, 44, 1);
-    for (const bx of [10, 31, 52]) b(P.iron[0], bx, 20, 2, 3);
-    // Bottles on left & brass serving tray on far right (both clear of keeper standing center-right)
-    for (const bx of [7, 13, 21]) {
-      b(P.ink, bx - 1, 0, 5, 6);
-      b('#2f8f57', bx, 1, 3, 5);
-      b('#fffdf2', bx, 3, 3, 2);
-    }
-    b(P.ink, 50, 1, 11, 4);
-    b(P.brass[3], 51, 2, 9, 2);
-  }),
+  tavern_bar: prop(64, 26, 32, 14, (ctx, P) => paintTavernBar(ctx, P, true)),
+  tavern_bar_clear: prop(64, 26, 32, 14, (ctx, P) => paintTavernBar(ctx, P, false)),
   bar_stools: prop(36, 30, 18, 20, paintBarStools, 4),
   stool_scrapes: prop(36, 28, 18, 0, paintStoolScrapes),
   pier_bell: prop(30, 34, 12, 26, (ctx, P) => paintSwingBell(ctx, P, false, 0)),
@@ -8253,6 +8468,7 @@ export const SPRITES = {
     b(P.sea[3], 3 + f * 3, 12, 22, 2);
   }, 2),
   fish_crates: prop(36, 30, 18, 22, paintFishCrates),
+  fish_crates_empty: prop(36, 30, 18, 22, paintFishCratesEmpty),
 
   // Street dressing
   lemon_urn: prop(24, 34, 12, 27, paintLemonUrn),
@@ -8429,8 +8645,8 @@ export const SPRITES = {
     for (const y of [8, 12, 16, 19]) b(P.brass[0], 6, y, 10, 1);
     b(P.vermilion[2], 9, 5, 4, 2);
   }),
-  u03_wheel: prop(38, 38, 11, 20, (ctx, P) => paintWheelDoor(ctx, P, true)),
-  u04_bulkhead: prop(38, 38, 11, 20, (ctx, P) => paintWheelDoor(ctx, P, false)),
+  u03_wheel: prop(38, 38, 19, 20, (ctx, P) => paintWheelDoor(ctx, P, true)),
+  u04_bulkhead: prop(38, 38, 19, 20, (ctx, P) => paintWheelDoor(ctx, P, false)),
   bulkhead_lever: prop(24, 32, 12, 22, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 6, 12, 12, 16);
@@ -8458,6 +8674,24 @@ export const SPRITES = {
     b(P.brass[2], 4, 2, 10, 32);
     for (let y = 6; y < 32; y += 8) { b(P.brass[0], 3, y, 16, 2); b(P.brass[3], 5, y - 2, 2, 2); }
   }),
+  alcove_bulkhead_signed: prop(22, 36, 11, 12, (ctx, P) => {
+    const b = brush(ctx);
+    b(P.ink, 2, 0, 18, 36);
+    b(P.brass[1], 3, 1, 16, 34);
+    b(P.brass[2], 4, 2, 10, 32);
+    for (let y = 6; y < 32; y += 8) { b(P.brass[0], 3, y, 16, 2); b(P.brass[3], 5, y - 2, 2, 2); }
+    // Small riveted brass placard with a bright directional arrow pointing SE toward bulkhead_lever!
+    b(P.ink, 4, 11, 14, 12);
+    b(P.brass[3], 5, 12, 12, 10);
+    b('#0b1220', 6, 13, 10, 8);
+    // Tiny label bar + SE arrow pointing down-right toward the release lever.
+    b(P.brass[2], 7, 14, 8, 1);
+    b(P.lunar[3], 8, 16, 2, 1);
+    b(P.lunar[3], 9, 17, 2, 1);
+    b(P.lunar[3], 10, 18, 3, 1);
+    b(P.lunar[3], 12, 16, 1, 4);
+    b(P.lunar[3], 10, 19, 3, 1);
+  }),
   chute_mouth: prop(32, 36, 16, 22, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 4, 2, 24, 30);
@@ -8471,7 +8705,7 @@ export const SPRITES = {
   baffle_low: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 0, f), 4),
   baffle_mid: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 1, f), 4),
   baffle_high: prop(32, 56, 16, 48, (ctx, P, f) => paintBaffle(ctx, P, 2, f), 4),
-  horn_cluster: prop(148, 34, 78, 22, paintHornCluster, 2),
+  horn_cluster: prop(148, 38, 78, 22, paintHornCluster, 2),
 
   // M3 Underground: U03 Optical Prism Vault
   ...Object.fromEntries([
@@ -8485,6 +8719,9 @@ export const SPRITES = {
   aux_power_relay_live: prop(30, 38, 15, 30, (ctx, P, f) => paintAuxRelay(ctx, P, true, f), 2),
   shaft_plaque: prop(20, 26, 10, 18, (ctx, P) => paintShaftPlaque(ctx, P, false)),
   shaft_plaque_clear: prop(20, 26, 10, 18, (ctx, P) => paintShaftPlaque(ctx, P, true)),
+  siphon_plaque: prop(24, 26, 12, 18, (ctx, P) => paintSiphonPlaque(ctx, P, false)),
+  siphon_plaque_free: prop(24, 26, 12, 18, (ctx, P) => paintSiphonPlaque(ctx, P, true)),
+  optical_bus_plaque: prop(24, 26, 12, 18, paintOpticalBusPlaque),
   phase_comparator: prop(52, 56, 26, 38, (ctx, P) => paintComparator(ctx, P, null)),
   phase_comparator_amber: prop(52, 56, 26, 38, paintComparator, 3),
   vane_log_3: prop(22, 26, 11, 16, paintVaneLog3),

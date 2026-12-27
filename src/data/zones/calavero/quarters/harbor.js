@@ -459,7 +459,7 @@ export const scripts = {
     { say: 'Lying on its side with its oars folded. I have had vacations like that. Not this one.' },
   ],
   'calavero.tackle_box.look': [
-    { say: 'One brass tackle-box, green all over. Inside: eleven hooks, a sandwich from another decade, and a boot.' },
+    { say: 'One brass tackle-box, green all over. Inside: eleven hooks, a sandwich from another decade, and a spare spool of twine.' },
   ],
   'calavero.seawall_steps.look': [
     afterSaved({ say: 'The steps go down under the water, as if they had never been anywhere else. I know what is at the bottom, and it can stay there.' }),

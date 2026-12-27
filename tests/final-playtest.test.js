@@ -51,10 +51,10 @@ test('in U06 a tap on the hub of a red wheel turns that valve, and so does one o
   }
 });
 
-test('the King Tide gauge on the wall of U07 comes out of the red when the sea calms', () => {
+test('the King Tide gauge on the wall of U07 stays surging red until act3_complete calms the sea', () => {
   const picture = (...flags) => propsFor(findEntity(play(U07), world, `${U07}.east_pier_plaque`), play(U07, { flags }))[0].name;
   assert.equal(picture(), 'tide_gauge');
-  assert.equal(picture('selenostat.vernier_aligned'), 'tide_gauge_calm');
+  assert.equal(picture('selenostat.vernier_aligned'), 'tide_gauge');
   assert.equal(picture('selenostat.act3_complete'), 'tide_gauge_calm');
 });
 
@@ -325,4 +325,63 @@ test('Issue #90: a 94542d30 legacy save made at the relocated tourist bench coor
       assertFree(loaded, [x, y], `Issue #90 bench ${x},${y} ${cityPhase} ${flags}`);
     }
   }
+});
+
+test('Text-vs-Picture S-C1: Bellini lamppost sits north of his changed-phase post and 94542d30 legacy saves load clear', () => {
+  const state = play(CITY, { cityPhase: 'changed', flags: [...TOWN, 'calavero.bellini_outsmarted'] });
+  const bellini = findEntity(state, world, 'calavero.bellini');
+  const lamp = findEntity(state, world, `${CITY}.market_bridge_lantern`);
+  assert.ok(bellini && lamp);
+  assert.equal(lamp.x, bellini.x, 'directly north of Bellini');
+  assert.ok(lamp.y < bellini.y && bellini.y - lamp.y <= 32, 'within close viewing distance north of Bellini');
+  const lampBox = boxOf('wall_lantern', lamp.x, lamp.y);
+  const belliniBox = boxOf('npc_bellini_up', bellini.x, bellini.y);
+  assert.ok(lampBox.bottom <= belliniBox.top + 8, 'lamppost does not clip Bellini head');
+
+  const area = worldModule.getFootprint(lamp, world);
+  for (const [cityPhase, flags] of [
+    ['normal', ['calavero.arrival_seen']],
+    ['changed', [...TOWN]],
+    ['saved', [...TOWN, 'selenostat.act3_complete']],
+  ]) {
+    const raw = JSON.parse(serialize(play(CITY, { cityPhase, flags, x: lamp.x, y: lamp.y, facing: 'down' })));
+    raw.roomLayouts = { ...raw.roomLayouts, [CITY]: 'solid-annex-gate' };
+    const loaded = deserialize(JSON.stringify(raw), world);
+    assert.equal(loaded.roomLayouts[CITY], world.rooms[CITY].saveLayout);
+    assertFree(loaded, [lamp.x, lamp.y], `Bellini lamppost ${area} ${cityPhase}`);
+  }
+});
+
+test('Text-vs-Picture phase sprites & underground fixes match their descriptions', () => {
+  const propName = (room, id, setup) => propsFor(findEntity(play(room, setup), world, id), play(room, setup))[0].name;
+  // Surface phase sprites
+  assert.equal(propName('terrace.r00', 'terrace.r00.parapet_gull', { cityPhase: 'normal' }), 'parapet_gull');
+  assert.equal(propName('terrace.r00', 'terrace.r00.parapet_gull', { cityPhase: 'saved' }), 'parapet_gull_asleep');
+  assert.equal(propName(CITY, `${CITY}.fish_crates`, { cityPhase: 'normal' }), 'fish_crates_empty');
+  assert.equal(propName(CITY, `${CITY}.fish_crates`, { cityPhase: 'changed' }), 'fish_crates_empty');
+  assert.equal(propName(CITY, `${CITY}.fish_crates`, { cityPhase: 'saved' }), 'fish_crates');
+  assert.equal(propName(CITY, `${CITY}.tavern_bar`, { cityPhase: 'normal' }), 'tavern_bar');
+  assert.equal(propName(CITY, `${CITY}.tavern_bar`, { cityPhase: 'normal', flags: ['calavero.clapper_given'] }), 'tavern_bar_clear');
+  assert.equal(propName(CITY, `${CITY}.wax_kiosk`, { cityPhase: 'normal' }), 'wax_kiosk');
+  assert.equal(propName(CITY, `${CITY}.wax_kiosk`, { cityPhase: 'changed' }), 'wax_kiosk_fallen');
+  assert.equal(propName(CITY, `${CITY}.basket_pulley`, { cityPhase: 'normal' }), 'basket_pulley');
+  assert.equal(propName(CITY, `${CITY}.basket_pulley`, { cityPhase: 'changed' }), 'basket_pulley_sway');
+  assert.equal(propName(CITY, `${CITY}.basket_pulley`, { cityPhase: 'saved' }), 'basket_pulley_saved');
+  assert.equal(propName(CITY, `${CITY}.p2_chute`, { cityPhase: 'saved', flags: ['calavero.p2_tower_chute_open'] }), 'tower_door_shh');
+  // Extended awning shade covers the central quartz compass (y = 632)
+  const shadeBox = boxOf('plaza_awning_shade', 1256, 558);
+  assert.ok(shadeBox.top <= 608 && shadeBox.bottom >= 656, `awning shade covers compass (${shadeBox.top}..${shadeBox.bottom})`);
+  // Underground sprites & alignment
+  assert.equal(SPRITES.u03_wheel.ax, 19);
+  assert.equal(SPRITES.u04_bulkhead.ax, 19);
+  assert.equal(propName(U02, `${U02}.alcove_bulkhead`, { cityPhase: 'normal' }), 'alcove_bulkhead_signed');
+  assert.equal(propName('selenostat.u05', 'selenostat.u05.u04_ladder_art', { cityPhase: 'changed' }), 'u05_ladder_dry');
+  assert.equal(propName('selenostat.u05', 'selenostat.u05.siphon_plaque', { cityPhase: 'changed' }), 'siphon_plaque');
+  assert.equal(propName('selenostat.u05', 'selenostat.u05.siphon_plaque', { cityPhase: 'changed', flags: ['selenostat.sluice_gear_freed'] }), 'siphon_plaque_free');
+  assert.equal(propName(U07, `${U07}.west_pier_plaque`, { cityPhase: 'changed' }), 'optical_bus_plaque');
+  // U06 fig roots freeze when hydraulic lock is set
+  const rootsLockedA = propsFor(findEntity(play(U06, { flags: ['selenostat.act3_hydraulic_locked'] }), world, `${U06}.fig_roots`), { ...play(U06, { flags: ['selenostat.act3_hydraulic_locked'] }), tick: 0 })[0].frame;
+  const rootsLockedB = propsFor(findEntity(play(U06, { flags: ['selenostat.act3_hydraulic_locked'] }), world, `${U06}.fig_roots`), { ...play(U06, { flags: ['selenostat.act3_hydraulic_locked'] }), tick: 46 })[0].frame;
+  assert.equal(rootsLockedA, 1);
+  assert.equal(rootsLockedB, 1);
 });
