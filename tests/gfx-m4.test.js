@@ -695,9 +695,16 @@ test('the lane has its great dial and the square its canvas, and neither takes a
     assert.ok(y - ay - (512 - 4 - 23) >= 8, `${sprite} leaves the head of anyone behind it in view`);
     for (const hex of [PALETTES.surface.sea[2], PALETTES.surface.sea[3]]) assert.equal(columnsWith(sprite, hex).length, 0, 'turquoise belongs to the cistern');
   }
-  // The olive stall keeps its low 38 px roofline so Cheryl remains visible when walking behind it.
+  // The olive stall lifts its valance above head height and keeps a clear open window behind the counter.
+  const atlas = getSpriteAtlas(PALETTES.surface);
   for (const name of ['olive_stall', 'olive_stall_lead', 'olive_stall_plain']) {
-    assert.ok(SPRITES[name].h <= 38 && SPRITES[name].ay <= 30, `${name} stays low enough not to hide Cheryl behind the stall`);
+    const spec = SPRITES[name];
+    assert.ok(spec.h <= 48 && spec.ay <= 40, `${name} stays cleanly proportioned`);
+    const cell = atlas.cells[name][0];
+    const data = atlas.canvas.getContext('2d').getImageData(cell.x + 18, cell.y + 8, 16, 22).data;
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) opaque++;
+    assert.equal(opaque, 0, `${name} leaves a clear open viewing window for anyone behind the stall`);
   }
 });
 

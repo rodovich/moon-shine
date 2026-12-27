@@ -275,7 +275,7 @@ const PROPS = {
   'calavero.city.whispering_cistern': (at) => {
     const { entity, state, tick } = at;
     const frame = symptom(at, SYMPTOMS.cistern, (beat) => (beat < 96 ? SYMPTOMS.cistern.burp : Math.floor(tick / 12) % 3));
-    return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -52, beats: [1] })];
+    return [{ name: 'whispering_cistern', frame }, ...chordCue(entity, state, { dy: -14, top: -66, beats: [1] })];
   },
   'calavero.city.market_puddle': (at) => [{
     name: 'market_puddle', floor: true,
@@ -1610,10 +1610,10 @@ function drawBelfryLight(ctx, room, state, cam) {
   const oculus = entityAt(room, 'belfry_oculus');
   const mirror = entityAt(room, 'azimuth_mirror');
   const well = entityAt(room, 'shaft_b_well');
-  if (oculus) drawGlow(ctx, cam, MOON, oculus.x + 10, oculus.y - 20, 40, 34, 0.4 + pulse);
+  if (oculus) drawGlow(ctx, cam, MOON, oculus.x + 14, oculus.y - 16, 40, 34, 0.4 + pulse);
   if (!mirror || !flagged(state, 'calavero.beam_b_locked')) return;
   const [mx, my] = [mirror.x, mirror.y - 24];
-  drawRay(ctx, cam, MOON, (oculus?.x ?? 216) + 4, my - 2, mx, my, 0.95 + pulse);
+  drawRay(ctx, cam, MOON, (oculus?.x ?? 224) + 18, (oculus?.y ?? 112) - 18, mx, my, 0.95 + pulse);
   if (well) {
     drawRay(ctx, cam, MOON, mx, my, well.x, well.y - 9, 0.95 + pulse);
     drawGlow(ctx, cam, MOON, well.x, well.y - 9, 30, 20, 0.9 + pulse);

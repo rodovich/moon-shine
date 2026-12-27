@@ -448,6 +448,152 @@ function paintPierPiling(ctx, P) {
   }
 }
 
+/**
+ * Context-aware pier substructure over exposed harbor silt: spaced structural pilings,
+ * heavy timber deck fascia, dark under-pier shadow cavity, and diagonal cross-bracing,
+ * with no protruding pilings north of the T-head shoulders.
+ */
+function paintPierUnder(ctx, atlas, at, c, r, P) {
+  void atlas;
+  const x0 = c * TILE;
+  const y0 = r * TILE;
+  const b = brush(ctx, x0, y0);
+  const deckN = at(c, r - 1) === 'pier_planks';
+  const deckS = at(c, r + 1) === 'pier_planks';
+  const deckE = at(c + 1, r) === 'pier_planks';
+  const deckW = at(c - 1, r) === 'pier_planks';
+
+  const drawSlimPost = (px, py, ph) => {
+    disc(ctx, x0 + px + 4, y0 + py + ph, 5, 2, WET_SILT[0]);
+    b(P.ink, px, py, 8, ph + 1);
+    b(P.wood[1], px + 1, py, 6, ph);
+    b(P.wood[2], px + 2, py, 3, ph);
+    b(P.wood[3], px + 2, py, 1, ph);
+    b(P.wood[0], px + 5, py, 2, ph);
+    // Iron tie-strap near deck beam
+    b(P.iron[0], px + 1, py + 2, 6, 2);
+    b(P.iron[3], px + 2, py + 2, 2, 1);
+    // Trailing tide-line kelp & barnacles
+    for (let i = 0; i < 6; i++) {
+      const len = 2 + ((c * 3 + r + i * 5) % 4);
+      b(KELP[(i + c) % 3], px + 1 + i, py + 5, 1, Math.min(len, Math.max(1, ph - 6)));
+    }
+    for (const [bx, by] of [[1, ph - 5], [4, ph - 4], [2, ph - 3]]) {
+      if (by > 4 && by + 2 < ph + 1) {
+        b('#e8dcc8', px + bx, py + by, 2, 2);
+        b(P.ink, px + bx + 1, py + by + 1);
+      }
+    }
+  };
+
+  // North of the T-head shoulders: never draw protruding pilings; tuck a subtle fender & shadow along the deck edge.
+  if (deckS) {
+    b(P.shadow, 0, 12, 16, 4);
+    b(P.ink, 0, 14, 16, 2);
+    b(P.wood[0], 0, 15, 16, 1);
+    if (deckE) {
+      // Inner elbow west of pier stem: dark shadow hugging stem & knee brace
+      b(P.shadow, 10, 0, 6, 14);
+      b(P.ink, 13, 0, 3, 15);
+      b(P.wood[1], 14, 0, 2, 14);
+      for (let i = 0; i < 5; i++) {
+        b(P.ink, 13 - i, 9 + i, 2, 2);
+        b(P.wood[1], 13 - i, 10 + i, 1, 1);
+      }
+    } else if (deckW) {
+      // Inner elbow east of pier stem
+      b(P.shadow, 0, 0, 6, 14);
+      b(P.ink, 0, 0, 3, 15);
+      b(P.wood[1], 0, 0, 2, 14);
+      for (let i = 0; i < 5; i++) {
+        b(P.ink, 1 + i, 9 + i, 2, 2);
+        b(P.wood[1], 2 + i, 10 + i, 1, 1);
+      }
+    }
+    return;
+  }
+
+  // South front of T-head: dark under-pier shadow bay, deck fascia, X cross-bracing, and spaced structural pilings.
+  if (deckN) {
+    // Deep under-pier shadow cavity & horizontal deck skirt beam
+    b('#0e141a', 0, 2, 16, 6);
+    b(P.shadow, 0, 8, 16, 4);
+    b(WET_SILT[0], 0, 11, 16, 2);
+    b(P.ink, 0, 0, 16, 3);
+    b(P.wood[1], 0, 0, 16, 2);
+    b(P.wood[2], 0, 0, 16, 1);
+    // Diagonal timber X cross-bracing inside the shadowed bay
+    for (let i = 0; i < 10; i++) {
+      const y = 3 + i;
+      const x1 = 1 + Math.round((i * 12) / 9);
+      const x2 = 13 - Math.round((i * 12) / 9);
+      b(P.ink, x1 - 1, y, 3, 1);
+      b(P.wood[0], x1, y, 2, 1);
+      b(P.ink, x2 - 1, y, 3, 1);
+      b(P.wood[1], x2, y, 1, 1);
+    }
+    // Spaced structural pilings at key bays (cols 60, 62, 65, 67)
+    if (c === 60 || c === 62 || c === 65 || c === 67) {
+      drawSlimPost(4, 1, 13);
+    }
+    return;
+  }
+
+  // West flank of pier stem or T-head
+  if (deckE) {
+    b(P.shadow, 8, 0, 8, 16);
+    b('#0e141a', 12, 0, 4, 16);
+    b(P.ink, 13, 0, 3, 16);
+    b(P.wood[1], 14, 0, 2, 16);
+    if (r % 2 === 0) {
+      drawSlimPost(6, 1, 13);
+    } else {
+      // Diagonal side brace between spaced pilings
+      for (let i = 0; i < 7; i++) {
+        b(P.ink, 13 - i, 3 + i, 2, 2);
+        b(P.wood[1], 13 - i, 4 + i, 1, 1);
+      }
+    }
+    return;
+  }
+
+  // East flank of pier stem or T-head
+  if (deckW) {
+    b(P.shadow, 0, 0, 8, 16);
+    b('#0e141a', 0, 0, 4, 16);
+    b(P.ink, 0, 0, 3, 16);
+    b(P.wood[1], 0, 0, 2, 16);
+    if (r % 2 === 0) {
+      drawSlimPost(2, 1, 13);
+    } else {
+      for (let i = 0; i < 7; i++) {
+        b(P.ink, 1 + i, 3 + i, 2, 2);
+        b(P.wood[1], 2 + i, 4 + i, 1, 1);
+      }
+    }
+    return;
+  }
+
+  // Outer SW / SE corners of the T-head: keep silt open with a tidy corner brace & shadow tucked to the pier.
+  if (at(c + 1, r - 1) === 'pier_planks') {
+    b(P.shadow, 10, 0, 6, 11);
+    b(P.ink, 12, 0, 4, 4);
+    b(P.wood[1], 13, 0, 3, 2);
+    for (let i = 0; i < 5; i++) {
+      b(P.ink, 14 - i, 2 + i, 2, 2);
+      b(P.wood[0], 14 - i, 3 + i, 1, 1);
+    }
+  } else if (at(c - 1, r - 1) === 'pier_planks') {
+    b(P.shadow, 0, 0, 6, 11);
+    b(P.ink, 0, 0, 4, 4);
+    b(P.wood[1], 0, 0, 3, 2);
+    for (let i = 0; i < 5; i++) {
+      b(P.ink, i, 2 + i, 2, 2);
+      b(P.wood[0], i + 1, 3 + i, 1, 1);
+    }
+  }
+}
+
 // --- Selenostat underground tile painters ------------------------------------
 
 /** Razor-cut dark basalt slate slabs (32x16 / 16x16 coursed precision masonry). */
@@ -2229,21 +2375,31 @@ function bakeGroves(ctx, atlas, at, P) {
         b(P.shadow, x, y + 16, 16, 3);
       }
     });
-    const lift = CITY_WALK.has(at(box.c0, box.r0 - 1)) || FACADES.has(at(box.c0, box.r0 - 1)) ? 0 : 6;
+    let blockedWalkAbove = false;
+    let blockedWallAbove = false;
+    let gardenAbove = false;
+    for (let c = box.c0; c <= box.c1; c++) {
+      const above = at(c, box.r0 - 1);
+      if (CITY_WALK.has(above) || FACADES.has(above) || ROOFS.has(above) || above === 'cliff_wall') blockedWalkAbove = true;
+      else if (above === 'retaining_wall' && CITY_WALK.has(at(c, box.r0 - 2))) blockedWallAbove = true;
+      if (above === 'garden_wall') gardenAbove = true;
+    }
+    const lift = blockedWalkAbove ? 1 : blockedWallAbove ? 4 : gardenAbove ? 5 : 6;
+    const compact = (blockedWalkAbove || blockedWallAbove) && h <= TILE;
     const count = Math.max(1, Math.round(w / 18));
     const rows = Math.max(1, Math.round(h / 18));
     for (let row = 0; row < rows; row++) {
       for (let i = 0; i < count; i++) {
-        const tw = Math.min(24, w);
+        const tw = Math.min(compact ? 18 : 24, w);
         const seed = box.c0 * 17 + box.r0 * 5 + i * 3 + row;
         const tx = x0 + Math.round(((w - tw) * (count > 1 ? i / (count - 1) : 0.5)));
         const foot = Math.min(y0 + h - 2, y0 + 14 + Math.round(((h - 16) * row) / Math.max(1, rows - 1)) + (i & 1) * 2);
-        const crown = Math.max(y0 - lift, foot - 22);
+        const crown = Math.max(y0 - lift, foot - (compact ? 17 : 22));
         const lemon = (seed & 3) === 0 || (count > 2 && i % 3 === 1);
         b(P.ink, tx + (tw >> 1) - 2, foot - 8, 5, 9);
         b(P.wood[0], tx + (tw >> 1) - 1, foot - 8, 3, 8);
         b(P.wood[2], tx + (tw >> 1) - 1, foot - 8, 1, 8);
-        foliage(ctx, tx + 1, crown + 1, tw - 2, foot - crown - 5, { ...P, leaf: lemon ? P.leaf : P.olive }, seed, P.leaf[0]);
+        foliage(ctx, tx + 1, crown + 1, tw - 2, Math.max(10, foot - crown - 5), { ...P, leaf: lemon ? P.leaf : P.olive }, seed, P.leaf[0]);
         if (!lemon) continue;
         for (let n = 0; n < 6; n++) {
           const lx = tx + 4 + Math.floor(hash(n, seed, 895) * (tw - 10));
@@ -2282,17 +2438,47 @@ export function ledgeDrop(at, c, r) {
   return null;
 }
 
-function drawLedge(ctx, x, y, P, drop, seed) {
+function drawLedge(ctx, x, y, P, drop, seed, { endW = false, endE = false, endN = false, turnN = false } = {}) {
   const b = brush(ctx, x, y);
-  const [s0, s1, , s3] = P.stone;
+  const [s0, s1, s2, s3] = P.stone;
   const [, i1, i2] = P.iron;
   if (drop === 'south') {
     b(s3, 0, 0, 16, 7);
     b(P.shadow, 0, 4, 16, 2);
-    // Railing, coping, then the face in shade down to the street below.
-    b(P.ink, 0, 1, 16, 2);
-    b(i2, 0, 1, 16, 1);
-    for (const px of [2, 7, 12]) { b(P.ink, px, 0, 2, 6); b(i1, px, 1, 1, 4); }
+    if (endW && turnN) {
+      // Corner where a west-facing drop turns east: wrap drop face & coping cleanly and turn the iron rail at x=12.
+      b(s0, 0, 0, 8, 8);
+      b(s1, 1, 2, 5, 3);
+      b(P.ink, 0, 0, 1, 16);
+      b(P.ink, 8, 0, 1, 7);
+      b(CREAM, 9, 0, 2, 7);
+      b(s3, 11, 0, 5, 7);
+      b(P.ink, 11, 1, 5, 2);
+      b(i2, 12, 1, 4, 1);
+      b(P.ink, 11, 0, 3, 6);
+      b(i1, 12, 0, 1, 5);
+    } else {
+      const rx0 = endW ? 5 : 0;
+      const rx1 = endE ? 11 : 16;
+      // Railing, coping, then the face in shade down to the street below.
+      b(P.ink, rx0, 1, rx1 - rx0, 2);
+      b(i2, rx0, 1, rx1 - rx0, 1);
+      for (const px of [2, 7, 12]) {
+        if (px < rx0 || px + 1 > rx1) continue;
+        b(P.ink, px, 0, 2, 6);
+        b(i1, px, 1, 1, 4);
+      }
+      if (endW) {
+        // West bolted iron end-post & dressed stone newel pier.
+        b(P.ink, 4, 0, 2, 6);
+        b(i1, 5, 1, 1, 4);
+      }
+      if (endE) {
+        // East bolted iron end-post anchored into a dressed stone end-pier.
+        b(P.ink, 9, 0, 2, 6);
+        b(i1, 10, 1, 1, 4);
+      }
+    }
     b(CREAM, 0, 6, 16, 1);
     b(P.ink, 0, 7, 16, 1);
     b(s0, 0, 8, 16, 7);
@@ -2300,6 +2486,23 @@ function drawLedge(ctx, x, y, P, drop, seed) {
     b(P.ink, 0, 11, 16, 1);
     b(P.ink, 0, 15, 16, 1);
     b(P.shadow, 0, 16, 16, 5);
+    if (endW && !turnN) {
+      b(P.ink, 0, 0, 5, 16);
+      b(s2, 1, 1, 3, 14);
+      b(s3, 1, 1, 3, 5);
+      b(CREAM, 1, 1, 3, 1);
+      b(s1, 1, 6, 3, 1);
+      b(s1, 1, 11, 3, 1);
+    }
+    if (endE) {
+      b(P.ink, 11, 0, 5, 16);
+      b(s2, 12, 1, 3, 14);
+      b(s3, 12, 1, 3, 5);
+      b(CREAM, 12, 1, 3, 1);
+      b(s1, 12, 6, 3, 1);
+      b(s1, 12, 11, 3, 1);
+      b(P.shadow, 16, 2, 3, 16);
+    }
     return;
   }
   // Seen from above, edge on. Columns count from the foot of the wall to the street on top.
@@ -2312,9 +2515,11 @@ function drawLedge(ctx, x, y, P, drop, seed) {
   col(CREAM, 9, 2);
   col(s3, 11, 5);
   col(P.shadow, 14, 2);
-  col(P.ink, 12, 2);
-  col(i2, 12);
+  const ry0 = endN ? 2 : 0;
+  col(P.ink, 12, 2, ry0, 16 - ry0);
+  col(i2, 12, 1, ry0, 16 - ry0);
   for (const top of [2, 10]) { col(P.ink, 11, 4, top, 3); col(i1, 12, 2, top + 1, 1); }
+  if (endN) { col(P.ink, 9, 7, 0, 2); col(CREAM, 10, 5, 1, 1); }
   b(P.shadow, drop === 'west' ? -5 : 16, 0, 5, 16);
 }
 
@@ -2325,7 +2530,12 @@ function bakeHillside(ctx, atlas, at, P) {
     if (!hill(k)) return;
     const ledge = ledgeDrop(at, c, r);
     if (ledge) {
-      drawLedge(ctx, c * TILE, r * TILE, P, ledge, c * 5 + r);
+      drawLedge(ctx, c * TILE, r * TILE, P, ledge, c * 5 + r, {
+        endW: !ledgeDrop(at, c - 1, r),
+        endE: !ledgeDrop(at, c + 1, r),
+        endN: !ledgeDrop(at, c, r - 1),
+        turnN: ledgeDrop(at, c, r - 1) === 'west',
+      });
       return;
     }
     const x = c * TILE;
@@ -2355,11 +2565,13 @@ function bakeHillside(ctx, atlas, at, P) {
     if (CITY_WALK.has(at(c - 1, r)) && at(c - 1, r) !== 'steps') { b(s3, 0, 0, 3, 16); b(s0, 3, 0, 1, 16); b(s1, 0, (r * 5) & 15, 3, 1); }
     if (CITY_WALK.has(at(c + 1, r)) && at(c + 1, r) !== 'steps') { b(s0, 12, 0, 1, 16); b(s3, 13, 0, 3, 16); b(s1, 13, (r * 5) & 15, 3, 1); }
   });
-  // Shrubs and cypresses, on hillside that has hillside all round it.
+  // Shrubs and cypresses, on hillside that has hillside all round it (never on seawalls or clipped by ledges).
   forEachCell(at, (k, c, r) => {
     if (!hill(k) || !hill(at(c, r + 1))) return;
+    if (SEA_BED.has(at(c, r + 2)) || ledgeDrop(at, c, r) || ledgeDrop(at, c, r - 1)) return;
     const n = hash(c, r, 902);
-    const roomy = hill(at(c, r - 1)) && hill(at(c - 1, r)) && hill(at(c + 1, r));
+    const roomy = hill(at(c, r - 1)) && hill(at(c - 1, r)) && hill(at(c + 1, r))
+      && !CITY_WALK.has(at(c, r - 2));
     if (roomy && n > 0.74) drawCypress(ctx, c * TILE + 4, r * TILE - 14, 30, P, c * 9 + r);
     else if (n > 0.5 && !CITY_WALK.has(at(c, r - 1))) {
       const w = 9 + Math.floor(hash(c, r, 903) * 5);
@@ -3749,7 +3961,8 @@ export function bakeRoom(room, P = PALETTES.surface) {
       if (isRubble(at, c, r)) cell(ctx, atlas, 'treads', x, y);
       else {
         macroTile(ctx, atlas, 'harbor_silt', c, r, x, y);
-        cell(ctx, atlas, k === 'barnacle_rock' && hash(c, r, 641) > 0.5 ? 'barnacle_rock_b' : k, x, y);
+        if (k === 'barnacle_rock') cell(ctx, atlas, hash(c, r, 641) > 0.5 ? 'barnacle_rock_b' : k, x, y);
+        else paintPierUnder(ctx, atlas, at, c, r, P);
       }
     } else if (k === 'ladder_well' || k === 'door_recess_dark' || k === 'baffle_track') {
       cell(ctx, atlas, k, x, y);
@@ -3890,8 +4103,8 @@ export function bakeRoom(room, P = PALETTES.surface) {
   }
 
   if (inCity) {
-    bakeGroves(ctx, atlas, at, P);
     bakeGardenWalls(ctx, atlas, at, P);
+    bakeGroves(ctx, atlas, at, P);
     bakeFlowerbeds(ctx, at, P, life);
     bakeHouses(ctx, at, P, life);
     bakeGlasshouse(ctx, at, P);

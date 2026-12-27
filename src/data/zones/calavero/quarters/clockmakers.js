@@ -59,7 +59,7 @@ export const entities = [
   walker('archive_cat', 'cat_grey', [[8, 41], [12, 40], [15, 41], [14, 43]], { speed: 1, pause: 215 }),
   { id: 'calavero.city.archive_olive', sprite: 'olive_urn', ...at(11, 37), solid: true },
   { id: 'calavero.city.archive_bench', sprite: 'stone_bench', ...at(17, 42), solid: true },
-  { id: 'calavero.city.archive_lantern', sprite: 'wall_lantern', ...at(8, 38), solid: true },
+  { id: 'calavero.city.archive_lantern', sprite: 'wall_lantern', ...at(8, 37), solid: true },
 ];
 
 export const triggers = [];
@@ -70,7 +70,7 @@ export const npcs = {
     room: 'calavero.city', name: 'The Old Clockmaker',
     spriteStates: [{ when: { flag: 'calavero.aldo_named' }, name: 'Aldo' }, promptName('Clockmaker')],
     sprite: 'npc_aldo', portrait: 'aldo', voice: 'aldo',
-    ...at(15, 31), facing: 'right', reach: [tile(15, 32), tile(15, 30), tile(14, 31), tile(16, 31)],
+    x: 240, y: 504, facing: 'right', reach: [tile(15, 32), tile(15, 30), [224, 504], tile(16, 31)],
     routine: [{ wait: 260 }, { face: 'down' }, { wait: 80 }, { face: 'right' }],
     interact: 'calavero.aldo.talk',
     use: {
@@ -85,7 +85,7 @@ export const npcs = {
   'calavero.barber': {
     room: 'calavero.city', name: 'Magnetic Barber', spriteStates: [promptName('Barber')],
     sprite: 'npc_barber', portrait: 'barber', voice: 'barber',
-    ...at(20, 40), facing: 'right', reach: [tile(20, 41), tile(20, 39), tile(19, 40), tile(21, 40)],
+    ...at(19, 39), facing: 'right', reach: [tile(19, 40), tile(19, 38), tile(18, 39), tile(20, 39)],
     routine: [{ wait: 140 }, { face: 'left' }, { wait: 50 }, { face: 'right' }],
     interact: 'calavero.barber.talk', useAny: 'calavero.barber.talk',
   },

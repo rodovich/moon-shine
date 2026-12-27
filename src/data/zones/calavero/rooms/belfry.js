@@ -50,7 +50,7 @@ export default {
     },
     {
       id: 'calavero.belfry.belfry_oculus', name: 'Open Oculus', sprite: 'belfry_oculus',
-      x: 216, y: 112, footprint: [208, 96, 16, 32], hitRect: [208, 68, 48, 60], solid: false, reach: [tile(12, 6), tile(12, 7)],
+      x: 224, y: 112, footprint: [208, 96, 16, 32], hitRect: [208, 68, 48, 60], solid: false, reach: [tile(12, 6), tile(12, 7)],
       interact: 'calavero.belfry_oculus.look',
     },
     {

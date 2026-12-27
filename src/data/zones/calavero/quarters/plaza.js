@@ -19,7 +19,8 @@ export const entities = [
   },
   {
     id: 'calavero.city.awning_crank', name: 'Awning crank',
-    x: 1352, y: 552, hitRect: [1342, 528, 22, 32], solid: true, reach: [[1352, 568], [1368, 552]], sprite: 'awning_crank',
+    x: 1352, y: 552, hitRect: [1342, 526, 22, 26], solid: true,
+    reach: [[1368, 552], [1352, 536], [1336, 552]], sprite: 'awning_crank',
     interact: 'calavero.awning_crank.look',
     use: { 'calavero.meridian_envelope': 'calavero.awning_crank.envelope' },
     useAny: 'calavero.awning_crank.look', // Bellini answers for it, and may be shown the covenant
@@ -35,8 +36,16 @@ export const entities = [
     interact: 'calavero.cafe_table.look',
   },
   {
+    // Bolted immediately south of the awning crank so the seated tourist sits directly in its sweep.
     id: 'calavero.city.tourist_bench', name: 'Bench',
-    x: 1336, y: 648, solid: true, sprite: 'tourist_bench',
+    x: 1360, y: 568, footprint: [1360, 560, 16, 16], hitRect: [1360, 554, 16, 20],
+    reach: [[1368, 584], [1384, 568], [1368, 552]],
+    solid: true, sprite: 'tourist_bench',
+    spriteStates: [{
+      when: { any: [{ flag: 'calavero.tourist_moved' }, { phase: 'changed' }, { phase: 'saved' }] },
+      footprint: [1344, 560, 32, 16], hitRect: [1344, 554, 32, 20],
+      reach: [[1352, 584], [1368, 584], [1384, 568], [1336, 568], [1368, 552]],
+    }],
     interact: 'calavero.tourist_bench.look',
   },
   {
@@ -144,20 +153,20 @@ export const npcs = {
   },
   'calavero.tourist': {
     name: 'Sunburnt Tourist', portrait: 'tourist', voice: 'tourist',
-    room: 'calavero.city', x: 1320, y: 648, facing: 'left', solid: true, sprite: 'npc_tourist',
+    room: 'calavero.city', x: 1355, y: 569, footprint: [1344, 560, 16, 16], hitRect: [1347, 549, 13, 24], facing: 'down', solid: true, sprite: 'npc_tourist',
     spriteStates: [
       {
-        when: { phase: 'saved' }, name: 'Tourist', ...at(52, 35), facing: 'left',
+        when: { phase: 'saved' }, name: 'Tourist', ...at(52, 35), footprint: null, hitRect: null, facing: 'left',
         routine: [{ face: 'left' }, { wait: 240 }, { face: 'up' }, { wait: 50 }],
       },
       {
         when: { any: [{ flag: 'calavero.tourist_moved' }, { phase: 'changed' }] },
-        name: 'Tourist', ...at(45, 8), facing: 'down',
+        name: 'Tourist', ...at(45, 8), footprint: null, hitRect: null, facing: 'down',
       },
       { when: ALWAYS, name: 'Tourist' },
     ],
     interact: 'calavero.tourist.talk', use: { 'calavero.photo_map': 'calavero.tourist.give_map' },
-    routine: [{ wait: 160 }, { face: 'down' }, { wait: 110 }, { face: 'left' }],
+    routine: [{ wait: 160 }, { face: 'left' }, { wait: 90 }, { face: 'down' }],
   },
 };
 
@@ -390,7 +399,7 @@ export const scripts = {
     { give: 'calavero.photo_map' },
     { note: 'calavero.note.tourist' },
     { sfx: 'pickup' },
-    { by: 'calavero.tile_polisher', say: 'And that tourist has had sandals on my south-west border since Monday. Here: the best sea view in town, marked on a map. It is up many stairs. Pass it on.' },
+    { by: 'calavero.tile_polisher', say: 'And that tourist has had sandals on my north-east border since Monday. Here: the best sea view in town, marked on a map. It is up many stairs. Pass it on.' },
   ],
   'calavero.tourist.talk': [
     afterSaved(

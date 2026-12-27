@@ -1097,47 +1097,61 @@ function paintPuddle(ctx, P, frame) {
   }
 }
 
-/** Olive-Seller market stall with barrels, olives & brass balance scale! */
+/** Olive-Seller market stall with raised canopy, olive bowls & brass balance scale. */
 function paintOliveStall(ctx, P, hasBrassWeight) {
   const b = brush(ctx);
-  // Striped Mediterranean stall canopy poles
+  // Subtle ground shadow beneath stall counter & poles
+  b(P.shadow, 2, 46, 48, 2);
+  // Tall wooden canopy poles on outer left/right (frames clearly around the seller)
   for (const x of [2, 46]) {
-    b(P.ink, x, 0, 4, 34);
-    b(P.wood[2], x + 1, 1, 2, 32);
+    b(P.ink, x, 7, 4, 39);
+    b(P.wood[2], x + 1, 7, 2, 38);
+    b(P.wood[3], x + 1, 7, 1, 38);
   }
-  // Wooden counter & crates
-  b(P.ink, 1, 14, 50, 22);
-  b(P.wood[1], 2, 15, 48, 20);
-  b(P.wood[2], 2, 15, 48, 5);
-  b(P.wood[3], 2, 15, 48, 1);
-  // Three bowls of glistening green & black olives
+  // Scalloped green-and-cream stall canopy valance high at top (clears seller's head)
+  b(P.ink, 0, 0, 52, 7);
+  for (let x = 1; x < 51; x += 6) {
+    const cream = ((x / 6) | 0) & 1;
+    b(cream ? '#fbf0d2' : P.leaf[1], x, 1, 6, 5);
+    b(cream ? P.stone[2] : P.leaf[2], x, 1, 6, 2);
+    b(P.ink, x + 1, 7, 4, 1);
+    b(cream ? P.stone[2] : P.leaf[0], x + 2, 6, 2, 1);
+  }
+  // Wooden counter & paneled front (starts below seller's boots at y=31)
+  b(P.ink, 1, 31, 50, 16);
+  b(P.wood[1], 2, 32, 48, 14);
+  b(P.wood[2], 2, 32, 48, 4);
+  b(P.wood[3], 2, 32, 48, 1);
+  // Recessed wooden slats on counter apron
+  for (const sx of [5, 19, 33]) {
+    b(P.wood[0], sx, 38, 12, 6);
+    b(P.wood[1], sx + 1, 39, 10, 4);
+    b(P.wood[2], sx + 1, 39, 10, 1);
+  }
+  // Three bowls of glistening green & black olives nestled along the counter top (y>=31)
   for (const [bx, col] of [[10, P.leaf[2]], [21, '#3b2434'], [31, P.leaf[3]]]) {
-    disc(ctx, bx, 17, 5, 3, P.ink);
-    disc(ctx, bx, 17, 4, 2, P.roof[2]);
-    disc(ctx, bx, 16, 3, 2, col);
-    b('#fffbe8', bx - 1, 15, 1, 1);
+    disc(ctx, bx, 34, 5, 2, P.ink);
+    disc(ctx, bx, 34, 4, 2, P.roof[2]);
+    disc(ctx, bx, 33, 3, 1, col);
+    b('#fffbe8', bx - 1, 32, 1, 1);
   }
-  // Balance scale on right side of stall
-  b(P.ink, 40, 8, 3, 11);
-  b(P.brass[2], 41, 9, 1, 9);
-  b(P.ink, 36, 9, 11, 2);
-  b(P.brass[3], 37, 9, 9, 1);
-  b(P.brass[2], 36, 14, 4, 2);
-  b(P.brass[2], 43, 14, 4, 2);
+  // Brass balance scale on right end of counter (clear of seller center)
+  b(P.ink, 40, 22, 3, 11);
+  b(P.brass[2], 41, 23, 1, 9);
+  b(P.ink, 36, 23, 11, 2);
+  b(P.brass[3], 37, 23, 9, 1);
+  b(P.brass[1], 37, 25, 1, 3);
+  b(P.brass[1], 45, 25, 1, 3);
+  b(P.brass[2], 36, 28, 4, 2);
+  b(P.brass[2], 43, 28, 4, 2);
   // The famous 1 kg weight on the right pan: gleaming gold Meridian brass vs dull grey lead!
   if (hasBrassWeight) {
-    b(P.ink, 43, 10, 5, 5);
-    b(P.brass[3], 44, 11, 3, 3);
-    b('#ffffff', 44, 11, 1, 1);
+    b(P.ink, 43, 24, 5, 5);
+    b(P.brass[3], 44, 25, 3, 3);
+    b('#ffffff', 44, 25, 1, 1);
   } else {
-    b(P.ink, 43, 11, 4, 4);
-    b(P.iron[2], 44, 12, 2, 2);
-  }
-  // Scalloped green-and-cream stall valance at top
-  b(P.ink, 0, 0, 52, 8);
-  for (let x = 1; x < 51; x += 6) {
-    b(((x / 6) | 0) & 1 ? '#fbf0d2' : P.leaf[1], x, 1, 6, 6);
-    b(((x / 6) | 0) & 1 ? P.stone[2] : P.leaf[2], x, 1, 6, 2);
+    b(P.ink, 43, 25, 4, 4);
+    b(P.iron[2], 44, 26, 2, 2);
   }
 }
 
@@ -1249,14 +1263,36 @@ function paintCrank(ctx, P, state, frame) {
   if (oiled) b(GLINT, 8, 6, 2, 1);
 }
 
-/** Wooden kiosk with sliding brass-polish wax tin! */
+/** Wooden polish kiosk with sliding brass-polish wax tin, front paneling, lower shelf & legs. */
 function paintWaxKiosk(ctx, P, frame) {
   const b = brush(ctx);
-  b(P.ink, 2, 6, 20, 20);
-  b(P.wood[1], 3, 7, 18, 18);
-  b(P.wood[2], 3, 7, 18, 5);
-  b(P.wood[3], 3, 7, 18, 1);
-  // Sliding red-and-brass polish tin!
+  // Ground shadow under legs & shelf
+  b(P.shadow, 2, 25, 20, 3);
+  // Four sturdy wooden legs & lower shelf
+  for (const lx of [2, 18]) {
+    b(P.ink, lx, 20, 4, 7);
+    b(P.wood[1], lx + 1, 20, 2, 6);
+    b(P.wood[2], lx + 1, 20, 1, 5);
+  }
+  b(P.ink, 5, 22, 14, 3);
+  b(P.wood[1], 5, 23, 14, 1);
+  // Folded rag & spare polish pot on lower shelf
+  b(P.stucco[3], 7, 21, 5, 2);
+  b(P.brass[2], 14, 20, 3, 2);
+  // Main paneled counter cabinet
+  b(P.ink, 1, 6, 22, 16);
+  b(P.wood[1], 2, 7, 20, 14);
+  b(P.wood[2], 2, 7, 20, 4);
+  b(P.wood[3], 2, 7, 20, 1);
+  // Recessed front panel with molding & brass corner studs
+  b(P.wood[0], 4, 12, 16, 8);
+  b(P.wood[1], 5, 13, 14, 6);
+  b(P.wood[2], 5, 13, 14, 1);
+  b(P.brass[3], 5, 13, 1, 1);
+  b(P.brass[3], 18, 13, 1, 1);
+  b(P.brass[3], 5, 18, 1, 1);
+  b(P.brass[3], 18, 18, 1, 1);
+  // Sliding red-and-brass polish tin on top!
   const tx = 5 + frame * 3;
   b(P.ink, tx, 3, 6, 5);
   b(P.vermilion[1], tx + 1, 4, 4, 3);
@@ -1455,10 +1491,17 @@ function paintClockFront(ctx, P, frame) {
   }
   disc(ctx, gx, gy, 9, 9, P.ink);
   disc(ctx, gx, gy, 8, 8, (x, y) => (Math.hypot(x, y) < 3.4 ? P.brass[0] : x + y < -3 ? P.brass[3] : P.brass[2]));
+  // Wall-mounted iron anchor plate & bolted flange securing the bracket to the stone cliff wall behind.
+  b(P.ink, 33, 1, 6, 14);
+  b(P.iron[1], 34, 2, 4, 12);
+  b(P.iron[3], 35, 3, 2, 2);
+  b(P.iron[3], 35, 10, 2, 2);
   // The bracket, its scroll, and the clock that hangs from it.
   b(P.ink, 34, 3, 22, 4);
   b(P.iron[2], 35, 4, 20, 1);
   for (const [x, y] of [[41, 7], [42, 9], [40, 10], [38, 11]]) b(P.ink, x, y, 3, 2);
+  b(P.iron[2], 39, 10, 2, 1);
+  b(P.iron[2], 41, 8, 2, 1);
   b(P.ink, 48 + swing, 7, 3, 3);
   disc(ctx, 49 + swing, 15, 7, 7, P.ink);
   disc(ctx, 49 + swing, 15, 6, 6, P.brass[3]);
@@ -1611,14 +1654,40 @@ const SHEARS_FRAMES = {
   racked: [SHEARS_RACKED, SHEARS_RACKED],
 };
 
-/** The barber's striped pole and window: his shears, their rack, and the radio with the coil in it or out of it. */
+/** The barber's grounded cabinet, mirror, shears rack, radio, and bracketed striped pole on a plinth. */
 function paintBarberWindow(ctx, P, pose, frame) {
   const b = brush(ctx);
-  // Classic red-and-white striped barber pole on left
-  b(P.ink, 0, 8, 8, 34);
-  for (let y = 10; y < 40; y++) b(Math.floor((y + frame * 2) / 3) % 2 ? P.vermilion[1] : '#fffdf2', 1, y, 6, 1);
-  b(P.brass[3], 1, 9, 6, 2);
-  b(P.brass[3], 1, 39, 6, 2);
+  // Ground shadow beneath plinth & freestanding barber console
+  b(P.shadow, 0, 40, 42, 2);
+  // Wrought-iron brackets bolting the barber pole to the wooden cabinet & mirror frame
+  for (const by of [13, 31]) {
+    b(P.ink, 6, by, 5, 3);
+    b(P.iron[2], 7, by + 1, 3, 1);
+  }
+  // Classic red-and-white striped barber pole on left with finial globe & stone/brass plinth base
+  b(P.ink, 2, 4, 4, 4);
+  b(P.brass[3], 3, 5, 2, 2);
+  b('#fffdf2', 3, 5, 1, 1);
+  b(P.ink, 1, 7, 6, 30);
+  for (let y = 9; y < 35; y++) b(Math.floor((y + frame * 2) / 3) % 2 ? P.vermilion[1] : '#fffdf2', 2, y, 4, 1);
+  b(P.brass[3], 2, 8, 4, 2);
+  b(P.brass[3], 2, 35, 4, 2);
+  // Flared stone & brass pedestal base grounding the pole squarely onto the cobbles
+  b(P.ink, 0, 36, 8, 5);
+  b(P.stone[2], 1, 37, 6, 3);
+  b(P.stone[3], 1, 37, 6, 1);
+  b(P.stone[1], 1, 39, 6, 1);
+  // Solid freestanding wooden barber cabinet/console underneath the mirror shelf
+  b(P.ink, 9, 31, 33, 10);
+  b(P.wood[1], 10, 32, 31, 8);
+  b(P.wood[0], 10, 39, 31, 1);
+  // Two recessed cupboard doors with brass handles
+  for (const dx of [12, 26]) {
+    b(P.wood[0], dx, 33, 12, 5);
+    b(P.wood[1], dx + 1, 34, 10, 3);
+    b(P.wood[2], dx + 1, 34, 10, 1);
+    b(P.brass[3], dx === 12 ? dx + 9 : dx + 2, 35, 1, 2);
+  }
   // The mirror in its frame, over the tool shelf
   b(P.ink, 9, 0, 33, 33);
   b(P.wood[3], 10, 1, 31, 28);
@@ -1628,8 +1697,6 @@ function paintBarberWindow(ctx, P, pose, frame) {
   for (let i = 0; i < 6; i++) b(P.glass[2], 34 - i, 9 + i, 3, 1);
   b(P.wood[2], 10, 29, 31, 3);
   b(P.wood[3], 10, 29, 31, 1);
-  b(P.ink, 12, 33, 2, 5);
-  b(P.ink, 37, 33, 2, 5);
   // The rack, with a peg for each pair
   b(P.ink, 12, 4, 21, 3);
   b(P.brass[2], 12, 5, 21, 1);
@@ -2854,14 +2921,16 @@ function paintHatchZero(ctx, P, frame) {
   micro(ctx, '0', 38, 41, P.ink);
 }
 
-/** Four tavern stools, two and two: round seats on three legs. `frame` is at rest, two of jitter, or corked. */
+/** Four tavern stools arranged in a tidy pair in front of the bar. `frame` is rest, two of jitter, or corked. */
 function paintBarStools(ctx, P, frame) {
   const b = brush(ctx);
   const { jitter, corked } = SYMPTOMS.stools;
   const nudge = frame === jitter ? [[0, 1], [1, 0], [-1, 0], [0, 1]] : frame === jitter + 1 ? [[1, 0], [0, 1], [0, 1], [-1, 0]] : [];
-  [[5, 0], [21, 0], [3, 14], [19, 14]].forEach(([sx, sy], i) => {
+  [[4, 1], [20, 1], [4, 14], [20, 14]].forEach(([sx, sy], i) => {
     const [dx, dy] = nudge[i] ?? [0, 0];
     const [x, y] = [sx + dx, sy + dy];
+    // Subtle ground shadow under each stool
+    disc(ctx, x + 6, y + 13, 6, 2, P.shadow);
     // Two stout front legs with the floor to be seen between them, a rung across, and the third leg behind.
     b(P.ink, x + 5, y + 5, 2, 6);
     b(P.wood[0], x + 2, y + 9, 8, 1);
@@ -2881,18 +2950,17 @@ function paintBarStools(ctx, P, frame) {
   });
 }
 
-/** What four stools do to the flagstones on their way out to sea, every afternoon. */
+/** Subtle low-contrast stone scuff marks worn into the quay paving by creeping bar stools. */
 function paintStoolScrapes(ctx, P) {
   const b = brush(ctx);
-  for (const [x, n, seed] of [[5, 27, 1], [14, 34, 2], [26, 30, 3]]) {
+  for (const [x, n, seed] of [[8, 22, 1], [17, 26, 2], [25, 20, 3]]) {
     for (let i = 0; i < n; i++) {
-      // Two feet to a groove, wandering, and skipping where a slab stands proud.
-      if (hash(i >> 1, seed, 741) < (i / n) * 0.4) continue;
-      const at = x + Math.round(Math.sin((i + seed * 9) / 8) * 1.4);
-      for (const foot of i > 4 ? [0, 5] : [0]) {
-        b(P.wood[1], at + foot, i);
-        b(P.stucco[3], at + foot + 1, i);
-      }
+      // Sparse, fading scuff ticks along the stone flagstones, strictly on the paving.
+      if (hash(i, seed, 741) < 0.35 + (i / n) * 0.45) continue;
+      const at = x + Math.round(Math.sin((i + seed * 9) / 7) * 1.1);
+      b(P.shadow, at, i, 2, 1);
+      if (i % 3 === 0) b(P.paving[0], at, i, 1, 1);
+      if (i < n - 6 && hash(i, seed, 742) > 0.7) b(P.paving[1], at + 1, i, 1, 1);
     }
   }
 }
@@ -4402,32 +4470,49 @@ function paintAwningRoll(ctx, P, frame) {
 
 const CRANK_FRAMES = 8;
 
-/** Cast post, toothed wheel and a long handle. Frame 0 is at rest; the rest are one turn. */
+/** Cast post, toothed wheel, handle, and horizontal brass drive shaft linking directly into the awning rail. */
 function paintAwningCrank(ctx, P, frame) {
   const b = brush(ctx);
   const a = (frame / CRANK_FRAMES) * Math.PI * 2 - 0.6;
-  b(P.ink, 7, 28, 16, 5);
-  b(P.iron[1], 8, 29, 14, 3);
-  b(P.iron[3], 8, 29, 14, 1);
-  b(P.ink, 10, 13, 10, 17);
-  b(P.brass[1], 11, 14, 8, 15);
-  b(P.brass[2], 11, 14, 5, 15);
-  b(P.brass[3], 12, 14, 2, 15);
+  const cx = 29;
+  // Horizontal brass drive shaft from the awning's right roller post (x=0..4) into the crank gear hub (cx)
+  b(P.ink, 0, 8, 5, 9);
+  b(P.iron[1], 1, 9, 3, 7);
+  b(P.iron[3], 1, 10, 2, 2);
+  b(P.ink, 4, 10, cx - 8, 5);
+  b(P.brass[1], 4, 11, cx - 8, 3);
+  b(P.brass[3], 4, 11, cx - 8, 1);
+  // Mid-shaft bearing collar & subtle rotating highlight mark
+  b(P.ink, 14, 9, 4, 7);
+  b(P.brass[2], 15, 10, 2, 5);
+  b(P.brass[3], 15, 10, 2, 1);
+  const glintX = 6 + ((frame * 3) % 14);
+  if (glintX < 13 || glintX > 18) b(GLINT, glintX, 11, 2, 1);
+  // Ground shadow under pedestal base
+  b(P.shadow, cx - 9, 32, 18, 2);
+  // Pedestal base & brass column
+  b(P.ink, cx - 8, 28, 16, 5);
+  b(P.iron[1], cx - 7, 29, 14, 3);
+  b(P.iron[3], cx - 7, 29, 14, 1);
+  b(P.ink, cx - 5, 13, 10, 17);
+  b(P.brass[1], cx - 4, 14, 8, 15);
+  b(P.brass[2], cx - 4, 14, 5, 15);
+  b(P.brass[3], cx - 3, 14, 2, 15);
   for (let i = 0; i < 10; i++) {
     const t = a + (i / 10) * Math.PI * 2;
-    b(P.ink, 14 + Math.round(Math.cos(t) * 8), 11 + Math.round(Math.sin(t) * 8), 3, 3);
-    b(P.brass[2], 14 + Math.round(Math.cos(t) * 7), 11 + Math.round(Math.sin(t) * 7), 2, 2);
+    b(P.ink, cx - 1 + Math.round(Math.cos(t) * 8), 11 + Math.round(Math.sin(t) * 8), 3, 3);
+    b(P.brass[2], cx - 1 + Math.round(Math.cos(t) * 7), 11 + Math.round(Math.sin(t) * 7), 2, 2);
   }
-  disc(ctx, 15, 12, 7, 7, P.ink);
-  disc(ctx, 15, 12, 6, 6, (x, y) => (x + y < -3 ? P.brass[3] : x + y < 4 ? P.brass[2] : P.brass[1]));
-  const hx = 14 + Math.round(Math.cos(a) * 10);
+  disc(ctx, cx, 12, 7, 7, P.ink);
+  disc(ctx, cx, 12, 6, 6, (x, y) => (x + y < -3 ? P.brass[3] : x + y < 4 ? P.brass[2] : P.brass[1]));
+  const hx = cx - 1 + Math.round(Math.cos(a) * 10);
   const hy = 11 + Math.round(Math.sin(a) * 9);
-  strut(ctx, 14, 11, hx, hy, 2, P.iron, P.ink);
+  strut(ctx, cx - 1, 11, hx, hy, 2, P.iron, P.ink);
   b(P.ink, hx - 1, hy - 2, 5, 7);
   b(P.wood[2], hx, hy - 1, 3, 5);
   b(P.wood[3], hx, hy - 1, 1, 5);
-  disc(ctx, 15, 12, 2, 2, P.brass[0]);
-  b(GLINT, 14, 11);
+  disc(ctx, cx, 12, 2, 2, P.brass[0]);
+  b(GLINT, cx - 1, 11);
 }
 
 // Swing in pixels at the lip of the bell. Frame 0 hangs still, then five each way.
@@ -6631,6 +6716,16 @@ function paintAzimuth(ctx, P, stop, lit) {
   b(P.ink, cx - 18, 32, 36, 4);
   b(P.brass[2], cx - 17, 33, 34, 2);
   b(P.brass[3], cx - 17, 33, 22, 1);
+  // Horizontal machined-brass trunnion axles connecting both bearing blocks into the mirror rim
+  b(P.ink, cx - 16, 16, 32, 5);
+  b(P.brass[2], cx - 16, 17, 32, 3);
+  b(P.brass[3], cx - 16, 17, 32, 1);
+  b(P.brass[0], cx - 16, 19, 32, 1);
+  for (const bx of [cx - 14, cx + 11]) {
+    b(P.ink, bx, 15, 3, 7);
+    b(P.brass[3], bx + 1, 16, 1, 2);
+    b(P.brass[1], bx + 1, 18, 1, 3);
+  }
   const [squash, turn] = AZIMUTH_POSE[stop];
   tiltRing(ctx, cx - 1, 17, 15, Math.max(5, 15 * squash), turn, P.brass, P.ink);
   facetedMirror(ctx, cx, 18, 13, Math.max(3, 13 * squash), turn, lit ? GLASS_MOON : ['#28425a', '#3d617c', '#6f97ad', '#b4d2dc'], P.ink);
@@ -6667,46 +6762,63 @@ function paintSpeakingTube(ctx, P) {
   b(P.wood[3], 17, 23, 3, 1);
 }
 
-/** The sea-facing shutter, wide open on the bay, with SEA-MARK III engraved on its sill. */
+/** East-facing splayed stone wall embrasure flush with the east wall, with SEA-MARK III on its sill. */
 function paintOculus(ctx, P) {
   const b = brush(ctx);
   const night = P.name === 'saved';
   const [d0, d1, d2, d3] = night ? RAMPS.night : RAMPS.copperDusk;
-  b(P.ink, 0, 10, 44, 54);
-  disc(ctx, 22, 14, 22, 14, P.ink);
-  const inside = (x, y) => y >= 14 || Math.hypot((x + 0.5 - 22) / 21, (y + 0.5 - 14) / 13) < 1;
-  for (let y = 1; y < 52; y++) {
-    for (let x = 1; x < 43; x++) {
-      if (!inside(x, y)) continue;
-      const rim = !inside(x - 4, y) || !inside(x + 4, y) || !inside(x, y - 4) || x < 5 || x > 38;
-      if (rim) { b(x + y < 26 ? P.stone[3] : x < 22 ? P.stone[2] : P.stone[1], x, y); continue; }
-      // Sky above the horizon, sea below it.
-      const v = y / 32 + (dither(x, y) - 0.5) * 0.22;
-      if (y < 31) b(v < 0.3 ? d0 : v < 0.62 ? d1 : v < 0.86 ? d2 : d3, x, y);
-      else b(y === 31 ? '#fff0c0' : (y * 3 + (x >> 2)) % 7 === 0 ? d2 : d1, x, y);
+  // Outer stone embrasure surround flush with the east wall (x=2..33, y=5..61)
+  b(P.ink, 1, 5, 33, 57);
+  b(P.stone[2], 2, 6, 31, 55);
+  b(P.stone[3], 2, 6, 3, 54); // inner west arris lit from room/moonlight
+  b(P.stone[1], 5, 6, 28, 54);
+  // Splayed upper lintel reveal sloping east-downward from inner wall (x=5,y=7) to outer aperture (x=14,y=14)
+  for (let x = 5; x < 33; x++) {
+    const topY = x < 14 ? 7 + Math.round(((x - 5) * 7) / 9) : 14;
+    const botY = x < 14 ? 54 - Math.round(((x - 5) * 7) / 9) : 47;
+    b(P.stone[0], x, 7, 1, topY - 7);
+    if (x < 14) {
+      b(P.stone[2], x, botY, 1, 55 - botY);
+      b(P.stone[3], x, botY, 1, 2); // moonlit sloped stone sill
+      // Deep inner stone wall cheek behind the shutter
+      b(P.stone[1], x, topY, 1, botY - topY);
+      if (x === 13) b(P.ink, x, topY, 1, botY - topY);
     }
   }
-  for (const [x, y] of [[10, 10], [17, 7], [33, 9], [36, 16], [9, 19]]) b('#fff6d0', x, y);
-  // The Moon, just clear of the water, and her road to the sill.
-  disc(ctx, 23, 23, 6, 6, '#fff6d0');
-  disc(ctx, 25, 24, 2, 2, '#ecd49a');
-  for (let y = 33; y < 50; y += 2) b('#fff0c0', 23 - (y % 5) - 1, y, 4 + (y % 4), 1);
-  // Folded iron leaves.
-  for (const x of [5, 36]) {
-    b(P.ink, x, 15, 3, 36);
-    b(P.iron[2], x, 15, 2, 36);
-    b(P.iron[3], x, 15, 1, 36);
-    for (const y of [20, 32, 44]) b(P.iron[0], x, y, 3, 1);
+  // Recessed sea-facing aperture (x=14..31, y=14..47)
+  b(P.ink, 13, 13, 20, 35);
+  for (let y = 14; y < 47; y++) {
+    for (let x = 14; x < 32; x++) {
+      const v = (y - 12) / 24 + (dither(x, y) - 0.5) * 0.2;
+      if (y < 32) b(v < 0.28 ? d0 : v < 0.6 ? d1 : v < 0.85 ? d2 : d3, x, y);
+      else b(y === 32 ? '#fff0c0' : (y * 3 + (x >> 2)) % 7 === 0 ? d2 : d1, x, y);
+    }
   }
-  // Brass sighting wires cross on the horizon.
-  b(P.brass[3], 8, 31, 9, 1);
-  b(P.brass[3], 29, 31, 7, 1);
-  b(P.brass[3], 23, 38, 1, 13);
-  // Sill, and the mark itself.
-  b(P.ink, 0, 51, 44, 13);
-  b(P.stone[2], 1, 52, 42, 11);
-  b(P.stone[3], 1, 52, 42, 1);
-  plateText(ctx, P, 'III', 12, 52, 21, '#7e2f1e');
+  for (const [x, y] of [[16, 17], [28, 16], [18, 22], [30, 24]]) b('#fff6d0', x, y);
+  // The Moon just clear of the eastern horizon and her shimmer road across the sea
+  disc(ctx, 24, 24, 4, 4, '#fff6d0');
+  disc(ctx, 25, 25, 1, 1, '#ecd49a');
+  for (let y = 34; y < 46; y += 2) b('#fff0c0', 22 - (y % 3), y, 4 + (y % 3), 1);
+  // Brass sighting crosshairs across the eastern horizon
+  b(P.brass[3], 14, 32, 6, 1);
+  b(P.brass[3], 28, 32, 4, 1);
+  b(P.brass[3], 24, 36, 1, 10);
+  // Folded wrought-iron shutter leaf tucked against the splayed inner reveal
+  b(P.ink, 7, 13, 6, 35);
+  b(P.iron[1], 8, 14, 4, 33);
+  b(P.iron[2], 8, 14, 2, 33);
+  b(P.iron[3], 8, 14, 1, 33);
+  for (const hy of [19, 30, 41]) {
+    b(P.iron[0], 7, hy, 6, 1);
+    b(P.iron[3], 6, hy - 1, 2, 2);
+  }
+  // Pale moonlight spill onto the inner sill edge
+  b('rgba(218,246,255,0.28)', 3, 47, 10, 6);
+  // Engraved stone sill with SEA-MARK III brass plate
+  b(P.ink, 1, 52, 33, 10);
+  b(P.stone[2], 2, 53, 31, 8);
+  b(P.stone[3], 2, 53, 31, 1);
+  plateText(ctx, P, 'III', 7, 53, 21, '#7e2f1e');
 }
 
 /** A glazed drop shaft: brass coping round a disc of thick glass. */
@@ -7885,7 +7997,7 @@ export const SPRITES = {
   whispering_cistern: prop(64, 52, 32, 50, paintCistern, 7),
   market_puddle: prop(28, 16, 14, 8, paintPuddle, 7),
   ...Object.fromEntries([['olive_stall', true], ['olive_stall_lead', false], ['olive_stall_plain', false]].map(([name, brass]) => (
-    [name, prop(52, 38, 26, 30, (ctx, P) => paintOliveStall(ctx, P, brass))]))),
+    [name, prop(52, 48, 26, 40, (ctx, P) => paintOliveStall(ctx, P, brass))]))),
   bulletin_board: prop(32, 34, 16, 26, paintBulletin),
   postbox: prop(22, 30, 9, 24, paintPostbox),
   quartz_medallion: prop(36, 36, 18, 18, (ctx, P, f) => {
@@ -7899,17 +8011,31 @@ export const SPRITES = {
   plaza_awning: prop(144, 46, 72, 44, paintPlazaAwning),
   plaza_awning_shade: prop(144, 56, 72, 8, paintAwningShade),
   plaza_awning_roll: prop(144, 46, 72, 44, paintAwningRoll, AWNING_ROLL.length),
-  awning_crank: prop(30, 34, 15, 26, paintAwningCrank, CRANK_FRAMES),
+  awning_crank: prop(44, 34, 29, 26, paintAwningCrank, CRANK_FRAMES),
   cafe_table: prop(24, 24, 12, 18, paintCafeTable),
   cafe_table_a: prop(24, 24, 12, 18, paintCafeTable),
   cafe_table_b: prop(24, 24, 12, 18, paintCafeTable),
   tourist_bench: prop(32, 20, 16, 14, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 1, 4, 30, 12);
-    b(P.wood[2], 2, 5, 28, 6);
-    b(P.wood[3], 2, 5, 28, 2);
-    b(P.iron[2], 4, 12, 3, 6);
-    b(P.iron[2], 25, 12, 3, 6);
+    b(P.shadow, 2, 18, 28, 2);
+    // Backrest slats
+    b(P.ink, 2, 1, 28, 8);
+    b(P.wood[2], 3, 2, 26, 2);
+    b(P.wood[3], 3, 2, 26, 1);
+    b(P.wood[1], 3, 4, 26, 1);
+    b(P.wood[2], 3, 5, 26, 2);
+    b(P.wood[3], 3, 5, 26, 1);
+    // Bench seat
+    b(P.ink, 1, 8, 30, 6);
+    b(P.wood[2], 2, 9, 28, 4);
+    b(P.wood[3], 2, 9, 28, 1);
+    b(P.wood[1], 2, 12, 28, 1);
+    // Wrought-iron armrests & sturdy curved legs
+    for (const lx of [3, 26]) {
+      b(P.ink, lx, 6, 3, 13);
+      b(P.iron[2], lx + 1, 7, 1, 11);
+      b(P.iron[3], lx + 1, 7, 1, 2);
+    }
   }),
   wax_kiosk: prop(24, 28, 12, 20, paintWaxKiosk, 4),
   plaza_rail: prop(16, 36, 8, 18, (ctx, P) => {
@@ -7970,12 +8096,30 @@ export const SPRITES = {
   }),
   clock_bench: prop(36, 24, 18, 16, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 1, 4, 34, 16);
-    b(P.wood[1], 2, 5, 32, 14);
-    b(P.wood[2], 2, 5, 32, 5);
-    b(P.brass[3], 6, 6, 4, 3);
+    // Ground shadow beneath bench & legs
+    b(P.shadow, 1, 21, 34, 3);
+    // Four sturdy wooden legs + lower stretcher rail
+    for (const lx of [2, 30]) {
+      b(P.ink, lx, 14, 4, 8);
+      b(P.wood[1], lx + 1, 15, 2, 6);
+      b(P.wood[2], lx + 1, 15, 1, 5);
+    }
+    b(P.ink, 6, 18, 24, 3);
+    b(P.wood[0], 6, 19, 24, 1);
+    // Benchtop & recessed front apron with drawer
+    b(P.ink, 1, 4, 34, 12);
+    b(P.wood[1], 2, 5, 32, 10);
+    b(P.wood[2], 2, 5, 32, 4);
+    b(P.wood[3], 2, 5, 32, 1);
+    // Front apron molding & center tool drawer with brass pull
+    b(P.wood[0], 4, 10, 28, 4);
+    b(P.wood[1], 11, 11, 14, 3);
+    b(P.brass[3], 16, 12, 4, 1);
+    // Clockmaker's tools, brass gear & cork pad tray on benchtop
+    b(P.brass[3], 5, 6, 4, 3);
     b(P.brass[2], 14, 7, 5, 2);
-    b(P.iron[3], 24, 6, 6, 2);
+    b('#e8d4a6', 21, 6, 4, 2);
+    b(P.iron[3], 27, 6, 5, 2);
   }),
   ...Object.fromEntries([['', 'drawn'], ['_tug', 'tug'], ['_snap', 'snap'], ['_calm', 'racked']].map(([suffix, pose]) => (
     [`barber_mirror${suffix}`, prop(42, 42, 21, 32, (ctx, P, f) => paintBarberWindow(ctx, P, pose, f), SHEARS_FRAMES[pose].length)]))),
@@ -7998,12 +8142,46 @@ export const SPRITES = {
   }),
   drain_arch: prop(24, 32, 12, 20, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 2, 2, 20, 28);
-    b(P.stone[1], 3, 3, 18, 26);
-    b(P.brass[1], 5, 6, 14, 22);
-    b('#12151e', 7, 8, 10, 20);
-    b(P.leaf[1], 3, 3, 6, 6);
-    b(P.leaf[2], 14, 5, 6, 5);
+    // Stone voussoir masonry arch surround embedded into cliff wall
+    b(P.ink, 1, 5, 22, 25);
+    disc(ctx, 12, 9, 11, 8, P.ink);
+    disc(ctx, 12, 9, 10, 7, P.stone[2]);
+    b(P.stone[2], 2, 9, 20, 19);
+    b(P.stone[3], 2, 9, 3, 18);
+    b(P.stone[1], 19, 9, 3, 18);
+    // Raised keystone & radiating stone voussoir seams
+    b(P.ink, 10, 1, 4, 6);
+    b(P.stone[3], 11, 2, 2, 4);
+    b(P.stone[0], 6, 3, 1, 4);
+    b(P.stone[0], 17, 3, 1, 4);
+    b(P.stone[0], 2, 15, 3, 1);
+    b(P.stone[0], 19, 15, 3, 1);
+    b(P.stone[0], 2, 22, 3, 1);
+    b(P.stone[0], 19, 22, 3, 1);
+    // Arched riveted bronze drain collar
+    disc(ctx, 12, 11, 7, 5, P.ink);
+    b(P.ink, 5, 11, 14, 17);
+    disc(ctx, 12, 11, 6, 4, P.brass[1]);
+    b(P.brass[1], 6, 11, 12, 16);
+    b(P.brass[2], 6, 11, 2, 16);
+    // Recessed dark arched culvert tunnel & vertical iron bars
+    disc(ctx, 12, 12, 5, 4, '#0f131c');
+    b('#0f131c', 7, 12, 10, 15);
+    for (const gx of [9, 12, 15]) {
+      b(P.iron[1], gx, 9, 1, 18);
+      b(P.iron[2], gx, 10, 1, 6);
+    }
+    b(P.sea[1], 8, 25, 8, 2);
+    // Damp limestone threshold sill & wet runoff shadow
+    b(P.ink, 0, 27, 24, 4);
+    b(P.stone[3], 1, 28, 22, 1);
+    b(P.stone[1], 1, 29, 22, 1);
+    b(P.shadow, 2, 31, 20, 1);
+    // Subtle corner ivy sprigs
+    b(P.leaf[1], 2, 3, 4, 4);
+    b(P.leaf[2], 3, 3, 2, 2);
+    b(P.leaf[1], 18, 4, 4, 3);
+    b(P.leaf[2], 19, 4, 2, 2);
   }),
   skylight_crank: prop(24, 52, 12, 42, (ctx, P, f) => paintSkylightCrank(ctx, P, false, f), 2),
   skylight_crank_oiled: prop(24, 52, 12, 42, (ctx, P, f) => paintSkylightCrank(ctx, P, true, f), 2),
@@ -8013,18 +8191,39 @@ export const SPRITES = {
   p5_grate_sealed: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
   lemon_tree: prop(28, 42, 14, 34, paintLemonTree),
   sea_walk_rail: prop(12, 36, 6, 18, paintSeaWalkRail),
-  tavern_bar: prop(64, 28, 32, 20, (ctx, P) => {
+  tavern_bar: prop(64, 26, 32, 14, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 0, 4, 64, 22);
-    b(P.wood[1], 1, 5, 62, 20);
-    b(P.wood[2], 1, 5, 62, 5);
+    // Ground shadow beneath tavern bar
+    b(P.shadow, 1, 24, 62, 2);
+    // Main mahogany counter body & sunlit top slab (starts at y=4, clear below keeper's boots)
+    b(P.ink, 0, 4, 64, 20);
+    b(P.wood[1], 1, 5, 62, 18);
+    b(P.wood[2], 1, 5, 62, 4);
     b(P.wood[3], 1, 5, 62, 1);
-    b(P.ink, 44, 1, 12, 4);
-    b(P.brass[3], 45, 2, 10, 2);
-    for (const bx of [8, 14, 28]) { b('#2f8f57', bx, 1, 3, 6); b('#fffdf2', bx, 3, 3, 2); }
+    b(P.wood[0], 1, 9, 62, 1);
+    // Three recessed wooden front panels with molding
+    for (const px of [4, 23, 44]) {
+      const pw = px === 23 ? 18 : 16;
+      b(P.wood[0], px, 11, pw, 8);
+      b(P.wood[1], px + 1, 12, pw - 2, 6);
+      b(P.wood[2], px + 1, 12, pw - 2, 1);
+    }
+    // Gleaming horizontal brass footrail & support brackets
+    b(P.ink, 3, 20, 58, 3);
+    b(P.brass[2], 4, 21, 56, 1);
+    b(P.brass[3], 4, 21, 44, 1);
+    for (const bx of [10, 31, 52]) b(P.iron[0], bx, 20, 2, 3);
+    // Bottles on left & brass serving tray on far right (both clear of keeper standing center-right)
+    for (const bx of [7, 13, 21]) {
+      b(P.ink, bx - 1, 0, 5, 6);
+      b('#2f8f57', bx, 1, 3, 5);
+      b('#fffdf2', bx, 3, 3, 2);
+    }
+    b(P.ink, 50, 1, 11, 4);
+    b(P.brass[3], 51, 2, 9, 2);
   }),
   bar_stools: prop(36, 30, 18, 20, paintBarStools, 4),
-  stool_scrapes: prop(36, 34, 18, 0, paintStoolScrapes),
+  stool_scrapes: prop(36, 28, 18, 0, paintStoolScrapes),
   pier_bell: prop(30, 34, 12, 26, (ctx, P) => paintSwingBell(ctx, P, false, 0)),
   pier_bell_fitted: prop(30, 34, 12, 26, (ctx, P, f) => paintSwingBell(ctx, P, true, f), BELL_SWING.length),
   bench_guidebook: prop(19, 13, 9, 12, (ctx) => paintGuidebook(ctx)),
@@ -8315,7 +8514,7 @@ export const SPRITES = {
   azimuth_mirror: prop(48, 51, 24, 42, (ctx, P, f) => paintAzimuth(ctx, P, f, false), 4),
   azimuth_mirror_lit: prop(48, 51, 24, 42, (ctx, P) => paintAzimuth(ctx, P, 2, true)),
   speaking_tube: prop(22, 41, 11, 32, paintSpeakingTube),
-  belfry_oculus: prop(44, 64, 4, 46, paintOculus),
+  belfry_oculus: prop(34, 64, 2, 44, paintOculus),
   optical_shaft_well: prop(32, 33, 16, 24, (ctx, P) => paintShaftWell(ctx, P, false)),
   optical_shaft_well_lit: prop(32, 33, 16, 24, (ctx, P) => paintShaftWell(ctx, P, true)),
   belfry_bell: prop(40, 50, 20, 41, paintBelfryBell),

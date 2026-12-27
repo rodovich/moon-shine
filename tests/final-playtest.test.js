@@ -80,7 +80,7 @@ test('the barber looks at ease in every line after the coil is out, and only the
   const heard = (setup, id = 'calavero.barber') => {
     const state = play(CITY, { ...setup });
     const barber = findEntity(state, world, id);
-    Object.assign(state.cheryl, { x: 328, y: id === 'calavero.barber' ? 664 : 632, facing: 'up' });
+    Object.assign(state.cheryl, id === 'calavero.barber' ? { x: 312, y: 648, facing: 'up' } : { x: 328, y: 632, facing: 'up' });
     assert.ok(barber);
     const moods = [];
     step(state, world, { interact: true });
@@ -259,6 +259,70 @@ test('an older save made on open ground in those rooms loads just where it was, 
       assert.deepEqual([state.currentRoom, state.cheryl.x, state.cheryl.y, state.cheryl.facing], [room, x, y, 'left']);
       step(state, world, {});
       assert.deepEqual([state.currentRoom, state.mode], [room, 'play']);
+    }
+  }
+});
+
+test('Issue #90: tourist and bench sit directly in the awning crank sweep and all three are cleanly reachable before and after he leaves', () => {
+  const before = play(CITY, { cityPhase: 'normal', flags: ['calavero.arrival_seen'], x: 1384, y: 552, facing: 'left' });
+  const crank = findEntity(before, world, `${CITY}.awning_crank`);
+  const bench = findEntity(before, world, `${CITY}.tourist_bench`);
+  const tourist = findEntity(before, world, 'calavero.tourist');
+  assert.ok(crank && bench && tourist);
+  assert.ok(Math.hypot(tourist.x - crank.x, tourist.y - crank.y) <= 24, `tourist near crank (${tourist.x},${tourist.y})`);
+  assert.ok(Math.hypot(bench.x - crank.x, bench.y - crank.y) <= 24, `bench near crank (${bench.x},${bench.y})`);
+
+  const interactByPointer = (setup, id) => {
+    const state = play(CITY, { cityPhase: 'normal', flags: ['calavero.arrival_seen', ...(setup.flags ?? [])], x: 1384, y: 584 });
+    const entity = findEntity(state, world, id);
+    const [hx, hy, hw, hh] = worldModule.getHitRect(entity, world);
+    const wx = Math.round(hx + hw / 2);
+    const wy = Math.round(hy + hh / 2);
+    assert.equal(targetAt(state, world, wx, wy)?.id, id, `pointer hit ${id} at ${wx},${wy}`);
+    const cam = cameraFor(state, world);
+    step(state, world, { click: { x: Math.round(wx - cam.x), y: Math.round(wy - cam.y) } });
+    for (let i = 0; i < 300 && state.mode === 'play'; i++) step(state, world, {});
+    assert.deepEqual([state.mode, state.notices.lastInteracted], ['script', id], `pointer reached ${id}`);
+  };
+  const interactByKeyboard = (setup, id, at) => {
+    const state = play(CITY, { cityPhase: 'normal', flags: ['calavero.arrival_seen', ...(setup.flags ?? [])], ...at });
+    step(state, world, { interact: true });
+    assert.deepEqual([state.mode, state.notices.lastInteracted], ['script', id], `keyboard reached ${id}`);
+  };
+
+  // Before the tourist moves: crank, tourist, and bench all answer by pointer and keyboard.
+  for (const id of [`${CITY}.awning_crank`, 'calavero.tourist', `${CITY}.tourist_bench`]) interactByPointer({}, id);
+  interactByKeyboard({}, `${CITY}.awning_crank`, { x: 1368, y: 552, facing: 'left' });
+  interactByKeyboard({}, 'calavero.tourist', { x: 1352, y: 584, facing: 'up' });
+  interactByKeyboard({}, `${CITY}.tourist_bench`, { x: 1368, y: 584, facing: 'up' });
+
+  // After the tourist moves: bench expands to full 32 px footprint; crank and bench remain cleanly reachable.
+  const after = play(CITY, { cityPhase: 'normal', flags: ['calavero.arrival_seen', 'calavero.tourist_moved'] });
+  assert.deepEqual(worldModule.getFootprint(findEntity(after, world, `${CITY}.tourist_bench`), world), [1344, 560, 32, 16]);
+  for (const id of [`${CITY}.awning_crank`, `${CITY}.tourist_bench`]) interactByPointer({ flags: ['calavero.tourist_moved'] }, id);
+  interactByKeyboard({ flags: ['calavero.tourist_moved'] }, `${CITY}.awning_crank`, { x: 1368, y: 552, facing: 'left' });
+  interactByKeyboard({ flags: ['calavero.tourist_moved'] }, `${CITY}.tourist_bench`, { x: 1352, y: 584, facing: 'up' });
+});
+
+test('Issue #90: a 94542d30 legacy save made at the relocated tourist bench coordinates loads clear on open ground', () => {
+  const area = [1344, 560, 32, 16];
+  for (const [cityPhase, flags] of [
+    ['normal', ['calavero.arrival_seen']],
+    ['normal', ['calavero.arrival_seen', 'calavero.tourist_moved']],
+    ['changed', [...TOWN]],
+    ['saved', [...TOWN, 'selenostat.act3_complete']],
+  ]) {
+    const setup = { cityPhase, flags };
+    const now = play(CITY, setup);
+    const spots = [[1352, 568], [1360, 568], [1368, 568], ...swallowed(now, area, [])];
+    for (const [x, y] of spots) {
+      if (x - 4 < area[0] || x + 4 > area[0] + area[2] || y - 4 < area[1] || y + 4 > area[1] + area[3]) continue;
+      // Simulate a 94542d30 save whose city saveLayout was 'solid-annex-gate'.
+      const raw = JSON.parse(serialize(play(CITY, { ...setup, x, y, facing: 'down' })));
+      raw.roomLayouts = { ...raw.roomLayouts, [CITY]: 'solid-annex-gate' };
+      const loaded = deserialize(JSON.stringify(raw), world);
+      assert.equal(loaded.roomLayouts[CITY], world.rooms[CITY].saveLayout);
+      assertFree(loaded, [x, y], `Issue #90 bench ${x},${y} ${cityPhase} ${flags}`);
     }
   }
 });

@@ -372,7 +372,7 @@ const COLDBOX = flagged('terrace.pulley_freed', 'terrace.coldbox_ducked');
 /** Where Cheryl stands to deal with something. The last few have a wall or a stairwell south of them. */
 const DEALT_WITH = [
   ['No. 4 cold-box', 'terrace.r00', 'terrace.r00.garden_coldbox', { x: 344, y: 232, facing: 'up' }, COLDBOX],
-  ["Barber's window", CITY, 'calavero.barber', { x: 328, y: 664, facing: 'up' }, flagged('calavero.arrival_seen')],
+  ["Barber's window", CITY, 'calavero.barber', { x: 312, y: 648, facing: 'up' }, flagged('calavero.arrival_seen')],
   ...['low', 'mid', 'high'].map((slug) => [`U02 ${slug} baffle`, 'selenostat.u02', `selenostat.u02.baffle_${slug}`, null, U02]),
   ['U07 Vernier Console', 'selenostat.u07', 'selenostat.u07.vernier_console', { x: 280, y: 296, facing: 'up' }, { cityPhase: 'changed', ...flagged(...CHANGED, ...LOCKS) }],
 ];
@@ -576,13 +576,13 @@ test('Issue #67: what she dealt with is remembered only until she moves, is move
   assert.equal(turned.notices.lastInteracted, null);
 
   // A script that walks her a little way counts, though it ends with the same thing before her.
-  const content = { ...CONTENT, scripts: { ...CONTENT.scripts, 'calavero.test.shuffle': [{ walk: 'cheryl', to: [330, 664], dir: 'up' }] } };
+  const content = { ...CONTENT, scripts: { ...CONTENT.scripts, 'calavero.test.shuffle': [{ walk: 'cheryl', to: [314, 648], dir: 'up' }] } };
   const shuffling = createWorld(content);
   const moved = dealtWith(spot, 90);
   startScript({ state: moved, world: shuffling, events: [] }, 'calavero.test.shuffle');
   for (let i = 0; i < 60 && moved.mode === 'script'; i++) step(moved, shuffling, {});
   run(moved, 1);
-  assert.deepEqual([moved.cheryl.x, moved.ui.focusTarget, isPromptVisible(moved)], [330, spot[2], true]);
+  assert.deepEqual([moved.cheryl.x, moved.ui.focusTarget, isPromptVisible(moved)], [314, spot[2], true]);
 
   // A look in the satchel is neither.
   const looked = dealtWith(spot, 90);
@@ -1121,7 +1121,7 @@ test('a double tap on a doorway or a hatch jogs her to it and through it, though
 test('a double tap on somebody jogs her over and starts the talk, and one on open ground still jogs there', () => {
   const state = play(CITY, { x: 700, y: 552 }, passable('normal'));
   state.ui.inputMode = 'pointer';
-  const { state: talking, jogged } = tapTwice(state, [600, 545], 12);
+  const { state: talking, jogged } = tapTwice(state, [600, 560], 12);
   assert.deepEqual([talking.mode, talking.notices.lastInteracted, jogged], ['script', 'calavero.postman', true]);
   const walking = tapTwice(play(CITY, { x: 700, y: 456 }, passable('normal')), [760, 456], 12);
   assert.ok(walking.jogged && walking.state.cheryl.x > 750);

@@ -10,8 +10,9 @@ export const entities = [
   },
   {
     id: 'calavero.city.bar_stools', name: 'Bar stools', sprite: 'bar_stools',
-    ...at(31, 53), reach: [tile(31, 54), tile(31, 52), tile(30, 53), tile(32, 53)], solid: true,
-    hitRect: [486, 836, 36, 30],
+    x: 432, y: 856, footprint: [416, 848, 32, 16],
+    reach: [tile(26, 54), tile(27, 54), tile(28, 53), tile(25, 53)], solid: true,
+    hitRect: [414, 836, 36, 30],
     interact: 'calavero.bar_stools.look', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },
   {
@@ -152,8 +153,8 @@ export const npcs = {
   'calavero.tavern_keeper': {
     room: 'calavero.city', name: 'Nervous Tavern-Keeper', spriteStates: [promptName('Tavern-Keeper')],
     sprite: 'npc_tavern_keeper', portrait: 'tavern_keeper', voice: 'tavern_keeper',
-    // Three pixels back from the middle of his tile, so that the bar does not cut off his boots.
-    x: 456, y: 821, facing: 'down', reach: [tile(28, 53)],
+    // Boots tucked cleanly behind the bar counter (y=840) on the tavern cobbles.
+    x: 456, y: 829, facing: 'down', reach: [tile(28, 53)],
     routine: [{ wait: 100 }, { face: 'right' }, { wait: 110 }, { face: 'down' }],
     interact: 'calavero.tavern_keeper.talk', use: { 'calavero.cork_pads': 'calavero.tavern_keeper.pads' },
   },

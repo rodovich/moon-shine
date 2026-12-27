@@ -63,7 +63,7 @@ export const entities = [
   // Scenery. `high` keeps these in front of the things they sit on or hang over.
   { id: 'calavero.city.bakery_steam', x: 552, y: 392, solid: false, high: true, sprite: 'bakery_steam' },
   { id: 'calavero.city.cistern_pigeons', x: 728, y: 530, solid: false, high: true, sprite: 'cistern_pigeons' },
-  { id: 'calavero.city.market_bunting', x: 792, y: 464, solid: false, high: true, sprite: 'market_bunting' },
+  { id: 'calavero.city.market_bunting', x: 752, y: 428, solid: false, high: true, sprite: 'market_bunting' },
 
   {
     id: 'calavero.city.stroller_basket', when: BY_DAY, x: 584, y: 472, facing: 'right', sprite: 'walker_basket',
@@ -109,7 +109,7 @@ export const entities = [
   { id: 'calavero.city.bakery_lemon', sprite: 'lemon_urn', ...at(37, 29), solid: true },
   { id: 'calavero.city.market_bench', sprite: 'stone_bench', ...at(39, 36), solid: true },
   { id: 'calavero.city.cistern_inlay', sprite: 'mosaic_floor_medallion', ...at(42, 35), solid: false },
-  { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(52, 31), solid: true },
+  { id: 'calavero.city.market_lantern', sprite: 'wall_lantern', ...at(57, 29), solid: true },
 ];
 
 export const changedEntities = [
@@ -156,7 +156,8 @@ export const npcs = {
   },
   'calavero.olive_seller': {
     name: 'Argumentative Olive-Seller', portrait: 'olive_seller', voice: 'olive_seller',
-    room: 'calavero.city', x: 936, y: 488, facing: 'down', solid: true, sprite: 'npc_olive_seller',
+    room: 'calavero.city', x: 888, y: 494, footprint: [880, 480, 16, 16], facing: 'down', solid: true, sprite: 'npc_olive_seller',
+    reach: [[888, 520], [888, 472], [872, 488], [904, 488]],
     spriteStates: [{ when: ALWAYS, name: 'Olive-Seller' }],
     interact: 'calavero.olive_seller.talk',
     use: { 'calavero.lead_sinker': 'calavero.olive_seller.trade' },
@@ -165,7 +166,7 @@ export const npcs = {
   // No routine: he cannot turn his head.
   'calavero.postman': {
     name: 'Stiff-Necked Postman', portrait: 'postman', voice: 'postman',
-    room: 'calavero.city', x: 600, y: 552, facing: 'left', solid: true, sprite: 'npc_postman',
+    room: 'calavero.city', x: 600, y: 568, facing: 'left', solid: true, sprite: 'npc_postman',
     spriteStates: [{ when: ALWAYS, name: 'Postman' }],
     interact: 'calavero.postman.talk', useAny: 'calavero.postman.talk',
   },

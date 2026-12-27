@@ -301,10 +301,10 @@ test('passers-by are never found beside her either, and one in front of her is n
       for (const facing of FACINGS) assert.ok(!look(state, ...at, facing)?.entity?.ambient, `${walker.id} from ${at} facing ${facing}`);
     }
   }
-  assert.equal(look(state, 588, 552, 'down')?.id, 'calavero.postman');
-  state.npcStates['calavero.city.bell_porter'] = { x: 588, y: 564 };
-  assert.equal(look(state, 588, 552, 'down'), null);
-  assert.equal(look(state, 588, 552, 'right')?.id, 'calavero.postman');
+  assert.equal(look(state, 588, 568, 'down')?.id, 'calavero.postman');
+  state.npcStates['calavero.city.bell_porter'] = { x: 588, y: 580 };
+  assert.equal(look(state, 588, 568, 'down'), null);
+  assert.equal(look(state, 588, 568, 'right')?.id, 'calavero.postman');
 });
 
 test('up from U03 by P4, or off the Lens Lift, a step east leads to the plinth and never back down the hatch', () => {

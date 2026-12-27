@@ -47,7 +47,7 @@ const triggers = quarters.flatMap((quarter) => quarter.triggers);
 export default {
   id: 'calavero.city',
   name: 'Calavero',
-  saveLayout: 'fix89-upper-terrace-north',
+  saveLayout: 'fix89-90-consolidated',
   tileset: 'city',
   legend: CITY_LEGEND,
   ground: CITY_GROUND,
