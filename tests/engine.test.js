@@ -1689,7 +1689,7 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
     const state = ready();
     place(state, 340, 232, 'up');
     step(state, world, {});
-    assert.equal(state.ui.prompt, 'Open Garden cold-box');
+    assert.equal(state.ui.prompt, 'Check Garden cold-box');
     step(state, world, { click: { x: sx, y: sy } });
     assert.equal(state.path?.target, 'terrace.r00.garden_coldbox', `tap (${sx},${sy}) targets cold-box`);
     for (let i = 0; i < 200 && state.mode === 'play'; i++) step(state, world, {});
@@ -1711,7 +1711,7 @@ test('Issue #36: the cold-box is tappable across its drawn lid and front, and fr
   const viaPrompt = ready();
   place(viaPrompt, 340, 232, 'up');
   step(viaPrompt, world, {});
-  assert.equal(viaPrompt.ui.prompt, 'Open Garden cold-box');
+  assert.equal(viaPrompt.ui.prompt, 'Check Garden cold-box');
   step(viaPrompt, world, { click: { x: 192, y: 201 } });
   assert.equal(viaPrompt.mode, 'script');
 

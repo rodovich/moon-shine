@@ -160,6 +160,7 @@ export default {
       spriteStates: [
         { when: { phase: 'saved' }, sprite: 'garden_coldbox_shutter' },
         { when: { flag: 'terrace.coldbox_shutter_closed' }, sprite: 'garden_coldbox_shutter', verb: 'Examine' },
+        { when: { flag: 'terrace.coldbox_ducked' }, verb: 'Check' },
       ],
       interact: 'terrace.garden_coldbox.lift',
       use: {
@@ -185,10 +186,16 @@ export default {
       id: 'terrace.r00.fig_planter', name: 'Fig tree',
       x: 296, y: 88, reach: [[312, 88]], solid: true,
       sprite: 'fig_planter', hitRect: [282, 88, 20, 8],
-      spriteStates: [{
-        when: { all: [{ item: 'terrace.pruning_shears' }, { not: { flag: 'terrace.pulley_freed' } }] },
-        sprite: 'fig_planter', verb: 'Snip',
-      }],
+      spriteStates: [
+        {
+          when: { all: [{ item: 'terrace.pruning_shears' }, { not: { flag: 'terrace.pulley_freed' } }] },
+          sprite: 'fig_planter', verb: 'Snip', reach: [[296, 104]],
+        },
+        {
+          when: { flag: 'terrace.got_shears' },
+          reach: [[296, 104]],
+        },
+      ],
       interact: 'terrace.fig_planter.snip',
       // The vine is a shoot of it, and an easy thing to take for it.
       use: { 'terrace.pruning_shears': 'terrace.trellis_vine.cut' },

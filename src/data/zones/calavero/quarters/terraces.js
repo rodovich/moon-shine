@@ -5,13 +5,13 @@ import { BY_DAY, SEEKS_VIEW, afterChange, afterSaved, at, hearsChord, promptName
 export const entities = [
   {
     id: 'calavero.city.widow_branch', name: 'Fig branch', sprite: 'widow_branch',
-    ...at(42, 10), reach: [tile(42, 11)], solid: false, hitRect: [668, 152, 24, 24],
+    ...at(42, 10), reach: [tile(42, 11)], solid: true, hitRect: [666, 144, 30, 40],
     interact: 'calavero.widow_branch.look',
     use: { 'terrace.pruning_shears': 'calavero.widow_branch.cut' },
   },
   {
     id: 'calavero.city.basket_pulley', name: 'Basket pulley', sprite: 'basket_pulley',
-    ...at(54, 10), reach: [tile(54, 11)], solid: false, hitRect: [862, 154, 20, 40],
+    ...at(54, 10), reach: [tile(54, 11)], solid: true, hitRect: [865, 134, 24, 44],
     interact: 'calavero.basket_pulley.look',
   },
   {
@@ -21,7 +21,7 @@ export const entities = [
   },
   {
     id: 'calavero.city.promenade_bench', name: 'Overlook bench', sprite: 'promenade_bench',
-    ...at(42, 8), reach: [tile(43, 8), tile(41, 8)], solid: true, hitRect: [670, 124, 20, 20],
+    ...at(43, 8), reach: [tile(43, 9), tile(42, 8), tile(44, 8), tile(43, 7)], solid: true, hitRect: [680, 124, 32, 20],
     interact: 'calavero.promenade_bench.look',
   },
   {
@@ -32,9 +32,9 @@ export const entities = [
   },
 
   // Overhead lines: `x` is the middle of the wire and `w` its length.
-  { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 532, y: 186, w: 208, solid: false, high: true },
-  { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 965, y: 230, w: 192, solid: false, high: true },
-  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 369, w: 64, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_west', sprite: 'laundry_line', x: 664, y: 176, w: 164, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_east', sprite: 'laundry_line', x: 976, y: 228, w: 184, solid: false, high: true },
+  { id: 'calavero.city.laundry_line_stair', sprite: 'laundry_line', x: 456, y: 362, w: 64, solid: false, high: true },
 
   {
     id: 'calavero.city.stroller_hoop', when: BY_DAY, sprite: 'walker_child', ...at(35, 13),
@@ -69,7 +69,7 @@ export const entities = [
     ...at(51, 14), reach: [tile(51, 13), tile(50, 14), tile(52, 14)], solid: true,
     interact: 'calavero.sign_terraces.read', useAny: 'calavero.sign_terraces.read',
   },
-  { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(39, 9), solid: true },
+  { id: 'calavero.city.terrace_olive', sprite: 'olive_urn', ...at(38, 14), solid: true },
   { id: 'calavero.city.laundry_flowers', sprite: 'flower_planter', ...at(50, 15), solid: true },
 ];
 

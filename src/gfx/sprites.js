@@ -501,38 +501,52 @@ function paintCan(ctx, P, full) {
   }
 }
 
+/** West-facing brass wall tap mounted flush against the east limestone wall, with catch dish below. */
 function paintTap(ctx, P, frame) {
   const b = brush(ctx);
   const [s0, s1, s2, s3] = P.stone;
-  b(P.ink, 2, 1, 16, 32);
-  b(P.ink, 4, 0, 12, 1);
-  b(s2, 3, 2, 14, 30);
-  b(s3, 4, 1, 12, 2);
-  b(s3, 3, 3, 2, 26);
-  b(s1, 14, 3, 3, 29);
-  b(s1, 5, 14, 6, 1);
-  b(P.sea[1], 6, 4, 8, 7);
-  b(P.sea[3], 7, 5, 6, 5);
-  b(P.sea[1], 9, 5, 2, 5);
-  b(P.sea[1], 7, 7, 6, 1);
-  b(P.roof[3], 9, 7, 2, 1);
-  b(P.ink, 6, 12, 8, 3);
-  b(P.brass[3], 7, 13, 6, 1);
-  b(P.ink, 7, 14, 6, 6);
-  b(P.brass[2], 8, 14, 4, 4);
-  b(P.brass[3], 8, 14, 2, 3);
-  b(P.brass[1], 8, 18, 2, 1);
-  b(P.ink, 0, 25, 20, 9);
-  b(s3, 1, 26, 18, 2);
-  b(P.sea[0], 3, 27, 14, 2);
-  b(P.sea[2], 4, 28, 12, 1);
-  b(s2, 1, 29, 18, 3);
-  b(s1, 1, 31, 18, 2);
-  b(s0, 6, 30, 1, 2);
-  if (frame === 0) b(P.sea[3], 8, 20, 2, 1);
-  if (frame === 1) { b(P.sea[3], 8, 20, 2, 2); b(GLINT, 8, 20); }
-  if (frame === 2) { b(P.sea[2], 8, 23, 2, 2); b(GLINT, 8, 23); }
-  if (frame === 3) { b(P.sea[3], 6, 27, 6, 1); b(GLINT, 5, 26); b(GLINT, 12, 26); }
+  // Limestone wall pilaster mounted flush against the east stone wall (right edge).
+  b(P.ink, 13, 2, 7, 29);
+  b(s2, 14, 3, 5, 27);
+  b(s3, 14, 3, 2, 26);
+  b(s1, 17, 4, 2, 26);
+  b(s3, 14, 3, 5, 1);
+  // Blue-and-cream ceramic splashback strip facing west on the wall plate.
+  b(P.sea[1], 14, 6, 4, 12);
+  b(P.sea[3], 15, 7, 2, 10);
+  b(P.sea[1], 15, 11, 2, 2);
+  b(P.roof[3], 15, 11, 1, 1);
+  // Brass mounting flange & west-facing curved spigot pipe.
+  b(P.ink, 12, 11, 4, 7);
+  b(P.brass[2], 13, 12, 2, 5);
+  b(P.brass[3], 13, 12, 1, 4);
+  // Cross-valve handle above the pipe.
+  b(P.ink, 8, 8, 6, 3);
+  b(P.brass[3], 9, 9, 4, 1);
+  b(P.ink, 10, 10, 3, 3);
+  b(P.brass[2], 11, 11, 1, 2);
+  // Horizontal pipe body running west, turning down to nozzle.
+  b(P.ink, 5, 12, 9, 4);
+  b(P.brass[3], 6, 13, 7, 1);
+  b(P.brass[2], 6, 14, 7, 1);
+  b(P.ink, 4, 14, 4, 5);
+  b(P.brass[2], 5, 14, 2, 4);
+  b(P.brass[3], 5, 14, 1, 3);
+  b(P.brass[1], 6, 16, 1, 2);
+  // Low limestone catch trough & polished wet dish set on the paving against the wall foot.
+  b(P.ink, 1, 24, 18, 9);
+  b(s3, 2, 25, 16, 2);
+  b(P.sea[0], 3, 26, 12, 3);
+  b(P.sea[2], 4, 27, 10, 1);
+  b(s2, 2, 28, 16, 3);
+  b(s1, 2, 30, 16, 2);
+  b(s0, 6, 29, 1, 2);
+  b(s1, 15, 25, 3, 7);
+  // Dripping water bead straight down from the west-facing spout into the dish.
+  if (frame === 0) b(P.sea[3], 5, 19, 2, 1);
+  if (frame === 1) { b(P.sea[3], 5, 20, 2, 2); b(GLINT, 5, 20); }
+  if (frame === 2) { b(P.sea[2], 5, 23, 2, 2); b(GLINT, 5, 23); }
+  if (frame === 3) { b(P.sea[3], 4, 27, 5, 1); b(GLINT, 3, 26); b(GLINT, 9, 26); }
 }
 
 /** A stone bowl on a stone foot, with water in it, and generally somebody small. */
@@ -1349,7 +1363,7 @@ function paintTerrier(ctx, rows, coat, x, y, { step = 0, wag = 0 } = {}) {
   for (const lx of [6 + step, 14 - step]) { b(coat.k, lx - 1, -4, 4, 4); b(coat.m, lx, -4, 2, 2); b(coat.w, lx, -2, 2, 1); }
 }
 
-/** Three scruffy little terriers: one barks, one sits, one bounces. Later, two sleep and one keeps watch. */
+/** Three scruffy little terriers: on the stairs all three face west toward the flagstone; later, two sleep and one keeps watch. */
 function paintTerriers(ctx, P, resting, frame) {
   const b = brush(ctx);
   const shade = (x, y, r) => disc(ctx, x, y, r, 2, P.shadow);
@@ -1372,12 +1386,13 @@ function paintTerriers(ctx, P, resting, frame) {
     return;
   }
   const beat = [0, 1, 0, 1][frame];
-  const hop = [0, 2, 3, 1][frame];
-  shade(12, 15, 9); shade(33, 18, 8); shade(18, 34, 9);
-  paintTerrier(ctx, TERRIER_SIDE, brown, 2, 15, { step: beat, wag: beat });
-  sitting(tan, 27, 18, 1 - beat);
-  paintTerrier(ctx, TERRIER_FLOPPY, grey, 8, 34 - hop, { step: hop > 1 ? 2 : 0, wag: 1 - beat });
-  if (beat) for (const [x, y, n] of [[0, 2, 2], [0, 5, 1], [2, 0, 1]]) b('#fffbe8', x, y, n, 1); // a yap
+  const hop = [0, 1, 2, 0][frame];
+  // Aligned cleanly on the flat stair treads, all three facing west toward the humming flagstone.
+  shade(10, 14, 8); shade(23, 18, 8); shade(11, 24, 8);
+  paintTerrier(ctx, TERRIER_SIDE, brown, 2, 14, { step: beat, wag: frame < 2 ? 0 : 1 });
+  paintTerrier(ctx, TERRIER_SIDE, tan, 15, 18, { step: 1 - beat, wag: 1 - beat });
+  paintTerrier(ctx, TERRIER_FLOPPY, grey, 3, 24 - hop, { step: hop > 0 ? 1 : 0, wag: beat });
+  if (beat) for (const [x, y, n] of [[0, 2, 2], [0, 5, 1], [1, 13, 2]]) b('#fffbe8', x, y, n, 1); // a yap
 }
 
 /** Bell-Tower heavy door (closed with DANGER WHALE sign vs open P2 brass chute). */
@@ -1735,6 +1750,370 @@ function paintSkiff(ctx, P, frame) {
   b(P.wood[3], 14, 10 + dy, 3, 6);
   b(P.wood[3], 24, 10 + dy, 3, 6);
   b(P.sea[2], 29, 11 + dy, 5, 4);
+}
+
+/** Grounded terracotta fig tree beside the Widow's washing line (32x42). */
+function paintWidowFigTree(ctx, P) {
+  const b = brush(ctx);
+  const [r0, r1, r2, r3] = P.roof;
+  // Grounded terracotta planter pot.
+  b(P.ink, 8, 24, 16, 15);
+  b('#4a2f22', 10, 25, 12, 3);
+  b(P.ink, 7, 26, 18, 5);
+  b(r2, 8, 27, 16, 3);
+  b(r3, 8, 27, 14, 1);
+  b(r1, 8, 29, 16, 1);
+  b(r2, 9, 31, 14, 7);
+  b(r3, 10, 31, 3, 6);
+  b(r1, 19, 31, 4, 7);
+  b(r0, 9, 31, 14, 1);
+  // Gnarled woody fig trunk rising from the pot.
+  for (let y = 14; y < 27; y++) {
+    const sx = Math.round(Math.sin(y / 4) * 1);
+    b(P.ink, 13 + sx, y, 6, 1);
+    b(P.wood[2], 14 + sx, y, 4, 1);
+    b(P.wood[3], 14 + sx, y, 1, 1);
+    b(P.wood[0], 17 + sx, y, 1, 1);
+  }
+  // Lush Mediterranean fig canopy with small purple-green figs.
+  foliage(ctx, 4, 6, 13, 12, P, 41);
+  foliage(ctx, 15, 5, 13, 12, P, 43);
+  foliage(ctx, 7, 1, 18, 12, P, 45);
+  for (const [fx, fy] of [[9, 12], [20, 11], [15, 7]]) {
+    b(P.ink, fx - 1, fy - 1, 4, 4);
+    b('#5c3d5e', fx, fy, 2, 2);
+    b('#9a70a0', fx, fy, 1, 1);
+  }
+}
+
+/** Fig branch reaching from the tree canopy onto the Widow's washing line (before cut) or clean snipped stub (after cut). */
+function paintWidowBranch(ctx, P, cut) {
+  const b = brush(ctx);
+  if (cut) {
+    // Clean short woody stub emerging from the right side of the fig canopy, well above the free washing line!
+    for (const [x, y] of [[18, 4], [20, 5], [21, 6], [22, 8], [23, 9]]) {
+      b(P.ink, x - 1, y - 1, 4, 3);
+      b(P.wood[2], x, y, 2, 1);
+      b(P.wood[3], x, y, 1, 1);
+    }
+    b('#f6efc4', 23, 10, 2, 1); // crisp diagonal fresh-cut wood tip
+    b(P.ink, 19, 2, 5, 3);
+    b(P.leaf[2], 20, 3, 3, 1);
+    // Two tiny snipped fig leaves resting on the paving beside the planter base, clear of the wire.
+    for (const [x, y] of [[24, 21], [28, 23]]) {
+      b(P.ink, x - 1, y, 6, 3);
+      b(P.leaf[2], x, y + 1, 4, 1);
+      b(P.leaf[3], x, y + 1, 2, 1);
+    }
+    return;
+  }
+  // Vigorous leafy fig branch arching out of the right side of the fig canopy, down clear of the terracotta pot,
+  // and curving directly onto the washing line wire (local y=28 -> world y=176) to snag the white pillowcase!
+  const stem = [
+    [18, 4], [20, 5], [22, 7], [24, 9], [25, 12], [26, 15], [26, 18], [25, 21],
+    [24, 24], [22, 26], [20, 28], [18, 28], [16, 28], [18, 29], [21, 29], [23, 28],
+  ];
+  for (const [x, y] of stem) b(P.ink, x - 1, y - 1, 4, 4);
+  for (const [x, y] of stem) {
+    b(P.wood[2], x, y, 2, 2);
+    b(P.wood[3], x, y, 1, 1);
+  }
+  // Clustered fig leaves along the arching branch, gripping the wire and clutching the pillowcase collar.
+  foliage(ctx, 21, 13, 9, 8, P, 46);
+  foliage(ctx, 18, 21, 11, 9, P, 47);
+  foliage(ctx, 11, 24, 11, 9, P, 49);
+  foliage(ctx, 20, 25, 10, 8, P, 51);
+  // Highlight vine tendril looped tight around the washing wire at local y = 28 (world y = 176).
+  for (const [x, y] of [[13, 28], [15, 27], [17, 28], [19, 29], [21, 28], [23, 27], [25, 28]]) {
+    b('#8a9a4a', x, y, 2, 1);
+    b('#c9d67e', x, y, 1, 1);
+  }
+}
+
+/** One hanging piece of laundry pegged to a wire at (ix, top). */
+function paintGarment(ctx, P, ix, top, kind, colors, swing) {
+  const b = brush(ctx);
+  const iw = [13, 12, 9, 10][kind];
+  const ih = [13, 12, 14, 13][kind];
+  const [c1, c2, c3] = colors;
+  for (let y = 0; y < ih; y++) {
+    const dx = Math.round((swing * y) / ih);
+    const spans = kind === 1 && y > 4 ? [[2, iw - 4]] : kind === 3 ? (y < 3 ? [[0, iw]] : [[0, 4], [6, 4]]) : [[0, iw]];
+    for (const [sx, sw] of spans) {
+      const last = y === ih - 1;
+      b(P.ink, ix + sx + dx - 1, top + y, sw + 2, 1);
+      if (last) continue;
+      b(c1, ix + sx + dx, top + y, sw, 1);
+      b(c2, ix + sx + dx + sw - (kind === 3 ? 1 : 3), top + y, kind === 3 ? 1 : 3, 1);
+      if (y < 2) b(c3, ix + sx + dx, top + y, sw - 1, 1);
+    }
+    if (kind === 0 && y === ih - 4) b(c2, ix + dx, top + y, iw, 1);
+    if (kind === 2 && y % 4 === 2 && y < ih - 1) b(c3, ix + dx, top + y, iw, 1);
+  }
+  b(P.wood[3], ix + 1, top - 2, 1, 3);
+  b(P.wood[3], ix + iw - 2, top - 2, 1, 3);
+}
+
+/** R01 West Widow washing line: grounded clothesline post on west, running straight into laundry_post's top brass wheel on east. */
+function paintLaundryLineWest(ctx, P, frame) {
+  const b = brush(ctx);
+  // Grounded timber-and-brass west clothesline post standing firmly at the retaining wall foot (matching laundry_post height!).
+  paintClotheslinePost(ctx, P, 6, 7, 34);
+  paintWheel(ctx, 8, 10, P);
+  const x0 = 10;
+  const x1 = 162;
+  const span = x1 - x0;
+  const sag = (x) => Math.round(2 * Math.sin(((x - x0) / span) * Math.PI));
+  // Continuous taut wire from west pulley wheel (world y=176) straight into laundry_post's top brass wheel (world x=744, y=176)!
+  for (let x = x0; x <= x1; x++) {
+    const wy = 10 + sag(x);
+    b(P.iron[0], x, wy + 1);
+    b(P.iron[3], x, wy);
+  }
+  const cloth = [
+    [P.roof[2], P.roof[1], P.roof[3]],
+    ['#fffdf2', '#d8cbb4', '#ffffff'],
+    [P.sea[2], P.sea[1], P.sea[3]],
+    [P.citrus[2], P.citrus[1], P.citrus[3]],
+    ['#fffdf2', '#d8cbb4', '#ffffff'], // Widow's white pillowcase directly under the fig branch!
+    [P.rose[2], P.rose[1], P.rose[3]],
+  ];
+  const specs = [
+    [16, 2, 0], [34, 1, 1], [52, 0, 2], [70, 2, 3], [90, 0, 4], [106, 3, 5],
+  ];
+  specs.forEach(([ix, kind, ci], i) => {
+    const iw = [13, 12, 9, 10][kind];
+    const top = 10 + sag(ix + (iw >> 1)) + 1;
+    const swing = [0, 1, 2, 1][(frame + i) % 4];
+    paintGarment(ctx, P, ix, top, kind, cloth[ci], swing);
+  });
+}
+
+/** Grounded timber-and-iron clothesline post with cast-iron foot & brass cap. */
+function paintClotheslinePost(ctx, P, x, topY, botY) {
+  const b = brush(ctx);
+  // Cast-iron / stone bolted base shoe.
+  b(P.ink, x - 2, botY - 4, 9, 5);
+  b(P.stone[2], x - 1, botY - 3, 7, 3);
+  b(P.stone[3], x - 1, botY - 3, 5, 1);
+  // Vertical timber/iron shaft.
+  b(P.ink, x, topY, 5, botY - topY - 2);
+  b(P.wood[2], x + 1, topY + 1, 3, botY - topY - 4);
+  b(P.wood[3], x + 1, topY + 1, 1, botY - topY - 4);
+  b(P.wood[1], x + 3, topY + 1, 1, botY - topY - 4);
+  // Brass finial cap & pulley eyelet.
+  b(P.ink, x, topY - 2, 5, 3);
+  b(P.brass[3], x + 1, topY - 1, 2, 1);
+  b(P.brass[2], x + 3, topY - 1, 1, 1);
+  b(P.brass[2], x + 1, topY + 3, 3, 2);
+}
+
+/** R01 East washing line: grounded posts bolted on the south terrace retaining wall at BOTH ends. */
+function paintLaundryLineEast(ctx, P, frame) {
+  const b = brush(ctx);
+  paintClotheslinePost(ctx, P, 2, 4, 34);
+  paintClotheslinePost(ctx, P, 177, 4, 34);
+  const x0 = 6;
+  const x1 = 178;
+  const sag = (x) => Math.round(3 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
+  for (let x = x0; x <= x1; x++) {
+    const wy = 7 + sag(x);
+    b(P.iron[0], x, wy + 1);
+    b(P.iron[3], x, wy);
+  }
+  const cloth = [
+    ['#fffdf2', '#d8cbb4', '#ffffff'],
+    [P.roof[2], P.roof[1], P.roof[3]],
+    [P.sea[2], P.sea[1], P.sea[3]],
+    [P.citrus[2], P.citrus[1], P.citrus[3]],
+    [P.rose[2], P.rose[1], P.rose[3]],
+  ];
+  for (let i = 0; i < 8; i++) {
+    const ix = 14 + i * 20;
+    const kind = (i * 7 + 3) % 4;
+    const iw = [13, 12, 9, 10][kind];
+    const top = 7 + sag(ix + (iw >> 1)) + 1;
+    const swing = [0, 1, 2, 1][(frame + i) % 4];
+    paintGarment(ctx, P, ix, top, kind, cloth[(i * 3 + 1) % cloth.length], swing);
+  }
+}
+
+/** Cistern Stair overhead washing line: grounded iron posts bolted to both flanking masonry stair curbs, high clear of Cheryl. */
+function paintLaundryLineStair(ctx, P, frame) {
+  const b = brush(ctx);
+  paintClotheslinePost(ctx, P, 3, 4, 36);
+  paintClotheslinePost(ctx, P, 56, 4, 36);
+  const x0 = 7;
+  const x1 = 57;
+  const sag = (x) => Math.round(2 * Math.sin(((x - x0) / (x1 - x0)) * Math.PI));
+  for (let x = x0; x <= x1; x++) {
+    const wy = 7 + sag(x);
+    b(P.iron[0], x, wy + 1);
+    b(P.iron[3], x, wy);
+  }
+  const cloth = [
+    [P.roof[2], P.roof[1], P.roof[3]],
+    ['#fffdf2', '#d8cbb4', '#ffffff'],
+  ];
+  [[15, 0], [36, 1]].forEach(([ix, ci], i) => {
+    const top = 7 + sag(ix + 5) + 1;
+    const swing = [0, 1, 2, 1][(frame + i) % 4];
+    paintGarment(ctx, P, ix, top, 2, cloth[ci], swing);
+  });
+}
+
+/** Grounded timber-and-brass davit hoist beside Laundry-Auntie with overhead pulley wheel & animated news basket (24x48). */
+function paintBasketHoist(ctx, P, f) {
+  const b = brush(ctx);
+  const dy = f * 4;
+  // Grounded stone & iron base plinth bolted to paving on the right.
+  b(P.shadow, 11, 39, 13, 2);
+  b(P.ink, 12, 33, 11, 6);
+  b(P.stone[2], 13, 34, 9, 4);
+  b(P.stone[3], 13, 34, 7, 1);
+  b(P.stone[1], 13, 37, 9, 1);
+  // Sturdy vertical timber davit post & iron bands.
+  b(P.ink, 15, 2, 6, 33);
+  b(P.wood[2], 16, 3, 4, 31);
+  b(P.wood[3], 16, 3, 1, 31);
+  b(P.wood[1], 19, 3, 1, 31);
+  for (const y of [16, 28]) {
+    b(P.ink, 14, y, 8, 3);
+    b(P.iron[2], 15, y + 1, 6, 1);
+  }
+  // Diagonal timber knee-brace supporting the overhead jib.
+  for (let i = 0; i < 6; i++) {
+    b(P.ink, 10 + i, 6 + i, 3, 3);
+    b(P.wood[2], 11 + i, 7 + i, 1, 1);
+  }
+  // Horizontal overhead timber jib arm & brass end-cap.
+  b(P.ink, 2, 2, 19, 5);
+  b(P.wood[2], 3, 3, 17, 3);
+  b(P.wood[3], 3, 3, 16, 1);
+  b(P.brass[2], 3, 3, 3, 3);
+  // Rope running along top jib and down the post to a brass cleat.
+  b(P.stucco[2], 7, 6, 10, 1);
+  b(P.stucco[1], 21, 7, 1, 16);
+  b(P.ink, 20, 21, 4, 4);
+  b(P.brass[3], 21, 22, 2, 2);
+  // Overhead brass pulley wheel bolted under the jib tip.
+  disc(ctx, 7, 8, 4, 4, P.ink);
+  disc(ctx, 7, 8, 3, 3, P.brass[2]);
+  b(P.brass[3], 5, 6, 2, 1);
+  b(P.ink, 7, 8, 1, 1);
+  // Taut hemp rope straight down from pulley wheel to basket bail!
+  b(P.ink, 6, 11, 3, 5 + dy);
+  b(P.stucco[3], 7, 11, 1, 5 + dy);
+  // Basket bail & woven wicker basket with folded linen/news inside.
+  const by = 16 + dy;
+  b(P.ink, 3, by - 2, 9, 3);
+  b(P.wood[3], 4, by - 1, 7, 1);
+  b('#fffdf2', 4, by, 7, 2); // folded white sheet / news inside
+  b(P.ink, 1, by + 1, 13, 10);
+  b(P.wood[2], 2, by + 2, 11, 8);
+  b(P.wood[3], 2, by + 2, 11, 1);
+  for (let y = by + 3; y < by + 9; y++) {
+    for (let x = 2 + (y % 2) * 2; x < 12; x += 4) b(y % 2 ? P.wood[3] : P.wood[1], x, y, 2, 1);
+  }
+  b(P.wood[1], 2, by + 9, 11, 1);
+}
+
+/** Conservatory skylight crank with grounded gearbox AND vertical brass drive shaft up into the glasshouse frame (24x52). */
+function paintSkylightCrank(ctx, P, oiled, frame) {
+  const b = brush(ctx);
+  const [m0, m1, m2, m3] = oiled ? P.brass : P.iron;
+  // Upper brass roof-sill mounting collar & vertical drive shaft linking up to the conservatory roof frame!
+  b(P.ink, 8, 0, 8, 5);
+  b(P.brass[2], 9, 1, 6, 3);
+  b(P.brass[3], 9, 1, 4, 1);
+  b(P.ink, 10, 4, 4, 28);
+  b(P.brass[1], 11, 4, 2, 28);
+  b(P.brass[3], 11, 4, 1, 28);
+  // Mid-shaft brass coupling sleeve.
+  b(P.ink, 9, 16, 6, 4);
+  b(P.brass[2], 10, 17, 4, 2);
+  b(P.brass[3], 10, 17, 2, 1);
+  // Grounded cast pedestal & gearbox housing (clear south of the north flowerbed!).
+  b(P.ink, 5, 46, 14, 5);
+  b(P.stone[2], 6, 47, 12, 3);
+  b(P.stone[3], 6, 47, 10, 1);
+  b(P.ink, 7, 33, 10, 15);
+  b(m1, 8, 34, 8, 13);
+  b(m2, 8, 34, 5, 13);
+  b(m3, 9, 35, 2, 10);
+  // Exposed toothed gear wheel & rotating side crank handle (clear south of the north yellow flowerbed!).
+  disc(ctx, 12, 34, 6, 6, P.ink);
+  disc(ctx, 12, 34, 5, 5, m2);
+  disc(ctx, 12, 34, 2, 2, m0);
+  const dx = frame ? 6 : -6;
+  b(P.ink, Math.min(12, 12 + dx) - 1, 32, 8, 4);
+  b(P.brass[3], Math.min(12, 12 + dx), 33, 6, 2);
+  b(P.ink, 11 + dx, 29, 5, 7);
+  b(P.wood[2], 12 + dx, 30, 3, 5);
+  b(P.wood[3], 12 + dx, 30, 1, 4);
+  if (!oiled) {
+    b('#a84228', 9, 37, 3, 3);
+    b('#d96b43', 13, 32, 2, 2);
+  } else {
+    b(GLINT, 10, 30, 2, 1);
+  }
+}
+
+/** Climbing rosemary tendrils visibly wrapped around the exposed conservatory crank gears (28x36). */
+function paintConservatoryVines(ctx, P) {
+  const b = brush(ctx);
+  // Woody climbing stems descending from the north flowerbed and coiling around the crank gear & handle
+  // while leaving the brass drive shaft and rusty gear teeth visible underneath!
+  const coils = [
+    [6, 8], [7, 10], [8, 12], [9, 14], [8, 17], [7, 20], [8, 23], [10, 25],
+    [13, 26], [16, 26], [19, 24], [20, 21], [19, 18], [17, 16], [19, 13], [20, 10],
+    [6, 22], [5, 25], [7, 28], [11, 30], [16, 30], [20, 28],
+  ];
+  for (const [x, y] of coils) b(P.ink, x - 1, y - 1, 4, 4);
+  for (const [x, y] of coils) {
+    b(P.leaf[0], x, y, 2, 2);
+    b(P.leaf[2], x, y, 1, 1);
+  }
+  // Slender piney rosemary needle tufts around the outside of the gear & handle (center stays peekable!).
+  const sprigs = [
+    [5, 13], [6, 18], [4, 23], [6, 28], [10, 30], [17, 29], [20, 25], [21, 19], [19, 14], [16, 17],
+  ];
+  for (const [sx, sy] of sprigs) {
+    b(P.ink, sx - 1, sy - 1, 5, 4);
+    b(P.leaf[1], sx, sy, 3, 2);
+    b(P.leaf[2], sx, sy, 2, 1);
+    b(P.leaf[3], sx, sy, 1, 1);
+  }
+  // Delicate lavender-blue rosemary blossoms.
+  for (const [x, y] of [[5, 17], [21, 20], [9, 29], [19, 15], [6, 24]]) {
+    b('#8a5aa0', x, y, 2, 2);
+    b('#e2bef6', x, y, 1, 1);
+  }
+}
+
+/** Wrought-iron and brass overlook balustrade mounted cleanly ON the west cliff parapet (12x36). */
+function paintSeaWalkRail(ctx, P) {
+  const b = brush(ctx);
+  // Stone coping anchor pads at top, middle, and bottom.
+  for (const y of [1, 16, 31]) {
+    b(P.ink, 3, y, 6, 4);
+    b(P.stone[2], 4, y + 1, 4, 2);
+    b(P.stone[3], 4, y + 1, 2, 1);
+  }
+  // Vertical dark-iron balustrade posts & gleaming brass handrail.
+  b(P.ink, 4, 2, 4, 32);
+  b(P.iron[1], 5, 3, 2, 30);
+  b(P.brass[2], 5, 3, 2, 30);
+  b(P.brass[3], 5, 3, 1, 30);
+  // Decorative wrought-iron baluster finials & brackets along the rail.
+  for (const y of [2, 17, 32]) {
+    b(P.ink, 3, y, 6, 3);
+    b(P.brass[3], 4, y + 1, 4, 1);
+  }
+  for (let y = 7; y < 30; y += 5) {
+    b(P.iron[0], 4, y, 1, 2);
+    b(P.iron[2], 7, y, 1, 2);
+  }
 }
 
 /** Washing on a line of any width. The hems swing out and back over four frames. */
@@ -7473,17 +7852,10 @@ export const SPRITES = {
   // M2 Calavero City Landmarks & Props
   // Multi-tile props use footprint center (ax=w/2, ay=center) except whispering_cistern,
   // bell_tower, conservatory_dome and plaza_awning which anchor at the bottom edge (base).
-  widow_branch: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, false)),
-  widow_branch_cut: prop(28, 32, 12, 21, (ctx, P) => paintSnag(ctx, P, true)),
-  basket_pulley: prop(20, 44, 10, 14, (ctx, P, f) => {
-    const b = brush(ctx);
-    const dy = f * 5;
-    b(P.iron[2], 9, 0, 2, 10 + dy);
-    b(P.ink, 3, 10 + dy, 14, 10);
-    b(P.wood[2], 4, 11 + dy, 12, 8);
-    b(P.wood[3], 4, 11 + dy, 12, 2);
-    for (let x = 6; x < 15; x += 3) b(P.wood[1], x, 13 + dy, 1, 5);
-  }, 5),
+  widow_fig_tree: prop(32, 42, 16, 34, paintWidowFigTree),
+  widow_branch: prop(36, 36, 16, 20, (ctx, P) => paintWidowBranch(ctx, P, false)),
+  widow_branch_cut: prop(36, 36, 16, 20, (ctx, P) => paintWidowBranch(ctx, P, true)),
+  basket_pulley: prop(24, 48, 7, 36, paintBasketHoist, 5),
   rain_culvert: prop(24, 24, 12, 14, (ctx, P, f) => {
     const b = brush(ctx);
     b(P.ink, 5, 4, 14, 14);
@@ -7552,18 +7924,20 @@ export const SPRITES = {
   humming_flagstone: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, false, f), 2),
   humming_flagstone_muffled: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
   humming_flagstone_matted: prop(24, 20, 12, 10, (ctx, P, f) => paintFlagstone(ctx, P, true, f), 1),
-  terriers: prop(44, 36, 22, 20, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
+  terriers: prop(34, 28, 15, 14, (ctx, P, f) => paintTerriers(ctx, P, false, f), 4),
   terriers_resting: prop(48, 28, 24, 19, (ctx, P, f) => paintTerriers(ctx, P, true, f), 2),
   tower_door: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, false)),
   p2_chute: prop(36, 34, 18, 26, (ctx, P) => paintTowerDoor(ctx, P, true)),
-  tower_plaque: prop(18, 20, 9, 12, (ctx, P) => {
+  tower_plaque: prop(18, 18, 9, 9, (ctx, P) => {
     const b = brush(ctx);
-    b(P.ink, 2, 2, 14, 16);
-    b(P.brass[2], 3, 3, 12, 14);
-    b(P.brass[3], 4, 4, 10, 2);
-    b(P.brass[0], 5, 8, 8, 1);
-    b(P.brass[0], 5, 11, 8, 1);
-    b(P.brass[0], 5, 14, 6, 1);
+    b(P.ink, 1, 1, 16, 16);
+    b(P.brass[1], 2, 2, 14, 14);
+    b(P.brass[2], 3, 3, 12, 12);
+    b(P.brass[3], 3, 3, 12, 1);
+    for (const [rx, ry] of [[3, 3], [14, 3], [3, 14], [14, 14]]) b(P.brass[0], rx, ry, 1, 1);
+    b(P.brass[0], 5, 6, 8, 1);
+    b(P.brass[0], 5, 9, 8, 1);
+    b(P.brass[0], 6, 12, 6, 1);
   }),
   clock_wall: prop(56, 76, 30, 66, paintClockFront, 14),
   clock_shade: prop(84, 48, 42, 24, (ctx, P, f) => paintClockShade(ctx, P, f === 1), 2),
@@ -7631,23 +8005,14 @@ export const SPRITES = {
     b(P.leaf[1], 3, 3, 6, 6);
     b(P.leaf[2], 14, 5, 6, 5);
   }),
-  skylight_crank: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'rusty', f), 2),
-  skylight_crank_oiled: prop(20, 28, 10, 20, (ctx, P, f) => paintCrank(ctx, P, 'oiled', f), 2),
-  conservatory_vines: prop(26, 26, 13, 16, (ctx, P) => {
-    foliage(ctx, 2, 2, 22, 20, P, 41);
-    const b = brush(ctx);
-    for (const [x, y] of [[6, 7], [15, 6], [10, 15], [18, 13]]) { b('#8a5aa0', x, y, 2, 2); b('#d8a6ee', x, y, 1, 1); }
-  }),
+  skylight_crank: prop(24, 52, 12, 42, (ctx, P, f) => paintSkylightCrank(ctx, P, false, f), 2),
+  skylight_crank_oiled: prop(24, 52, 12, 42, (ctx, P, f) => paintSkylightCrank(ctx, P, true, f), 2),
+  conservatory_vines: prop(28, 36, 14, 28, paintConservatoryVines),
   p5_grate: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'closed', f), 2),
   p5_grate_open: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'open', f), 2),
   p5_grate_sealed: prop(36, 34, 18, 17, (ctx, P, f) => paintP5Grate(ctx, P, 'sealed', f), 1),
   lemon_tree: prop(28, 42, 14, 34, paintLemonTree),
-  sea_walk_rail: prop(16, 36, 8, 18, (ctx, P) => {
-    const b = brush(ctx);
-    b(P.ink, 4, 0, 8, 36);
-    b(P.stone[2], 5, 1, 6, 34);
-    b(P.stone[3], 5, 1, 3, 34);
-  }),
+  sea_walk_rail: prop(12, 36, 6, 18, paintSeaWalkRail),
   tavern_bar: prop(64, 28, 32, 20, (ctx, P) => {
     const b = brush(ctx);
     b(P.ink, 0, 4, 64, 22);
@@ -7712,9 +8077,9 @@ export const SPRITES = {
 
   // Fixed Animated Ambient City Props (centered anchors + City East/West exact aliases!)
   laundry_line: prop(112, 26, 56, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 112, f), 4),
-  laundry_line_208: prop(208, 28, 104, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 208, f), 4),
-  laundry_line_192: prop(192, 28, 96, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 192, f), 4),
-  laundry_line_64: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
+  laundry_line_208: prop(164, 36, 82, 10, paintLaundryLineWest, 4),
+  laundry_line_192: prop(184, 38, 92, 14, paintLaundryLineEast, 4),
+  laundry_line_64: prop(64, 40, 32, 34, paintLaundryLineStair, 4),
   laundry_line_short: prop(64, 24, 32, 10, (ctx, P, f) => paintLaundryLine(ctx, P, 64, f), 4),
   harbor_skiff: prop(44, 28, 22, 16, paintSkiff, 2),
   skiff: prop(44, 28, 22, 16, paintSkiff, 2),

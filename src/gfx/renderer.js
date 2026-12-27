@@ -222,7 +222,7 @@ const PROPS = {
   },
   terrace_tap: ({ tick }) => {
     const t = tick % 84;
-    return [{ name: 'terrace_tap', frame: t < 52 ? 0 : t < 66 ? 1 : t < 74 ? 2 : 3, shadow: 'large' }];
+    return [{ name: 'terrace_tap', frame: t < 52 ? 0 : t < 66 ? 1 : t < 74 ? 2 : 3, shadow: 'small' }];
   },
   catch_basin: ({ anim, tick }) => [
     { name: anim.anim === 'water_uphill' ? 'basin_uphill' : 'basin_filled', frame: Math.floor(tick / 12), shadow: 'large' },
@@ -243,17 +243,20 @@ const PROPS = {
   },
 
   // E8: All new city and Selenostat hooks keyed by FULL entity ID so slugs never clash with R00.
-  'calavero.city.widow_branch': ({ hasFlag }) => [{ name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true }],
+  'calavero.city.widow_branch': ({ hasFlag }) => [
+    { name: 'widow_fig_tree', shadow: 'small' },
+    { name: hasFlag('calavero.widow_branch_cut') ? 'widow_branch_cut' : 'widow_branch', high: true, base: 14 },
+  ],
   'calavero.city.basket_pulley': ({ anim }) => {
     let frame = 0;
     if (anim.anim === 'basket_down') frame = Math.min(4, Math.floor((anim.age / 40) * 4.99));
     else if (anim.anim === 'basket_up') frame = Math.max(0, 4 - Math.floor((anim.age / 40) * 4.99));
     else if (anim.anim) frame = 2;
-    return [{ name: 'basket_pulley', frame, high: true }];
+    return [{ name: 'basket_pulley', frame, shadow: 'small' }];
   },
-  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: sway(tick), high: true, base: LINE_BASE }],
-  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: sway(tick + 20), high: true, base: LINE_BASE }],
-  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: sway(tick + 45), high: true, base: LINE_BASE }],
+  'calavero.city.laundry_line_west': ({ tick }) => [{ name: 'laundry_line_208', frame: sway(tick), high: true, base: 4 }],
+  'calavero.city.laundry_line_east': ({ tick }) => [{ name: 'laundry_line_192', frame: sway(tick + 20), high: true, base: 16 }],
+  'calavero.city.laundry_line_stair': ({ tick }) => [{ name: 'laundry_line_64', frame: sway(tick + 45), high: true, base: 4 }],
   // Strung between poles that stand in the square, so it sorts by their feet.
   'calavero.city.market_bunting': ({ tick }) => [{ name: 'market_bunting', frame: Math.floor(tick / 11), high: false, base: 36 }],
   'calavero.city.conservatory_dome': ({ hasFlag, anim }) => {
@@ -262,10 +265,11 @@ const PROPS = {
     return [{ name: 'conservatory_dome', frame }];
   },
   'calavero.city.bell_tower': () => [{ name: 'bell_tower', lift: -1 }],
+  'calavero.city.tower_plaque': () => [{ name: 'tower_plaque', base: 10 }],
   'calavero.city.rain_culvert': ({ entity, state, tick }) => {
     const beat = tick % PULSE;
     const frame = beat < 150 && state.cityPhase !== 'saved' ? (Math.floor(beat / 14) % 2) + 1 : 0;
-    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: 10, top: -36, beats: [0, 2] })];
+    return [{ name: 'rain_culvert', frame }, ...chordCue(entity, state, { dy: -2, top: -36, beats: [0, 2] })];
   },
   'calavero.city.flour_shelf': ({ tick }) => [{ name: 'flour_shelf', frame: Math.floor(tick / 18) % 2, shadow: 'large' }],
   'calavero.city.whispering_cistern': (at) => {
@@ -895,7 +899,7 @@ const SPRITE_PROPS = {
 const FLOOR_SPRITES = new Set(['mosaic_floor_medallion', 'quartz_medallion']);
 // Art fixed to the face of a wall. It sorts from the back of that wall, because
 // anyone who can overlap it is standing in front, or up on the terrace above.
-const ON_WALLS = new Set(['archive_door', 'archive_cabinet', 'drain_arch', 'sluice_arch', 'rain_culvert', 'tower_plaque']);
+const ON_WALLS = new Set(['archive_door', 'archive_cabinet', 'drain_arch', 'sluice_arch', 'rain_culvert']);
 const SCENERY = new Set(['sea_parapet', 'cottage_door']);
 
 const slugOf = (id) => String(id).split('.').pop();
@@ -1088,7 +1092,6 @@ function drawCitySmoke(ctx, sprites, cam, tick, chimneys) {
   ctx.restore();
 }
 
-/** Water that has escaped the basin and is climbing along the pipe. */
 /** The tremor going out through the paving from the bird bath, in rings, while its water climbs. */
 function drawTremorRings(ctx, room, cam, tick) {
   const bath = entityAt(room, 'catch_basin');

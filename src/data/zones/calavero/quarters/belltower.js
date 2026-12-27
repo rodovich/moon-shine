@@ -53,7 +53,8 @@ export const entities = [
   },
   {
     id: 'calavero.city.tower_plaque', name: 'Tower plaque', verb: 'Read',
-    x: 1336, y: 152, solid: true, reach: [[1336, 168]], sprite: 'tower_plaque',
+    x: 1360, y: 150, footprint: [1352, 144, 16, 16], hitRect: [1351, 139, 18, 20],
+    solid: true, reach: [[1360, 168]], sprite: 'tower_plaque',
     interact: 'calavero.tower_plaque.look',
   },
   { id: 'calavero.city.tower_pigeons', x: 1376, y: 96, solid: false, high: true, sprite: 'tower_pigeons' },
@@ -100,7 +101,13 @@ export const npcs = {
     name: 'Suspicious Dog-Walker', portrait: 'dog_walker', voice: 'dog_walker',
     // Against the south wall, a tile clear of the way from the piazza to the foot of the steps.
     room: 'calavero.city', x: 1256, y: 232, facing: 'right', solid: true, sprite: 'npc_dog_walker',
-    spriteStates: [{ when: ALWAYS, name: 'Dog-Walker' }],
+    spriteStates: [
+      {
+        when: { flag: 'calavero.felt_mat_placed' }, name: 'Dog-Walker', facing: 'left',
+        routine: [{ wait: 220 }, { face: 'down' }, { wait: 60 }, { face: 'left' }],
+      },
+      { when: ALWAYS, name: 'Dog-Walker' },
+    ],
     interact: 'calavero.dog_walker.talk',
     use: {
       'calavero.felt_mat': 'calavero.humming_flagstone.muffle',
@@ -161,6 +168,7 @@ export const scripts = {
   'calavero.humming_flagstone.muffle': [
     { take: 'calavero.felt_mat' },
     { set: 'calavero.felt_mat_placed' },
+    { face: 'calavero.dog_walker', dir: 'left' },
     { noteDone: 'calavero.note.terriers' },
     { sfx: 'mat_thud' },
     { wait: 18 },

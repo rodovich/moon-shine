@@ -7,7 +7,7 @@ export const entities = [
   { id: 'calavero.city.conservatory_dome', sprite: 'conservatory_dome', x: 240, y: 175, solid: false },
   {
     id: 'calavero.city.skylight_crank', name: 'Skylight crank', verb: 'Turn', sprite: 'skylight_crank',
-    ...at(11, 12), reach: [tile(11, 13)], solid: true, hitRect: [174, 180, 20, 28],
+    x: 184, y: 204, footprint: [176, 192, 16, 16], reach: [tile(11, 13)], solid: true, hitRect: [172, 178, 24, 30],
     spriteStates: [{ when: { flag: 'calavero.p5_conservatory_open' }, verb: 'Examine' }],
     interact: 'calavero.skylight_crank.turn',
     use: {
@@ -19,7 +19,7 @@ export const entities = [
   {
     // Over the gear-box of the crank, so either part takes either item.
     id: 'calavero.city.conservatory_vines', name: 'Rosemary vines', sprite: 'conservatory_vines',
-    ...at(11, 12), reach: [tile(12, 12)], solid: false, hitRect: [174, 186, 20, 20],
+    x: 184, y: 204, footprint: [176, 192, 16, 16], reach: [tile(12, 12)], solid: false, hitRect: [172, 184, 24, 24],
     when: { not: { flag: 'calavero.conservatory_vines_cut' } },
     interact: 'calavero.skylight_crank.turn',
     use: {
@@ -41,7 +41,7 @@ export const entities = [
   },
   {
     id: 'calavero.city.sea_walk_rail', name: 'Sea rail', sprite: 'sea_walk_rail',
-    ...at(4, 14), reach: [tile(5, 14)], solid: false, hitRect: [64, 220, 16, 24],
+    x: 78, y: 232, reach: [tile(5, 14)], solid: false, hitRect: [72, 214, 12, 36],
     interact: 'calavero.sea_walk_rail.look',
   },
   {
@@ -54,7 +54,7 @@ export const entities = [
       { wait: 260 }, { to: tile(6, 10), speed: 1 },
     ],
   },
-  walker('promenade_couple', 'walker_couple', [[24, 19], [16, 21], [8, 19], [5, 16]], { speed: 0.6, pause: 145 }),
+  walker('promenade_couple', 'walker_couple', [[24, 21], [16, 21], [8, 19], [5, 16]], { speed: 0.6, pause: 145 }),
   walker('glasshouse_pigeons', 'cistern_pigeons', [[16, 18], [17, 19], [15, 20]], { speed: 0.5, pause: 166 }),
   { id: 'calavero.city.west_gulls', sprite: 'gulls', ...at(3, 9), solid: false },
   { id: 'calavero.city.promenade_lemon', sprite: 'lemon_urn', ...at(25, 17), solid: true },
